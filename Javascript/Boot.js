@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.01.2026.A";
+  const SITE_VERSION = "12.02.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -24,42 +24,42 @@
   // the files loaded from here); the pre-commit hook refuses a commit whose fingerprints are out of date.
   // <stamp:files> (written by _tools/stamp.mjs)
   const FILE_VERSIONS = {
-    "/Javascript/Active Starfield.js": "1eb314a462",
+    "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "5ede1e65e7",
-    "/Javascript/Budget Pages.js": "2014c12725",
+    "/Javascript/Bob Page.js": "4a3563aeb4",
+    "/Javascript/Budget Pages.js": "4113098d50",
     "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "d758b264a6",
+    "/Javascript/Budget UI.js": "0b82b53902",
     "/Javascript/Budgets.js": "1b3c9b7e96",
-    "/Javascript/Calendar Page.js": "c1443f4e0b",
+    "/Javascript/Calendar Page.js": "b6b53a6b12",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "15b458fed5",
     "/Javascript/Dates.js": "d106347978",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "63d51902c8",
+    "/Javascript/Fractals.js": "a5b1024255",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "75493110e2",
-    "/Javascript/Kitchen.js": "bb7157bdc8",
-    "/Javascript/Layout.js": "cdf4eae3e3",
-    "/Javascript/Limits.js": "90f0381118",
+    "/Javascript/Kitchen.js": "f62e2e2819",
+    "/Javascript/Layout.js": "200ebd2721",
+    "/Javascript/Limits.js": "f892ebfdb4",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "5c7c2ce74a",
+    "/Javascript/Process Budget.js": "9338d55db4",
     "/Javascript/Quick Calendar.js": "5e31a1560e",
     "/Javascript/Quick Entry.js": "45b5fa3d45",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
-    "/Javascript/Recipes Page.js": "a138ed99ad",
+    "/Javascript/Recipes Page.js": "9a4031fe96",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "dc8d4d230c",
-    "/Javascript/Snapshot Page.js": "7a800e4e19",
+    "/Javascript/Settings Page.js": "6ddac0e00a",
+    "/Javascript/Snapshot Page.js": "4b75fcc779",
     "/Javascript/Sounds.js": "21207f2cfd",
-    "/Javascript/Spreadsheets Page.js": "29931195de",
+    "/Javascript/Spreadsheets Page.js": "facf75bb44",
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "c6c86160d9",
-    "/Javascript/Starfield Setup.js": "e86b316303",
+    "/Javascript/Starfield Setup.js": "65099e6c3d",
     "/Resources/Sounds/Ambient1.mp3": "06aafa32d7",
     "/Resources/Sounds/Ambient2.mp3": "aab38039a1",
     "/Resources/Sounds/Ambient3.mp3": "4b81f3efe0",

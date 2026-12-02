@@ -2540,8 +2540,49 @@ function buildRowTable({ tableName, columns, rows, renderEntry, onEntryClick, ex
     const bar = event.target.closest(".moveBar");
     if (bar && editing) moveRowWithKey(event, bar, tableEl, tableName);
   });
+  if (!editing) wireSectionFolds(tableEl, tableName);
   return tableEl;
 }
+
+// #region SECTION FOLDS
+// Every section people add to a table (Recurring's, Equity's, the Kitchen's, and any other buildRowTable draws) folds:
+// an arrow at the start of its heading shuts the rows under it away (up to the next heading) and opens them again, and
+// this device remembers which are shut (foldedSections in Process Budget.js, which Snapshot's sections use too).
+// Tapping the rest of the heading still opens Change Section. In Edit, every row shows.
+function wireSectionFolds(tableEl, tableName) {
+  const rows = ROW_TABLES[tableName] ? ROW_TABLES[tableName].get() : [];
+  const shut = new Set(foldedSections());
+  const headings = [];
+  let current = null;
+  for (const tr of tableEl.tBodies[0].rows) {
+    if (tr.classList.contains("categoryRow")) {
+      current = { tr, rows: [], key: sectionFoldKey(tableName, rows[Number(tr.dataset.index)]?.[1]) };
+      headings.push(current);
+    } else if (current) {
+      current.rows.push(tr);
+    }
+  }
+  for (const section of headings) {
+    const title = String(rows[Number(section.tr.dataset.index)]?.[1] ?? "").trim() || "this section";
+    const arrow = BudgetUI.element("button", "sectionFold");
+    arrow.type = "button";
+    arrow.setAttribute("aria-label", `Show or hide ${title}`);
+    const show = (open) => {
+      arrow.setAttribute("aria-expanded", String(open));
+      section.tr.classList.toggle("isFolded", !open);
+      for (const tr of section.rows) tr.hidden = !open;
+    };
+    arrow.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const open = arrow.getAttribute("aria-expanded") !== "true";
+      show(open);
+      keepSectionFolded(section.key, !open);
+    });
+    section.tr.cells[0]?.prepend(arrow);
+    show(!shut.has(section.key));
+  }
+}
+// #endregion
 
 // Check or uncheck a row for deleting
 function toggleSelected(index, checked, tr) {

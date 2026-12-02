@@ -86,6 +86,15 @@ S.setFrozen = function setFrozen(IS_FROZEN) {
   S.sendToEngine({ type: "FREEZE", frozen: S.isFrozen });
 };
 
+// The page is leaving for another (Layout.js): the stars keep moving until it's gone, and a fresh copy of them is kept
+// now (it says when it was taken, so the next page moves them on by the time since: the engine's catch-up). pagehide
+// still keeps the very latest, as always.
+S.savingForNextPage = false;
+S.keepForNextPage = function keepForNextPage() {
+  S.savingForNextPage = true;
+  S.sendToEngine({ type: "SNAPSHOT_NOW" });
+};
+
 // The page's theme changed (Settings, Boot.js): the stars and their colors change with it. THEME: the theme whose stars
 // they are; COLORS: a Custom theme's own colors for the lines, the ring, and the paddles (null for the theme's)
 S.setTheme = function setTheme(THEME, COLORS) {
@@ -103,8 +112,12 @@ S.handleEngineMessage = function handleEngineMessage(MESSAGE) {
     case "SNAPSHOT":
       S.latestSnapshot = MESSAGE;
 
-      // The engine sends a fresh snapshot right after FREEZE; save it immediately.
-      if (S.isFrozen) S.saveStarfieldToStorage();
+      // The engine sends a fresh snapshot right after FREEZE, and when the page is leaving (keepForNextPage); save it
+      // immediately.
+      if (S.isFrozen || S.savingForNextPage) {
+        S.savingForNextPage = false;
+        S.saveStarfieldToStorage();
+      }
       break;
 
     case "DEBUG": {

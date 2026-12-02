@@ -652,11 +652,30 @@
     view.classList.toggle("isEditing", editing);
     const parts = [];
     if (editing) parts.push(addTile(0, "Add a card at the top"));
-    list.forEach((card, index) => parts.push(cardEl(card, index, list)));
+    // (A section shut on this device puts the cards after it away, up to the next section; in Edit, every card shows)
+    const shut = new Set(foldedSections());
+    let folded = false;
+    list.forEach((card, index) => {
+      if (card.type === "section") {
+        folded = !editing && shut.has(sectionFoldKey("snapshot", card.ref));
+        parts.push(sectionEl(card, index, list, folded));
+        return;
+      }
+      const made = cardEl(card, index, list);
+      made.hidden = folded;
+      parts.push(made);
+    });
     if (editing || list.length === 0) parts.push(addTile(list.length, list.length === 0 ? "Add your first card" : "Add a card here"));
+    // (The keyboard's place on a card's ≡ or a section's arrow stays on that card's when it's drawn again)
+    const active = document.activeElement;
+    const kept = active && view.contains(active) && active.matches(".snapshotHandle, .sectionFold")
+      ? { id: active.closest(".snapshotCard")?.dataset.id, what: active.matches(".snapshotHandle") ? ".snapshotHandle" : ".sectionFold" } : null;
     view.replaceChildren(...parts);
+    if (kept && kept.id) view.querySelector(`.snapshotCard[data-id="${kept.id}"] ${kept.what}`)?.focus({ preventScroll: true });
     // (A card taken off is forgotten)
     for (const id of [...built.keys()]) if (!list.some(card => card.id === id)) built.delete(id);
+    const lines = new Set(list.flatMap(card => (Array.isArray(card.items) ? card.items.map(item => item.id) : [])));
+    for (const id of [...builtItems.keys()]) if (!lines.has(id)) builtItems.delete(id);
     // (An icon's page has no Edit, so it never says to tap it)
     document.getElementById("snapshotStartNote").hidden = !!window.SNAPSHOT_KEY || Array.isArray(accountsData?.snapshot?.cards);
   }
@@ -692,6 +711,46 @@
     return field;
   }
 
+  // A card's ≡ (to drag it, or move it with the arrow keys) and × (to take it off), in Edit
+  function editButtons(head, section, card, index, list, title) {
+    const handle = el("span", "snapshotHandle", "≡");
+    handle.tabIndex = 0;
+    handle.setAttribute("role", "button");
+    handle.setAttribute("aria-label", `Move ${title} (or the arrow keys)`);
+    handle.title = "Hold and drag to move, or onto the middle of another card to put them together";
+    handle.addEventListener("pointerdown", (event) => startDrag(event, section));
+    handle.addEventListener("keydown", (event) => {
+      const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      const to = index + by;
+      if (to < 0 || to >= list.length) return;
+      const next = list.map(copyCard);
+      next.splice(to, 0, next.splice(index, 1)[0]);
+      save(next, `Moved ${title}`).then(() => document.querySelector(`.snapshotCard[data-id="${card.id}"] .snapshotHandle`)?.focus({ preventScroll: true }));
+    });
+    const remove = el("button", "panelClose snapshotRemove", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Take ${title} off the Snapshot page`);
+    remove.addEventListener("click", () => {
+      const what = card.type === "compact" && card.items.length > 0 ? `${title} and the ${card.items.length} card${card.items.length === 1 ? "" : "s"} in it` : title;
+      if (!window.confirm(`Take ${what} off your Snapshot page?`)) return;
+      save(list.filter(other => other.id !== card.id).map(copyCard), `Took off ${title}`);
+    });
+    head.prepend(handle);
+    head.append(remove);
+  }
+
+  // A card as it's kept, copied (so a change works on its own copy)
+  const copyCard = (card) => ({ id: card.id, type: card.type, ref: card.ref, ...(Array.isArray(card.items) ? { items: card.items.map(item => ({ ...item })) } : {}) });
+
+  // A card's title, or "A card" for one whose kind is gone
+  function cardTitle(card) {
+    if (card.type === "compact") return "Compacted";
+    if (card.type === "section") return card.ref || "Section";
+    try { return (TYPES[card.type] ? TYPES[card.type].title(card.ref) : "") || "A card"; } catch { return "A card"; }
+  }
+
   function cardEl(card, index, list) {
     const type = TYPES[card.type];
     const key = `${card.type}|${card.ref}`;
@@ -704,37 +763,16 @@
       built.set(card.id, entry);
     }
     const { section, body } = entry;
-    let title = "A card";
-    try { title = type ? type.title(card.ref) : "A card"; } catch {}
+    const title = cardTitle(card);
     const head = el("div", "snapshotHead");
     const heading = BudgetUI.noTranslate(el("h3", "snapshotTitle", title));
     head.append(heading);
-    if (editing) {
-      const handle = el("span", "snapshotHandle", "≡");
-      handle.tabIndex = 0;
-      handle.setAttribute("role", "button");
-      handle.setAttribute("aria-label", `Move ${title} (or the arrow keys)`);
-      handle.title = "Hold and drag to move";
-      handle.addEventListener("pointerdown", (event) => startDrag(event, section));
-      handle.addEventListener("keydown", (event) => {
-        const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
-        if (!by) return;
-        event.preventDefault();
-        const to = index + by;
-        if (to < 0 || to >= list.length) return;
-        const next = [...list];
-        next.splice(to, 0, next.splice(index, 1)[0]);
-        save(next, `Moved ${title}`).then(() => document.querySelector(`.snapshotCard[data-id="${card.id}"] .snapshotHandle`)?.focus({ preventScroll: true }));
-      });
-      const remove = el("button", "panelClose snapshotRemove", "×");
-      remove.type = "button";
-      remove.setAttribute("aria-label", `Take ${title} off the Snapshot page`);
-      remove.addEventListener("click", () => {
-        if (!window.confirm(`Take ${title} off your Snapshot page?`)) return;
-        save(list.filter(other => other.id !== card.id), `Took off ${title}`);
-      });
-      head.prepend(handle);
-      head.append(remove);
+    if (editing) editButtons(head, section, card, index, list, title);
+    if (card.type === "compact") {
+      section.dataset.kind = "compact";
+      section.classList.add("snapshotCompact");
+      section.replaceChildren(head, compactBody(card, list));
+      return section;
     }
     // (A Lowest card's own until, in Edit: how far past the calendar it looks, or as far as this device's Lowest does; a
     // tracker card's own From and To, kept from one drawing to the next so a box being typed in stays)
@@ -774,30 +812,201 @@
     return section;
   }
 
-  // A dashed + tile: opens what can be added, to go in at this place
-  function addTile(at, words) {
-    const tile = el("button", "snapshotAdd");
+  // A dashed + tile: opens what can be added, to go in at this place (into: a Compacted card's id, to go in it)
+  function addTile(at, words, into = null) {
+    const tile = el("button", into ? "snapshotAdd snapshotCompactAdd" : "snapshotAdd");
     tile.type = "button";
     tile.append(el("span", "snapshotAddPlus", "+"), el("span", "", words));
-    tile.addEventListener("click", () => openAdd(tile, at));
+    tile.addEventListener("click", () => openAdd(tile, at, into));
     return tile;
+  }
+
+  // ---- Compacted cards ----
+  // A Compacted card holds other cards, each as one line: its title at the left and what it shows at the right (a number,
+  // a list's first line). One with more than fits on its line (a note, a list, a graph, a Bob card) has a › and opens a
+  // window over the page with all of it when tapped (a line whose words run past its end does too). In Edit, each line
+  // has a × that takes it out (back onto the page, just after the Compacted card), and a + adds a card into it. A card
+  // dragged onto the middle of another puts the two together (startDrag).
+  const builtItems = new Map(); // Each line's card, drawn whole (for its line and its window), by its id: like built
+
+  // Draw a card whole into its own body (kept between drawings, like a card on the page): { body, title }
+  function drawWhole(card) {
+    const type = TYPES[card.type];
+    const key = `${card.type}|${card.ref}`;
+    let entry = builtItems.get(card.id);
+    if (!entry || entry.key !== key) {
+      entry = { key, body: el("div", "snapshotBody"), keep: {} };
+      builtItems.set(card.id, entry);
+    }
+    try {
+      if (!type) throw new Gone();
+      if (!type.keeps) entry.body.replaceChildren();
+      type.render(entry.body, card.ref, entry.keep, card.id);
+    } catch (error) {
+      entry.keep = {};
+      entry.body.replaceChildren(el("p", "panelHint", error instanceof Gone ? "What this card showed isn't in your budget anymore." : "This card couldn't be worked out. Please refresh to try again."));
+      if (!(error instanceof Gone)) console.error(`The Snapshot card ${card.type} couldn't be drawn:`, error);
+    }
+    return entry;
+  }
+
+  // What a card shows, on one line: { text, negative, more (it has more than the line) }
+  function lineOf(body) {
+    const number = body.querySelector(".snapshotNumber");
+    const rest = [...body.children].filter(child => child !== number);
+    if (number) return { text: number.textContent, negative: number.classList.contains("negative"), more: rest.length > 0 };
+    const first = body.querySelector(".snapshotList li");
+    if (first) {
+      const count = body.querySelectorAll(".snapshotList li").length;
+      return { text: `${first.textContent.trim()}${count > 1 ? ` (+${count - 1})` : ""}`, negative: !!first.querySelector(".negative"), more: true };
+    }
+    const hint = body.children.length === 1 && body.firstElementChild.matches("p.panelHint") ? body.firstElementChild.textContent : "";
+    return hint ? { text: hint, negative: false, more: false } : { text: "", negative: false, more: true };
+  }
+
+  // A Compacted card's body: a line for each card in it, and in Edit, each line's × and a + for one more
+  function compactBody(card, list) {
+    const box = el("div", "snapshotBody");
+    const lines = el("ul", "snapshotCompactList");
+    for (const item of card.items) {
+      const whole = drawWhole(item);
+      const title = cardTitle(item);
+      const shown = lineOf(whole.body);
+      const row = el("li", "snapshotCompactLine");
+      row.dataset.id = item.id;
+      const words = BudgetUI.noTranslate(el("span", "snapshotCompactTitle", title));
+      const value = BudgetUI.noTranslate(el("span", "snapshotCompactValue", shown.text));
+      if (shown.negative) value.classList.add("negative");
+      const open = el("button", "snapshotCompactOpen");
+      open.type = "button";
+      open.append(words, value);
+      if (shown.more) open.append(el("span", "snapshotCompactMore", "›"));
+      open.setAttribute("aria-label", `${title}${shown.text ? `: ${shown.text}` : ""}${shown.more ? ". Tap to see all of it." : ""}`);
+      open.addEventListener("click", () => {
+        const cut = value.scrollWidth > value.clientWidth + 1 || words.scrollWidth > words.clientWidth + 1;
+        if (shown.more || cut) openWhole(open, item, title);
+      });
+      row.append(open);
+      if (editing) {
+        const out = el("button", "panelClose snapshotRemove", "×");
+        out.type = "button";
+        out.setAttribute("aria-label", `Take ${title} out of this Compacted card`);
+        out.addEventListener("click", () => {
+          const next = list.map(copyCard);
+          const host = next.find(other => other.id === card.id);
+          host.items = host.items.filter(other => other.id !== item.id);
+          next.splice(next.indexOf(host) + 1, 0, { ...item });
+          save(next, `Took ${title} out of a Compacted card`);
+        });
+        row.append(out);
+      }
+      lines.append(row);
+    }
+    if (card.items.length === 0) box.append(el("p", "panelHint", editing ? "Add a card here, or drag one onto the middle of this one." : "Nothing in it yet: add cards to it in Edit."));
+    else box.append(lines);
+    if (editing && card.items.length < MAX_COMPACT_CARDS) box.append(addTile(card.items.length, "Add a card to it", card.id));
+    return box;
+  }
+
+  // A line tapped: its card whole, in a window over the page (closed with ×, Close, or a tap outside it)
+  function openWhole(origin, item, title) {
+    BudgetUI.openPanel({
+      origin,
+      size: "small",
+      title,
+      build(form, panel) {
+        form.addEventListener("submit", (event) => event.preventDefault());
+        const whole = drawWhole(item);
+        whole.body.classList.add("snapshotWhole");
+        form.append(whole.body, BudgetUI.buttonRow([{ label: "Close", onClick: () => panel.close() }]));
+      }
+    });
+  }
+
+  // ---- Sections ----
+  // A section is a heading across the page, with the cards after it (up to the next one) under it. Its arrow shuts them
+  // away and opens them again, and this device remembers which are shut (foldedSections, Process Budget.js). In Edit it
+  // has ≡ and × like a card, and tapping its title changes it.
+  function sectionEl(card, index, list, folded) {
+    const section = el("section", "snapshotCard snapshotSection");
+    section.dataset.id = card.id;
+    section.dataset.kind = "section";
+    section.id = `snapshot-${card.id}`;
+    const title = cardTitle(card);
+    const head = el("div", "snapshotHead");
+    const heading = BudgetUI.noTranslate(el("h2", "snapshotSectionTitle", title));
+    head.append(heading);
+    if (editing) {
+      editButtons(head, section, card, index, list, title);
+      const rename = el("button", "budgetButton snapshotRename", "Change");
+      rename.type = "button";
+      rename.setAttribute("aria-label", `Change the ${title} section`);
+      rename.addEventListener("click", () => openSection(rename, index, card));
+      head.querySelector(".snapshotRemove").before(rename);
+    } else {
+      const arrow = el("button", "sectionFold");
+      arrow.type = "button";
+      arrow.setAttribute("aria-label", `Show or hide ${title}`);
+      arrow.setAttribute("aria-expanded", String(!folded));
+      arrow.addEventListener("click", () => {
+        keepSectionFolded(sectionFoldKey("snapshot", card.ref), arrow.getAttribute("aria-expanded") === "true");
+        draw();
+        document.querySelector(`.snapshotSection[data-id="${card.id}"] .sectionFold`)?.focus({ preventScroll: true });
+      });
+      head.prepend(arrow);
+      section.classList.toggle("isFolded", folded);
+    }
+    section.append(head);
+    return section;
+  }
+
+  // A new section (existing null: it goes in at at) or a section's title changed
+  function openSection(origin, at, existing = null) {
+    BudgetUI.openPanel({
+      origin,
+      size: "small",
+      stacked: !!origin?.closest?.(".budgetPanel"),
+      title: existing ? "Change Section" : "New Section",
+      build(form, panel) {
+        const name = BudgetUI.textField({ label: "Section Title", value: existing ? existing.ref : "", placeholder: "Money, plans, the week...", maxLength: LIMITS.title });
+        form.append(name.el, BudgetUI.buttonRow([{ label: existing ? "Save" : "Add Section", kind: "primary", type: "submit" }, { label: "Cancel", onClick: () => panel.close() }]));
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const title = String(name.value() || "").trim();
+          if (!title) return panel.setError("Give the section a title.");
+          const next = cards().map(copyCard);
+          if (existing) {
+            const found = next.find(card => card.id === existing.id);
+            if (found) found.ref = title;
+          } else {
+            if (snapshotCardCount(next) >= MAX_SNAPSHOT_CARDS) return panel.setError(`The Snapshot page can have up to ${MAX_SNAPSHOT_CARDS} cards. Take one off first.`);
+            next.splice(Math.min(at, next.length), 0, { id: newPresetId(), type: "section", ref: title });
+          }
+          BudgetUI.closeAllPanels();
+          save(next, existing ? `Changed the ${title} section` : `Added the ${title} section`);
+        });
+      }
+    });
   }
 
   // Keep the cards (in their new order, with one more, or one less), and draw again
   async function save(list, words) {
     if (saving) return;
     saving = true;
-    const result = await setSnapshotCards(list.map(card => ({ id: card.id.startsWith("start") ? null : card.id, type: card.type, ref: card.ref })), words);
+    const kept = (card) => ({ id: card.id.startsWith("start") ? null : card.id, type: card.type, ref: card.ref });
+    const result = await setSnapshotCards(list.map(card => ({ ...kept(card), ...(Array.isArray(card.items) ? { items: card.items.map(kept) } : {}) })), words);
     saving = false;
     if (!result.ok) BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
     else BudgetUI.warnIfUnsaved(result);
     draw();
   }
 
-  // Hold a card's ≡ and drag it: it goes before (or after) the card the pointer is over, and the new order is kept when it's
-  // let go. The pointer is followed on the whole page (moving the card would make the browser let go of a capture). Held
-  // near the top or bottom of the screen, the page scrolls that way (faster nearer the edge), so a card can go anywhere on
-  // a long page.
+  // Hold a card's ≡ and drag it: the card follows the pointer (or finger), lifted over the others, and its place in the
+  // order goes before (or after) the card it's over, kept when it's let go. Over the middle of another card (its center
+  // half, a quarter in from each edge), that card lights up instead, and letting go there puts the two together in a
+  // Compacted card (or the dragged one into it, when it's a Compacted card already: combine). Sections don't combine. The
+  // pointer is followed on the whole page (moving the card would make the browser let go of a capture). Held near the top
+  // or bottom of the screen, the page scrolls that way (faster nearer the edge), so a card can go anywhere on a long page.
   const DRAG_EDGE = 70; // Pixels from the screen's top or bottom where the page scrolls
   function startDrag(event, section) {
     event.preventDefault();
@@ -805,21 +1014,45 @@
     const pointerId = event.pointerId;
     const startOrder = () => [...view.querySelectorAll(".snapshotCard")].map(item => item.dataset.id);
     const before = startOrder().join();
+    const held = section.getBoundingClientRect();
+    const grabX = event.clientX - held.left;
+    const grabY = event.clientY - held.top;
+    const combines = section.dataset.kind !== "section";
     section.classList.add("isDragging");
     let x = event.clientX;
     let y = event.clientY;
     let frame = 0;
-    // The card goes by the one under the pointer
+    let target = null;
+    // The card stays where the pointer holds it, wherever its place in the order is now
+    const follow = () => {
+      section.style.transform = "";
+      const box = section.getBoundingClientRect();
+      section.style.transform = `translate(${Math.round(x - grabX - box.left)}px, ${Math.round(y - grabY - box.top)}px)`;
+    };
+    const light = (next) => {
+      if (target === next) return;
+      if (target) target.classList.remove("isDropTarget");
+      target = next;
+      if (target) target.classList.add("isDropTarget");
+    };
+    // It goes by the card under the pointer: into its middle, or before or after it
     const place = () => {
       const over = [...view.querySelectorAll(".snapshotCard")].find(item => {
-        if (item === section) return false;
+        if (item === section || item.hidden) return false;
         const box = item.getBoundingClientRect();
         return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
       });
-      if (!over) return;
-      const box = over.getBoundingClientRect();
-      if (y > box.top + box.height / 2) over.after(section);
-      else over.before(section);
+      if (over) {
+        const box = over.getBoundingClientRect();
+        const middle = combines && over.dataset.kind !== "section" && x >= box.left + box.width / 4 && x <= box.right - box.width / 4 && y >= box.top + box.height / 4 && y <= box.bottom - box.height / 4;
+        if (middle) light(over);
+        else {
+          light(null);
+          if (y > box.top + box.height / 2) over.after(section);
+          else over.before(section);
+        }
+      } else light(null);
+      follow();
     };
     // Scrolling while the pointer is held near an edge
     const scrollStep = () => {
@@ -846,14 +1079,38 @@
       document.removeEventListener("pointerup", onEnd);
       document.removeEventListener("pointercancel", onEnd);
       section.classList.remove("isDragging");
+      section.style.transform = "";
+      const into = endEvent.type === "pointerup" ? target : null;
+      light(null);
+      if (into) return combine(section.dataset.id, into.dataset.id);
       const order = startOrder();
       if (order.join() === before) return;
       const list = cards();
-      save(order.map(id => list.find(card => card.id === id)).filter(Boolean), "New order");
+      save(order.map(id => list.find(card => card.id === id)).filter(Boolean).map(copyCard), "New order");
     };
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onEnd);
     document.addEventListener("pointercancel", onEnd);
+  }
+
+  // A card let go on the middle of another: into it, when it's a Compacted card (a Compacted card dragged brings what's in
+  // it), or the two together in a new Compacted card where the other one was
+  function combine(draggedId, ontoId) {
+    const list = cards().map(copyCard);
+    const dragged = list.find(card => card.id === draggedId);
+    const onto = list.find(card => card.id === ontoId);
+    if (!dragged || !onto || dragged === onto) return draw();
+    const plain = (card) => ({ id: card.id, type: card.type, ref: card.ref });
+    const moving = dragged.type === "compact" ? dragged.items : [plain(dragged)];
+    const host = onto.type === "compact" ? onto : { id: newPresetId(), type: "compact", ref: "", items: [plain(onto)] };
+    if (host.items.length + moving.length > MAX_COMPACT_CARDS) {
+      BudgetUI.showToast(`A Compacted card can hold up to ${MAX_COMPACT_CARDS} cards.`, true);
+      return draw();
+    }
+    host.items.push(...moving);
+    if (host !== onto) list.splice(list.indexOf(onto), 1, host);
+    list.splice(list.indexOf(dragged), 1);
+    save(list, `Put ${cardTitle(dragged)} into a Compacted card`);
   }
 
   //#endregion
@@ -911,24 +1168,30 @@
     ];
   }
 
-  // + tapped: the site's parts, each opening what's in it
-  function openAdd(origin, at) {
+  // + tapped: the site's parts, each opening what's in it. On the page, Compacted (a card that holds others as lines) and
+  // Section (a heading the cards after it fold under) come first; a Compacted card's own + (into: its id) adds into it.
+  function openAdd(origin, at, into = null) {
     BudgetUI.openPanel({
       origin,
       size: "small",
-      title: "Add A Card",
+      title: into ? "Add To Compacted" : "Add A Card",
       build(form, panel) {
         form.addEventListener("submit", (event) => event.preventDefault());
         const list = el("ul", "snapshotChoices");
-        for (const section of sections()) {
+        const first = into ? [] : [
+          { label: "Compacted", about: "One card that holds others, each on a line (tap a line to see all of it)", type: "compact" },
+          { label: "Section", about: "A heading for the cards after it, which can fold away", type: "section" }
+        ];
+        for (const section of [...first, ...sections()]) {
           const item = el("li");
           const button = el("button", "snapshotChoice");
           button.type = "button";
           button.append(el("span", "snapshotChoiceName", section.label), el("span", "snapshotChoiceAbout", section.about));
-          if (section.type) button.addEventListener("click", () => add(section, at));
+          if (section.type === "section") button.addEventListener("click", () => openSection(button, at));
+          else if (section.type) button.addEventListener("click", () => add(section, at, into));
           else {
             button.append(el("span", "snapshotChoiceMore", "›"));
-            button.addEventListener("click", () => openItems(button, section, at));
+            button.addEventListener("click", () => openItems(button, section, at, into));
           }
           item.append(button);
           list.append(item);
@@ -939,7 +1202,7 @@
   }
 
   // What's in a part (over the window it was picked in): a card to add, or more inside (›)
-  function openItems(origin, section, at) {
+  function openItems(origin, section, at, into = null) {
     BudgetUI.openPanel({
       origin,
       size: "small",
@@ -955,9 +1218,9 @@
           button.append(BudgetUI.noTranslate(el("span", "snapshotChoiceName", choice.label)));
           if (choice.items) {
             button.append(el("span", "snapshotChoiceMore", "›"));
-            button.addEventListener("click", () => openItems(button, choice, at));
+            button.addEventListener("click", () => openItems(button, choice, at, into));
           } else {
-            button.addEventListener("click", () => add(choice, at));
+            button.addEventListener("click", () => add(choice, at, into));
           }
           item.append(button);
           list.append(item);
@@ -967,13 +1230,19 @@
     });
   }
 
-  // Add a card where its + was, and close the windows
-  function add(choice, at) {
-    const list = [...cards()];
-    if (list.length >= MAX_SNAPSHOT_CARDS) return BudgetUI.showToast(`The Snapshot page can have up to ${MAX_SNAPSHOT_CARDS} cards. Take one off first.`, true);
-    list.splice(Math.min(at, list.length), 0, { id: newPresetId(), type: choice.type, ref: choice.ref || "" });
+  // Add a card where its + was (into: in that Compacted card), and close the windows
+  function add(choice, at, into = null) {
+    const list = cards().map(copyCard);
+    if (snapshotCardCount(list) >= MAX_SNAPSHOT_CARDS) return BudgetUI.showToast(`The Snapshot page can have up to ${MAX_SNAPSHOT_CARDS} cards, counting the ones in Compacted cards. Take one off first.`, true);
+    const made = { id: newPresetId(), type: choice.type, ref: choice.ref || "", ...(choice.type === "compact" ? { items: [] } : {}) };
+    const host = into ? list.find(card => card.id === into) : null;
+    if (into && !host) return BudgetUI.closeAllPanels();
+    if (host) {
+      if (host.items.length >= MAX_COMPACT_CARDS) return BudgetUI.showToast(`A Compacted card can hold up to ${MAX_COMPACT_CARDS} cards.`, true);
+      host.items.splice(Math.min(at, host.items.length), 0, made);
+    } else list.splice(Math.min(at, list.length), 0, made);
     BudgetUI.closeAllPanels();
-    save(list, `Added ${choice.label}`);
+    save(list, host ? `Added ${choice.label} to a Compacted card` : `Added ${choice.label}`);
   }
 
   //#endregion

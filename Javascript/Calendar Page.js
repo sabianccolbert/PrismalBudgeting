@@ -307,20 +307,54 @@ const dayAt = (index) => (showsOwnWeeks() ? gridDates[Math.floor(index / 7)][ind
 const lastDayShown = () => dayAt(CALENDAR_DAYS - 1);
 
 // A link to a day (a Change Logs change's Go To: /?day=YYYY-MM-DD) moves the calendar there and zooms in on that day once
-// the page has slid in. The ?day comes off the address, so going back or reloading doesn't open it again.
+// the page has slid in. A reminder's notification also names what it's about: &entry= (an entry's title on that day,
+// whose options open) or &event= (a calendar entry, whose window opens, for the day in &day=). They come off the
+// address, so going back or reloading doesn't open them again.
 function openLinkedDay() {
-  const text = new URLSearchParams(location.search).get("day");
-  if (!text) return;
+  const params = new URLSearchParams(location.search);
+  if (!params.has("day") && !params.has("event")) return;
   try { history.replaceState(history.state, "", location.pathname + location.hash); } catch (e) {}
-  const day = createSafeMidnight(text, true);
-  if (isNaN(day.getTime())) return;
-  moveCalendar(day);
+  openLinkedItem({ day: params.get("day"), entry: params.get("entry"), event: params.get("event") });
+}
+
+// Open a day, an entry on it, or a calendar entry (see openLinkedDay). Layout.js calls it too, for a notification tapped
+// while Home is already open.
+function openLinkedItem({ day: dayText = null, entry = null, event = null } = {}) {
+  const day = dayText ? createSafeMidnight(dayText, true) : null;
+  const goodDay = day && !isNaN(day.getTime());
+  if (!goodDay && !event) return;
+  if (goodDay) moveCalendar(day);
   const started = Date.now();
-  const zoom = () => {
-    if (document.documentElement.style.overflowY === "hidden" && Date.now() - started < 3000) return requestAnimationFrame(zoom);
+  const open = async () => {
+    if (document.documentElement.style.overflowY === "hidden" && Date.now() - started < 3000) return requestAnimationFrame(open);
+    if (event) {
+      const calendar = window.Fractals.data() || await window.Fractals.load();
+      const found = calendar && calendar.events.find(item => String(item.id) === String(event));
+      if (found) return window.Fractals.openEvent(null, found, goodDay ? formatToYMD(day) : found.start);
+      if (!goodDay) return BudgetUI.showToast("That calendar entry isn't on your calendar anymore.", true);
+    }
     zoomBudgetDay(day);
+    if (entry) requestAnimationFrame(() => openRemindedEntry(day, entry));
   };
-  zoom();
+  open();
+}
+window.openLinkedItem = openLinkedItem;
+
+// The zoomed day's entry with this title (a reminder's, which can have its Equity accounts after it), opened as if tapped
+function openRemindedEntry(day, title) {
+  const cell = activeEditCell;
+  const text = budgetDayAt(day)?.text;
+  if (!cell || !text) return;
+  const wanted = String(title).trim().toLowerCase();
+  const lines = String(text).split("\n");
+  const named = [...cell.querySelectorAll("[data-line]")].map((lineEl) => {
+    const parsed = readLine(lines[Number(lineEl.dataset.line)] || "");
+    return { lineEl, name: !parsed.blank && !parsed.system ? String(parsed.title || "").trim().toLowerCase() : "" };
+  }).filter(line => line.name);
+  // (Its own title first, so "Rent" never opens for "Rent Payment" on the same day)
+  const match = (named.find(line => line.name === wanted) || named.find(line => wanted.startsWith(`${line.name} `) || wanted.startsWith(`${line.name},`)))?.lineEl;
+  if (match) match.click();
+  else BudgetUI.showToast(`${title} isn't on that day anymore.`, true);
 }
 
 // Move the calendar so a day is in its first week (kept inside the calendar's range). A zoomed day closes first.
@@ -404,6 +438,8 @@ function renderCalendar() {
     td.classList.toggle("isNegative", dayBelowZero(calendarData[r][c], date) && mode !== "calendar");
     // (Orange: a day whose meals the Pantry doesn't have enough for, with Settings' switch on and Meals showing)
     td.classList.toggle("isMealShort", !!window.Kitchen && window.Kitchen.dayGlows(date));
+    // (Yellow: a day with an entry whose reminder comes today)
+    td.classList.toggle("isReminded", mode !== "calendar" && remindedToday().has(date.getTime()));
     labelDay(td, date, shownDayText(calendarData[r][c], date));
     window.Fractals.renderDay(td, date);
   });
@@ -470,33 +506,16 @@ function wireCalendar() {
 // month (a list) with ‹ and › (each moves to a month's first week), the year, the count of other devices' edits (OTHER
 // DEVICES' EDITS), and List Mode (LIST MODE).
 
-// The small calendar on a button (stylesheet.css .iconCalendar)
-function calendarIcon() {
-  const icon = BudgetUI.element("span", "buttonIcon iconCalendar");
-  icon.setAttribute("aria-hidden", "true");
-  return icon;
-}
-
 // The header's buttons: what the calendar shows, the fractal list, and the ways to move it (the year list runs over the
 // calendar's range)
 function wireCalendarHeader() {
   const viewBox = document.getElementById("calendarView");
   if (!viewBox) return;
-  const view = BudgetUI.segmented([
-    { key: "budget", label: "$", name: "Show the budget only" },
-    { key: "both", label: "$", name: "Show the budget and the calendar" },
-    { key: "calendar", label: "", name: "Show the calendar only" }
-  ], window.Fractals.view(), (key) => window.Fractals.setView(key));
-  view.el.setAttribute("aria-label", "What the calendar shows");
-  view.el.children[1].append(calendarIcon());
-  view.el.children[2].append(calendarIcon());
-  viewBox.replaceWith(view.el);
-  view.el.id = "calendarView";
-  view.el.classList.add("calendarView");
-  // (Picked somewhere else, like a zoomed day's own three buttons, it shows here too)
-  document.addEventListener("fractals:changed", () => {
-    if (view.value() !== window.Fractals.view()) view.set(window.Fractals.view());
-  });
+  // (Three checks, each on or off: the budget's lines, the calendar's entries, and meals. Changed somewhere else, like a
+  // zoomed day's own three, it shows here too.)
+  const view = window.Fractals.viewChecks("calendarView segmented");
+  view.id = "calendarView";
+  viewBox.replaceWith(view);
   window.Fractals.wirePicker(document.getElementById("fractalPicker"));
   // (Its ?: what the header's buttons do, under it)
   const helpButton = document.getElementById("calendarHelpButton");
@@ -656,6 +675,7 @@ function renderCalendarList() {
     section.classList.toggle("isPast", date < today);
     section.classList.toggle("isNegative", dayBelowZero(day.text, date) && mode !== "calendar");
     section.classList.toggle("isMealShort", !!window.Kitchen && window.Kitchen.dayGlows(date));
+    section.classList.toggle("isReminded", mode !== "calendar" && remindedToday().has(date.getTime()));
     if (date.getTime() === today.getTime()) todayEl = section;
 
     const head = BudgetUI.element("div", "listDayHead");
@@ -874,6 +894,12 @@ function renderLowestCard() {
   const lowestAmount = shown.lowest ? shown.lowest.amount : 0;
   lowest.textContent = shown.lowest ? formatMoney(lowestAmount) : "--";
   lowest.classList.toggle("negative", lowestAmount < 0);
+  // (The day it's lowest on, under it)
+  const lowestDay = document.getElementById("lowestDay");
+  if (lowestDay) {
+    lowestDay.textContent = shown.lowest ? `On ${showDay(shown.lowest.date)}` : "";
+    lowestDay.hidden = !shown.lowest;
+  }
   label.textContent = `Lowest${name ? ` in ${name}` : ""} between ${showDay(from)} and ${showDay(last)}`;
 
   // The days after the five weeks showing, through as far past them as Look Ahead goes
