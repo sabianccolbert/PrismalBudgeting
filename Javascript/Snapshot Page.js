@@ -699,6 +699,7 @@
     if (!entry || entry.key !== key) {
       const made = el("section", "budgetCard snapshotCard");
       made.dataset.id = card.id;
+      made.id = `snapshot-${card.id}`;
       entry = { key, section: made, body: el("div", "snapshotBody"), keep: {} };
       built.set(card.id, entry);
     }

@@ -423,36 +423,71 @@ const Repeats = (() => {
     return index;
   }
 
+  // A repeating entry's day changed by itself, as it is now: a copy of the entry with that day's own title, times, and so
+  // on, and ownDay (the day it would have landed: its key in own)
+  const ownView = (event, day) => ({ ...event, ...event.own[day], ownDay: day });
+
   // Each time an entry happens on the days from one through another: [{ event, day (it starts), last (it ends) }]. One
-  // that's over before the first of them isn't one (an entry that happens once, on a day before them).
-  function occurrences(event, from, to) {
+  // that's over before the first of them isn't one (an entry that happens once, on a day before them). A repeating entry
+  // lands only from its from day (the days before are entries of their own: the API's settleEvent), and a day of its own
+  // (own: changed, moved, or deleted by itself) is that day's: a changed or moved one shows as it is now (ownView), on its
+  // day (changed: true for one still on its own day, which says "Changed •": it doesn't follow changes to the entry).
+  // marks: a deleted or moved one also leaves a mark on the day it would have landed ({ event, day, last, gone:
+  // "deleted", or the day it moved to }), for that day's lines.
+  function occurrences(event, from, to, { marks = false } = {}) {
+    // (One that happens once, wholly before or after these days, has none: told from its days as written, since the
+    // calendar asks this of every entry and meal each time it draws, and a kitchen's passed meals can be thousands)
+    if (!event.repeat && ((event.end || event.start) < from || event.start > to)) return [];
     const span = daysBetween(event.start, event.end || event.start);
+    const own = event.repeat && event.own ? event.own : null;
+    const since = event.repeat && event.from ? event.from : "";
     const list = [];
-    let index = firstOccurrenceFrom(event, plusDays(from, -span));
+    let index = firstOccurrenceFrom(event, since > plusDays(from, -span) ? since : plusDays(from, -span));
     for (let tries = 0; tries < 4000; tries++, index++) {
       if (!event.repeat && index > 0) break;
       const day = occurrenceDay(event, index);
       if (day > to || (event.until && day > event.until)) break;
-      if (event.skip && event.skip.includes(day)) continue;
+      if (day < since || (event.skip && event.skip.includes(day))) continue;
+      const kept = own && own[day];
+      if (kept) {
+        if (marks && day >= from && (kept.deleted || kept.moved || kept.start !== day)) list.push({ event, day, last: day, gone: kept.deleted ? "deleted" : kept.moved || kept.start });
+        continue;
+      }
       const last = span ? plusDays(day, span) : day;
       if (last < from) continue;
       list.push({ event, day, last });
     }
+    for (const [day, kept] of Object.entries(own || {})) {
+      if (kept.deleted || kept.moved) continue;
+      const last = plusDays(kept.start, daysBetween(kept.start, kept.end));
+      if (kept.start > to || last < from) continue;
+      list.push({ event: ownView(event, day), day: kept.start, last, ...(kept.start === day ? { changed: true } : {}) });
+    }
     return list;
   }
 
-  // The first day it happens on or after a day (YYYY-MM-DD), or null when it doesn't anymore
+  // The first day it happens on or after a day (YYYY-MM-DD), or null when it doesn't anymore (its days of their own count,
+  // on the days they're on now)
   function nextDay(event, ymd) {
-    let index = firstOccurrenceFrom(event, ymd);
+    const own = event.repeat && event.own ? event.own : {};
+    const since = event.repeat && event.from && event.from > ymd ? event.from : ymd;
+    let found = null;
+    let index = firstOccurrenceFrom(event, since);
     for (let tries = 0; tries < 4000; tries++, index++) {
       const day = occurrenceDay(event, index);
-      if ((!event.repeat && index > 0) || (event.until && day > event.until)) return null;
-      if (day >= ymd && !(event.skip && event.skip.includes(day))) return day;
+      if ((!event.repeat && index > 0) || (event.until && day > event.until)) break;
+      if (day >= since && !(event.skip && event.skip.includes(day)) && !own[day]) {
+        found = day;
+        break;
+      }
     }
-    return null;
+    for (const kept of Object.values(own)) {
+      if (!kept.deleted && !kept.moved && kept.start >= ymd && (found === null || kept.start < found)) found = kept.start;
+    }
+    return found;
   }
 
-  return { occurrenceDay, firstOccurrenceFrom, occurrences, nextDay, plusDays, daysBetween };
+  return { occurrenceDay, firstOccurrenceFrom, occurrences, nextDay, ownView, plusDays, daysBetween };
 })();
 
 const DatePicker = (() => {

@@ -4,7 +4,8 @@
 // is, the page says so and can email a new link. (Other emails, for spreadsheets shared from a Google account with
 // another email, are added in Settings, under Email.) The page's connected calendars are Calendars Page.js's. Its first
 // two cards are the account's budgets (Budgets.js draws them: open, share, rename, delete, leave, and invitations) and
-// its Calendar Fractals (Fractals.js: each one's name, color, and entries).
+// its Calendar Fractals (Fractals.js: each one's name, color, and entries), then the fractals' calendar links (Fractals.js
+// renderLinks) and Sharing (who the account's own budgets and fractals are shared with: openSharedUsers).
 
 // =====================================================================
 // #region SETUP
@@ -32,6 +33,66 @@ async function showFractals() {
   document.getElementById("newFractalButton").addEventListener("click", (event) => window.Fractals.openFractal(event.currentTarget, null));
   document.getElementById("fractals").hidden = false;
   if (location.hash === "#fractals") document.getElementById("fractals").scrollIntoView();
+  // (The Calendar Fractals' Links card: a link for every calendar, and one for each fractal)
+  window.Fractals.renderLinks(document.getElementById("fractalLinks"));
+  document.getElementById("fractalLinksCard").hidden = false;
+}
+
+// Sharing's Shared Users: every budget and Calendar Fractal of the account's own, each with the people it's shared with
+// (their Can Edit switch, and Stop Sharing or Remove: Budgets.js personItem, Fractals.js personRow) and Share, which opens
+// its own Share window to add someone. A budget's fractal is its people's, so only the account's own fractals are here.
+// Drawn again as either list changes.
+document.getElementById("sharedUsersButton")?.addEventListener("click", (event) => openSharedUsers(event.currentTarget));
+
+// The Shared Users window, from Sharing's button
+function openSharedUsers(origin) {
+  let draw = null;
+  const panelApi = BudgetUI.openPanel({
+    origin,
+    size: "large",
+    title: "Shared Users",
+    build(form, panel) {
+      form.addEventListener("submit", (submitted) => submitted.preventDefault());
+      const box = BudgetUI.element("div", "sharedUsers");
+      const group = (heading, items) => {
+        if (items.length === 0) return [];
+        return [BudgetUI.element("h3", "budgetListHeading", heading), ...items];
+      };
+      const thing = (name, people, row, share) => {
+        const part = BudgetUI.element("div", "sharedThing");
+        const title = BudgetUI.element("div", "sharedThingHead");
+        title.append(BudgetUI.noTranslate(BudgetUI.element("span", "sharedThingName", name)), settingsButton("Share", "", (clicked) => share(clicked.currentTarget)));
+        const list = BudgetUI.element("ul", "budgetList budgetPeople");
+        list.append(...people.map(row));
+        part.append(title, people.length > 0 ? list : BudgetUI.element("p", "panelHint", "Not shared with anyone."));
+        return part;
+      };
+      draw = () => {
+        const budgets = (window.Budgets.listed()?.budgets || []).filter(budget => budget.owned);
+        const fractals = (window.Fractals.data()?.fractals || []).filter(fractal => !fractal.perBudget && !fractal.sharedBy);
+        box.replaceChildren(
+          BudgetUI.element("p", "panelText", "Everyone each of your budgets and Calendar Fractals is shared with. Can Edit on lets them change it (a budget's anything, a fractal's entries); off, they only look. Share adds someone."),
+          ...group("Budgets", budgets.map(budget => thing(budget.name, budget.people || [], (person) => window.Budgets.personItem(budget, person, panel), (button) => window.Budgets.openShare(budget, button)))),
+          ...group("Calendar Fractals", fractals.map(fractal => thing(fractal.name, fractal.people || [], (person) => window.Fractals.personRow(fractal, person, panel), (button) => window.Fractals.openShare(button, fractal))))
+        );
+      };
+      form.append(box, BudgetUI.buttonRow([{ label: "Close", onClick: () => panel.close() }]));
+      draw();
+      document.addEventListener("budgets:changed", draw);
+      document.addEventListener("fractals:changed", draw);
+      // (Both lists, fresh, in case they changed somewhere else)
+      Promise.all([window.Budgets.list(true), window.Fractals.load(true)]).then(() => draw());
+    }
+  });
+  // (Once it closes, it stops following the lists)
+  const watch = new MutationObserver(() => {
+    if (panelApi.panel.isConnected && !panelApi.panel.classList.contains("isClosing")) return;
+    watch.disconnect();
+    document.removeEventListener("budgets:changed", draw);
+    document.removeEventListener("fractals:changed", draw);
+  });
+  watch.observe(panelApi.panel, { attributes: true, attributeFilter: ["class"] });
+  if (panelApi.panel.parentNode) watch.observe(panelApi.panel.parentNode, { childList: true });
 }
 
 window.workspaceReady.then(async (loaded) => {
@@ -407,8 +468,7 @@ function openSheetPanel(id, origin) {
         showPrimary();
         if (section.hidden) {
           section.hidden = false;
-          section.classList.add("isOpening"); // It grows in (budgetStyle.css)
-          setTimeout(() => section.classList.remove("isOpening"), 600);
+          playClassOnce(section, "isOpening"); // It grows in (budgetStyle.css), off once that's done (Layout.js)
           rows.date.plus.focus({ preventScroll: true });
         }
         updatePreview();

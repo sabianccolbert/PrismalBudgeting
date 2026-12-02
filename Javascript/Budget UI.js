@@ -163,7 +163,22 @@ const BudgetUI = (() => {
       return;
     }
     // (Back to what opened it, so the Tab key and a screen reader carry on from there)
-    if (!immediate && !api.inline && api.origin?.isConnected) api.origin.focus?.({ preventScroll: true });
+    if (!immediate && !api.inline) focusBack(api.origin);
+  }
+
+  // What opened a window gets the focus back once it closes. One drawn again while the window was open (an entry's line,
+  // after its save) is found again by its id, or by the entry and day it was for; and when none can take the focus, the
+  // page's main part does, so it never drops to the top of the page (the Tab key would start over from Skip to the page).
+  function focusBack(origin) {
+    if (!origin) return;
+    let target = origin.isConnected ? origin : null;
+    if (!target && origin.id) target = document.getElementById(origin.id);
+    if (!target && origin.dataset && origin.dataset.event) {
+      const day = origin.dataset.day ? `[data-day="${CSS.escape(origin.dataset.day)}"]` : "";
+      target = [...document.querySelectorAll(`[data-event="${CSS.escape(origin.dataset.event)}"]${day}`)].find(el => el.getClientRects().length > 0) || null;
+    }
+    target?.focus?.({ preventScroll: true });
+    if (!target || document.activeElement !== target) document.querySelector("main")?.focus({ preventScroll: true });
   }
 
   // Close every open panel, stacked ones too
@@ -2213,6 +2228,112 @@ const BudgetUI = (() => {
     });
   }
 
+  // A window over the form it's opened from, to pick one of a list: New Entry's Prisms and Shards, and a meal's Recipes,
+  // so all three look the same. A search box is its first line, then a button for each. items: [{ title, detail (a
+  // second line, or none), color (its edge, or none), isPlaceholder (yellow), isShort (orange) }]; onPick(item) runs
+  // once one is tapped, after the window closes. empty: what it says with none at all.
+  function openPicker({ origin, title, items, empty, onPick }) {
+    return openPanel({
+      origin,
+      size: "small",
+      stacked: !!(origin && origin.closest && origin.closest(".budgetPanel")),
+      title,
+      build(form, panel) {
+        panel.panel.classList.add("pickerPanel");
+        form.addEventListener("submit", (submitted) => submitted.preventDefault());
+        const box = element("div", "recipeSearch presetPicker");
+        const search = element("input", "textInput recipeSearchBox");
+        search.type = "search";
+        search.placeholder = `Search ${title.toLowerCase()}`;
+        search.autocomplete = "off";
+        search.setAttribute("aria-label", search.placeholder);
+        const list = element("ul", "recipeList");
+        list.setAttribute("aria-label", title);
+        const none = element("p", "panelHint recipeListEmpty");
+        const draw = () => {
+          const words = cleanString(search.value);
+          const shown = items.filter(item => !words || cleanString(`${item.title} ${item.detail || ""}`).includes(words));
+          list.replaceChildren(...shown.map(item => {
+            const row = element("li", `recipeItem${item.isShort ? " isShort" : ""}`);
+            const pick = element("button", `recipeOpen presetOpen${item.isPlaceholder ? " isPlaceholder" : ""}`);
+            pick.type = "button";
+            pick.append(noTranslate(element("span", "recipeTitle", item.title)), ...(item.detail ? [element("span", "recipeDetail", item.detail)] : []));
+            const color = readColor(item.color);
+            row.classList.toggle("hasColor", !!color);
+            if (color) {
+              row.style.setProperty("--cardColor", color);
+              row.style.setProperty("--cardTint", colorTint(color, 0.3));
+            }
+            pick.addEventListener("click", () => {
+              panel.close();
+              onPick(item);
+            });
+            row.append(pick);
+            return row;
+          }));
+          none.hidden = shown.length > 0;
+          none.textContent = items.length === 0 ? empty : `None of your ${title.toLowerCase()} has that in it.`;
+        };
+        search.addEventListener("input", draw);
+        box.append(search, list, none);
+        form.append(box, buttonRow([{ label: "Close", onClick: () => panel.close() }]));
+        draw();
+      }
+    });
+  }
+
+  let presetsKept = null; // (New Entry's prisms and shards, once read: see presets)
+
+  // New Entry's Prisms and Shards: the open budget's prisms and the account's shards (made on the Quick Budget and Quick
+  // Calendar pages), read once a page: { prisms, shards }, or null when they can't be read
+  function presets() {
+    if (!presetsKept) {
+      presetsKept = budgetApi("/api/quick/presets", {}).then(result => {
+        if (result.ok && result.data && Array.isArray(result.data.prisms)) return result.data;
+        presetsKept = null; // (Asked again next time)
+        return null;
+      });
+    }
+    return presetsKept;
+  }
+
+  // The button that opens a picker (Prisms, Shards, or Recipes), at the top of a form
+  function presetButton(label, onOpen) {
+    const button = element("button", "budgetButton presetPickButton", label);
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.addEventListener("click", () => onOpen(button));
+    const row = element("div", "presetPickRow");
+    row.append(button);
+    return row;
+  }
+
+  // New Entry's Prisms: tapping one puts what it keeps into the form (an account it names that's gone says so)
+  async function pickPrism(origin, fields) {
+    const got = await presets();
+    if (!got) return showToast("Couldn't read your prisms just now. Check your connection and try again.", true);
+    const types = { regular: "Regular", hidden: "Hidden", transfer: "Transfer" };
+    openPicker({
+      origin,
+      title: "Prisms",
+      empty: "No prisms yet. Make them on a Quick Budget icon's page (Home's Quick Budget button makes the icon), with Add Prism.",
+      items: got.prisms.map(prism => ({
+        prism,
+        title: withAccount(prism.title, prism.account) || types[prism.type] || "A prism",
+        detail: [prism.type ? types[prism.type] : "", typeof prism.percent === "number" ? `${prism.percent}%` : prism.amount === null ? "" : formatMoney(prism.amount), prism.placeholder ? "Placeholder" : ""].filter(Boolean).join(", "),
+        color: prism.color,
+        isPlaceholder: !!prism.placeholder
+      })),
+      onPick: ({ prism }) => {
+        fields.fill({ title: prism.title, amount: prism.amount, percent: prism.percent ?? null, sprite: prism.type ? QUICK_ENTRY_TYPES[prism.type] : "", account: prism.account || "", placeholder: !!prism.placeholder });
+        if (prism.account && !otherAccounts().some(account => cleanString(account.name) === cleanString(prism.account))) {
+          showToast(`${prism.account} isn't one of your Equity accounts anymore. Pick one under Equity Account, or leave it as None.`, true);
+        }
+        fields.els[0]?.querySelector("input")?.focus({ preventScroll: true });
+      }
+    });
+  }
+
   // New Entry (Home's button, and a zoomed day's + on Home or History, with that day in its date box): title, refraction
   // type (Auto to start), for Hidden or Transfer an Equity account, the amount (cost or gain), date, Placeholder, Remind me
   // (for a day after today), once Bob's card for it is on, its Wavelength, and a note under its buttons. A day has one
@@ -2222,7 +2343,8 @@ const BudgetUI = (() => {
   // recurring or spreadsheet entry becomes a temp for that day (like ❗️✔️), the same as changing it on the calendar.
   // On Home, long buttons across its top switch between a budget entry (this form), a calendar entry (Fractals.js
   // openNewEvent), and a meal (Kitchen UI.js openNewMeal). kind: which it opens as; left out, a calendar entry while the calendar shows only calendar entries, or
-  // for a day before the budget's History starts (where a budget entry can't go), and a budget entry otherwise.
+  // for a day before the budget's History starts (where a budget entry can't go), and a budget entry otherwise. Its
+  // Prisms button fills it in from one of the budget's prisms (pickPrism).
   function openNewEntry(origin, { date = today, kind = "" } = {}) {
     // (The Quick Calendar page has no budget: a zoomed day's + there is always a calendar entry)
     if (window.Fractals && window.Fractals.isQuick()) return window.Fractals.openNewEvent(origin, { date });
@@ -2242,6 +2364,7 @@ const BudgetUI = (() => {
             if (picked === "meal") window.KitchenUI.openNewMeal(origin, { date: typed.date || date, title: typed.title || "" });
           }));
         }
+        form.append(presetButton("Prisms", (button) => pickPrism(button, fields)));
         let mode = "add";
         const modeToggle = segmented([{ key: "add", label: "Add to it" }, { key: "set", label: "Set to this" }], mode, (key) => { mode = key; });
         const matchNote = element("div", "panelText matchNote");
@@ -2407,12 +2530,8 @@ const BudgetUI = (() => {
     input.value = showDate(date);
     input.dataset.touched = "1";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    if (cellEl) {
-      cellEl.classList.remove("pickedFlash");
-      void cellEl.offsetWidth; // Restart the flash animation
-      cellEl.classList.add("pickedFlash");
-      setTimeout(() => cellEl.classList.remove("pickedFlash"), 750);
-    }
+    // (Its flash, from the start again, off once it says it's done: Layout.js)
+    if (cellEl) playClassOnce(cellEl, "pickedFlash", { subtree: true });
     // e.g. search From -> To
     const next = input.dataset.nextPick && document.getElementById(input.dataset.nextPick);
     if (next && !next.value.trim()) setPickTarget(next);
@@ -2458,9 +2577,17 @@ const BudgetUI = (() => {
       if (day) el.appendChild(noTranslate(element("span", "", showStoredDate(day[2]))));
       return el;
     }
-    const el = noTranslate(element("div", "lineEntry", shownLine(line)));
+    // (A recurring entry's day deleted or moved by itself: "⭕️✔️ Deleted • Rent", or the day it moved to, "12/05 • Rent";
+    // changed by itself: "⭕️✔️ $-30.00 Changed • Rent", after a percent when it has one: "$-30.00 (10%) Changed • Rent")
+    const gone = date ? goneWords(date, line) : "";
+    const changed = !gone && !!date && changedRecurringDay(date, line);
+    const words = shownLine(line).split(" ");
+    const head = percentOf(parts[0]) === null ? 2 : 3;
+    const text = gone ? `${words[0]} ${gone} • ${parts.slice(2).join(" ")}` : changed ? [...words.slice(0, head), "Changed •", ...words.slice(head)].join(" ") : words.join(" ");
+    const el = noTranslate(element("div", "lineEntry", text));
     el.dataset.line = lineIndex;
     el.classList.add(amountClass(amount));
+    if (gone) el.classList.add("isGone");
     if (isPlaceholder(parts[0])) el.classList.add("isPlaceholder");
     if (date && lineHasNote(date, line)) el.classList.add("hasNote");
     return el;
@@ -2540,9 +2667,12 @@ const BudgetUI = (() => {
     const toast = element("div", `budgetToast${isWarning ? " warning" : ""}`, message);
     if (firstOne) requestAnimationFrame(() => stack.appendChild(toast));
     else stack.appendChild(toast);
+    // (Long enough to read, then it fades, and goes once its fade says it's done)
     const shownMs = Math.min(12000, Math.max(4500, String(message).length * 60));
-    setTimeout(() => toast.classList.add("leaving"), shownMs);
-    setTimeout(() => toast.remove(), shownMs + 500);
+    setTimeout(() => {
+      toast.classList.add("leaving");
+      whenAnimationsDone(toast).then(() => toast.remove());
+    }, shownMs);
   }
 
   //#endregion
@@ -2664,6 +2794,9 @@ const BudgetUI = (() => {
     aliasField,
     segmented,
     keyMoves,
+    openPicker,
+    presets,
+    presetButton,
     makePressable,
     newEntryFields,
     openNewEntry,

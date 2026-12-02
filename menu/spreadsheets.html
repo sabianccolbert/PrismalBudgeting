@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=38ec0a5555">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=58f0ceb3e8">
+    <link rel="stylesheet" href="/budgetStyle.css?v=5cc06b4463">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Budgets, Calendars &amp; Spreadsheets</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -64,12 +64,13 @@
       <main>
         <p id="dataStatus" class="dataStatus">Loading...</p>
 
-        <!-- The budgets and Calendar Fractals, then the connected calendars and spreadsheets: side by side on a wide
-             screen (.wideColumns) -->
+        <!-- The budgets and Calendar Fractals (with the fractals' links, and who the account's budgets and fractals are
+             shared with), then the connected calendars and spreadsheets: side by side on a wide screen (.wideColumns).
+             Every card folds, shut to start (Layout.js CARDS). -->
         <div class="wideColumns">
           <div class="wideColumn">
             <!-- The account's budgets and the ones shared with it (Budgets.js renderManager, Spreadsheets Page.js) -->
-            <section id="budgets" class="budgetCard settingsCard" aria-labelledby="budgetsHeading" hidden>
+            <section id="budgets" class="budgetCard settingsCard" data-fold aria-labelledby="budgetsHeading" hidden>
               <h3 id="budgetsHeading">Budgets</h3>
               <p>Keep more than one budget, each with its own calendar, entries, Equity, and Bob, and share any of yours with other Prismal Planning accounts. The list above the buttons at the top of every page switches between them.</p>
               <div id="budgetManager"></div>
@@ -81,22 +82,43 @@
 
             <!-- The account's Calendar Fractals: its calendars, each a name and a color, whose entries show on Home's calendar
                  (Fractals.js renderManager) -->
-            <section id="fractals" class="budgetCard settingsCard" aria-labelledby="fractalsHeading" hidden>
+            <section id="fractals" class="budgetCard settingsCard" data-fold aria-labelledby="fractalsHeading" hidden>
               <h3 id="fractalsHeading">Calendar Fractals</h3>
               <p>Your calendars and this budget's (Per Budget). Each one has a name and a color, and its entries show on Home's calendar in that color while it's checked in the Calendar Fractals list there. Add entries with New Entry on Home (Calendar Entry), or with a Quick Calendar icon. A calendar from somewhere else (another app, or another account's Calendar Fractal) is added under Automated Calendars &amp; Paychecks, and shows here as a linked one.</p>
               <div id="fractalManager"></div>
               <div class="panelButtons">
                 <button id="newFractalButton" type="button" class="budgetButton primary">New Calendar Fractal</button>
               </div>
-              <p class="panelHint">Deleting a fractal deletes its entries too, for everyone it's shown to (the last one can't be deleted). Each one's calendar link, for other calendar apps and other Prismal Planning accounts, is in its Edit window (Share), and in <a href="/settings.html#fractalLinksCard">Settings</a>. A fractal with your work shifts can be added under Automated Calendars &amp; Paychecks, to turn them into paychecks.</p>
+              <p class="panelHint">Deleting a fractal deletes its entries too, for everyone it's shown to (the last one can't be deleted). Each one's calendar link, for other calendar apps and other Prismal Planning accounts, is in its Edit window (Share), and in <a href="#fractalLinksCard">Calendar Fractals' Links</a>, below. A fractal with your work shifts can be added under Automated Calendars &amp; Paychecks, to turn them into paychecks.</p>
             </section>
 
+            <!-- The calendar's own links: one for every Calendar Fractal together, and one for each (Fractals.js renderLinks) -->
+            <section id="fractalLinksCard" class="budgetCard settingsCard" data-fold aria-labelledby="fractalLinksHeading" hidden>
+              <h3 id="fractalLinksHeading">Calendar Fractals' Links</h3>
+              <p>A private link to your calendar's entries that another calendar app (Apple Calendar, Google Calendar, Outlook, and most others) or a spreadsheet can subscribe to: one for every Calendar Fractal together, or one for each. It carries each entry's title, time, location, notes, alerts, and how it repeats: a calendar app gets the ones from a month back on, so it stays light, and a Prismal Planning budget that links it (to show it, or to work out pay) reads every one.</p>
+              <div id="fractalLinks"></div>
+              <ul class="settingsList settingsNotes">
+                <li>The other calendar shows your entries. Changes made there don't come back here.</li>
+                <li>Calendar apps check a link on their own schedule (Google Calendar only every several hours), so a change can take a while to show up there.</li>
+                <li>Keep a link private: anyone who has it can see those entries. New Link makes a new one (the old one stops working), and Turn Off ends it.</li>
+              </ul>
+            </section>
+
+            <!-- Who the account's own budgets and Calendar Fractals are shared with: the Shared Users window (Spreadsheets
+                 Page.js openSharedUsers), with each person's Can Edit, taking someone off, and Share to add someone -->
+            <section id="sharingCard" class="budgetCard settingsCard" data-fold aria-labelledby="sharingHeading">
+              <h3 id="sharingHeading">Sharing</h3>
+              <p>Who each of your budgets and Calendar Fractals is shared with, and what they can do: turn each person's Can Edit on or off, take someone off, or share with someone new.</p>
+              <div class="panelButtons">
+                <button id="sharedUsersButton" type="button" class="budgetButton primary">Shared Users</button>
+              </div>
+            </section>
           </div>
           <div class="wideColumn">
             <!-- Automated Calendars & Paychecks: calendars added as paychecks (each one's button to change it, On/Off, Delete,
                  and its paychecks and shifts, with what's wrong under it), as a linked Calendar Fractal, or both, and the
                  ones only on the calendar (Calendars Page.js; reading them and working out their pay is Calendars.js) -->
-            <section id="calendarsView" class="budgetCard settingsCard" aria-labelledby="calendarsHeading" hidden>
+            <section id="calendarsView" class="budgetCard settingsCard" data-fold aria-labelledby="calendarsHeading" hidden>
               <h3 id="calendarsHeading">Automated Calendars &amp; Paychecks</h3>
               <p>Add a calendar from somewhere else (Apple, Google, Outlook, a work scheduling app, or another account's Calendar Fractal link), or one of your own Calendar Fractals. The three buttons at the top of its window pick what it becomes: <strong>$</strong> paychecks in your budget, <strong>$ and the calendar</strong> both, or <strong>the calendar</strong> alone, its events on your calendar in their own color.</p>
               <p>As paychecks: fill in your pay, and every paycheck its shifts come to lands on your budget's calendar on its payday, behind a ➕, worked out like a paystub (overtime, night rates, deductions, and taxes), and following the calendar as shifts are added, moved, or deleted. Paying someone else by their shifts? Pick Cost, and each paycheck is a cost instead.</p>
@@ -110,7 +132,7 @@
 
             <!-- Connected spreadsheets: each one's button (change it), On/Off, and Delete, with what's wrong under it
                  (Spreadsheets Page.js; reading them is Spreadsheets.js) -->
-            <section id="sheetsView" class="budgetCard settingsCard" aria-labelledby="sheetsHeading" hidden>
+            <section id="sheetsView" class="budgetCard settingsCard" data-fold aria-labelledby="sheetsHeading" hidden>
               <h3 id="sheetsHeading">Connected Spreadsheets</h3>
               <p>Keep entries in your own spreadsheet (Google Sheets, Excel, and more)? Connect it, and they land on your calendar from today on, behind a ➕ (➕❗️ Regular, ➕✖️ Hidden, ➕⭕️ Transfer), following the spreadsheet as it changes.</p>
               <!-- Connecting spreadsheets needs a verified email (Spreadsheets Page.js shows this until it is) -->
