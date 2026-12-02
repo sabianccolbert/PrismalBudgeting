@@ -75,7 +75,7 @@ wireThemes();
 wireSounds();
 wireMotion();
 loadBudgets();
-showFractalLinks();
+showQuickCalendarIcons();
 // Updates: the version this page is (each update's list is in settings.html)
 document.getElementById("updatesVersion").textContent = window.SITE_VERSION || "--";
 
@@ -130,7 +130,7 @@ window.workspaceReady.then(async (loaded) => {
 //#endregion
 
 // =====================================================================
-// #region BUDGETS, AND THE CALENDAR'S LINKS
+// #region BUDGETS, AND QUICK CALENDAR ICONS
 // =====================================================================
 
 // The account's budgets, for the list of which one the reminders are about (the Budgets card itself is on the Budgets,
@@ -144,14 +144,10 @@ async function loadBudgets() {
   renderReminderBudget();
 }
 
-// The Calendar Fractals' Links card (Fractals.js draws it: a link for every calendar, and one for each fractal), and
-// Signed-In Devices' line about Quick Calendar icons. They need the server, so they show once the calendar is in.
-async function showFractalLinks() {
+// Signed-In Devices' line about Quick Calendar icons. It needs the server, so it shows once the calendar is in.
+async function showQuickCalendarIcons() {
   const calendar = await window.Fractals.load();
   if (!calendar) return;
-  window.Fractals.renderLinks(document.getElementById("fractalLinks"));
-  document.getElementById("fractalLinksCard").hidden = false;
-  if (location.hash === "#fractalLinksCard") document.getElementById("fractalLinksCard").scrollIntoView();
   renderQuickCalendarIcons();
   document.addEventListener("fractals:changed", renderQuickCalendarIcons);
 }
@@ -176,62 +172,6 @@ function renderQuickCalendarIcons() {
     if (result.ok) BudgetUI.showToast(count === 1 ? "Your Quick Calendar icon is off." : "Your Quick Calendar icons are off.");
     else BudgetUI.showToast(window.Fractals.problem(result, "Couldn't turn off the icons. Please try again."), true);
   }));
-}
-
-// Sharing's Shared Users: every budget and Calendar Fractal of the account's own, each with the people it's shared with
-// (their Can Edit switch, and Stop Sharing or Remove: Budgets.js personItem, Fractals.js personRow) and Share, which opens
-// its own Share window to add someone. A budget's fractal is its people's, so only the account's own fractals are here.
-// Drawn again as either list changes.
-document.getElementById("sharedUsersButton")?.addEventListener("click", (event) => openSharedUsers(event.currentTarget));
-
-function openSharedUsers(origin) {
-  let draw = null;
-  const panelApi = BudgetUI.openPanel({
-    origin,
-    size: "large",
-    title: "Shared Users",
-    build(form, panel) {
-      form.addEventListener("submit", (submitted) => submitted.preventDefault());
-      const box = BudgetUI.element("div", "sharedUsers");
-      const group = (heading, items) => {
-        if (items.length === 0) return [];
-        return [BudgetUI.element("h3", "budgetListHeading", heading), ...items];
-      };
-      const thing = (name, people, row, share) => {
-        const part = BudgetUI.element("div", "sharedThing");
-        const title = BudgetUI.element("div", "sharedThingHead");
-        title.append(BudgetUI.noTranslate(BudgetUI.element("span", "sharedThingName", name)), settingsButton("Share", "", (clicked) => share(clicked.currentTarget)));
-        const list = BudgetUI.element("ul", "budgetList budgetPeople");
-        list.append(...people.map(row));
-        part.append(title, people.length > 0 ? list : BudgetUI.element("p", "panelHint", "Not shared with anyone."));
-        return part;
-      };
-      draw = () => {
-        const budgets = (window.Budgets.listed()?.budgets || []).filter(budget => budget.owned);
-        const fractals = (window.Fractals.data()?.fractals || []).filter(fractal => !fractal.perBudget && !fractal.sharedBy);
-        box.replaceChildren(
-          BudgetUI.element("p", "panelText", "Everyone each of your budgets and Calendar Fractals is shared with. Can Edit on lets them change it (a budget's anything, a fractal's entries); off, they only look. Share adds someone."),
-          ...group("Budgets", budgets.map(budget => thing(budget.name, budget.people || [], (person) => window.Budgets.personItem(budget, person, panel), (button) => window.Budgets.openShare(budget, button)))),
-          ...group("Calendar Fractals", fractals.map(fractal => thing(fractal.name, fractal.people || [], (person) => window.Fractals.personRow(fractal, person, panel), (button) => window.Fractals.openShare(button, fractal))))
-        );
-      };
-      form.append(box, BudgetUI.buttonRow([{ label: "Close", onClick: () => panel.close() }]));
-      draw();
-      document.addEventListener("budgets:changed", draw);
-      document.addEventListener("fractals:changed", draw);
-      // (Both lists, fresh, in case they changed somewhere else)
-      Promise.all([window.Budgets.list(true), window.Fractals.load(true)]).then(() => draw());
-    }
-  });
-  // (Once it closes, it stops following the lists)
-  const watch = new MutationObserver(() => {
-    if (panelApi.panel.isConnected && !panelApi.panel.classList.contains("isClosing")) return;
-    watch.disconnect();
-    document.removeEventListener("budgets:changed", draw);
-    document.removeEventListener("fractals:changed", draw);
-  });
-  watch.observe(panelApi.panel, { attributes: true, attributeFilter: ["class"] });
-  if (panelApi.panel.parentNode) watch.observe(panelApi.panel.parentNode, { childList: true });
 }
 
 // With more than one budget, which one the reminders are about (the account's first, until another is picked)
@@ -1239,7 +1179,12 @@ function accountError(result, fallback) {
   if (result.data && result.data.confirm) {
     account.recentUntil = 0;
     renderPasswordless();
-    document.getElementById("confirmYou").scrollIntoView({ block: "center", behavior: window.lessMotion() ? "auto" : "smooth" });
+    const card = document.getElementById("confirmYou");
+    // (Opened, and the group it's in, so its words show: Layout.js CARDS)
+    for (let fold = card; fold; fold = fold.parentElement && fold.parentElement.closest("[data-fold]")) {
+      if (fold.classList.contains("isFolded")) showFold(fold, true);
+    }
+    card.scrollIntoView({ block: "center", behavior: window.lessMotion() ? "auto" : "smooth" });
   }
   return (result.data && result.data.error) || fallback;
 }

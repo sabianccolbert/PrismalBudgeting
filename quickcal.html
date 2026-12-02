@@ -7,7 +7,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=38ec0a5555">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=58f0ceb3e8">
+    <link rel="stylesheet" href="/budgetStyle.css?v=5cc06b4463">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Quick Calendar</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
@@ -90,6 +90,26 @@
           <p id="waitingNote" class="panelHint" role="status" hidden></p>
         </div>
         <div id="panelSlot"></div>
+        <!-- Shards: preset calendar entries kept with the account (Fractals.js SHARDS). Tapping one opens New Entry with
+             what it keeps; Add Shard opens New Shard. -->
+        <section id="shardSection" class="prismSection" aria-label="Shards" hidden>
+          <div class="prismToolbar">
+            <button id="addShardButton" class="budgetButton primary" type="button">Add Shard</button>
+            <button id="shardHelpButton" class="fieldHelpButton" type="button" aria-label="What are shards?" title="What are shards?" aria-controls="shardHelp" aria-expanded="false">?</button>
+            <button id="editShardsButton" class="budgetButton" type="button" hidden>Edit Shards</button>
+          </div>
+          <div id="shardHelp" class="fieldHelp prismHelp" hidden>
+            <ul>
+              <li><strong>Shards</strong> are calendar entries you add often, saved so you don't have to fill them in each time. A shard can keep any of these: a title, a Calendar Fractal, its times (or All day) with travel time, a location, and alerts. It never keeps a day.</li>
+              <li><strong>Add Shard</strong> opens New Shard: fill in or pick only what it should keep, then tap Save Shard.</li>
+              <li><strong>Tap a shard</strong> to open New Entry with what it keeps filled in, on today. Change the day or anything else, then tap Add Entry. New Entry's <strong>Shards</strong> button picks one too.</li>
+              <li><strong>Edit Shards</strong> lets you drag shards into order by their ≡, change one by tapping its name, or delete one with ×.</li>
+              <li>Shards are saved with your account, so every Quick Calendar icon you make has the same ones, and so does New Entry when you're signed in.</li>
+            </ul>
+          </div>
+          <p id="shardEmpty" class="panelHint prismEmpty" hidden>No shards yet. Tap Add Shard to save a calendar entry you add often.</p>
+          <ul id="shardList" class="prismList"></ul>
+        </section>
 
         <!-- The calendar: any five weeks, from a year ago to five years from today, with the Calendar Fractals that are
              checked (Quick Calendar.js fills in the days, and Fractals.js their entries) -->
@@ -174,7 +194,7 @@
             <li><strong>Calendar Fractals</strong> (above the calendar) lists your calendars, the ones your budget links from elsewhere (like one someone shares with you), and Holidays: check the ones to show.</li>
             <li><strong>Today</strong>, the month's ‹ and ›, and the month and year lists move the calendar, which shows five weeks. Days that passed are duller.</li>
             <li><strong>Tap a day</strong> to zoom in on it: its entries show beside the hours, or as a list with its List switch on. Swipe it left or right for the next day or the day before.</li>
-            <li><strong>New Entry</strong> (or a zoomed day's +) adds an entry: its title, Calendar Fractal, when it starts and ends (or All day), travel time, where it is, whether it repeats, alerts (before or after it starts, each one an alarm if you like), and a note. Its <strong>Meal</strong> button adds a meal instead, to the Meals fractal of the budget this icon was made in: its title, day, foods, and a note, whether it repeats, and Fill In From A Recipe (that budget's recipes).</li>
+            <li><strong>New Entry</strong> (or a zoomed day's +) adds an entry: its title, Calendar Fractal, when it starts and ends (or All day), travel time, where it is, whether it repeats, alerts (before or after it starts, each one an alarm if you like), and a note. Its <strong>Meal</strong> button adds a meal instead, to the Meals fractal of the budget this icon was made in: its title, day, foods, and a note, whether it repeats, and Recipes (a window of that budget's recipes to fill it in from).</li>
             <li><strong>Waiting entries</strong> (with a dashed edge) are the ones this icon added that haven't joined your calendar yet. They join the next time Prismal Planning opens on the device that made this icon (a meal, once its budget is open there; on any other device, they wait on Home to be added). Until then, tap one here to change it or delete it.</li>
             <li>Entries already on your calendar can be looked at here, and changed after signing in.</li>
             <li><strong>Home</strong> goes to Prismal Planning (its login page, in this page's theme, when this browser isn't signed in). Opened from your home screen, Home goes to Prismal Planning in the icon's own app (signing in there first when it isn't signed in), and the app stays on whatever page you leave it on for 15 minutes; after that, it comes back here by itself.</li>

@@ -15,6 +15,7 @@ window.Budgets = (() => {
   "use strict";
 
   const TAB_KEY = "prismal_budget"; // This tab's budget: { user, id, name }
+  const BUSINESS_SAVE_WAIT_MS = 8000; // Business Mode's reopening waits for a change still saving, this long at the most
 
   // The account signed in here (a tab's budget is only for the account it was opened by)
   function username() {
@@ -163,8 +164,13 @@ window.Budgets = (() => {
     if (target.isConnected) target.disabled = false;
     if (!result.ok || !result.data) return toast(problem(result, "That didn't work. Please try again."), true);
     took(result.data);
-    toast(on ? `Business Mode is on for ${budget.name}: its Business page is in the Menu, and Bob has a Business card.` : `Business Mode is off for ${budget.name}.`);
-    if (budget.id === id()) setTimeout(reopenPage, 900);
+    if (budget.id !== id() || typeof rememberBudgetNotice !== "function") {
+      return toast(on ? `Business Mode is on for ${budget.name}: its Business page is in the Menu, and Bob has a Business card.` : `Business Mode is off for ${budget.name}.`);
+    }
+    // (The open budget: the page opens again once any change still saving has said it's done, and says so there)
+    rememberBudgetNotice(on ? "businessOn" : "businessOff");
+    if (typeof whenChangesSaved === "function") await whenChangesSaved(BUSINESS_SAVE_WAIT_MS);
+    reopenPage();
   }
 
   // What went wrong with a request, in words
@@ -400,7 +406,7 @@ window.Budgets = (() => {
         BudgetUI.addSwitchHelp(canEdit.el, "What Can Edit does", BudgetUI.helpList([
           ["On: ", "they can change anything in the budget, like you can."],
           ["Off: ", "they can open it and see everything, but nothing they do changes it."],
-          ["Later: ", "change it beside their name here, or in Settings' Shared Users."]
+          ["Later: ", "change it beside their name here, or in Shared Users (on the Budgets, Calendars & Spreadsheets page)."]
         ]));
         const people = el("ul", "budgetList budgetPeople");
         const showPeople = () => {
@@ -652,7 +658,7 @@ window.Budgets = (() => {
     openNewBudget,
     renderManager,
     sharedWords,
-    // (Settings' Shared Users: each budget's people, their Can Edit, Stop Sharing, and Share to add someone)
+    // (Shared Users, on the Budgets, Calendars & Spreadsheets page: each budget's people, their Can Edit, Stop Sharing, and Share to add someone)
     openShare,
     personItem,
     canEditSwitch,

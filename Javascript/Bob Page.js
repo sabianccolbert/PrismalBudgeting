@@ -13,10 +13,10 @@
 //     okayed on that device. A new card gets one too (BOB_WARNING_CARDS in Process Budget.js).
 //   - Anything that shows from a tap (a table, a list) opens in a floating window (openWindow), not in the page.
 //
-// The page, top to bottom: Bob's highlights; Bob's Cards, a row for each card with a switch (Goals; Wavelength Planning, a
-// spectrum of what each wavelength cost; then one for each of his tips: Payday, Spending Pace, Big Bills, Weekly Check,
-// Catchup Entries, and Refunds), each opening its card in a window; then what they work from, as cards that fold open and
-// shut: the Spectrum Graph (one line graph comparing any of what this page can draw), and Data's groups (DATA_GROUPS), with
+// The page, top to bottom: Bob's highlights; Bob's Bits, a row for each card with a switch (Goals, then one for each of
+// his tips: Payday, Spending Pace, Big Bills, Weekly Check, Catchup Entries, and Refunds), each opening its card in a
+// window; Wavelength Planning (a spectrum of what each wavelength cost), a card of its own that folds open and shut
+// (OWN_CARDS); then what they work from, as cards that fold open and shut: the Spectrum Graph (one line graph comparing any of what this page can draw), and Data's groups (DATA_GROUPS), with
 // Equity's window (each account now and on a day picked, interest too), the Tracker's (its rows, added up between two days,
 // with New Row and Edit, and each row's own window with a graph), and a line graph at the bottom of each window that can
 // have one. Bob's page loads Budget Pages.js too, for the tracker's table, New Row, and Edit.
@@ -117,7 +117,8 @@ const CARDS = [
   }
 ];
 
-const TOP_HELP = "A quick look at what every card that's on has to say, one line each. Turn a card on or off in Bob's Cards: tap its row, then its switch.";
+const TOP_HELP = "A quick look at what every card that's on has to say, one line each. Turn a card on or off in Bob's Bits (tap its row, then its switch), or Wavelength Planning on its own card.";
+const OWN_CARDS = ["purposes"]; // Cards with a switch shown on the page by themselves (folding), not as a row in Bob's Bits
 
 let pageCards = [];    // The cards as made: [{ def, el, toggle, state, warning, body, results, highlight }] (see buildCard)
 let highlightList = null;
@@ -143,7 +144,7 @@ if (window.PAGE === "bob") {
 }
 
 // A link from the Accrual Calculator's Add To Goals (/menu/bob.html?goalGem=ID&by=YYYY-MM-DD#bobCardsCard) opens New Goal
-// following that gem, on that day, from Goals' row in Bob's Cards once the page has slid in and come to it (so the window
+// following that gem, on that day, from Goals' row in Bob's Bits once the page has slid in and come to it (so the window
 // opens where it can be seen). The link's ?goalGem comes off the address, so going back or reloading doesn't open it again.
 function openLinkedGoal() {
   const params = new URLSearchParams(location.search);
@@ -171,19 +172,22 @@ function takeLinkedDay() {
 }
 
 // A link to one of Bob's cards (a warning's See it on Home: /menu/bob.html?card=ID) opens its window once the page has slid
-// in. The ?card comes off the address, so going back or reloading doesn't open it again.
+// in (a card of its own, OWN_CARDS, opens its fold instead). The ?card comes off the address, so going back or reloading
+// doesn't open it again.
 function openLinkedBobCard() {
   const id = new URLSearchParams(location.search).get("card");
   if (!id) return;
   try { history.replaceState(history.state, "", location.pathname + location.hash); } catch (e) {}
   const card = pageCards.find(item => item.def.id === id);
   const row = cardRows.get(id)?.row;
-  if (!card || !row) return;
+  const fold = folds.get(id);
+  if (!card || (!row && !fold)) return;
+  if (fold) fold.open();
   const started = Date.now();
   const open = () => {
     if (document.documentElement.style.overflowY === "hidden" && Date.now() - started < 3000) return requestAnimationFrame(open);
-    row.scrollIntoView({ block: "center" });
-    requestAnimationFrame(() => openCardWindow(card, row));
+    (row || card.el).scrollIntoView({ block: row ? "center" : "start" });
+    if (row) requestAnimationFrame(() => openCardWindow(card, row));
   };
   open();
 }
@@ -222,16 +226,16 @@ document.addEventListener("shownaccount:changed", () => {
 // #region THE PAGE
 // =====================================================================
 
-// Bob's Cards' help, and what the page keeps of its rows and folding cards
+// Bob's Bits' help, and what the page keeps of its rows and folding cards
 const CARDS_HELP = "Each of Bob's cards, with what it says right now. Tap one to open it: its switch turns it on or off (off, it works nothing out), Warnings lets it speak up on Home, and its ? says what it's for.";
 const OPEN_KEY = "prismal_bob_open"; // The folding cards open in this browser (In Bank And Equity, to start)
-let cardRows = new Map();  // Each of Bob's cards' row in Bob's Cards, by its id: { row, note, value }
+let cardRows = new Map();  // Each of Bob's cards' row in Bob's Bits, by its id: { row, note, value }
 let folds = new Map();     // The folding cards, by id: { el, body, summary, toggle }
 let spectrumCard = null;   // The Spectrum Graph, drawn like his cards (see buildCard), in its folding card
 let dataHighlight = null;  // Data's highlight, for the top card
 
-// The page, top to bottom: Bob's highlights; Bob's Cards, a row for each of his cards (what it says, or Off), each opening
-// the card in a window with its switches; then what he works from, as cards that fold open and shut: the Spectrum Graph
+// The page, top to bottom: Bob's highlights; Bob's Bits, a row for each of his cards (what it says, or Off), each opening
+// the card in a window with its switches; Wavelength Planning, folding, under it (OWN_CARDS); then what he works from, as cards that fold open and shut: the Spectrum Graph
 // and Data's groups (DATA_GROUPS). Made once: titles, help, switches, and boxes stay while the page is open (so a box being
 // typed in or a switch just tapped stays put), and what they show is drawn again with every change.
 function buildPage() {
@@ -247,24 +251,26 @@ function buildPage() {
   spectrumCard.body.append(spectrumDef.setup(spectrumCard), spectrumCard.results);
   spectrumFold.body.append(spectrumCard.body);
   const dataFolds = DATA_GROUPS.map(group => makeFold(group.id, group.title, group.help));
-  // (Bob's Cards, then the folding cards: side by side on a wide screen, see .wideColumns)
+  const ownCards = pageCards.filter(card => OWN_CARDS.includes(card.def.id));
+  ownCards.forEach(foldOwnCard);
+  // (Bob's Bits and the cards of their own, then the folding cards: side by side on a wide screen, see .wideColumns)
   const columns = BudgetUI.element("div", "wideColumns");
   const cardsColumn = BudgetUI.element("div", "wideColumn");
   const foldsColumn = BudgetUI.element("div", "wideColumn");
-  cardsColumn.append(buildCardsCard());
+  cardsColumn.append(buildCardsCard(), ...ownCards.map(card => card.el));
   foldsColumn.append(spectrumFold.el, ...dataFolds.map(fold => fold.el));
   columns.append(cardsColumn, foldsColumn);
   document.getElementById("dataView").replaceChildren(columns);
 }
 
-// Bob's Cards: a row for each card that has a switch, opening it in a window
+// Bob's Bits: a row for each card that has a switch (but the ones of their own, OWN_CARDS), opening it in a window
 function buildCardsCard() {
   const section = BudgetUI.element("section", "budgetCard bobCardsCard");
   section.id = "bobCardsCard";
-  const { head, help, title } = cardHead("Bob's Cards", CARDS_HELP, "bobCards");
+  const { head, help, title } = cardHead("Bob's Bits", CARDS_HELP, "bobCards");
   section.setAttribute("aria-labelledby", title.id);
   const list = BudgetUI.element("ul", "bobData");
-  for (const card of pageCards) {
+  for (const card of pageCards.filter(item => !OWN_CARDS.includes(item.def.id))) {
     const item = BudgetUI.element("li", "bobDataItem");
     const row = BudgetUI.element("button", "bobDataRow bobCardRow");
     row.type = "button";
@@ -283,9 +289,10 @@ function buildCardsCard() {
   return section;
 }
 
-// Each row of Bob's Cards as its card is now: On, with what it says (red-orange when it needs a look), or Off
+// Each row of Bob's Bits as its card is now: On, with what it says (red-orange when it needs a look), or Off
 function renderCardRows() {
   for (const card of pageCards) {
+    if (!cardRows.has(card.def.id)) continue;
     const { row, note, value } = cardRows.get(card.def.id);
     const on = bobCardOn(card.def.id);
     value.textContent = on ? "On" : "Off";
@@ -332,7 +339,14 @@ function makeFold(id, titleText, helpText) {
   const body = BudgetUI.element("div", "sectionBody foldBody");
   body.id = `${id}Body`;
   toggle.setAttribute("aria-controls", body.id);
-  const fold = { el, body, summary, toggle };
+  const fold = wireFoldToggle(id, { el, body, summary, toggle });
+  el.append(head, help, body);
+  return fold;
+}
+
+// A fold's title button opens and shuts it (shut to start, unless this browser kept it open), and it's kept in folds
+function wireFoldToggle(id, fold) {
+  const { el, body, toggle } = fold;
   const show = (open) => {
     toggle.setAttribute("aria-expanded", String(open));
     el.classList.toggle("isOpen", open);
@@ -347,8 +361,23 @@ function makeFold(id, titleText, helpText) {
   });
   fold.open = () => show(true);
   folds.set(id, fold);
-  el.append(head, help, body);
   return fold;
+}
+
+// A card of its own (OWN_CARDS: Wavelength Planning) folds like the folding cards: its title is the button, and its
+// switches stay beside it
+function foldOwnCard(card) {
+  const title = card.el.querySelector(".sectionTitle");
+  const toggle = BudgetUI.element("button", "foldToggle");
+  toggle.type = "button";
+  const chevron = BudgetUI.element("span", "foldChevron", "›");
+  chevron.setAttribute("aria-hidden", "true");
+  toggle.append(BudgetUI.element("span", "foldTitle", card.def.title), chevron);
+  title.replaceChildren(toggle);
+  card.el.classList.add("bobFold", "bobOwnFold");
+  card.body.id = `${card.def.id}Body`;
+  toggle.setAttribute("aria-controls", card.body.id);
+  wireFoldToggle(card.def.id, { el: card.el, body: card.body, summary: null, toggle });
 }
 
 // The folding cards open in this browser
@@ -451,7 +480,7 @@ function cardHead(text, helpText, id) {
 }
 
 // Draw every card that's on (one that's off shows only its title and switch), the Spectrum Graph, and Data's groups, then
-// Bob's Cards' rows and the highlights from them all
+// Bob's Bits' rows and the highlights from them all
 function renderPage() {
   const shared = sharedFigures();
   for (const card of pageCards) drawCard(card, shared);
@@ -556,8 +585,8 @@ function renderHighlights() {
   const off = pageCards.filter(card => card.toggle && !bobCardOn(card.def.id)).length;
   if (off > 0) {
     items.push(BudgetUI.element("li", "bobHighlight isQuiet", off === 1
-      ? "One more card is off. Turn it on in Bob's Cards to see what it has to say here."
-      : `${off} more cards are off. Turn any of them on in Bob's Cards to see what they have to say here.`));
+      ? "One more card is off. Turn it on in Bob's Bits to see what it has to say here."
+      : `${off} more cards are off. Turn any of them on in Bob's Bits to see what they have to say here.`));
   }
   highlightList.replaceChildren(...items);
 }
@@ -3554,7 +3583,7 @@ function purposeDaysControl(card) {
 }
 
 // New days for a card (null: ones that couldn't be read, so it stays as it was), kept for it on this device. The card
-// draws again with them (on Bob's page, its row in Bob's Cards and the highlights too; a card with a redraw of its own,
+// draws again with them (on Bob's page, its row in Bob's Bits and the highlights too; a card with a redraw of its own,
 // like the Snapshot page's single wavelength, with it), and its open windows follow.
 function setPurposeDays(card, days) {
   if (days) {

@@ -802,6 +802,7 @@ function paycheckGains(days = PAYCHECK_LOOK_DAYS) {
 // The graph's card (see above): In place of (a search box over the list), Payday, and the two lines
 function paycheckGraphCard(takeHome) {
   const card = BudgetUI.element("section", "budgetCard paycheckGraph");
+  card.id = "paycheckGraphCard";
   card.setAttribute("aria-label", "In Bank with this paycheck");
   card.append(BudgetUI.element("h3", "", "In Bank With This Paycheck"));
   card.append(BudgetUI.element("p", "panelHint", `See what ${formatMoney(takeHome)} on a payday does to In Bank. Pick the paycheck it would take the place of, if one's in your budget already, so it isn't counted twice.`));
@@ -898,6 +899,7 @@ function paycheckGraphCard(takeHome) {
 function paycheckYearCard(paycheck) {
   const choice = PAY_FREQUENCIES.find(item => item.key === calculatorStore("paycheck").every) || PAY_FREQUENCIES[0];
   const card = BudgetUI.element("section", "budgetCard paycheckBreakdown paycheckYear");
+  card.id = "paycheckYearCard";
   card.appendChild(BudgetUI.element("h3", "", "Over A Year"));
   if (choice.key === "once") {
     card.appendChild(BudgetUI.element("p", "panelHint", "Pick how often you're paid under How often (on the graph's card below), and this adds up a year of paychecks like this one."));
@@ -947,6 +949,8 @@ function renderBusinessPage(view) {
   const figures = businessFigures(new Date(year, 0, 1), new Date(year, 11, 31));
   const categories = businessCategories();
   const top = BudgetUI.element("section", "budgetCard businessTop");
+  top.id = "businessYearCard";
+  top.dataset.cardName = `The Business In ${year}`;
   top.setAttribute("aria-label", `The business in ${year}`);
   top.append(yearPick.el, BudgetUI.element("p", "panelHint", year === thisYear ? `So far this year: the days before today.` : `All of ${year}.`));
 
@@ -969,6 +973,7 @@ function renderBusinessPage(view) {
     const entries = figures.entries[category.id];
     const owner = category.id.startsWith("owner:");
     const card = BudgetUI.element("section", "budgetCard businessPart");
+    card.id = `business-${category.id.replace(/[^A-Za-z0-9]+/g, "-")}`;
     const toggle = BudgetUI.element("button", "foldToggle businessToggle");
     toggle.type = "button";
     const open = openBusinessParts.has(category.id);
@@ -1006,6 +1011,7 @@ function renderBusinessPage(view) {
 // The titles in each category, each with a list to move it to another (or None), and a box to put a title in one
 function businessTitlesCard() {
   const card = BudgetUI.element("section", "budgetCard businessTitles");
+  card.id = "businessTitlesCard";
   card.setAttribute("aria-labelledby", "businessTitlesHeading");
   const heading = BudgetUI.element("h3", "", "Titles");
   heading.id = "businessTitlesHeading";
@@ -1061,6 +1067,7 @@ function businessTitlesCard() {
 // The business's owners: each one's name (it can change), × to take one out, Add An Owner, and Save Owners
 function businessOwnersCard() {
   const card = BudgetUI.element("section", "budgetCard businessOwners");
+  card.id = "businessOwnersCard";
   card.setAttribute("aria-labelledby", "businessOwnersHeading");
   const heading = BudgetUI.element("h3", "", "Owners");
   heading.id = "businessOwnersHeading";
@@ -1124,6 +1131,7 @@ function paycheckBreakdown(paycheck, inputs) {
     ["Take Home", paycheck.netPay, true]
   ];
   const card = BudgetUI.element("section", "budgetCard paycheckBreakdown");
+  card.id = "paycheckBreakdownCard";
   card.appendChild(BudgetUI.element("h3", "", "How It Adds Up"));
   const list = BudgetUI.element("dl", "breakdownList");
   for (const [label, amount, isTotal] of lines) {
@@ -1143,6 +1151,8 @@ function paycheckBreakdown(paycheck, inputs) {
 // (Budget UI.js cashRegister); hours, multipliers, and percentages are typed as they are.
 function calculatorForm(inputs) {
   const form = BudgetUI.element("form", "budgetCard calculatorForm");
+  form.id = "paycheckCalculatorCard";
+  form.dataset.cardName = "Paycheck Calculator";
   form.noValidate = true;
   form.autocomplete = "off";
   form.appendChild(BudgetUI.element("h3", "", "Calculate a Paycheck"));
@@ -1343,6 +1353,8 @@ function sameBoxes(a, b) {
 function paymentCalculator() {
   const el = BudgetUI.element("div", "paymentsPage");
   const form = BudgetUI.element("form", "budgetCard calculatorForm paymentsForm");
+  form.id = "accrualCalculatorCard";
+  form.dataset.cardName = "Accrual Calculator";
   form.noValidate = true;
   form.autocomplete = "off";
   form.addEventListener("submit", (event) => event.preventDefault());
@@ -1381,8 +1393,11 @@ function paymentCalculator() {
   form.append(balanceSection.el, paymentSection.el);
 
   const results = BudgetUI.element("section", "budgetCard paymentsResults");
+  results.id = "accrualResultsCard";
+  results.dataset.cardName = "Accrual Calculator's Results";
   results.setAttribute("aria-live", "polite");
   const pace = BudgetUI.element("section", "budgetCard paymentsAccount");
+  pace.id = "accrualPaceCard";
   pace.hidden = true;
   // The balance after each payment, as what's typed comes to (with what paying extra does, when that's typed)
   let payoffLines = [];
@@ -1396,6 +1411,7 @@ function paymentCalculator() {
     emptyNote: "Type the balance and the payment (or deposit), and how it changes with each one shows here."
   });
   const graphCard = BudgetUI.element("section", "budgetCard paymentsGraph");
+  graphCard.id = "accrualGraphCard";
   graphCard.setAttribute("aria-label", ACCRUAL_WORDS.owed.graph);
   graphCard.append(graph.el);
   const gems = presetShelf({
@@ -1951,6 +1967,7 @@ const presetEditing = { crystals: false, gems: false }; // Edit is on (kept whil
 function presetShelf({ store, noun, form, help, read, fill, describe }) {
   const plural = `${noun}s`;
   const shelf = BudgetUI.element("section", "budgetCard presetShelf");
+  shelf.id = `${noun.toLowerCase()}Card`;
   shelf.setAttribute("aria-label", plural);
   const title = BudgetUI.element("h3", "", plural);
   const add = BudgetUI.element("button", "budgetButton primary", `Add ${noun}`);
@@ -2057,10 +2074,7 @@ function presetShelf({ store, noun, form, help, read, fill, describe }) {
     refresh();
     const reducedMotion = window.lessMotion();
     form.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
-    form.classList.remove("prismFlash");
-    void form.offsetWidth; // Restart the glow
-    form.classList.add("prismFlash");
-    setTimeout(() => form.classList.remove("prismFlash"), 1200);
+    playClassOnce(form, "prismFlash"); // (Its glow, from the start again: Layout.js)
   }
 
   // Save the list as it is after a change in Edit (a rename, a new order, or a delete), and draw it again

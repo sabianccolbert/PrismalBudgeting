@@ -434,10 +434,7 @@ function highlightForm() {
   if (!panel) return;
   const reducedMotion = window.lessMotion();
   panel.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
-  panel.classList.remove("prismFlash");
-  void panel.offsetWidth; // Restart the glow
-  panel.classList.add("prismFlash");
-  setTimeout(() => panel.classList.remove("prismFlash"), 1200);
+  playClassOnce(panel, "prismFlash"); // (Its glow, from the start again: Layout.js)
 }
 
 // Save Prism: whatever's filled in or picked (Auto counts as nothing picked), and at least one thing (Placeholder alone

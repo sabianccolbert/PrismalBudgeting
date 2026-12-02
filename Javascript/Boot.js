@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "11.27.2026.A";
+  const SITE_VERSION = "12.01.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,37 +26,37 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "1eb314a462",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "37081f14db",
-    "/Javascript/Budget Pages.js": "a7012804a7",
+    "/Javascript/Bob Page.js": "5ede1e65e7",
+    "/Javascript/Budget Pages.js": "2014c12725",
     "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "984671a693",
-    "/Javascript/Budgets.js": "2f58afe81b",
-    "/Javascript/Calendar Page.js": "762ef71651",
-    "/Javascript/Calendars Page.js": "df9d932a85",
+    "/Javascript/Budget UI.js": "d758b264a6",
+    "/Javascript/Budgets.js": "1b3c9b7e96",
+    "/Javascript/Calendar Page.js": "c1443f4e0b",
+    "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "15b458fed5",
-    "/Javascript/Dates.js": "6be723d2f9",
+    "/Javascript/Dates.js": "d106347978",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "7576fe35ef",
+    "/Javascript/Fractals.js": "63d51902c8",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
-    "/Javascript/Kitchen UI.js": "f08891ea62",
-    "/Javascript/Kitchen.js": "ad77ef4b75",
-    "/Javascript/Layout.js": "b411939af9",
-    "/Javascript/Limits.js": "e6efaffa8d",
+    "/Javascript/Kitchen UI.js": "75493110e2",
+    "/Javascript/Kitchen.js": "bb7157bdc8",
+    "/Javascript/Layout.js": "cdf4eae3e3",
+    "/Javascript/Limits.js": "90f0381118",
     "/Javascript/Line Graph.js": "a6cb081e64",
-    "/Javascript/Login.js": "2a8e29d511",
-    "/Javascript/Notifications.js": "7db56889db",
+    "/Javascript/Login.js": "5f38ff6b3a",
+    "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "df8224c1a7",
-    "/Javascript/Quick Calendar.js": "97fedeab11",
-    "/Javascript/Quick Entry.js": "d06157c13c",
+    "/Javascript/Process Budget.js": "5c7c2ce74a",
+    "/Javascript/Quick Calendar.js": "5e31a1560e",
+    "/Javascript/Quick Entry.js": "45b5fa3d45",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
     "/Javascript/Recipes Page.js": "a138ed99ad",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "3616c6ca52",
-    "/Javascript/Snapshot Page.js": "dd3c45a6d8",
+    "/Javascript/Settings Page.js": "dc8d4d230c",
+    "/Javascript/Snapshot Page.js": "7a800e4e19",
     "/Javascript/Sounds.js": "21207f2cfd",
-    "/Javascript/Spreadsheets Page.js": "5e1b61db41",
+    "/Javascript/Spreadsheets Page.js": "29931195de",
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "c6c86160d9",
     "/Javascript/Starfield Setup.js": "e86b316303",
@@ -775,8 +775,8 @@
       // The Holidays fractal's days, where linked fractals show (before Fractals.js, which shows them)
       if (page === "home" || page === "spreadsheets" || page === "quickcal") scripts.push("/Javascript/Holidays.js");
       // The calendar (Calendar Fractals and their entries): Home shows it, the Budgets, Calendars & Spreadsheets page
-      // manages it, Settings has its links, the Quick Calendar page is it, Snapshot can show its entries, Recurring
-      // lists its repeating ones, and the Kitchen tab's Undo takes back changes to them, like Home's
+      // manages it (and its links), Settings counts its icons, the Quick Calendar page is it, Snapshot can show its
+      // entries, Recurring lists its repeating ones, and the Kitchen tab's Undo takes back changes to them, like Home's
       if (page === "home" || page === "spreadsheets" || page === "settings" || page === "quickcal" || page === "snapshot" || page === "recurring" || page === "recipes") scripts.push("/Javascript/Fractals.js");
       // The kitchen's windows (a recipe, a meal, New Entry's Meal): where recipes and meals are added and changed
       if (page === "home" || page === "recipes" || page === "recurring" || page === "quickcal") scripts.push("/Javascript/Kitchen UI.js");

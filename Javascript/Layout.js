@@ -52,25 +52,20 @@ let IS_TRANSITION_ACTIVE = false; // True while slide-out is in progress
 // Used only for freeze/save/resizing helpers.
 var S = window.STARFIELD; // Local pointer to global STARFIELD (may be null on some pages)
 
-/* GROUP: Pending transition timers */
-// bfcache can resurrect timers if they were scheduled before leaving.
-// We store handles so we can cancel them safely on pagehide/pageshow.
-let SAVE_BEFORE_LEAVE_TIMEOUT_ID = null;     // setTimeout handle: freeze/save shortly before navigation
-let NAVIGATE_AFTER_SLIDE_TIMEOUT_ID = null;  // setTimeout handle: fallback navigation if transitionend fails
+/* GROUP: A slide out's pending finish */
+// bfcache can bring a page back while its slide out was still waiting to finish, so each slide out has its own number,
+// and one whose number isn't the latest anymore never navigates.
+let SLIDE_OUT_RUN = 0;
 let STILL_HERE = null;                       // { timer, onVisibility } while a page that slid out waits to be gone
 let LEAVE_AFTER_SAVE = null;                 // { ADDRESS, useReplace, WAY } while leaving waits for a change's save
 const LEAVE_SAVE_WAIT_MS = 8000;             // The longest leaving waits for it
 let LEAVE_SAVE_WAITED = false;               // true only during the transitionTo that goes on once that wait is over
 
 /* GROUP: Timer hygiene */
-// Cancel any pending transition timers and reset handles.
+// Let go of a slide out's pending finish (it won't navigate now), and of the wait for a page that slid out to be gone.
 // Prevents "ghost navigations" after bfcache restores.
 function clearPendingTransitionTimers() {
-  if (SAVE_BEFORE_LEAVE_TIMEOUT_ID) clearTimeout(SAVE_BEFORE_LEAVE_TIMEOUT_ID);
-  if (NAVIGATE_AFTER_SLIDE_TIMEOUT_ID) clearTimeout(NAVIGATE_AFTER_SLIDE_TIMEOUT_ID);
-
-  SAVE_BEFORE_LEAVE_TIMEOUT_ID = null;
-  NAVIGATE_AFTER_SLIDE_TIMEOUT_ID = null;
+  SLIDE_OUT_RUN++;
   stopWaitingToBeGone();
 }
 
@@ -475,6 +470,52 @@ window.addEventListener("pageshow", (EVENT) => {
 // This container receives slide-in/out classes in CSS.
 const getTransitionContainer = () => document.getElementById("transitionContainer");
 
+/* GROUP: Waiting for something on the screen to finish */
+const ANIMATION_CATCH_MS = 1000; // How long past its own end an animation's finished message is waited for (see below)
+
+// Resolves once an element's animations and transitions (with subtree, its children's too) have finished, from each
+// one's own finished message, never a guess at how long it takes: a wait elsewhere on the site starts what comes next
+// from this. One cancelled or cut short (the element left the page, or another change replaced it) counts as done,
+// since it isn't running anymore, and none at all is done already. One that repeats forever (a glow), or is paused,
+// isn't waited for. Call it after the change that starts them (it reads the styles first, so they've started by then).
+// One whose finished message never comes (a browser that drops it) is caught a moment past the end the animation itself
+// says it has (ANIMATION_CATCH_MS), so what comes next never waits forever.
+function whenAnimationsDone(ELEMENT, { subtree = false } = {}) {
+  if (!ELEMENT || typeof ELEMENT.getAnimations !== "function") return Promise.resolve();
+  const RUNNING = ELEMENT.getAnimations({ subtree }).filter((ANIMATION) => {
+    if (ANIMATION.playState !== "running") return false;
+    const TIMING = ANIMATION.effect && typeof ANIMATION.effect.getComputedTiming === "function" ? ANIMATION.effect.getComputedTiming() : null;
+    return !TIMING || Number.isFinite(TIMING.endTime);
+  });
+  if (RUNNING.length === 0) return Promise.resolve();
+  // (How long the longest still has to run, by its own timing)
+  const LEFT_MS = Math.max(0, ...RUNNING.map((ANIMATION) => {
+    const TIMING = ANIMATION.effect && typeof ANIMATION.effect.getComputedTiming === "function" ? ANIMATION.effect.getComputedTiming() : null;
+    return TIMING ? ((Number(TIMING.endTime) || 0) - (Number(ANIMATION.currentTime) || 0)) / Math.abs(ANIMATION.playbackRate || 1) : 0;
+  }));
+  const FINISHED = Promise.all(RUNNING.map(ANIMATION => ANIMATION.finished.catch(() => null)));
+  return Promise.race([FINISHED, new Promise(DONE => setTimeout(DONE, LEFT_MS + ANIMATION_CATCH_MS))]).then(() => undefined);
+}
+
+const CLASS_PLAYS = new WeakMap(); // An element -> Map: a class -> its latest play's number (playClassOnce)
+
+// Play a class's one-time animation on an element (from its start again, when it's playing already: a glow, a flash,
+// a section growing in), and take the class off once the animation says it's done. A newer play of the same class
+// keeps it on (the older one's end is its cut short). subtree: the animation is on what's inside the element.
+function playClassOnce(ELEMENT, CLASS_NAME, { subtree = false } = {}) {
+  if (!ELEMENT) return Promise.resolve();
+  if (!CLASS_PLAYS.has(ELEMENT)) CLASS_PLAYS.set(ELEMENT, new Map());
+  const PLAYS = CLASS_PLAYS.get(ELEMENT);
+  const PLAY = (PLAYS.get(CLASS_NAME) || 0) + 1;
+  PLAYS.set(CLASS_NAME, PLAY);
+  ELEMENT.classList.remove(CLASS_NAME);
+  void ELEMENT.offsetWidth; // (Its start again)
+  ELEMENT.classList.add(CLASS_NAME);
+  return whenAnimationsDone(ELEMENT, { subtree }).then(() => {
+    if (PLAYS.get(CLASS_NAME) === PLAY) ELEMENT.classList.remove(CLASS_NAME);
+  });
+}
+
 /* GROUP: Slide timing */
 // How long the container's slide takes, straight from the CSS (stylesheet.css section 10), so the two
 // never disagree. 0 when there's no slide (reduced motion), and then nothing waits for one. Between the
@@ -697,14 +738,14 @@ window.addEventListener("scroll", () => {
 function settlePage() {
   if (PAGE_SETTLED) return;
   PAGE_SETTLED = true;
-  // (The cards under the top one may still be catching up: their slide ends a moment after the page's)
-  const FOLLOW_MS = cardFollowSeconds() * 1000;
+  // (The cards under the top one may still be catching up: their slide ends a moment after the page's, and they stop
+  // following once it has)
   document.documentElement.classList.remove(...SLIDE_IN_CLASSES);
-  if (FOLLOW_MS) setTimeout(() => document.documentElement.classList.remove("cardsFollow"), FOLLOW_MS + 100);
+  if (document.documentElement.classList.contains("cardsFollow")) {
+    whenAnimationsDone(getTransitionContainer(), { subtree: true }).then(() => document.documentElement.classList.remove("cardsFollow"));
+  }
   if (!location.hash || isReturningPage()) return;
-  let SPOT = null;
-  try { SPOT = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch {}
-  if (SPOT) SPOT.scrollIntoView();
+  showSpotWhenDrawn(location.hash.slice(1));
 }
 
 /* #endregion 2) SCROLL OWNERSHIP (DOCUMENT IS SCROLLER) */
@@ -729,11 +770,8 @@ function slideIn() {
   if (!CONTAINER) return;
   requestAnimationFrame(() => {
     CONTAINER.classList.add("ready");
-    // Scrolling comes back when the slide ends (section 6), right away with no slide (reduced motion),
-    // and in any case once the slide's time is up (in case its end never comes, like an interrupted slide)
-    const DURATION_MS = getSlideDurationSeconds() * 1000;
-    if (DURATION_MS === 0) enableDocumentScroll();
-    else setTimeout(() => { if (!IS_TRANSITION_ACTIVE) enableDocumentScroll(); }, DURATION_MS + 200);
+    // Scrolling comes back when the slide says it's done: finished, cut short, or none at all (reduced motion)
+    whenAnimationsDone(CONTAINER).then(() => { if (!IS_TRANSITION_ACTIVE) enableDocumentScroll(); });
   });
 }
 
@@ -832,7 +870,7 @@ function bringPageBack() {
   CONTAINER.classList.remove("slide-out", "tab-slide-out", ...Object.values(SLIDE_OUT_CLASSES));
   CONTAINER.classList.add("ready");
   document.documentElement.classList.remove(...SLIDE_IN_CLASSES);
-  setTimeout(() => { if (!IS_TRANSITION_ACTIVE) CONTAINER.style.clipPath = ""; }, getSlideDurationSeconds() * 1000 + 200);
+  whenAnimationsDone(CONTAINER).then(() => { if (!IS_TRANSITION_ACTIVE) CONTAINER.style.clipPath = ""; });
   // A tab's glow that was sliding over when the page was left goes back where it belongs
   document.querySelectorAll(".tabGlow").forEach(GLOW => GLOW.remove());
   document.querySelectorAll(".pageTabs.isGliding").forEach(TABS => TABS.classList.remove("isGliding"));
@@ -961,14 +999,19 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   /* GROUP: Navigate once the sliding part is out of sight */
   // The slide eases into its end, and by OUT_OF_SIGHT of its time the page is already past the screen's edge, so the
   // next page opens then instead of after that last unseen stretch (a shorter pause between the two slides). Where the
-  // slide's progress can't be read, its end does it (or the timer after it).
+  // slide's progress can't be read, its end does it: its transitionend, or its own finished message (which also comes
+  // when it's cut short). Whichever comes first navigates, once.
+  const RUN = SLIDE_OUT_RUN;
   const onDone = (EVENT) => {
     // Only accept that part's transform finishing,
     // not random child transitions bubbling up.
     if (EVENT && (EVENT.target !== MOVING || EVENT.propertyName !== "transform")) return;
+    if (RUN !== SLIDE_OUT_RUN) return;
 
     CONTAINER.removeEventListener("transitionend", onDone);
     clearPendingTransitionTimers();
+    // (The starfield stops and is kept just as the page leaves, so the next one picks it up where it was)
+    freezeAndSaveStarfield();
     LEAVE();
     waitToBeGone();
   };
@@ -980,16 +1023,9 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
     if (SLIDE.currentTime >= DURATION_MS * OUT_OF_SIGHT) onDone();
     else requestAnimationFrame(watchSlide);
   };
+  // (Its end, or none to wait for: reduced motion, or a browser that can't say; and caught should its end never come)
   if (SLIDE) requestAnimationFrame(watchSlide);
-
-  // Safety net fallback (in case transitionend never fires)
-  NAVIGATE_AFTER_SLIDE_TIMEOUT_ID = setTimeout(() => onDone(), DURATION_MS + 150);
-
-  // Freeze/save shortly before leaving (keeps canvas state stable)
-  SAVE_BEFORE_LEAVE_TIMEOUT_ID = setTimeout(
-    freezeAndSaveStarfield,
-    Math.max(0, DURATION_MS * (SLIDE ? OUT_OF_SIGHT : 1) - 50)
-  );
+  whenAnimationsDone(MOVING).then(() => onDone());
 }
 
 // How long a page that was left can stay on the screen before it shows again: STILL_HERE_MS once the next page has come
@@ -1204,7 +1240,7 @@ const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_ti
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));
-    Object.keys(sessionStorage).filter(KEY => KEY.startsWith("prismal_undo_") || KEY === "prismal_budget").forEach(KEY => sessionStorage.removeItem(KEY));
+    Object.keys(sessionStorage).filter(KEY => KEY.startsWith("prismal_undo_") || KEY === "prismal_budget" || KEY === "prismal_folds_open").forEach(KEY => sessionStorage.removeItem(KEY));
   } catch {}
 }
 
@@ -1548,6 +1584,254 @@ function injectGlobalFooter() {
   }
   CONTAINER.appendChild(FOOTER);
 }
+
+
+/*======================================================================
+ * #region CARDS (the standard every card follows)
+ *====================================================================*/
+// Every card on every page follows this, the way every date box follows the date picker's (Dates.js). A card is an
+// element with the class budgetCard, and it needs:
+//   - an id: its link (the page's address and #id), for Share and for Go To links;
+//   - its heading (an h2 or h3 child, or a .sectionTitle), which names it in the Share window (data-card-name names it
+//     instead, for a card whose heading isn't its name).
+// data-fold on a card (or on a group of cards, like Settings' three) makes it fold open and shut by its heading, shut to
+// start; this tab remembers which are open on each page. Tap and hold the card itself (its edges and the space between
+// what's on it, never its words or buttons), or right-click it, for its Share window: its name, its page, its link, Copy,
+// and Share. A link to a card (or to anything in one) opens it, and the groups around it, and scrolls to it once it's on
+// the page, even when the page draws it later. Cards in windows, Help, and the icon pages (their links carry a key) have
+// no Share.
+const CARD_HOLD_MS = 550;        // How long a hold on a card takes to open Share
+const CARD_HOLD_SLOP = 10;       // A hold that moves more than this many pixels is a scroll
+const FOLDS_OPEN_KEY = "prismal_folds_open"; // This tab's open folds: { "/page.html": [ids] }
+
+// The card a tap or click is on, when it's on the card itself (not on anything on it), and the card can be shared
+function shareableCard(TARGET) {
+  if (!(TARGET instanceof Element) || !TARGET.classList.contains("budgetCard") || !TARGET.id) return null;
+  if (TARGET.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
+  if (window.PAGE === "quick" || window.PAGE === "quickcal" || new URLSearchParams(location.search).has("key")) return null;
+  return TARGET;
+}
+
+// A card's name: its data-card-name, or its heading's words (without a fold's ›)
+function cardName(CARD) {
+  if (CARD.dataset.cardName) return CARD.dataset.cardName;
+  const HEADING = CARD.querySelector(":scope > h2, :scope > h3, :scope > .sectionHead .sectionTitle, .sectionTitle, h2, h3");
+  if (!HEADING) return "This card";
+  const COPY = HEADING.cloneNode(true);
+  COPY.querySelectorAll('[aria-hidden="true"], .foldSummary').forEach(PART => PART.remove());
+  return COPY.textContent.replace(/\s+/g, " ").trim() || "This card";
+}
+
+// The page's name, as its header says it
+function pageName() {
+  const HEADING = document.querySelector("header h1");
+  const TEXT = HEADING ? HEADING.textContent.replace(/\s+/g, " ").trim() : "";
+  return TEXT || document.title.split("|")[0].trim() || "Prismal Planning";
+}
+
+let CARD_SHARED_AT = 0; // When a Share window last opened (a right-click and a held touch can both come from one hold)
+
+// A card's Share window: what it is, where, its link, Copy, and Share (where the device has a share sheet). ORIGIN: what
+// it grows out of and gives the focus back to when it closes (from the keyboard, what had the focus: the card itself
+// can't take it)
+function openCardShare(CARD, ORIGIN = CARD) {
+  if (typeof BudgetUI === "undefined" || Date.now() - CARD_SHARED_AT < 800) return;
+  CARD_SHARED_AT = Date.now();
+  const NAME = cardName(CARD);
+  const PAGE_NAME = pageName();
+  const LINK = `${location.origin}${location.pathname}#${encodeURIComponent(CARD.id)}`;
+  BudgetUI.openPanel({
+    origin: ORIGIN,
+    size: "small",
+    title: "Share",
+    build(FORM, PANEL) {
+      FORM.addEventListener("submit", (EVENT) => EVENT.preventDefault());
+      const ABOUT = BudgetUI.element("p", "panelText cardShareName");
+      ABOUT.append(BudgetUI.noTranslate(BudgetUI.element("strong", "", NAME)), document.createTextNode(` on ${PAGE_NAME}`));
+      const BOX = BudgetUI.element("input", "textInput linkInput");
+      BOX.type = "text";
+      BOX.readOnly = true;
+      BOX.value = LINK;
+      BOX.setAttribute("aria-label", `The link to ${NAME}`);
+      BOX.addEventListener("focus", () => BOX.select());
+      const BUTTONS = [{
+        label: "Copy",
+        kind: "primary",
+        onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(LINK);
+            BudgetUI.showToast(`Copied the link to ${NAME}.`);
+          } catch {
+            BOX.select();
+            BudgetUI.showToast("Couldn't copy it. Select the link and copy it yourself.", true);
+          }
+        }
+      }];
+      if (typeof navigator.share === "function") {
+        BUTTONS.push({ label: "Share", onClick: async () => { try { await navigator.share({ title: `${NAME}, ${PAGE_NAME}`, url: LINK }); } catch {} } });
+      }
+      BUTTONS.push({ label: "Close", onClick: () => PANEL.close() });
+      FORM.append(ABOUT, BudgetUI.element("p", "panelHint", "Opening the link scrolls straight to this card. Whoever opens it signs in to see what's on it."), BOX, BudgetUI.buttonRow(BUTTONS));
+    }
+  });
+}
+
+// Right-click on a card (and a long press on Android, which the browser sends the same way)
+document.addEventListener("contextmenu", (EVENT) => {
+  const CARD = shareableCard(EVENT.target);
+  if (!CARD) return;
+  EVENT.preventDefault();
+  openCardShare(CARD);
+});
+
+// A touch held on a card (iPhones send no right-click for one)
+let CARD_HOLD = null; // { id, x, y, timer }
+// A hold that ends (let go, moved, or scrolled) opens nothing
+function endCardHold() {
+  if (CARD_HOLD) clearTimeout(CARD_HOLD.timer);
+  CARD_HOLD = null;
+}
+document.addEventListener("pointerdown", (EVENT) => {
+  endCardHold();
+  if (EVENT.pointerType === "mouse") return;
+  const CARD = shareableCard(EVENT.target);
+  if (!CARD) return;
+  CARD_HOLD = { id: EVENT.pointerId, x: EVENT.clientX, y: EVENT.clientY, timer: setTimeout(() => { endCardHold(); openCardShare(CARD); }, CARD_HOLD_MS) };
+}, { passive: true });
+document.addEventListener("pointermove", (EVENT) => {
+  if (CARD_HOLD && EVENT.pointerId === CARD_HOLD.id && Math.hypot(EVENT.clientX - CARD_HOLD.x, EVENT.clientY - CARD_HOLD.y) > CARD_HOLD_SLOP) endCardHold();
+}, { passive: true });
+for (const TYPE of ["pointerup", "pointercancel"]) document.addEventListener(TYPE, endCardHold, { passive: true });
+window.addEventListener("scroll", endCardHold, { passive: true });
+
+// The keyboard's menu key (or Shift+F10) anywhere in a card that can be shared, except in a box being typed in
+document.addEventListener("keydown", (EVENT) => {
+  if (EVENT.key !== "ContextMenu" && !(EVENT.key === "F10" && EVENT.shiftKey)) return;
+  const TARGET = EVENT.target;
+  if (!(TARGET instanceof Element) || TARGET.matches("input, textarea, select, [contenteditable]")) return;
+  const CARD = shareableCard(TARGET.closest(".budgetCard"));
+  if (!CARD) return;
+  EVENT.preventDefault();
+  openCardShare(CARD, TARGET);
+});
+
+// This tab's open folds on this page
+function openFoldIds() {
+  try {
+    const KEPT = JSON.parse(sessionStorage.getItem(FOLDS_OPEN_KEY) || "{}");
+    return Array.isArray(KEPT[location.pathname]) ? KEPT[location.pathname] : [];
+  } catch {
+    return [];
+  }
+}
+// Keep a fold open (or shut) in this tab's list for this page
+function keepFoldOpen(ID, OPEN) {
+  if (!ID) return;
+  try {
+    const KEPT = JSON.parse(sessionStorage.getItem(FOLDS_OPEN_KEY) || "{}");
+    const IDS = (Array.isArray(KEPT[location.pathname]) ? KEPT[location.pathname] : []).filter(OTHER => OTHER !== ID);
+    KEPT[location.pathname] = OPEN ? [...IDS, ID] : IDS;
+    sessionStorage.setItem(FOLDS_OPEN_KEY, JSON.stringify(KEPT));
+  } catch {}
+}
+
+// A fold open or shut: its heading's button says which, and everything after the heading hides while it's shut
+function showFold(FOLD, OPEN, KEEP = true) {
+  FOLD.classList.toggle("isFolded", !OPEN);
+  FOLD.querySelector(":scope > .foldHeading .foldToggle")?.setAttribute("aria-expanded", String(OPEN));
+  if (KEEP) keepFoldOpen(FOLD.id, OPEN);
+  if (OPEN) FOLD.dispatchEvent(new CustomEvent("fold:open", { bubbles: true }));
+}
+
+// Make a data-fold card (or group) fold by its heading: the heading's words go in a button, with a › that turns down
+// while it's open
+function wireFold(FOLD) {
+  if (FOLD.dataset.foldWired) return;
+  const HEADING = FOLD.querySelector(":scope > h2, :scope > h3");
+  if (!HEADING) return;
+  FOLD.dataset.foldWired = "1";
+  HEADING.classList.add("foldHeading");
+  const TOGGLE = document.createElement("button");
+  TOGGLE.type = "button";
+  TOGGLE.className = "foldToggle";
+  if (FOLD.id) TOGGLE.setAttribute("aria-controls", FOLD.id);
+  const TITLE = document.createElement("span");
+  TITLE.className = "foldTitle";
+  TITLE.append(...HEADING.childNodes);
+  const CHEVRON = document.createElement("span");
+  CHEVRON.className = "foldChevron";
+  CHEVRON.textContent = "›";
+  CHEVRON.setAttribute("aria-hidden", "true");
+  TOGGLE.append(TITLE, CHEVRON);
+  HEADING.replaceChildren(TOGGLE);
+  TOGGLE.addEventListener("click", () => showFold(FOLD, FOLD.classList.contains("isFolded")));
+  showFold(FOLD, FOLD.dataset.fold === "open" || openFoldIds().includes(FOLD.id), false);
+}
+// Every data-fold card and group in ROOT (the page, to start)
+function wireFolds(ROOT = document) {
+  ROOT.querySelectorAll("[data-fold]").forEach(wireFold);
+}
+wireFolds();
+
+// Open every fold around a spot (and the spot itself, when it's a fold), then scroll to it
+function revealSpot(SPOT) {
+  for (let FOLD = SPOT.closest("[data-fold]"); FOLD; FOLD = FOLD.parentElement?.closest("[data-fold]")) {
+    wireFold(FOLD);
+    if (FOLD.classList.contains("isFolded")) showFold(FOLD, true);
+  }
+  SPOT.scrollIntoView();
+}
+
+const MOVED_ON = ["pointerdown", "wheel", "touchmove", "keydown"]; // What says the person has moved on (showSpotWhenDrawn)
+
+// A #spot in the address: shown once it's on the page. A card drawn after the page loads is waited for until it's drawn,
+// or until the person moves on first (scrolls, taps, or types: jumping to it then would pull the page out from under
+// them), or the page is left.
+function showSpotWhenDrawn(ID) {
+  const FIND = () => {
+    try { return document.getElementById(decodeURIComponent(ID)); } catch { return null; }
+  };
+  const NOW = FIND();
+  if (NOW) return revealSpot(NOW);
+  const STOP = () => {
+    WATCH.disconnect();
+    MOVED_ON.forEach(KIND => window.removeEventListener(KIND, STOP, true));
+    window.removeEventListener("pagehide", STOP);
+  };
+  const WATCH = new MutationObserver(() => {
+    const SPOT = FIND();
+    if (!SPOT) return;
+    STOP();
+    // (After the page's own drawing has settled, so what's drawn above it doesn't push it down again)
+    requestAnimationFrame(() => revealSpot(SPOT));
+  });
+  WATCH.observe(document.body, { childList: true, subtree: true });
+  MOVED_ON.forEach(KIND => window.addEventListener(KIND, STOP, { capture: true, passive: true }));
+  window.addEventListener("pagehide", STOP);
+}
+
+// A link to a spot on this same page (Settings' Go To) opens the folds around it before the browser scrolls there
+document.addEventListener("click", (EVENT) => {
+  const LINK = EVENT.target.closest?.('a[href^="#"]');
+  if (!LINK || LINK.classList.contains("skipLink")) return;
+  let SPOT = null;
+  try { SPOT = document.getElementById(decodeURIComponent(LINK.getAttribute("href").slice(1))); } catch {}
+  if (SPOT && SPOT.closest("[data-fold]")) {
+    EVENT.preventDefault();
+    revealSpot(SPOT);
+    try { history.replaceState(history.state, "", `#${SPOT.id}`); } catch {}
+  }
+}, true);
+
+// This page's address with another #spot, reached without the page loading again (typed or pasted in, a link with the
+// page's whole address, Back and Forward): it opens and comes into view like one the page loaded with (not a sign-in's
+// #name=value)
+window.addEventListener("hashchange", () => {
+  const ID = location.hash.slice(1);
+  if (ID && !ID.includes("=")) showSpotWhenDrawn(ID);
+});
+
+/* #endregion CARDS */
 
 
 /*======================================================================

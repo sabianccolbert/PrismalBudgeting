@@ -119,6 +119,7 @@ window.PushNotifications = (() => {
     write(ASKED_KEY, "1");
     const card = document.createElement("section");
     card.className = "budgetCard pushAsk";
+    card.dataset.noShare = "";
     card.setAttribute("aria-labelledby", "pushAskTitle");
     const title = document.createElement("h3");
     title.id = "pushAskTitle";
@@ -143,6 +144,7 @@ window.PushNotifications = (() => {
     write(ASKED_KEY, "1");
     const card = document.createElement("section");
     card.className = "budgetCard pushAsk";
+    card.dataset.noShare = "";
     card.setAttribute("aria-labelledby", "pushAskTitle");
     const title = document.createElement("h3");
     title.id = "pushAskTitle";
