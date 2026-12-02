@@ -82,6 +82,7 @@
     showingCopy = state !== "fresh";
     showIconFreshness(document.getElementById("calendarCard"), state);
     document.getElementById("quickCalendarControls").inert = showingCopy;
+    document.getElementById("shardSection").inert = showingCopy;
   }
 
   // A new entry or meal that's waiting: once the entries waiting come near how many can (LIMITS.waitingEntries), a toast says so
@@ -101,6 +102,12 @@
       if (id.startsWith(WAITING)) return ask("change", { id: Number(id.slice(WAITING.length)), fractal, event });
       return Promise.resolve({ ok: false, status: 403, data: { error: "Sign in to Prismal Planning to change an entry that's already on your calendar." } });
     },
+    // The account's shards, the whole list (Fractals.js SHARDS): { ok, data: { shards } }
+    saveShards: (shards) => (showingCopy ? copyRefusal() : window.Fractals.call("/api/quickcal/shards", { key, shards })),
+    // Packed entries, more than a month back (Fractals.js OLDER ENTRIES), read with the key; none is brought back here,
+    // since only a signed-in page changes them
+    archive: (from, to) => window.Fractals.call("/api/quickcal/archive", { key, from, to }),
+    restore: null,
     remove: (id) => (showingCopy ? copyRefusal() : id.startsWith(WAITING)
       ? ask("unqueue", { id: Number(id.slice(WAITING.length)) })
       : Promise.resolve({ ok: false, status: 403, data: { error: "Sign in to Prismal Planning to delete an entry that's already on your calendar." } })),
@@ -176,7 +183,8 @@
   // The header: Calendar Fractals, Today, the month (a list) with its ‹ and ›, and the year (like Home's)
   function wireHeader() {
     window.Fractals.wirePicker(document.getElementById("fractalPicker"));
-    const stepMonth = (step) => moveCalendar(new Date(viewAnchor.getFullYear(), viewAnchor.getMonth() + step, 1));
+    // (‹ from partway through a month goes to that month's first week before the month before it, like Home's)
+    const stepMonth = (step) => moveCalendar(new Date(viewAnchor.getFullYear(), viewAnchor.getMonth() + (step < 0 && viewAnchor.getDate() !== 1 ? 0 : step), 1));
     document.getElementById("calendarPrev").addEventListener("click", () => stepMonth(-1));
     document.getElementById("calendarNext").addEventListener("click", () => stepMonth(1));
     document.getElementById("calendarToday").addEventListener("click", () => moveCalendar(today));
@@ -292,6 +300,7 @@
     window.QuickIcon?.wirePage({ kind: "calendar", look, send: (picked) => window.Fractals.call("/api/quickcal/look", { key, look: picked }) });
     document.getElementById("quickCalendarControls").hidden = false;
     document.getElementById("calendarCard").hidden = false;
+    window.Fractals.wireShards();
     // (This device used the icon: on Home here, what it adds joins the calendar by itself)
     window.Fractals.rememberIcon(key);
     wireHeader();

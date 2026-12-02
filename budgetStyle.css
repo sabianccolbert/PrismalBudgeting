@@ -3897,6 +3897,27 @@ button.listDayAdd:focus-visible {
   background: var(--DAY_SOLID);
 }
 
+/* The hours turn the day's colors with it: today's glow, red below $0, orange when the Pantry runs short */
+.elastic-table td.isToday .dayHours {
+  background: linear-gradient(rgba(var(--GLOW_RGB), 0.3), rgba(var(--GLOW_RGB), 0.3)), var(--DAY_SOLID);
+}
+
+.elastic-table td.isNegative .dayHours {
+  background: var(--NEGATIVE_DAY_SOLID);
+}
+
+.elastic-table td.isToday.isNegative .dayHours {
+  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
+}
+
+.elastic-table td.isMealShort .dayHours {
+  background: var(--MEAL_DAY_SOLID);
+}
+
+.elastic-table td.isNegative.isMealShort .dayHours {
+  background: var(--RED_ORANGE_DAY_SOLID);
+}
+
 /* (Each label sits at its hour in the day's own text size, the same as the blocks, with smaller words inside it) */
 .dayHour {
   position: absolute;
@@ -3917,6 +3938,18 @@ button.listDayAdd:focus-visible {
   flex: 1 1 auto;
   background: repeating-linear-gradient(to bottom, rgba(var(--TINT_RGB), 0.16) 0, rgba(var(--TINT_RGB), 0.16) 1px, transparent 1px, transparent 2.2em);
   border-bottom: 1px solid rgba(var(--TINT_RGB), 0.16);
+}
+
+/* A repeating entry's day deleted or moved by itself (Fractals.js goneLine, and a recurring budget entry's $0.00 blocker:
+   Budget UI.js renderEntryLine): dimmed, on the day it would have landed */
+.lineEntry.isGone,
+.lineEvent.isGone {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.eventGone {
+  font-weight: bold;
 }
 
 /* An entry's block, with a dark edge so blocks side by side tell apart: each is placed and sized by Fractals.js timesBlock
@@ -4629,7 +4662,8 @@ a.budgetButton:hover {
   border-bottom: 1px solid var(--PANEL_LINE);
 }
 
-/* Settings' Shared Users: each budget and fractal, its name and Share, then its people */
+/* Shared Users (the Budgets, Calendars & Spreadsheets page's Sharing): each budget and fractal, its name and Share, then
+   its people */
 .sharedThing {
   margin: 0 0 0.9em;
 }
@@ -6453,7 +6487,7 @@ button.bobDataRow:focus-visible {
   color: var(--TEXT_DIM);
 }
 
-/* Bob's Cards: a row for each of his cards, its note (what it says) cut to two lines, On or Off at the right; one that
+/* Bob's Bits: a row for each of his cards, its note (what it says) cut to two lines, On or Off at the right; one that
    needs a look has the red-orange edge, like its highlight */
 .bobCardRow .bobDataNote {
   display: -webkit-box;
@@ -6490,7 +6524,7 @@ button.bobDataRow:focus-visible {
   white-space: nowrap;
 }
 
-/* A card that's off says what it's for in its window (the words its ? shows), over its On switch: Bob's Cards says "Off.
+/* A card that's off says what it's for in its window (the words its ? shows), over its On switch: Bob's Bits says "Off.
    Open it to see what it's for", and the window showed only a ? and the switch. Once it's on, its ? is back. */
 .budgetPanel .bobSection.inWindow.isOff {
   display: flex;
@@ -6516,6 +6550,11 @@ button.bobDataRow:focus-visible {
 .bobFold .sectionTitle {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* A card of its own that folds (Wavelength Planning): its switches can go under its title on a phone */
+.budgetCard.bobOwnFold .sectionHead {
+  flex-wrap: wrap;
 }
 
 .foldToggle {
@@ -8694,8 +8733,8 @@ input.recipeSearchBox {
   list-style: none;
 }
 
-.recipePick .recipeList {
-  max-height: 40vh;
+.pickerPanel .recipeList {
+  max-height: 50vh;
 }
 
 .recipeItem {
@@ -8816,22 +8855,25 @@ button.foodRemove {
   }
 }
 
-/* A meal's Fill In From A Recipe: its button, the list under it while it's open, and what the meal follows */
-.recipePickControl {
+/* A form's Prisms, Shards, or Recipes button (Budget UI.js presetButton), at its top, with what a meal follows under it */
+.presetPickRow {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5em;
   width: 100%;
+  margin-bottom: 0.6em;
 }
 
-.recipePick {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.5em;
-  background: var(--BOX_FILL);
-  border: 1px solid var(--PANEL_BORDER);
-  border-radius: 12px;
+/* In their window (Budget UI.js openPicker), a prism or shard with a card color: its edge, and a little of it over the
+   glass, like its button on its own page; a placeholder prism is yellow */
+.recipeItem.hasColor {
+  border-color: var(--cardColor);
+  background: linear-gradient(var(--cardTint), var(--cardTint)), var(--BOX_FILL);
+}
+
+.presetOpen.isPlaceholder .recipeTitle {
+  color: var(--PLACEHOLDER_TEXT);
 }
 
 .mealFollows {
@@ -8936,6 +8978,17 @@ button.foodRemove {
 
 .foldToggle[aria-expanded="true"] .foldChevron {
   transform: rotate(90deg);
+}
+
+/* A card, or a group of cards, that folds (Layout.js CARDS, data-fold): its heading's words are the button, and only
+   the heading shows while it's shut */
+[data-fold].isFolded > :not(.foldHeading) {
+  display: none !important;
+}
+
+.settingsCard.isFolded > .foldHeading,
+.settingsGroupFold.isFolded > .foldHeading {
+  margin-bottom: 0;
 }
 
 .repeatsHeading {

@@ -273,10 +273,12 @@ window.KitchenUI = (() => {
   // A meal's window. options: meal (one already there, or null for a new one), day (the day of it tapped, YYYY-MM-DD),
   // date (a new one's day, a Date), recipe (a recipe to fill a new one in from), repeat (a new one starts repeating),
   // title (what was typed in another kind of New Entry), kinds (New Entry's three buttons: a budget entry, a calendar
-  // entry, or a meal). A meal filled in from a recipe follows it (it changes when the recipe does) until its title, foods,
-  // or notes are changed here; then they're its own. Only the title has to be filled in.
-  function openMeal(origin, { meal = null, day = null, date = today, recipe = null, repeat = false, title = "", kinds = false } = {}) {
-    const view = meal ? Kitchen.mealView(meal) : null;
+  // entry, or a meal), ownDay (a repeating meal's day changed by itself, opened as it is now: the day it would have
+  // landed). A meal filled in from a recipe follows it (it changes when the recipe does) until its title, foods, or notes
+  // are changed here; then they're its own. Only the title has to be filled in.
+  function openMeal(origin, { meal = null, day = null, date = today, recipe = null, repeat = false, title = "", kinds = false, ownDay = null } = {}) {
+    const dayMeal = meal && ownDay && meal.own && meal.own[ownDay] ? Kitchen.ownMeal(meal, ownDay) : meal;
+    const view = meal ? Kitchen.mealView(dayMeal) : null;
     const locked = !!(meal && store && store.locked && store.locked(meal));
     const panelApi = BudgetUI.openPanel({
       origin,
@@ -294,7 +296,7 @@ window.KitchenUI = (() => {
         }
         if (locked) return lockedMeal(form, panel, meal, view, day);
 
-        let followed = meal ? meal.recipe || null : recipe ? recipe.id : null;
+        let followed = meal ? dayMeal.recipe || null : recipe ? recipe.id : null;
         const start = meal ? (day || meal.start) : formatToYMD(date);
         const titleField = BudgetUI.textField({ label: "Title", value: view ? view.title : recipe ? recipe.title : title, placeholder: "Like Breakfast or Chili", maxLength: MAX_TITLE });
         const dayField = BudgetUI.dateField({ label: "Day", date: createSafeMidnight(start, true) });
@@ -302,44 +304,36 @@ window.KitchenUI = (() => {
         const foods = foodRowsField({ rows: view ? view.foods : recipe ? recipe.foods : [] });
         const notes = BudgetUI.noteField({ note: view ? view.notes : recipe ? recipe.notes : "", maxLength: MAX_KITCHEN_NOTES });
 
-        // Fill In From A Recipe: a list under its button, with a search box as its first line
+        // Recipes: a window of them over this one, with a search box as its first line (BudgetUI.openPicker, the same as New
+        // Entry's Prisms and Shards); one picked fills the meal in, and it follows the recipe
         const follows = own(el("p", "panelHint mealFollows"));
         const showFollows = () => {
           const from = followed ? Kitchen.recipeById(followed) : null;
           follows.hidden = !from;
           follows.textContent = from ? `Filled in from ${from.title}: while you leave its title, foods, and notes as they are, it changes when the recipe does. Change any of them, and they're this meal's own.` : "";
         };
-        const pickBox = el("div", "recipePick");
-        pickBox.hidden = true;
-        const pickButton = el("button", "budgetButton recipePickButton", "Fill In From A Recipe ▾");
-        pickButton.type = "button";
-        pickButton.setAttribute("aria-expanded", "false");
-        const picker = recipeList({
-          label: "Recipes to fill it in from",
-          onOpen: (picked) => {
-            followed = picked.id;
-            titleField.input.value = picked.title;
-            foods.set(picked.foods);
-            notes.set(picked.notes);
-            showFollows();
-            setPicking(false);
-            titleField.input.focus();
-          }
+        const pickField = BudgetUI.presetButton("Recipes", (button) => {
+          const glow = Kitchen.settings().glowRecipes;
+          BudgetUI.openPicker({
+            origin: button,
+            title: "Recipes",
+            empty: "No recipes yet. The Kitchen tab adds them.",
+            items: Kitchen.recipesInOrder().map(recipe => {
+              const count = recipe.foods.length;
+              const short = glow && !Kitchen.canMake(recipe.foods);
+              return { recipe, title: recipe.title, detail: `${count === 0 ? "No" : count} food${count === 1 ? "" : "s"}${short ? ", not enough in the Pantry" : ""}`, isShort: short };
+            }),
+            onPick: ({ recipe: picked }) => {
+              followed = picked.id;
+              titleField.input.value = picked.title;
+              foods.set(picked.foods);
+              notes.set(picked.notes);
+              showFollows();
+              titleField.input.focus();
+            }
+          });
         });
-        pickBox.append(picker.el);
-        const setPicking = (open) => {
-          pickBox.hidden = !open;
-          pickButton.setAttribute("aria-expanded", String(open));
-          pickButton.textContent = open ? "Fill In From A Recipe ▴" : "Fill In From A Recipe ▾";
-          if (open) {
-            picker.draw();
-            picker.search.focus();
-          }
-        };
-        pickButton.addEventListener("click", () => setPicking(pickBox.hidden));
-        const pickControl = el("div", "recipePickControl");
-        pickControl.append(pickButton, pickBox, follows);
-        const pickField = BudgetUI.field("Recipe", pickControl, { optional: true });
+        pickField.append(follows);
         showFollows();
 
         // (A repeating one: just this day, or every time; changing how it repeats is about every time)
@@ -357,7 +351,7 @@ window.KitchenUI = (() => {
           if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: typed.date, title: typed.title });
         })] : [];
         const buttons = [{ label: meal ? "Save" : "Add Meal", kind: "primary", type: "submit" }];
-        if (meal) buttons.push({ label: "Delete", kind: "danger", onClick: () => removeMeal(panel, meal, view, day, !!(repeating && day && !store && scope.value() === "one")) });
+        if (meal) buttons.push({ label: "Delete", kind: "danger", onClick: () => removeMeal(panel, meal, view, day, !!(repeating && day && !store && scope.value() === "one"), ownDay) });
         buttons.push({ label: "Cancel", onClick: () => panel.close() });
         form.append(...kindPicker, pickField, titleField.el, dayField.el, ...repeatParts.els, foods.el, scopeField, BudgetUI.buttonRow(buttons), notes.el);
 
@@ -370,7 +364,7 @@ window.KitchenUI = (() => {
           const repeatRead = repeatParts.read();
           if (repeatRead.error) return panel.setError(repeatRead.error);
           const fields = { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), repeat: repeatRead.repeat, until: repeatRead.until };
-          const options = { id: meal ? meal.id : null, day, scope: repeating && day && !store ? scope.value() : "all" };
+          const options = { id: meal ? meal.id : null, day, scope: repeating && day && !store ? scope.value() : "all", ownDay };
           panel.setBusy(true);
           const result = store ? await store.save(fields, options, meal) : await Kitchen.saveMeal(fields, options);
           panel.setBusy(false);
@@ -385,13 +379,13 @@ window.KitchenUI = (() => {
     return panelApi;
   }
 
-  // A meal's Delete: every time, or just the day tapped of a repeating one
-  async function removeMeal(panel, meal, view, day, one) {
+  // A meal's Delete: every time, or just the day tapped of a repeating one (ownDay: a day already its own)
+  async function removeMeal(panel, meal, view, day, one, ownDay = null) {
     const on = day ? showDate(createSafeMidnight(day, true)) : "";
     if (!window.confirm(one ? `Delete ${view.title} on ${on} only?` : `Delete ${view.title}${meal.repeat ? ", every time it repeats" : ""}?`)) return;
     panel.setError("");
     panel.setBusy(true);
-    const options = { day, scope: one ? "one" : "all" };
+    const options = { day, scope: one ? "one" : "all", ownDay };
     const result = store ? await store.remove(meal, options) : await Kitchen.deleteMeal(meal.id, options);
     panel.setBusy(false);
     if (!result.ok) return panel.setError(result.message || "Couldn't delete it. Please try again.");

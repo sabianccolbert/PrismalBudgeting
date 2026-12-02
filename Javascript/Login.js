@@ -520,6 +520,7 @@ const TURNSTILE_WAITING = "The check that you're a person hasn't finished. If a 
 let turnstileWidget = null;  // The check's ID once it's on the page
 let turnstileLoading = null; // Cloudflare's script while it loads
 let turnstileAnswer = '';    // The latest passed check's answer ('' when there isn't one)
+const turnstileWaits = new Set(); // The waits for an answer (turnstilePassed), each told when one comes or can't
 
 // Load Cloudflare's script (once) and put the check on the page. Opened as Create Account, the page loads first: the
 // page slides in once everything on it has loaded (Layout.js), and the check's script and frame would hold that up.
@@ -546,22 +547,41 @@ function startTurnstile() {
       theme: 'dark',
       appearance: 'interaction-only',
       size: 'flexible',
-      callback: (answer) => { turnstileAnswer = answer; },
+      callback: (answer) => {
+        turnstileAnswer = answer;
+        answerTurnstileWaits(answer);
+      },
       'expired-callback': () => { turnstileAnswer = ''; },
+      // (It tries again by itself after an error, so a wait goes on for that)
       'error-callback': () => { turnstileAnswer = ''; }
     });
   }).catch((error) => {
     console.warn("Couldn't load the check that you're a person:", error);
     turnstileLoading = null; // The next try loads it again
+    // (It can't answer now: a wait for it ends at once, and says it hasn't finished)
+    answerTurnstileWaits('');
   });
 }
 
-// The check's answer once it has passed (waiting up to TURNSTILE_WAIT_MS for it), or '' when it hasn't
-async function turnstilePassed() {
+// Tell each wait for the check's answer what came ('' for none)
+function answerTurnstileWaits(answer) {
+  for (const finish of [...turnstileWaits]) finish(answer);
+}
+
+// The check's answer once it has passed, or '' when it hasn't: it says when it passes (its callback), so the wait ends
+// right then. TURNSTILE_WAIT_MS only catches a check that never answers (one waiting for a tap, or stuck).
+function turnstilePassed() {
   startTurnstile();
-  const giveUp = Date.now() + TURNSTILE_WAIT_MS;
-  while (!turnstileAnswer && Date.now() < giveUp) await new Promise(resolve => setTimeout(resolve, 200));
-  return turnstileAnswer;
+  if (turnstileAnswer) return Promise.resolve(turnstileAnswer);
+  return new Promise((resolve) => {
+    const finish = (answer) => {
+      clearTimeout(timer);
+      turnstileWaits.delete(finish);
+      resolve(answer);
+    };
+    const timer = setTimeout(() => finish(turnstileAnswer), TURNSTILE_WAIT_MS);
+    turnstileWaits.add(finish);
+  });
 }
 
 // An answer works once: forget it, and start a new check for the next try
