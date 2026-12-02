@@ -10,11 +10,12 @@ window.Fractals = (() => {
   "use strict";
 
   // What this device keeps (Layout.js keeps them through a sign-out, like its other choices)
-  const VIEW_KEY = "prismal_calendar_view";   // What Home's calendar shows: "budget", "both", or "calendar"
+  const VIEW_KEY = "prismal_calendar_view";   // Whether Home's calendar shows the budget's lines and the Calendar Fractals'
+                                              // entries: "budget", "both", "calendar", or "none" (Meals: checked or not)
   const OFF_KEY = "prismal_fractals_off";     // The fractals unchecked here: [id, ...] ("shared" for Shared With You)
   const LIST_KEY = "prismal_calendar_list";   // "1": a zoomed day lists its calendar entries instead of drawing blocks
   const ICONS_KEY = "prismal_quickcal_icons"; // The Quick Calendar icons this device made or used (the starts of their keys' hashes)
-  const VIEWS = ["budget", "both", "calendar"];
+  const VIEWS = ["budget", "both", "calendar", "none"];
 
   const SHARED = "shared";          // The fractal an entry shared with the account shows under
   const SHARED_COLOR = "#8a8fa8";
@@ -211,18 +212,84 @@ window.Fractals = (() => {
     return shownKept;
   }
 
-  // What Home's calendar shows: the budget, the calendar, or both (the Quick Calendar page only has the calendar)
-  function view() {
-    if (store.quick) return "calendar";
+  // What Home's calendar shows, each checked on its own (kept on this device): { money: the budget's lines, calendar: the
+  // Calendar Fractals' entries, meals: the budget's meals (Meals checked), drawn between the two }. The Quick Calendar
+  // page has no budget lines.
+  function shows() {
+    const meals = !!window.Kitchen && isShown(MEALS_ID);
+    if (store.quick) return { money: false, calendar: true, meals };
     const stored = shownSettings().view;
-    return VIEWS.includes(stored) ? stored : "both";
+    const kept = VIEWS.includes(stored) ? stored : "both";
+    return { money: kept === "budget" || kept === "both", calendar: kept === "both" || kept === "calendar", meals };
   }
 
-  // Show the budget, the calendar, or both (kept on this device), and draw again
+  // The same as one word, for what only asks whether the budget's lines show and whether any of the calendar's do:
+  // "budget" (only the budget's lines), "both", or "calendar" (no budget lines)
+  function view() {
+    if (store.quick) return "calendar";
+    const { money, calendar, meals } = shows();
+    return money ? (calendar || meals ? "both" : "budget") : "calendar";
+  }
+
+  // Show the budget's lines, the calendar's entries, both, or neither ("none"), and draw again
   function setView(mode) {
     write(VIEW_KEY, VIEWS.includes(mode) ? mode : "both");
     shownKept = null;
+    dayCache = new Map();
     document.dispatchEvent(new CustomEvent("fractals:changed"));
+  }
+
+  // Check or uncheck one of the three: "money", "calendar", or "meals"
+  function setShows(part, on) {
+    if (part === "meals") return setShown(MEALS_ID, on);
+    const next = { ...shows(), [part]: !!on };
+    setView(next.money ? (next.calendar ? "both" : "budget") : (next.calendar ? "calendar" : "none"));
+  }
+
+  // The three checks, as buttons that each turn one on or off: $ (the budget), a calendar (Calendar Fractals), and the
+  // Kitchen's mark (Meals, where the budget has a kitchen). className: "calendarView segmented" (Home's header) or "cellView" (a
+  // zoomed day, Process Budget.js). Each shows what's checked as it changes (fractals:changed).
+  function viewChecks(className) {
+    const group = el("div", className);
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "What the calendar shows");
+    const buttonClass = className === "cellView" ? "cellViewButton" : "budgetButton viewCheck";
+    const icon = (name) => {
+      const mark = el("span", `buttonIcon ${name}`);
+      mark.setAttribute("aria-hidden", "true");
+      return mark;
+    };
+    const parts = [
+      ["money", "Budget entries", () => "$"],
+      ["calendar", "Calendar entries", () => icon("iconCalendar")],
+      ...(window.Kitchen ? [["meals", "Meals", () => icon("iconRecipes")]] : [])
+    ];
+    const buttons = parts.map(([part, label, face]) => {
+      const button = el("button", buttonClass);
+      button.type = "button";
+      button.dataset.part = part;
+      button.title = `Show ${label.toLowerCase()}`;
+      button.setAttribute("aria-label", label);
+      const tick = el("span", "viewTick");
+      tick.setAttribute("aria-hidden", "true");
+      button.append(tick, face());
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        setShows(part, !shows()[part]);
+        // (A zoomed day draws again with new buttons: the one tapped keeps the focus)
+        if (className === "cellView") requestAnimationFrame(() => document.querySelector(`td.is-editing .cellViewButton[data-part="${part}"]`)?.focus({ preventScroll: true }));
+      });
+      group.appendChild(button);
+      return button;
+    });
+    const refresh = () => {
+      const now = shows();
+      for (const button of buttons) button.setAttribute("aria-pressed", String(!!now[button.dataset.part]));
+    };
+    refresh();
+    // (Home's header is drawn once and follows each change; a zoomed day's three are drawn again with the day)
+    if (className !== "cellView") document.addEventListener("fractals:changed", refresh);
+    return group;
   }
 
   // The fractals unchecked on this device
@@ -350,10 +417,13 @@ window.Fractals = (() => {
     const days = new Map();
     for (let day = from; day <= to; day = plusDays(day, 1)) days.set(day, []);
     const off = hidden();
+    // (Meals' entries while Meals is checked, and the others' while Calendar Fractals are: see shows)
+    const { calendar, meals } = shows();
+    const wanted = (fractalId) => !off.includes(String(fractalId)) && (String(fractalId) === MEALS_ID ? meals : calendar);
     // (A linked fractal's entries, and Holidays', are worked out for just these days: see LINKED FRACTALS and HOLIDAYS)
-    const linked = otherFractals().filter(fractal => !off.includes(fractal.id)).flatMap(fractal => otherEventsIn(fractal, from, to));
-    for (const event of [...data.events, ...archivedIn(from, to), ...linked]) {
-      if (off.includes(String(event.fractal))) continue;
+    const linked = otherFractals().filter(fractal => wanted(fractal.id)).flatMap(fractal => otherEventsIn(fractal, from, to));
+    for (const event of [...(calendar ? data.events : []), ...(calendar ? archivedIn(from, to) : []), ...linked]) {
+      if (!wanted(event.fractal)) continue;
       for (const occurrence of shownOccurrences(event, from, to, true)) {
         for (let day = occurrence.day < from ? from : occurrence.day; day <= occurrence.last && day <= to; day = plusDays(day, 1)) {
           const part = partOn(occurrence, day);
@@ -362,10 +432,14 @@ window.Fractals = (() => {
       }
     }
     for (const [day, parts] of days) {
-      parts.sort((a, b) => (b.whole - a.whole) || (a.start - b.start) || (b.end - a.end) || a.event.title.localeCompare(b.event.title));
+      // (Meals first: under the budget's lines, over the calendar's entries)
+      parts.sort((a, b) => (isMeal(b) - isMeal(a)) || (b.whole - a.whole) || (a.start - b.start) || (b.end - a.end) || a.event.title.localeCompare(b.event.title));
       dayCache.set(day, parts);
     }
   }
+
+  // Is a day's part one of the meals?
+  const isMeal = (part) => String(part.event.fractal) === MEALS_ID;
 
   // Every entry that happens from one day through another (YYYY-MM-DD), checked here or not, linked fractals' and
   // Holidays' too, and packed ones once their months are in (they're read now: OLDER ENTRIES): [{ event, day, last }]
@@ -615,10 +689,24 @@ window.Fractals = (() => {
   // An entry as a line: its calendar mark, when it is, and its title, in a block of its fractal's color
   function eventLine(part) {
     if (part.gone) return goneLine(part);
+    if (isMeal(part)) return mealLine(part);
     const line = BudgetUI.noTranslate(el("div", "lineEvent fractalPart"));
     line.style.background = mark(line, part);
     line.append(sprite(), el("span", "eventTime", partWords(part)), " ", ...changedWords(part), part.event.title);
     line.setAttribute("aria-label", `${part.event.title}, ${partWords(part, false)}${part.changed ? ", changed by itself" : ""}`);
+    return line;
+  }
+
+  // A meal as a line, drawn like the budget's entries (no block of color: a mark in the meals' color, and the day's own
+  // words), between them and the calendar's entries. It stays a line on a zoomed day that draws blocks.
+  function mealLine(part) {
+    const line = BudgetUI.noTranslate(el("div", "lineEvent lineMeal fractalPart"));
+    line.style.setProperty("--MEAL_MARK", mark(line, part));
+    line.style.color = "";
+    const icon = el("span", "mealMark");
+    icon.setAttribute("aria-hidden", "true");
+    line.append(icon, ...changedWords(part), part.event.title);
+    line.setAttribute("aria-label", `${part.event.title}, a meal${part.changed ? ", changed by itself" : ""}`);
     return line;
   }
 
@@ -936,9 +1024,9 @@ window.Fractals = (() => {
     content.insertBefore(listSwitch.el, content.querySelector(".lineEvent"));
     td.classList.toggle("eventsAsList", listMode());
     if (!listMode()) {
-      const timed = parts.filter(part => !part.whole);
+      const timed = parts.filter(part => !part.whole && !isMeal(part));
       const times = el("div", "dayTimes fractalPart");
-      for (const part of parts.filter(item => item.whole)) {
+      for (const part of parts.filter(item => item.whole && !isMeal(item))) {
         const chip = eventLine(part);
         chip.classList.remove("fractalPart");
         chip.classList.add("dayChip");
@@ -1430,6 +1518,396 @@ window.Fractals = (() => {
     node.addEventListener("click", onClick);
     return node;
   }
+
+  // =====================================================================
+  // #region EXPORT AND UPLOAD (the Calendar Fractals card, on the Budgets, Calendars & Spreadsheets page)
+  // =====================================================================
+  // Export saves a fractal's entries as a file: .ics, which any calendar app opens (every entry, the packed ones too,
+  // with its repeats: the API's own copy, /api/fractals/ics), or .csv, which spreadsheets and Google Calendar and Outlook
+  // read (a row for each time an entry happens, through CSV_AHEAD_DAYS from today, since a CSV can't say how something
+  // repeats). Upload reads a .ics or .csv file on this device (Calendars.js reads .ics) and adds its entries to the
+  // fractal, up to LIMITS.importEvents at once (the API's /api/fractals/import checks each one, as it does one saved).
+  // What a calendar app's repeat says that a Calendar Fractal can't follow (like every Monday and Wednesday) comes in as
+  // its first time only, and the toast says how many did.
+
+  const CSV_AHEAD_DAYS = 366;
+  const CSV_COLUMNS = ["Subject", "Start Date", "Start Time", "End Date", "End Time", "All Day Event", "Description", "Location"];
+
+  // A file this device saves
+  function saveFile(name, text, type) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+
+  // A file name from a fractal's name
+  const fileNameOf = (name, ending) => `${String(name || "calendar").replace(/[^\p{L}\p{N}._ -]+/gu, "").trim().replace(/\s+/g, "-") || "calendar"}-${formatToYMD(today)}.${ending}`;
+
+  // "MM/DD/YYYY" and "h:mm AM" (what Google Calendar's and Outlook's CSV files use)
+  const csvDay = (date) => `${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}/${date.getFullYear()}`;
+  const csvTime = (date) => `${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, "0")} ${date.getHours() < 12 ? "AM" : "PM"}`;
+  const csvCell = (value) => {
+    const text = String(value ?? "");
+    // (A cell starting like a formula is kept as words, so a spreadsheet never runs it)
+    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+
+  // The fractal's .ics (the API's), or null with a toast when it couldn't be had
+  async function fractalIcs(fractal) {
+    const result = await call(`/api/fractals/ics?fractal=${encodeURIComponent(fractal.id)}`);
+    if (!result.ok || !result.data || typeof result.data.ics !== "string") {
+      toast(result.data?.error || problem(result, "Couldn't get that calendar's entries. Please try again."), true);
+      return null;
+    }
+    return result.data.ics;
+  }
+
+  // Its .ics as a .csv: a row for each time an entry happens, from its first entry through CSV_AHEAD_DAYS from today
+  function icsToCsv(ics) {
+    const calendar = Calendars.parseCalendar(ics);
+    const starts = calendar.events.map(event => (event.start.allDay ? event.start.date : new Date(event.start.ms))).filter(date => !isNaN(date.getTime()));
+    const first = starts.length ? new Date(Math.min(...starts.map(date => date.getTime()))) : today;
+    const from = new Date(first.getFullYear(), first.getMonth(), first.getDate());
+    const lastSingle = calendar.events.filter(event => !event.rule).map(event => (event.end.allDay ? event.end.date : new Date(event.end.ms)));
+    const ahead = addDays(today, CSV_AHEAD_DAYS);
+    const to = lastSingle.reduce((latest, date) => (date > latest ? date : latest), ahead);
+    const rows = Calendars.eventsBetween(calendar, from, to).events;
+    rows.sort((a, b) => (a.allDay ? a.date.getTime() : a.start) - (b.allDay ? b.date.getTime() : b.start));
+    const lines = [CSV_COLUMNS.join(",")];
+    for (const row of rows) {
+      if (row.allDay) {
+        const last = addDays(row.date, Math.max(1, row.days) - 1);
+        lines.push([row.title, csvDay(row.date), "", csvDay(last), "", "True", row.notes, row.location].map(csvCell).join(","));
+      } else {
+        const start = new Date(row.start);
+        const end = new Date(row.end);
+        lines.push([row.title, csvDay(start), csvTime(start), csvDay(end), csvTime(end), "False", row.notes, row.location].map(csvCell).join(","));
+      }
+    }
+    return { text: lines.join("\r\n") + "\r\n", count: rows.length };
+  }
+
+  // Export's window: the fractal as a calendar file or a spreadsheet, saved on this device
+  function openExport(origin, fractal) {
+    BudgetUI.openPanel({
+      origin,
+      size: "small",
+      title: `Export ${fractal.name}`,
+      build(form, panel) {
+        form.addEventListener("submit", (event) => event.preventDefault());
+        const run = async (kind, pressed) => {
+          pressed.disabled = true;
+          const ics = await fractalIcs(fractal);
+          pressed.disabled = false;
+          if (ics === null) return;
+          if (kind === "ics") {
+            saveFile(fileNameOf(fractal.name, "ics"), ics, "text/calendar");
+            toast(`${fractal.name} is downloading as a calendar file.`);
+          } else {
+            const { text, count } = icsToCsv(ics);
+            saveFile(fileNameOf(fractal.name, "csv"), text, "text/csv");
+            toast(`${fractal.name} is downloading as a spreadsheet: ${count} ${count === 1 ? "row" : "rows"}.`);
+          }
+          panel.close();
+        };
+        const ics = button("Calendar File (.ics)", "primary", (event) => run("ics", event.currentTarget));
+        const csv = button("Spreadsheet (.csv)", "", (event) => run("csv", event.currentTarget));
+        form.append(
+          el("p", "panelText", "Save this fractal's entries as a file."),
+          el("p", "panelHint", "A calendar file (.ics) opens in any calendar app (Apple, Google, Outlook), with every entry and how it repeats. A spreadsheet (.csv) has a row for each time an entry happens, through a year from today, in the columns Google Calendar and Outlook read."),
+          BudgetUI.buttonRow([]),
+        );
+        form.lastElementChild.append(ics, csv, button("Cancel", "", () => panel.close()));
+        if (typeof Calendars === "undefined") csv.disabled = true;
+      }
+    });
+  }
+
+  // ---- Reading a file ----
+
+  // CSV text -> rows of cells (quotes, doubled quotes, and line breaks inside quotes)
+  function csvRows(text) {
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let quoted = false;
+    const body = String(text || "").replace(/^﻿/, "");
+    for (let i = 0; i < body.length; i++) {
+      const char = body[i];
+      if (quoted) {
+        if (char === '"' && body[i + 1] === '"') { cell += '"'; i++; }
+        else if (char === '"') quoted = false;
+        else cell += char;
+      } else if (char === '"') quoted = true;
+      else if (char === ",") { row.push(cell); cell = ""; }
+      else if (char === "\n" || char === "\r") {
+        if (char === "\r" && body[i + 1] === "\n") i++;
+        row.push(cell);
+        if (row.some(value => value.trim())) rows.push(row);
+        row = [];
+        cell = "";
+      } else cell += char;
+    }
+    row.push(cell);
+    if (row.some(value => value.trim())) rows.push(row);
+    return rows;
+  }
+
+  const SLASH_DAY = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/; // A day written with slashes
+
+  // A day typed in a CSV ("MM/DD/YYYY", "YYYY-MM-DD", either with a time after it) -> a Date, or null. dayFirst: the file
+  // writes "DD/MM/YYYY" (a spreadsheet saved outside the US: see readCsvEntries).
+  function csvDate(text, dayFirst = false) {
+    const value = String(text || "").trim();
+    let match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(value);
+    if (match) return realDate(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    match = SLASH_DAY.exec(value);
+    if (!match) return null;
+    const [month, day] = dayFirst ? [match[2], match[1]] : [match[1], match[2]];
+    return realDate(match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]), Number(month) - 1, Number(day));
+  }
+
+  // The day, or null when it isn't a real one (like 02/30)
+  function realDate(year, month, day) {
+    const date = new Date(year, month, day);
+    return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day ? date : null;
+  }
+
+  // A time typed in a CSV ("1:30 PM", "13:30", or after a day: "2026-12-01 13:30") -> "HH:MM", or null. (A time is at a
+  // cell's end, so only its last few characters are read.)
+  function csvClock(text) {
+    const match = /(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?\s*$/.exec(String(text || "").trim().slice(-20));
+    if (!match) return null;
+    let hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (match[3]) {
+      if (hours < 1 || hours > 12) return null;
+      hours = (hours % 12) + (/p/i.test(match[3]) ? 12 : 0);
+    }
+    if (hours > 23 || minutes > 59) return null;
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  }
+
+  // The words a calendar file can have, kept to what an entry keeps
+  const fileWords = (text, most) => String(text || "").trim().slice(0, most);
+  const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
+
+  // An entry as the API takes one, from a day, its times (null for all day), and its words
+  function fileEntry({ title, start, end, startTime = null, endTime = null, location = "", notes = "", repeat = null, until = null, skip = [] }) {
+    const allDay = !startTime;
+    let last = end && end >= start ? end : start;
+    let endClock = endTime;
+    if (!allDay && (!endClock || (formatToYMD(last) === formatToYMD(start) && endClock <= startTime))) {
+      // (No end, or one before it starts: an hour)
+      const [hours, minutes] = startTime.split(":").map(Number);
+      const after = new Date(start.getFullYear(), start.getMonth(), start.getDate(), hours + 1, minutes);
+      last = new Date(after.getFullYear(), after.getMonth(), after.getDate());
+      endClock = `${String(after.getHours()).padStart(2, "0")}:${String(after.getMinutes()).padStart(2, "0")}`;
+    }
+    return {
+      title: fileWords(title, MAX_TITLE) || "Untitled",
+      allDay,
+      start: formatToYMD(start),
+      startTime: allDay ? null : startTime,
+      end: formatToYMD(last),
+      endTime: allDay ? null : endClock,
+      zone: deviceZone(),
+      location: location ? { text: fileWords(location, LIMITS.location) } : null,
+      travel: 0,
+      repeat,
+      until,
+      skip,
+      alerts: [],
+      notes: fileWords(notes, MAX_NOTES)
+    };
+  }
+
+  // A CSV's entries: its first row names the columns (Subject or Title, Start Date, Start Time, End Date, End Time, All
+  // Day Event, Description, Location: the ones calendar apps write, in any order). { entries, problems }
+  function readCsvEntries(text) {
+    const rows = csvRows(text);
+    if (rows.length < 2) return { entries: [], problems: 0 };
+    const head = rows[0].map(name => name.trim().toLowerCase());
+    const find = (...names) => head.findIndex(name => names.includes(name));
+    const at = {
+      title: find("subject", "title", "summary", "name", "event"),
+      startDate: find("start date", "start", "date", "start day"),
+      startTime: find("start time"),
+      endDate: find("end date", "end", "end day"),
+      endTime: find("end time"),
+      allDay: find("all day event", "all day", "all-day"),
+      notes: find("description", "notes", "note", "details"),
+      location: find("location", "where", "place")
+    };
+    if (at.startDate < 0) return { entries: [], problems: rows.length - 1, noColumns: true };
+    // (Days written with slashes go month first, unless one of them can only be day first, like 25/12/2026)
+    const dayFirst = rows.slice(1).some(row => [at.startDate, at.endDate].some(index => Number(SLASH_DAY.exec(String(row[index] ?? "").trim())?.[1]) > 12));
+    const entries = [];
+    let problems = 0;
+    for (const row of rows.slice(1)) {
+      const cell = (key) => (at[key] >= 0 ? String(row[at[key]] ?? "") : "");
+      const start = csvDate(cell("startDate"), dayFirst);
+      if (!start) {
+        problems++;
+        continue;
+      }
+      const end = csvDate(cell("endDate"), dayFirst) || start;
+      const allDay = /^(true|yes|1|y)$/i.test(cell("allDay").trim());
+      const startTime = allDay ? null : csvClock(cell("startTime")) || csvClock(cell("startDate"));
+      const endTime = startTime ? csvClock(cell("endTime")) || csvClock(cell("endDate")) : null;
+      entries.push(fileEntry({ title: cell("title"), start, end, startTime, endTime, location: cell("location"), notes: cell("notes") }));
+    }
+    return { entries, problems };
+  }
+
+  // An .ics file's entries. Each repeat a Calendar Fractal can follow (every so many days, weeks, months, or years, on
+  // the day it starts, until a day or for so many times) keeps it; any other comes in as its first time (counted in
+  // firstOnly). A day of a repeat that was changed comes in as an entry of its own, with that day left out of the repeat.
+  function readIcsEntries(text) {
+    const calendar = Calendars.parseCalendar(text);
+    const ymd = (time) => formatToYMD(time.allDay ? time.date : new Date(time.ms));
+    const changedDays = new Map();
+    for (const event of calendar.events) {
+      if (event.recurrenceId && event.uid) changedDays.set(event.uid, [...(changedDays.get(event.uid) || []), ymd(event.recurrenceId)]);
+    }
+    const entries = [];
+    let firstOnly = 0;
+    for (const event of calendar.events) {
+      if (event.cancelled) continue;
+      const startAt = event.start.allDay ? event.start.date : new Date(event.start.ms);
+      const start = new Date(startAt.getFullYear(), startAt.getMonth(), startAt.getDate());
+      let end;
+      let startTime = null;
+      let endTime = null;
+      if (event.start.allDay) {
+        // (An all-day event's end is the day after its last)
+        end = addDays(event.end.date, -1);
+      } else {
+        const endAt = new Date(event.end.ms);
+        end = new Date(endAt.getFullYear(), endAt.getMonth(), endAt.getDate());
+        startTime = `${String(startAt.getHours()).padStart(2, "0")}:${String(startAt.getMinutes()).padStart(2, "0")}`;
+        endTime = `${String(endAt.getHours()).padStart(2, "0")}:${String(endAt.getMinutes()).padStart(2, "0")}`;
+      }
+      let repeat = null;
+      let until = null;
+      let skip = [];
+      const rule = event.recurrenceId ? null : event.rule;
+      if (rule) {
+        repeat = followableRepeat(rule, start);
+        if (!repeat) firstOnly++;
+        else {
+          if (rule.until) {
+            until = untilDay(rule.until);
+          } else if (rule.count) {
+            const times = Math.max(0, rule.count - 1) * repeat.count;
+            until = formatToYMD(repeat.unit === "days" ? addDays(start, times) : repeat.unit === "weeks" ? addDays(start, times * 7) : addMonths(start, times));
+          }
+          if (until && until < formatToYMD(start)) until = formatToYMD(start);
+          skip = [...new Set([...event.except.map(ymd), ...(changedDays.get(event.uid) || [])])].sort().slice(0, LIMITS.eventSkips);
+        }
+      }
+      entries.push(fileEntry({ title: event.title, start, end, startTime, endTime, location: event.location, notes: event.notes, repeat, until, skip }));
+    }
+    return { entries, firstOnly, name: calendar.name };
+  }
+
+  // A repeat's UNTIL ("YYYYMMDD", or with a time: one ending in Z is UTC) -> the day it is here, "YYYY-MM-DD", or null
+  function untilDay(text) {
+    const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(String(text || "").trim());
+    if (!match) return null;
+    const [, y, m, d, hh = "0", mm = "0", ss = "0", utc] = match;
+    const date = utc ? new Date(Date.UTC(+y, +m - 1, +d, +hh, +mm, +ss)) : new Date(+y, +m - 1, +d);
+    return isNaN(date.getTime()) ? null : formatToYMD(date);
+  }
+
+  // A rule a Calendar Fractal can follow as { count, unit }, or null
+  function followableRepeat(rule, start) {
+    if (rule.other || rule.bySetPos.length || rule.byMonth.length > 1) return null;
+    const weekday = start.getDay();
+    const onlyItsWeekday = rule.byDay.length === 0 || (rule.byDay.length === 1 && rule.byDay[0].day === weekday && !rule.byDay[0].n);
+    const onlyItsDate = rule.byMonthDay.length === 0 || (rule.byMonthDay.length === 1 && rule.byMonthDay[0] === start.getDate());
+    const most = LIMITS.frequencyCount;
+    if (rule.freq === "DAILY" && rule.byDay.length === 0 && rule.byMonthDay.length === 0) return { count: Math.min(most, rule.interval), unit: "days" };
+    if (rule.freq === "WEEKLY" && onlyItsWeekday && rule.byMonthDay.length === 0) return { count: Math.min(most, rule.interval), unit: "weeks" };
+    if (rule.freq === "MONTHLY" && rule.byDay.length === 0 && onlyItsDate) return { count: Math.min(most, rule.interval), unit: "months" };
+    if (rule.freq === "YEARLY" && rule.byDay.length === 0 && onlyItsDate && (rule.byMonth.length === 0 || rule.byMonth[0] === start.getMonth() + 1) && rule.interval * 12 <= most) return { count: rule.interval * 12, unit: "months" };
+    return null;
+  }
+
+  // Upload's window: a .ics or .csv file picked on this device, read here, its entries added to the fractal
+  function openUpload(origin, fractal) {
+    BudgetUI.openPanel({
+      origin,
+      size: "small",
+      title: `Upload To ${fractal.name}`,
+      build(form, panel) {
+        let read = null;
+        const file = el("input", "fractalUploadFile");
+        file.type = "file";
+        file.accept = ".ics,.csv,text/calendar,text/csv";
+        file.setAttribute("aria-label", "A calendar file (.ics or .csv)");
+        const found = el("p", "panelText fractalUploadFound");
+        found.setAttribute("aria-live", "polite");
+        const upload = button("Upload", "primary", () => send(upload));
+        upload.disabled = true;
+        file.addEventListener("change", async () => {
+          read = null;
+          upload.disabled = true;
+          found.textContent = "";
+          panel.setError("");
+          const picked = file.files[0];
+          if (!picked) return;
+          if (picked.size > LIMITS.importFileBytes) return panel.setError(`That file is too big. Pick one under ${Math.round(LIMITS.importFileBytes / 1048576)} MB.`);
+          let text = "";
+          try {
+            text = await picked.text();
+          } catch {
+            return panel.setError("That file couldn't be read. Pick a .ics or .csv file.");
+          }
+          const isIcs = /^﻿?\s*BEGIN:VCALENDAR/i.test(text) || /\.ics$/i.test(picked.name);
+          if (isIcs && typeof Calendars === "undefined") return panel.setError("Calendar files can't be read on this page. Please refresh and try again.");
+          const got = isIcs ? readIcsEntries(text) : readCsvEntries(text);
+          if (got.noColumns) return panel.setError("That spreadsheet has no Start Date column. Its first row has to name its columns, like Subject, Start Date, Start Time, End Date, and End Time.");
+          if (got.entries.length === 0) return panel.setError("That file has no calendar entries to add.");
+          if (got.entries.length > LIMITS.importEvents) return panel.setError(`That file has ${got.entries.length.toLocaleString()} entries. A file can add up to ${LIMITS.importEvents} at once: split it into smaller files.`);
+          read = got;
+          const count = got.entries.length;
+          found.textContent = `${count} ${count === 1 ? "entry" : "entries"} found${got.problems ? ` (${got.problems} ${got.problems === 1 ? "row" : "rows"} without a day it starts left out)` : ""}. Upload adds ${count === 1 ? "it" : "them"} to ${fractal.name}.`;
+          upload.disabled = false;
+        });
+        async function send(pressed) {
+          if (!read) return;
+          pressed.disabled = true;
+          const result = await change("import", { fractal: fractal.id, events: read.entries });
+          if (!result.ok || result.data?.error) {
+            pressed.disabled = false;
+            return panel.setError(result.data?.error || problem(result, "Couldn't add those entries. Please try again."));
+          }
+          const added = result.data.imported || 0;
+          const left = (result.data.skipped || 0);
+          const notes = [left ? `${left} couldn't be read and ${left === 1 ? "was" : "were"} left out` : "", read.firstOnly ? `${read.firstOnly} that repeat in a way a fractal can't follow came in as their first time only` : ""].filter(Boolean);
+          panel.close();
+          toast(`Added ${added} ${added === 1 ? "entry" : "entries"} to ${fractal.name}.${notes.length ? ` ${notes.join("; ")}.` : ""}`, notes.length > 0);
+        }
+        form.addEventListener("submit", (event) => event.preventDefault());
+        form.append(
+          el("p", "panelText", `Add a calendar file's entries to ${fractal.name}.`),
+          el("p", "panelHint", "A calendar file (.ics) from any calendar app, or a spreadsheet (.csv) whose first row names its columns (Subject, Start Date, Start Time, End Date, End Time, All Day Event, Description, Location, like Google Calendar's and Outlook's). The file is read on this device. Entries come in with no alerts, and times are this device's."),
+          file,
+          found,
+          BudgetUI.buttonRow([])
+        );
+        form.lastElementChild.append(upload, button("Cancel", "", () => panel.close()));
+      }
+    });
+  }
+
+  //#endregion
 
   // A fractal's color as a small round swatch
   function swatch(color) {
@@ -2007,6 +2485,24 @@ window.Fractals = (() => {
         if (shard.alerts) alerts.set(shard.alerts);
         showParts();
       },
+      // A shard from what the form has now (New Entry's Add Shard): its title, its fractal, All day or its times (with
+      // travel time), its location, and its alerts, never its day. { shard } or { error }.
+      shardFrom() {
+        const whole = allDay.input.checked;
+        const start = startTime.value.slice(0, 5);
+        const end = endTime.value.slice(0, 5);
+        const timed = !whole && /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end) && start !== end;
+        const list = alerts.value();
+        if (!list) return { error: `Each alert is 0 to ${LIMITS.frequencyCount} minutes, days, weeks, or months before or after it starts.` };
+        const place = location.value();
+        const made = {
+          title: titleField.value(), fractal: Number(fractalField.value()) || null,
+          ...(whole ? { allDay: true } : {}),
+          ...(timed ? { startTime: start, endTime: end, ...(Number(travel.value()) ? { travel: Number(travel.value()) } : {}) } : {}),
+          ...(place ? { location: place } : {}), ...(list.length > 0 ? { alerts: list } : {})
+        };
+        return { shard: made };
+      },
       read() {
         const from = starts.value();
         const to = ends.value();
@@ -2581,7 +3077,9 @@ window.Fractals = (() => {
           toast(`New calendar entries start in ${fractal.name} now.`);
         }, isDefault ? `${fractal.name} is the default: new entries start in it` : `Make ${fractal.name} the default, where new entries start`);
         defaultButton.setAttribute("aria-pressed", String(isDefault));
-        buttons.append(defaultButton, button("Edit", "", (event) => openFractal(event.currentTarget, fractal), `Edit ${fractal.name}`));
+        buttons.append(defaultButton, button("Edit", "", (event) => openFractal(event.currentTarget, fractal), `Edit ${fractal.name}`),
+          button("Export", "", (event) => openExport(event.currentTarget, fractal), `Export ${fractal.name} as a file`),
+          button("Upload", "", (event) => openUpload(event.currentTarget, fractal), `Upload a calendar file to ${fractal.name}`));
         // Per Budget: the budget's, or the account's own
         const perBudget = perBudgetSwitch(!!fractal.perBudget);
         perBudget.input.setAttribute("aria-label", `Per Budget: ${fractal.name}`);
@@ -2944,14 +3442,26 @@ window.Fractals = (() => {
     return [shard.title && shard.fractal ? nameOf(shard.fractal) : "", shardTimes(shard), shard.location && shard.title ? shard.location.text : ""].filter(Boolean).join(", ");
   }
 
-  // New Entry's Shards: tapping one puts what it keeps into the form
+  // New Entry's Shards: tapping one puts what it keeps into the form. Signed in, Add Shard saves what the form has now as
+  // one more (the Quick Calendar page has its own Add Shard).
   async function pickShard(origin, fields) {
     const shards = await shardsNow();
     if (!shards) return toast("Couldn't read your shards just now. Check your connection and try again.", true);
+    const add = store.quick ? null : {
+      label: "Add Shard",
+      hint: "Add Shard keeps what New Entry has filled in now (its title, Calendar Fractal, All day or its times, travel time, location, and alerts, never its day) as a shard, here and on Quick Calendar icons.",
+      run: () => {
+        const { shard, error } = fields.shardFrom();
+        if (error) return { error };
+        if (shards.length >= LIMITS.shards) return { error: `You can have up to ${LIMITS.shards} shards. Delete one on a Quick Calendar icon's page first.` };
+        return BudgetUI.addPreset("shard", shard, shardLabel(shard));
+      }
+    };
     BudgetUI.openPicker({
       origin,
       title: "Shards",
-      empty: store.quick ? "No shards yet. Tap Add Shard on this page to keep a calendar entry you add often." : "No shards yet. Make them on a Quick Calendar icon's page (Home's Quick Calendar button makes the icon), with Add Shard.",
+      add,
+      empty: store.quick ? "No shards yet. Tap Add Shard on this page to keep a calendar entry you add often." : "No shards yet. Fill in New Entry and tap Add Shard, or make them on a Quick Calendar icon's page.",
       items: shards.map(shard => ({ shard, title: shardLabel(shard), detail: shardDetail(shard), color: shard.color })),
       onPick: ({ shard }) => {
         fields.fill(shard);
@@ -3169,6 +3679,9 @@ window.Fractals = (() => {
     ownIcons,
     view,
     setView,
+    shows,
+    setShows,
+    viewChecks,
     isShown,
     listMode,
     colorOf,

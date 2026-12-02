@@ -57,9 +57,7 @@ var S = window.STARFIELD; // Local pointer to global STARFIELD (may be null on s
 // and one whose number isn't the latest anymore never navigates.
 let SLIDE_OUT_RUN = 0;
 let STILL_HERE = null;                       // { timer, onVisibility } while a page that slid out waits to be gone
-let LEAVE_AFTER_SAVE = null;                 // { ADDRESS, useReplace, WAY } while leaving waits for a change's save
-const LEAVE_SAVE_WAIT_MS = 8000;             // The longest leaving waits for it
-let LEAVE_SAVE_WAITED = false;               // true only during the transitionTo that goes on once that wait is over
+const LEAVE_SAVE_WAIT_MS = 8000;             // The longest leaving waits for a change's save (afterSaves)
 
 /* GROUP: Timer hygiene */
 // Let go of a slide out's pending finish (it won't navigate now), and of the wait for a page that slid out to be gone.
@@ -722,6 +720,10 @@ function enableDocumentScroll() {
 // would land scrolled to the bottom. So until it's in place it stays at its top (unless the browser is putting it back
 // where it was: Back, Forward, or a reload), and then a #spot in the address is scrolled to.
 let PAGE_SETTLED = false;
+// Where the page is held while it slides in: its top, or the #spot in the address, scrolled to before the slide starts so
+// the page slides in right to it (holdSpot) instead of sliding in at its top and then jumping there
+let HELD_SCROLL = 0;
+let SLID_TO_SPOT = false;
 
 // Is the browser putting this page back where it was? (Back, Forward, or a reload)
 function isReturningPage() {
@@ -731,10 +733,12 @@ function isReturningPage() {
 
 window.addEventListener("scroll", () => {
   if (PAGE_SETTLED || isReturningPage()) return;
-  if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
+  const Y = window.scrollY || document.documentElement.scrollTop || 0;
+  if (Math.abs(Y - HELD_SCROLL) > 1) window.scrollTo(0, HELD_SCROLL);
 }, { passive: true });
 
-// The page has slid in: it scrolls normally from here, and a #spot in the address comes into view
+// The page has slid in: it scrolls normally from here, and a #spot in the address that wasn't drawn in time to slide in
+// to (holdSpot) comes into view now
 function settlePage() {
   if (PAGE_SETTLED) return;
   PAGE_SETTLED = true;
@@ -744,9 +748,76 @@ function settlePage() {
   if (document.documentElement.classList.contains("cardsFollow")) {
     whenAnimationsDone(getTransitionContainer(), { subtree: true }).then(() => document.documentElement.classList.remove("cardsFollow"));
   }
-  if (!location.hash || isReturningPage()) return;
+  if (!location.hash || isReturningPage() || SLID_TO_SPOT) return;
   showSpotWhenDrawn(location.hash.slice(1));
 }
+
+/* GROUP: Sliding in to a #spot */
+// A page opened at a #spot (a link to a card, like the Kitchen tab's to Settings' Kitchen card) is scrolled there before it
+// slides in, so it slides in right to it. It waits a moment for the spot to be drawn and showing (a budget page's cards
+// come after its budget: at most SPOT_WAIT_MS; a card drawn later still comes into view once the page settles), opens
+// the folds around it, and measures its place without the slide's offset (offsetTop doesn't count transforms), less its
+// scroll margin, the way scrolling it into view would put it. A page's own script that brings a card into view uses
+// showSpot, so it never scrolls against the slide.
+const SPOT_WAIT_MS = 1200;
+let HELD_SPOT = null; // The spot the page is held at, once one is
+
+// The #spot the address names, or null (none, a hash that carries a value like #signin=, or a page being put back)
+function addressSpotId() {
+  const ID = location.hash.slice(1);
+  return ID && !ID.includes("=") && !isReturningPage() ? ID : null;
+}
+
+// The element a #spot names, once it's drawn and showing
+function findSpot(ID) {
+  let SPOT = null;
+  try { SPOT = document.getElementById(decodeURIComponent(ID)); } catch {}
+  return SPOT && SPOT.getClientRects().length > 0 ? SPOT : null;
+}
+
+// Resolves once the address's #spot is drawn and showing, or after SPOT_WAIT_MS at the most (at once with no spot)
+function whenSpotDrawn() {
+  const ID = addressSpotId();
+  if (!ID) return Promise.resolve();
+  // (A budget page's cards are drawn once its budget is in)
+  const READY = window.workspaceReady ? Promise.resolve(window.workspaceReady).catch(() => {}).then(() => new Promise(DONE => requestAnimationFrame(DONE))) : Promise.resolve();
+  const DRAWN = READY.then(() => (findSpot(ID) ? null : new Promise((DONE) => {
+    const WATCH = new MutationObserver(() => {
+      if (!findSpot(ID)) return;
+      WATCH.disconnect();
+      DONE();
+    });
+    WATCH.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+    setTimeout(() => { WATCH.disconnect(); DONE(); }, SPOT_WAIT_MS);
+  })));
+  return Promise.race([DRAWN, new Promise(DONE => setTimeout(DONE, SPOT_WAIT_MS))]);
+}
+
+// Hold the page at a spot (the address's, or one a page's script asked for): its folds open, scrolled there at once
+function holdSpot(SPOT = HELD_SPOT || (addressSpotId() ? findSpot(addressSpotId()) : null)) {
+  if (!SPOT) return;
+  for (let FOLD = SPOT.closest("[data-fold]"); FOLD; FOLD = FOLD.parentElement?.closest("[data-fold]")) {
+    wireFold(FOLD);
+    if (FOLD.classList.contains("isFolded")) showFold(FOLD, true);
+  }
+  let TOP = 0;
+  for (let NODE = SPOT; NODE; NODE = NODE.offsetParent) TOP += NODE.offsetTop;
+  TOP -= parseFloat(getComputedStyle(SPOT).scrollMarginTop) || 0;
+  const MOST = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  HELD_SPOT = SPOT;
+  HELD_SCROLL = Math.round(Math.min(MOST, Math.max(0, TOP)));
+  SLID_TO_SPOT = true;
+  window.scrollTo(0, HELD_SCROLL);
+}
+
+// A page's own script bringing a card into view (one drawn once its data came, or opened first): while the page is
+// still to slide in or sliding, it's held there (it slides in to it); once it's in place, it scrolls there.
+function showSpot(SPOT) {
+  if (!SPOT) return;
+  if (PAGE_SETTLED || isReturningPage()) return SPOT.scrollIntoView({ block: "start" });
+  holdSpot(SPOT);
+}
+window.showSpot = showSpot;
 
 /* #endregion 2) SCROLL OWNERSHIP (DOCUMENT IS SCROLLER) */
 
@@ -768,11 +839,13 @@ function slideIn() {
   HAS_SLID_IN = true;
   const CONTAINER = getTransitionContainer();
   if (!CONTAINER) return;
-  requestAnimationFrame(() => {
+  // (Opened at a #spot: it's scrolled there first, so the page slides in right to it)
+  whenSpotDrawn().then(() => requestAnimationFrame(() => {
+    holdSpot();
     CONTAINER.classList.add("ready");
     // Scrolling comes back when the slide says it's done: finished, cut short, or none at all (reduced motion)
     whenAnimationsDone(CONTAINER).then(() => { if (!IS_TRANSITION_ACTIVE) enableDocumentScroll(); });
-  });
+  }));
 }
 
 window.addEventListener("load", () => {
@@ -900,30 +973,6 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   if (IS_TRANSITION_ACTIVE) return;
   if (!ADDRESS) return;
 
-  /* GROUP: A change still being saved goes first */
-  // (Like a switch turned off a moment before a link is tapped: left then, it could be left half done. The page waits up
-  // to LEAVE_SAVE_WAIT_MS, then goes on to the last place asked for, whether or not the save is done: a save still on its
-  // way then has the browser ask before the page is left, as always.)
-  if (!LEAVE_SAVE_WAITED && typeof window.whenChangesSaved === "function" && typeof window.changesInFlight === "function" && window.changesInFlight()) {
-    const WAITING = !!LEAVE_AFTER_SAVE;
-    LEAVE_AFTER_SAVE = { ADDRESS, useReplace, WAY };
-    if (WAITING) return;
-    // (BudgetUI is a top-level const of Budget UI.js, so it isn't on window)
-    if (typeof BudgetUI !== "undefined") BudgetUI.showToast("Saving your change first...");
-    window.whenChangesSaved(LEAVE_SAVE_WAIT_MS).then(() => {
-      const NEXT = LEAVE_AFTER_SAVE;
-      LEAVE_AFTER_SAVE = null;
-      if (!NEXT) return;
-      LEAVE_SAVE_WAITED = true;
-      try {
-        transitionTo(NEXT.ADDRESS, NEXT.useReplace, NEXT.WAY);
-      } finally {
-        LEAVE_SAVE_WAITED = false;
-      }
-    });
-    return;
-  }
-
   /* GROUP: "back" keyword support */
   if (ADDRESS === "back") {
     ADDRESS = readStored("homepageBackUrl") || "/";
@@ -954,12 +1003,21 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
 
   /* GROUP: Leaving without a slide */
   // Nothing to animate (no container, or reduced motion), a page that hasn't slid in yet (it's still out of sight),
-  // changes that haven't been saved yet (the browser asks before the page is left, and staying keeps the page as it is),
-  // or Quick Budget in its icon's app: there the link is followed during the tap itself, since a phone can open a page of
-  // the site outside the app, or hold back a link followed a moment after the tap, and the page would be left slid out
-  if (!CONTAINER || DURATION_MS === 0 || !CONTAINER.classList.contains("ready") || hasChangesToSave() || (RUNNING_AS_APP && window.PAGE === "quick")) {
-    freezeAndSaveStarfield();
-    LEAVE();
+  // changes that couldn't be saved (the browser asks before the page is left, and staying keeps the page as it is), or
+  // Quick Budget in its icon's app: there the link is followed during the tap itself, since a phone can open a page of the
+  // site outside the app, or hold back a link followed a moment after the tap, and the page would be left slid out. A
+  // change still saving goes first here too (afterSaves), except in Quick Budget's app.
+  if (!CONTAINER || DURATION_MS === 0 || !CONTAINER.classList.contains("ready") || (hasChangesToSave() && !savesInFlight()) || (RUNNING_AS_APP && window.PAGE === "quick")) {
+    // (Taps wait while a save goes first; once it's done, a page that stays after all, when the browser asks before
+    // it's left, takes taps again)
+    const GO = () => {
+      IS_TRANSITION_ACTIVE = false;
+      freezeAndSaveStarfield();
+      LEAVE();
+    };
+    if (RUNNING_AS_APP && window.PAGE === "quick") return GO();
+    IS_TRANSITION_ACTIVE = savesInFlight();
+    afterSaves(SLIDE_OUT_RUN, GO);
     return;
   }
 
@@ -1001,19 +1059,32 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   // next page opens then instead of after that last unseen stretch (a shorter pause between the two slides). Where the
   // slide's progress can't be read, its end does it: its transitionend, or its own finished message (which also comes
   // when it's cut short). Whichever comes first navigates, once.
+  // Once it's out of sight, a change still being saved goes first (afterSaves), then the page leaves. The stars keep
+  // moving until the page is gone: the latest of them is kept for the next page, which moves them on by the time that
+  // passed (Starfield Setup.js keepForNextPage, and the engine's catch-up), so they never stop between the two.
   const RUN = SLIDE_OUT_RUN;
+  let OUT = false;
   const onDone = (EVENT) => {
     // Only accept that part's transform finishing,
     // not random child transitions bubbling up.
     if (EVENT && (EVENT.target !== MOVING || EVENT.propertyName !== "transform")) return;
-    if (RUN !== SLIDE_OUT_RUN) return;
+    if (RUN !== SLIDE_OUT_RUN || OUT) return;
+    OUT = true;
 
     CONTAINER.removeEventListener("transitionend", onDone);
-    clearPendingTransitionTimers();
-    // (The starfield stops and is kept just as the page leaves, so the next one picks it up where it was)
-    freezeAndSaveStarfield();
-    LEAVE();
-    waitToBeGone();
+    afterSaves(RUN, () => {
+      clearPendingTransitionTimers();
+      // (A change that couldn't be saved: the browser asks before the page is left, so it's brought back first, and
+      // staying keeps it on the screen as it was)
+      if (hasChangesToSave()) {
+        bringPageBack();
+        LEAVE();
+        return;
+      }
+      window.STARFIELD?.keepForNextPage?.();
+      LEAVE();
+      waitToBeGone();
+    });
   };
 
   CONTAINER.addEventListener("transitionend", onDone);
@@ -1092,18 +1163,53 @@ function hasChangesToSave() {
   return typeof hasUnsavedChanges === "function" && typeof workspaceLoaded !== "undefined" && workspaceLoaded && hasUnsavedChanges();
 }
 
+/* GROUP: Saving before leaving */
+// A change still being made or saved (Process Budget.js changesInFlight: like a switch turned off a moment before a link
+// is tapped) goes first: left then, it could be left half done. The page waits for it, up to LEAVE_SAVE_WAIT_MS, with
+// "Saving..." over the stars (no animation, so it's there and gone at once), then THEN runs whether or not the save is
+// done (a save still on its way then has the browser ask before the page is left, as always). Nothing saving: THEN runs
+// right away. RUN: the slide out's number, so a page brought back meanwhile (Back, section 4) doesn't leave after all.
+function savesInFlight() {
+  return typeof window.whenChangesSaved === "function" && typeof window.changesInFlight === "function" && window.changesInFlight();
+}
+
+// THEN, once nothing is saving (with the note up meanwhile), unless the page came back since slide out RUN
+function afterSaves(RUN, THEN) {
+  if (!savesInFlight()) return THEN();
+  showSavingNote(true);
+  window.whenChangesSaved(LEAVE_SAVE_WAIT_MS).then(() => {
+    showSavingNote(false);
+    if (RUN === SLIDE_OUT_RUN) THEN();
+  });
+}
+
+// The note itself, in the layer that always follows the screen
+function showSavingNote(SHOW) {
+  let NOTE = document.getElementById("savingNote");
+  if (!NOTE && !SHOW) return;
+  if (!NOTE) {
+    NOTE = document.createElement("div");
+    NOTE.id = "savingNote";
+    NOTE.className = "savingNote";
+    NOTE.setAttribute("role", "status");
+    NOTE.textContent = "Saving...";
+    NOTE_LAYER.appendChild(NOTE);
+  }
+  NOTE.hidden = !SHOW;
+}
+
 /* GROUP: The next page loads while this one slides out */
 // The next page, Boot.js (every page's first script, which browsers check for a newer copy each time), and the page's
 // other scripts are fetched as soon as the slide starts, so they're here by the time it ends and the next page slides
 // in sooner. (A browser that doesn't prefetch loads them when the page opens, as always.)
-function prefetchPage(ADDRESS, TO) {
+function prefetchPage(ADDRESS, TO, TRACK = true) {
   const ADDRESSES = [ADDRESS, "/Javascript/Boot.js", ...(typeof window.pageScripts === "function" ? window.pageScripts(TO) : [])];
   ADDRESSES.forEach((HREF, AT) => {
     const LINK = document.createElement("link");
     LINK.rel = "prefetch";
     LINK.href = HREF;
     // (Whether the next page itself has come: see waitToBeGone)
-    if (AT === 0) {
+    if (AT === 0 && TRACK) {
       NEXT_PAGE_CAME = LINK.relList && LINK.relList.supports && LINK.relList.supports("prefetch") ? false : null;
       const CAME = () => { if (NEXT_PAGE_CAME === false) NEXT_PAGE_CAME = true; };
       LINK.addEventListener("load", CAME);
@@ -1219,6 +1325,29 @@ document.addEventListener("click", (EVENT) => {
   transitionTo(TARGET.href);
 });
 
+/* GROUP: The next page starts loading at the first touch */
+// A link to another of the site's pages starts loading that page and its scripts (prefetchPage) as soon as a finger
+// touches it, a mouse rests on it, or it takes the focus, before it's even tapped, so the next page is here by the time
+// this one has slid out. Once for each page, and not where the device asks to save data.
+const WARMED_PAGES = new Set();
+
+// A link touched, hovered, or focused: its page (one of the site's others) starts loading, once
+function warmLink(EVENT) {
+  const LINK = EVENT.target.closest?.("a[href]");
+  if (!LINK || IS_TRANSITION_ACTIVE || LINK.target === "_blank" || LINK.hasAttribute("download")) return;
+  if (navigator.connection && navigator.connection.saveData) return;
+  let TARGET;
+  try { TARGET = new URL(LINK.getAttribute("href"), location.href); } catch { return; }
+  if (TARGET.origin !== location.origin || TARGET.pathname === location.pathname) return;
+  const TO = pageOf(TARGET.href);
+  if (!TO || WARMED_PAGES.has(TARGET.pathname)) return;
+  WARMED_PAGES.add(TARGET.pathname);
+  prefetchPage(TARGET.origin + TARGET.pathname, TO, false);
+}
+document.addEventListener("pointerover", warmLink, { passive: true });
+document.addEventListener("touchstart", warmLink, { passive: true });
+document.addEventListener("focusin", warmLink);
+
 /* GROUP: Signing out */
 // Signing out (or deleting the account) forgets everything this browser kept for the account, including
 // this tab's Undo history and the budget it had open, but keeps the device's own choices: whether analytics is off here, its date format,
@@ -1235,7 +1364,7 @@ document.addEventListener("click", (EVENT) => {
 // markLogsSeen in Process Budget.js).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
-  "prismal_calendar_view", "prismal_fractals_off", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
+  "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen"];
 function clearSignedInData() {
   try {
@@ -1324,12 +1453,34 @@ window.PrismalAlarm = (function alarms() {
       const MESSAGE = EVENT.data || {};
       if (MESSAGE.type === "prismal-alarm") ring(MESSAGE);
       else if (MESSAGE.type === "prismal-alarm-stop" && (!MESSAGE.tag || MESSAGE.tag === TAG)) stop();
+      else if (MESSAGE.type === "prismal-open") openNotified(MESSAGE.url);
     });
     // (Messages from the service worker wait until a page says it's listening)
     try { navigator.serviceWorker.startMessages(); } catch (ERR) {}
   }
   return { ring, stop };
 })();
+
+/* GROUP: A notification tapped while a page is open */
+// sw.js sends where a tapped notification goes: Home, with the day, entry, or calendar entry it's about (Calendar
+// Page.js openLinkedDay). Home with that budget open already opens it in place; any other page slides out to it.
+function openNotified(ADDRESS) {
+  let TARGET;
+  try { TARGET = new URL(ADDRESS, location.origin); } catch { return; }
+  if (TARGET.origin !== location.origin) return;
+  const PARAMS = TARGET.searchParams;
+  const ITEM = { day: PARAMS.get("day"), entry: PARAMS.get("entry"), event: PARAMS.get("event") };
+  // (One about nothing in particular, like Settings' test notification: the page that's open stays as it is)
+  if (!ITEM.day && !ITEM.event) return;
+  const BUDGET = PARAMS.get("budget");
+  const SAME_BUDGET = !BUDGET || (window.Budgets && String(window.Budgets.id()) === BUDGET);
+  if (window.PAGE === "home" && SAME_BUDGET && typeof window.openLinkedItem === "function") {
+    closeFloatingWindows();
+    window.openLinkedItem(ITEM);
+    return;
+  }
+  transitionTo(TARGET.pathname + TARGET.search);
+}
 
 /* GROUP: Missing images */
 // An image that's missing or fails to load shows its words (its alt text) instead of a broken-image

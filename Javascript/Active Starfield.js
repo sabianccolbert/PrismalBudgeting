@@ -2214,9 +2214,34 @@ function postSnapshot() {
       userY: S.pointerClientY,
 
       // Save ring timer so ring resumes smoothly.
-      ringTimer: S.pointerRingTimer
+      ringTimer: S.pointerRingTimer,
+
+      // When it was taken (epoch ms, the same clock on every page), so the next page can move the stars on by the
+      // time since (catchUpStars)
+      at: Date.now()
     }
   });
+}
+
+/* GROUP: Catching up after a page change */
+// The stars the last page kept are moved on by the time between its snapshot and now (the page change), the way they'd
+// have moved, so they carry on from where they'd be instead of pausing: the physics run in steps of CATCH_UP_STEP_MS
+// without drawing. Only a short gap (CATCH_UP_MOST_MS) is caught up; after longer (a page opened later), they start
+// where they were, as always.
+const CATCH_UP_STEP_MS = 50;
+const CATCH_UP_MOST_MS = 4000;
+
+// The stars just restored from SAVED (the last page's snapshot) moved on by the time since it was taken
+function catchUpStars(SAVED) {
+  const AT = SAVED && SAVED.meta && SAVED.meta.at;
+  if (!Number.isFinite(AT) || S.isStill) return;
+  const GAP_MS = Date.now() - AT;
+  if (GAP_MS <= 0 || GAP_MS > CATCH_UP_MOST_MS) return;
+  for (let DONE = 0; DONE < GAP_MS; DONE += CATCH_UP_STEP_MS) {
+    S.lastPhysicsMs = S.getNowMs() - Math.min(CATCH_UP_STEP_MS, GAP_MS - DONE);
+    S.updateStarPhysics();
+  }
+  S.lastPhysicsMs = S.getNowMs();
 }
 
 /* GROUP: Animation loop */
@@ -2275,6 +2300,7 @@ function startEngineIfReady() {
   if (!S.hasStarsInitialized) {
     S.hasStarsInitialized = true;
     S.restoreOrCreateStars(S.pendingSave);
+    if (S.starList.length) catchUpStars(S.pendingSave);
     S.pendingSave = null;
   }
 
@@ -2363,6 +2389,11 @@ function handleMainMessage(MESSAGE) {
       S.isFrozen = !!MESSAGE.frozen;
       // Send a fresh snapshot right away so the save on leave is up to date.
       if (S.isFrozen) postSnapshot();
+      break;
+
+    case "SNAPSHOT_NOW":
+      // The page is leaving for another: a fresh snapshot for it to keep, while the stars go on moving
+      postSnapshot();
       break;
 
     case "INVERT_DRIFT":

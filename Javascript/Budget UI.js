@@ -2231,8 +2231,10 @@ const BudgetUI = (() => {
   // A window over the form it's opened from, to pick one of a list: New Entry's Prisms and Shards, and a meal's Recipes,
   // so all three look the same. A search box is its first line, then a button for each. items: [{ title, detail (a
   // second line, or none), color (its edge, or none), isPlaceholder (yellow), isShort (orange) }]; onPick(item) runs
-  // once one is tapped, after the window closes. empty: what it says with none at all.
-  function openPicker({ origin, title, items, empty, onPick }) {
+  // once one is tapped, after the window closes. empty: what it says with none at all. add: { label, hint, run } for a
+  // button that saves one more from the form it was opened from (New Entry's Add Prism and Add Shard): run resolves to
+  // { message } (said once the window closes) or { error } (said in the window).
+  function openPicker({ origin, title, items, empty, onPick, add = null }) {
     return openPanel({
       origin,
       size: "small",
@@ -2276,7 +2278,23 @@ const BudgetUI = (() => {
         };
         search.addEventListener("input", draw);
         box.append(search, list, none);
-        form.append(box, buttonRow([{ label: "Close", onClick: () => panel.close() }]));
+        const adding = add ? [{ label: add.label, onClick: async () => {
+          panel.setError("");
+          panel.setBusy(true);
+          let done;
+          try {
+            done = await add.run();
+          } catch (error) {
+            console.error(`${add.label} didn't work:`, error);
+            done = { error: "That didn't work. Please try again." };
+          } finally {
+            panel.setBusy(false);
+          }
+          if (done.error) return panel.setError(done.error);
+          panel.close();
+          showToast(done.message);
+        } }] : [];
+        form.append(box, ...(add && add.hint ? [element("p", "panelHint presetAddHint", add.hint)] : []), buttonRow([...adding, { label: "Close", onClick: () => panel.close() }]));
         draw();
       }
     });
@@ -2308,7 +2326,39 @@ const BudgetUI = (() => {
     return row;
   }
 
-  // New Entry's Prisms: tapping one puts what it keeps into the form (an account it names that's gone says so)
+  // One more prism or shard saved from New Entry (signed in: the API's /api/quick/presets/prism and /shard, which answer
+  // with both lists, kept as presets' from then on). Resolves to { message } or { error }.
+  async function addPreset(kind, made, label) {
+    const result = await budgetApi(`/api/quick/presets/${kind}`, { [kind]: made });
+    if (!result.ok || !result.data || !Array.isArray(result.data.prisms)) {
+      return { error: result.data?.error || (result.status === 0 ? "Couldn't reach the server. Check your connection and try again." : `Couldn't save the ${kind}. Please try again.`) };
+    }
+    presetsKept = Promise.resolve(result.data);
+    const count = result.data[`${kind}s`].length;
+    Limits.near(`${kind}s`, count);
+    return { message: `${kind === "prism" ? "Prism" : "Shard"} saved: ${label}.` };
+  }
+
+  // Add Prism in New Entry's Prisms: what New Entry's form has filled in or picked now (Auto counts as nothing picked), and
+  // at least one thing, the way the Quick Budget page's New Prism keeps one (never its date, Wavelength, or note)
+  function prismFromForm(fields) {
+    const { title, amount: typedAmount, percent, sprite, account, placeholder } = fields.values();
+    if (hasTitleArrow(title)) return { error: TITLE_ARROW };
+    if (Number.isNaN(percent)) return { error: "Enter the percent as a number, like 3 or 12.5, or leave it blank." };
+    if (percent !== null && percent !== undefined && Math.abs(percent) > MAX_PERCENT) return { error: `A percent can be up to ${MAX_PERCENT}%.` };
+    const amount = percent !== null && percent !== undefined ? null : typedAmount;
+    if (Number.isNaN(amount)) return { error: "Enter an amount, like 12.50, or leave it blank." };
+    if (amount !== null && amount !== undefined && Math.abs(amount) > MAX_AMOUNT) return { error: AMOUNT_TOO_BIG };
+    const type = sprite ? (Object.entries(QUICK_ENTRY_TYPES).find(([, mark]) => mark === sprite) || [null])[0] : null;
+    const prism = { title: title || "", amount: amount ?? null, type: type === "auto" ? null : type, account: account || null, ...(placeholder ? { placeholder: true } : {}), ...(percent ? { percent } : {}) };
+    if (!prism.title && prism.amount === null && !prism.percent && !prism.type && !prism.account) {
+      return { error: "Fill in or pick at least one thing in New Entry first (a title, an amount, a type, or an account), then tap Add Prism." };
+    }
+    return { prism };
+  }
+
+  // New Entry's Prisms: tapping one puts what it keeps into the form (an account it names that's gone says so). Add Prism
+  // saves what the form has now as one more.
   async function pickPrism(origin, fields) {
     const got = await presets();
     if (!got) return showToast("Couldn't read your prisms just now. Check your connection and try again.", true);
@@ -2316,7 +2366,17 @@ const BudgetUI = (() => {
     openPicker({
       origin,
       title: "Prisms",
-      empty: "No prisms yet. Make them on a Quick Budget icon's page (Home's Quick Budget button makes the icon), with Add Prism.",
+      add: {
+        label: "Add Prism",
+        hint: "Add Prism keeps what New Entry has filled in now (its title, amount, type, account, and Placeholder) as a prism, here and on Quick Budget icons.",
+        run: () => {
+          const { prism, error } = prismFromForm(fields);
+          if (error) return { error };
+          if (got.prisms.length >= LIMITS.prisms) return { error: `You can have up to ${LIMITS.prisms} prisms. Delete one on a Quick Budget icon's page first.` };
+          return addPreset("prism", prism, withAccount(prism.title, prism.account) || types[prism.type] || (typeof prism.percent === "number" ? `${prism.percent}%` : formatMoney(prism.amount)));
+        }
+      },
+      empty: "No prisms yet. Fill in New Entry and tap Add Prism, or make them on a Quick Budget icon's page.",
       items: got.prisms.map(prism => ({
         prism,
         title: withAccount(prism.title, prism.account) || types[prism.type] || "A prism",
@@ -2795,6 +2855,7 @@ const BudgetUI = (() => {
     segmented,
     keyMoves,
     openPicker,
+    addPreset,
     presets,
     presetButton,
     makePressable,

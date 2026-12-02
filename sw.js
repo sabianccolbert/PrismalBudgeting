@@ -45,8 +45,10 @@ async function stopAlarm(notification) {
 }
 self.addEventListener("notificationclose", (event) => event.waitUntil(stopAlarm(event.notification)));
 
-// Tapping the notification brings up the budget: an open tab if there is one, otherwise a new one. Only
-// pages on this site: a notification can't send anyone somewhere else.
+// Tapping the notification brings up what it's about (Home, opening the entry, calendar entry, or day its address names):
+// an open tab goes there (Layout.js), otherwise a new one opens. An icon's page (Quick Budget, Quick Calendar, or a
+// Snapshot icon, with its key in its address) stays as it is. Only pages on this site: a notification can't send anyone
+// somewhere else.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   let target = new URL("/", self.location.origin);
@@ -57,8 +59,13 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil((async () => {
     await stopAlarm(event.notification);
     const windows = await openPages();
-    const open = windows.find(client => new URL(client.url).origin === target.origin && "focus" in client);
-    if (open) return open.focus();
-    return self.clients.openWindow(target.href);
+    const open = windows.find((client) => {
+      const page = new URL(client.url);
+      return page.origin === target.origin && !page.searchParams.has("key") && "focus" in client;
+    });
+    if (!open) return self.clients.openWindow(target.href);
+    // (The open page goes to what the notification is about: the entry, the calendar entry, or the day)
+    open.postMessage({ type: "prismal-open", url: target.pathname + target.search });
+    return open.focus();
   })());
 });
