@@ -22,7 +22,7 @@ async function showBudgets() {
   Budgets.renderManager(document.getElementById("budgetManager"));
   document.getElementById("newBudgetButton").addEventListener("click", (event) => Budgets.openNewBudget(event.currentTarget));
   document.getElementById("budgets").hidden = false;
-  if (location.hash === "#budgets") document.getElementById("budgets").scrollIntoView();
+  if (location.hash === "#budgets") window.showSpot(document.getElementById("budgets"));
 }
 
 // The Calendar Fractals card, once the calendar is in, and the budget too (Holidays, linked fractals, and their order are
@@ -32,7 +32,7 @@ async function showFractals() {
   window.Fractals.renderManager(document.getElementById("fractalManager"));
   document.getElementById("newFractalButton").addEventListener("click", (event) => window.Fractals.openFractal(event.currentTarget, null));
   document.getElementById("fractals").hidden = false;
-  if (location.hash === "#fractals") document.getElementById("fractals").scrollIntoView();
+  if (location.hash === "#fractals") window.showSpot(document.getElementById("fractals"));
   // (The Calendar Fractals' Links card: a link for every calendar, and one for each fractal)
   window.Fractals.renderLinks(document.getElementById("fractalLinks"));
   document.getElementById("fractalLinksCard").hidden = false;

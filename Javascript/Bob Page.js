@@ -204,12 +204,8 @@ function showLinkedCard() {
   const spot = document.getElementById(id === "dataCard" ? "balancesCard" : id);
   if (!spot) return;
   for (const fold of folds.values()) if (fold.el === spot) fold.open();
-  const started = Date.now();
-  const tryScroll = () => {
-    if (document.documentElement.style.overflowY === "hidden" && Date.now() - started < 3000) return requestAnimationFrame(tryScroll);
-    spot.scrollIntoView({ block: "start" });
-  };
-  tryScroll();
+  // (Before the page has slid in, it slides in to it: Layout.js showSpot)
+  window.showSpot(spot);
 }
 
 document.addEventListener("budget:updated", () => {
@@ -1864,14 +1860,17 @@ function filterTrackerRows() {
   const words = editMode ? [] : search.value.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
   let shown = 0;
   let total = 0;
+  // (A folded section's rows stay put away, unless a search finds them: Budget Pages.js SECTION FOLDS)
+  let folded = false;
   for (const tr of view.querySelectorAll("tbody tr[data-index]")) {
     if (tr.classList.contains("categoryRow")) {
       tr.hidden = words.length > 0;
+      folded = tr.classList.contains("isFolded");
       continue;
     }
     total++;
     const match = words.every(word => tr.textContent.normalize("NFKC").toLowerCase().includes(word));
-    tr.hidden = !match;
+    tr.hidden = !match || (words.length === 0 && folded);
     if (match) shown++;
   }
   found.hidden = words.length === 0;
