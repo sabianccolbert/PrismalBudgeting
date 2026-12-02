@@ -375,7 +375,7 @@ window.Kitchen = (() => {
   document.addEventListener("fractals:changed", () => { mealsShown = null; });
   function dayGlows(date) {
     if (given || !settings().glowDays || !window.Fractals) return false;
-    if (mealsShown === null) mealsShown = window.Fractals.view() !== "budget" && window.Fractals.isShown(MEALS_ID);
+    if (mealsShown === null) mealsShown = window.Fractals.shows().meals;
     return mealsShown && shortOn(date);
   }
 

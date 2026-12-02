@@ -334,12 +334,12 @@
   // (Settings' switches, on this device or another tab, change what glows)
   document.addEventListener("kitchen:settings", () => { if (workspaceLoaded) renderRecipesPage(); });
 
-  // A link to a card (Change Logs' Go To) opens it and goes there
+  // A link to a card (Change Logs' Go To) opens it, and the page slides in to it (Layout.js showSpot)
   window.workspaceReady.then((loaded) => {
     const card = CARDS.find(name => location.hash === `#${name}Card`);
     if (!loaded || !card) return;
     if (!openCards()[card]) setOpen(card, true);
-    requestAnimationFrame(() => document.getElementById(`${card}Card`).scrollIntoView({ block: "start", behavior: window.lessMotion() ? "auto" : "smooth" }));
+    window.showSpot(document.getElementById(`${card}Card`));
   });
 
   //#endregion

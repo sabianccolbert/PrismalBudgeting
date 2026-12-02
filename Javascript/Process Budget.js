@@ -2022,12 +2022,15 @@ function budgetCounts() {
     const kitchen = kitchenData || {};
     const pantry = Array.isArray(kitchen.pantry) ? kitchen.pantry : [];
     const sections = pantry.filter(row => String(row[0]).trim() === "-").length;
+    const snapshotCards = accountsData?.snapshot?.cards || [];
     return {
       goals: (accountsData?.goals || []).length,
       wavelengths: (bob.wavelengths || []).length,
       purposes: Object.keys(bob.purposes || {}).length,
       spectrumLines: (bob.spectrum || []).length,
-      snapshotCards: (accountsData?.snapshot?.cards || []).length,
+      // (Snapshot's cards counting the ones in Compacted cards, and the fullest Compacted card)
+      snapshotCards: snapshotCardCount(snapshotCards),
+      compactCards: Math.max(0, ...snapshotCards.map(card => (Array.isArray(card.items) ? card.items.length : 0))),
       businessOwners: (business.owners || []).length,
       businessTitles: Object.keys(business.titles || {}).length,
       recipes: (kitchen.recipes || []).length,
@@ -4632,27 +4635,87 @@ function normalizeOkayed(stored) {
 // page starts with a few of its own). Logged as "📸 Snapshot".
 const MAX_SNAPSHOT_CARDS = LIMITS.snapshotCards;
 
+// Two kinds hold no figures of their own: a section ("section": its title in ref, a heading the cards after it fold
+// under) and a Compacted card ("compact": items, the cards in it, each { id, type, ref } like any card, shown as one line
+// each; never a section or another Compacted card). Every card counts toward MAX_SNAPSHOT_CARDS, the ones in a Compacted
+// card too, and a Compacted card holds up to MAX_COMPACT_CARDS.
+const MAX_COMPACT_CARDS = LIMITS.compactCards;
+const SNAPSHOT_ID = /^[a-z0-9]{4,16}$/;
+const SNAPSHOT_TYPE = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+){0,3}$/;
+
+// How many cards a list of them has, counting the ones in Compacted cards
+function snapshotCardCount(cards) {
+  return cards.reduce((count, card) => count + 1 + (Array.isArray(card.items) ? card.items.length : 0), 0);
+}
+
 // The kept cards, checked (null without any kept)
 function normalizeSnapshot(stored) {
   if (!stored || typeof stored !== "object" || !Array.isArray(stored.cards)) return null;
   const seen = new Set();
-  const cards = stored.cards
-    .filter(card => card && typeof card === "object" && /^[a-z0-9]{4,16}$/.test(String(card.id ?? "")) && /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+){0,3}$/.test(String(card.type ?? "")) && String(card.type).length <= 60)
-    .filter(card => !seen.has(card.id) && seen.add(card.id))
-    .slice(0, MAX_SNAPSHOT_CARDS)
-    .map(card => ({ id: card.id, type: card.type, ref: String(card.ref ?? "").slice(0, 200) }));
+  const good = (card) => card && typeof card === "object" && SNAPSHOT_ID.test(String(card.id ?? "")) && SNAPSHOT_TYPE.test(String(card.type ?? "")) && String(card.type).length <= 60 && !seen.has(card.id) && seen.add(card.id);
+  const plain = (card) => ({ id: card.id, type: card.type, ref: String(card.ref ?? "").slice(0, 200) });
+  let room = MAX_SNAPSHOT_CARDS;
+  const cards = [];
+  for (const card of stored.cards) {
+    if (room <= 0) break;
+    if (!good(card)) continue;
+    room--;
+    if (card.type !== "compact") {
+      cards.push(plain(card));
+      continue;
+    }
+    const items = [];
+    for (const item of Array.isArray(card.items) ? card.items : []) {
+      if (items.length >= MAX_COMPACT_CARDS || room <= 0) break;
+      if (!good(item) || item.type === "compact" || item.type === "section") continue;
+      items.push(plain(item));
+      room--;
+    }
+    cards.push({ ...plain(card), ref: "", items });
+  }
   return { cards };
 }
 
 // The Snapshot page's cards, all of them, after an add, a move, or a delete (words: what changed, for Change Logs)
 function setSnapshotCards(cards, words) {
   return runBudgetAction("📸 Snapshot", () => {
-    if (!Array.isArray(cards) || cards.length > MAX_SNAPSHOT_CARDS) throw new BudgetInputError(`The Snapshot page can have up to ${MAX_SNAPSHOT_CARDS} cards. Take one off first.`);
-    accountsData.snapshot = normalizeSnapshot({ cards: cards.map(card => ({ ...card, id: /^[a-z0-9]{4,16}$/.test(String(card.id ?? "")) ? card.id : newPresetId() })) });
+    if (!Array.isArray(cards) || snapshotCardCount(cards) > MAX_SNAPSHOT_CARDS) throw new BudgetInputError(`The Snapshot page can have up to ${MAX_SNAPSHOT_CARDS} cards, counting the ones in Compacted cards. Take one off first.`);
+    if (cards.some(card => Array.isArray(card.items) && card.items.length > MAX_COMPACT_CARDS)) throw new BudgetInputError(`A Compacted card can hold up to ${MAX_COMPACT_CARDS} cards.`);
+    const withId = (card) => ({ ...card, id: SNAPSHOT_ID.test(String(card.id ?? "")) ? card.id : newPresetId() });
+    accountsData.snapshot = normalizeSnapshot({ cards: cards.map(card => ({ ...withId(card), ...(Array.isArray(card.items) ? { items: card.items.map(withId) } : {}) })) });
     formEntryRow[3] = String(words ?? "").slice(0, 200);
     formEntryRow[4] = `Cards: ${accountsData.snapshot.cards.length}`;
     return {};
   });
+}
+
+// Sections people add fold (Budget Pages.js SECTION FOLDS, and Snapshot's sections), and this device remembers which
+// are shut: FOLDED_SECTIONS_KEY (one of Layout.js's device settings, so it stays after signing out) keeps a key for each,
+// from its budget, its table (or "snapshot"), and its title as compared, scrambled (shortHash) so it never shows a
+// section's title, and a section keeps its fold when rows move.
+const FOLDED_SECTIONS_KEY = "prismal_folded_sections";
+const FOLDED_SECTIONS_MOST = LIMITS.foldedSections; // The most remembered (the oldest go first)
+
+// The keys of the sections shut on this device
+function foldedSections() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(FOLDED_SECTIONS_KEY) || "[]");
+    return Array.isArray(kept) ? kept.filter(key => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+// A section's key: the open budget, its table (or "snapshot"), and its title as compared, scrambled
+function sectionFoldKey(tableName, title) {
+  return shortHash(`${window.Budgets ? window.Budgets.id() : ""}|${tableName}|${String(title ?? "").trim().toLowerCase()}`);
+}
+
+// Remember a section shut (folded) or open
+function keepSectionFolded(key, folded) {
+  const rest = foldedSections().filter(item => item !== key);
+  if (folded) rest.push(key);
+  try { localStorage.setItem(FOLDED_SECTIONS_KEY, JSON.stringify(rest.slice(-FOLDED_SECTIONS_MOST))); } catch {}
 }
 
 // The Spectrum Graph's lines, all of them (words: what changed, for Change Logs, like "Added In Bank")
@@ -5544,6 +5607,35 @@ function remindedEntries() {
   return found;
 }
 
+// The days whose entries' reminders come today (Home's days with one glow yellow): a Set of their times. An entry's own
+// reminder, or a recurring entry's on a day it lands on (recurringRemindedDays, for the days a reminder of today's
+// reaches). Worked out once for each change and day, then kept.
+let remindedTodayKept = null;
+document.addEventListener('budget:updated', () => { remindedTodayKept = null; });
+
+// Today's: the kept Set, or worked out again after a change or a new day
+function remindedToday() {
+  if (remindedTodayKept && remindedTodayKept.day === today.getTime()) return remindedTodayKept.days;
+  const days = new Set();
+  try {
+    const own = remindedEntries();
+    for (const entry of own.values()) {
+      if (addDays(entry.date, -entry.days).getTime() === today.getTime()) days.add(entry.date.getTime());
+    }
+    if (Object.keys(notesData?.recurringReminders || {}).length > 0) {
+      const last = addDays(today, MAX_REMINDER_DAYS);
+      const sheetDays = last > gridEndDate ? sheetEntriesByDay(afterCalendarStart, last) : new Map();
+      for (const entry of recurringRemindedDays(today, own, getParsedRecurringRows(), groupFutureRowsByDate(), sheetDays)) {
+        days.add(entry.date.getTime());
+      }
+    }
+  } catch (error) {
+    console.warn("Couldn't find today's reminders:", error);
+  }
+  remindedTodayKept = { day: today.getTime(), days };
+  return days;
+}
+
 /* ---------- Backups (Settings' Upload A Backup) ---------- */
 // A file Download My Data saved (the API's export: { about, account, budget: { lastDailyUpdate, calendar,
 // recurringEntries, upcoming, history, otherAccounts, tracker, paycheckCalculator, changeLogs, connectedSpreadsheets,
@@ -5806,11 +5898,12 @@ function backupPlans(backup) {
       });
     }
 
-    // The Snapshot page's cards (one showing the same thing as another, its type and which one, is the same card)
+    // The Snapshot page's cards (one showing the same thing as another, its type and which one, is the same card; a
+    // Compacted card is the same one when it holds the same cards, in order)
     const theirCards = backup.accounts.snapshot?.cards || [];
     if (theirCards.length > 0) {
       const mineCards = accountsData.snapshot?.cards || [];
-      const cardKey = (card) => `${card.type}|${card.ref}`;
+      const cardKey = (card) => `${card.type}|${card.ref}${Array.isArray(card.items) ? `|${card.items.map(item => `${item.type}:${item.ref}`).join(",")}` : ""}`;
       const countCards = (choice) => mergeKeyed(keyed(mineCards, cardKey), keyed(theirCards, cardKey), choice, () => true);
       const order = mineCards.length > 0 && theirCards.length > 0 && JSON.stringify(mineCards.map(cardKey)) !== JSON.stringify(theirCards.map(cardKey)) ? 1 : 0;
       plan("snapshot", "Snapshot", "cards", mineCards.length, theirCards.length, order, (choice) => {
@@ -8427,8 +8520,9 @@ function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetD
     if (!text) continue;
     const days = Number(text);
     const type = getSpecialType(row.sprite);
+    // (From today on: one 0 days before reminds on its own day, today's too)
     for (const date of recurringHitDays(row.parsed, addDays(today, days), addDays(lastDay, days))) {
-      if (date <= today || own.has(entryNoteKey(date, row.title, row.sprite))) continue;
+      if (date < today || own.has(entryNoteKey(date, row.title, row.sprite))) continue;
       const spot = date <= gridEndDate ? calendarSpot(date) : null;
       const dayText = spot ? calendarData[spot.r][spot.c] : dayAfterCalendar(date, recurringRows, futureByDate, sheetDays);
       const landed = String(dayText ?? "").split("\n").slice(1).map(readLine)
@@ -8607,7 +8701,8 @@ async function budgetApi(endpoint, payload, save = false) {
     }
     return { ok: res.ok, status: res.status, data };
   } catch (err) {
-    console.error(`Failed to reach ${endpoint}:`, err);
+    // (Offline, or cut off by the page being left: the caller says what it means, so it's only a warning here)
+    console.warn(`Failed to reach ${endpoint}:`, err);
     return { ok: false, status: 0, data: null };
   } finally {
     if (timer) clearTimeout(timer);
@@ -9963,7 +10058,8 @@ function labelDay(cell, date, cellText) {
   const lines = String(cellText ?? '').split('\n').slice(1).map(text => readLine(text)).filter(line => !line.blank && !line.system);
   const inBank = readInBank(cellText);
   const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][date.getDay()];
-  content.dataset.label = `${weekday} ${showDate(date)}${date.getTime() === today.getTime() ? ', today' : ''}. ${inBank === null ? '' : `In Bank ${formatMoney(inBank)}. `}${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}.`;
+  // (A yellow day says so too: Calendar Page.js marks it before it's labeled)
+  content.dataset.label = `${weekday} ${showDate(date)}${date.getTime() === today.getTime() ? ', today' : ''}. ${inBank === null ? '' : `In Bank ${formatMoney(inBank)}. `}${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}.${cell.classList.contains('isReminded') ? " An entry's reminder comes today." : ''}`;
   updateDayAccess(cell);
 }
 
@@ -10009,36 +10105,8 @@ function zoomDayButtons() {
 // entries, or both): the same choice, so tapping one here changes the whole calendar (Fractals.setView). Shown only while
 // the day is zoomed (budgetStyle.css .cellView).
 function cellViewButtons() {
-  if (!window.Fractals || typeof window.Fractals.view !== 'function' || window.Fractals.isQuick() || !document.getElementById('calendarView')) return null;
-  const group = document.createElement('div');
-  group.className = 'cellView';
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', 'What the calendar shows');
-  const shown = window.Fractals.view();
-  for (const [key, money, calendar, label] of [['budget', true, false, 'Show the budget only'], ['both', true, true, 'Show the budget and the calendar'], ['calendar', false, true, 'Show the calendar only']]) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'cellViewButton';
-    button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(key === shown));
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    if (money) button.append('$');
-    if (calendar) {
-      const icon = document.createElement('span');
-      icon.className = 'buttonIcon iconCalendar';
-      icon.setAttribute('aria-hidden', 'true');
-      button.appendChild(icon);
-    }
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      if (key !== window.Fractals.view()) window.Fractals.setView(key);
-      // (The day draws again with new buttons: the one tapped keeps the focus)
-      requestAnimationFrame(() => activeEditCell?.querySelector(`.cellViewButton[aria-label="${label}"]`)?.focus({ preventScroll: true }));
-    });
-    group.appendChild(button);
-  }
-  return group;
+  if (!window.Fractals || typeof window.Fractals.viewChecks !== 'function' || window.Fractals.isQuick() || !document.getElementById('calendarView')) return null;
+  return window.Fractals.viewChecks('cellView');
 }
 
 // Zoom a day in (closing any other): doubled on a computer, laid out to fill the screen on a phone.

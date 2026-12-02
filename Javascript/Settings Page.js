@@ -102,7 +102,7 @@ window.workspaceReady.then(async (loaded) => {
     document.getElementById("accountView").hidden = false;
     // await signInReturn(); (On standby)
     // A link to a card (like Spreadsheets' to #email) goes to it once it's there
-    if (location.hash === "#email") document.getElementById("email").scrollIntoView();
+    if (location.hash === "#email") window.showSpot(document.getElementById("email"));
   }
 
   const remindersLoaded = !!reminders && reminders.ok && !!reminders.data;
@@ -1912,4 +1912,4 @@ function settingsLink(label, href, newTab) {
 // This device's Kitchen switches show right away, like its other choices (down here, once what they use is declared),
 // and the Kitchen tab's link to them goes to them
 renderRecipesCard();
-if (location.hash === "#recipesCard") document.getElementById("recipesCard")?.scrollIntoView();
+if (location.hash === "#recipesCard") window.showSpot(document.getElementById("recipesCard"));

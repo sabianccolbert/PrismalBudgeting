@@ -35,7 +35,9 @@ const LIMITS = Object.freeze({
   interestPeriodDays: 370,  // The longest stretch between the days interest is added (a year, with some room)
   goals: 20,
   spectrumLines: 12,
-  snapshotCards: 40,
+  snapshotCards: 40,        // Snapshot's cards, counting the ones in Compacted cards
+  compactCards: 12,         // The cards one Compacted card holds
+  foldedSections: 500,      // Sections this device remembers as folded (the oldest go first)
   wavelengths: 10,
   wavelengthName: 30,
   waveCount: 366,           // Past's days, weeks, or months, and a wavelength goal's "per" ones
@@ -97,6 +99,9 @@ const LIMITS = Object.freeze({
   fractals: 20,             // An account's own (and a budget's)
   fractalName: 30,
   events: 5000,             // Calendar entries kept under an account (a packed one, more than a month back, doesn't count)
+  importEvents: 500,        // Entries one calendar file adds to a fractal (Upload, Fractals.js EXPORT AND UPLOAD)
+  importFileBytes: 5242880, // The biggest calendar file Upload reads (5 MB)
+  eventSkips: 500,          // Days left out of one repeating entry (the API keeps the same)
   archiveReadMonths: 3,     // Months of packed calendar entries one request reads (Fractals.js OLDER ENTRIES)
   location: 200,
   alerts: 30,               // Alerts on one entry
@@ -157,6 +162,7 @@ const Limits = (() => {
     businessOwners: { what: "owners", where: "Business" },
     businessTitles: { what: "titles with an owner", where: "Business" },
     snapshotCards: { what: "cards", where: "your Snapshot page" },
+    compactCards: { what: "cards", where: "this Compacted card" },
     prisms: { what: "prisms", where: "Quick Budget" },
     shards: { what: "shards", where: "Quick Calendar" },
     recipes: { what: "recipes", where: "your recipes" },

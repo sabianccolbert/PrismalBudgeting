@@ -1155,6 +1155,28 @@ img.sprite {
   z-index: 1600;
 }
 
+/* "Saving..." while a page that slid out waits for a change's save before it goes (Layout.js afterSaves): in the middle
+   of the screen, with no animation, so it's there and gone at once */
+.savingNote {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.6em 1.4em;
+  border: 1px solid var(--GLASS_LINE_BRIGHT);
+  border-radius: 999px;
+  background: var(--GLASS);
+  color: var(--TEXT_BRIGHT);
+  font-size: 1.2em;
+  box-shadow: var(--GLASS_SHADOW);
+  animation: none;
+  transition: none;
+}
+
+.savingNote[hidden] {
+  display: none;
+}
+
 #screenLayer > *,
 #noteLayer > .idleWarning {
   pointer-events: auto;
