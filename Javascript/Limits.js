@@ -96,7 +96,8 @@ const LIMITS = Object.freeze({
   // Calendar Fractals (the API keeps the same)
   fractals: 20,             // An account's own (and a budget's)
   fractalName: 30,
-  events: 5000,             // Calendar entries kept under an account
+  events: 5000,             // Calendar entries kept under an account (a packed one, more than a month back, doesn't count)
+  archiveReadMonths: 3,     // Months of packed calendar entries one request reads (Fractals.js OLDER ENTRIES)
   location: 200,
   alerts: 30,               // Alerts on one entry
   eventPeople: 20,          // Accounts one entry is shared with
@@ -116,6 +117,7 @@ const LIMITS = Object.freeze({
   snapshotIcons: 10,
   waitingEntries: 100,      // Entries waiting from icons, per budget (Quick Budget) or account (Quick Calendar)
   prisms: 30,
+  shards: 30,
   pushDevices: 10,
   passkeys: 20,
   passkeyName: 40,
@@ -156,6 +158,7 @@ const Limits = (() => {
     businessTitles: { what: "titles with an owner", where: "Business" },
     snapshotCards: { what: "cards", where: "your Snapshot page" },
     prisms: { what: "prisms", where: "Quick Budget" },
+    shards: { what: "shards", where: "Quick Calendar" },
     recipes: { what: "recipes", where: "your recipes" },
     pantryRows: { what: "foods", where: "your Pantry" },
     pantrySections: { what: "sections", where: "your Pantry" },

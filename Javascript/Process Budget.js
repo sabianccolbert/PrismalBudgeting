@@ -377,6 +377,8 @@ async function useLoadedBudget(data, requestedAt) {
   try {
     beginChangeLog("🕛 Daily Update", requestedAt);
     await performDailyUpdate();
+    // (Repeating meals' days that passed become meals of their own: Kitchen.js settleMeals)
+    if (window.Kitchen && !SNAPSHOT_KEY) window.Kitchen.settleMeals();
     stripRecurringEntries();
     refreshBudgetData();
     if (isNewDay) finishChangeLog(); // Logged once per day, like the spreadsheet's nightly run
@@ -1842,27 +1844,38 @@ function runBudgetAction(logType, change, undo = null) {
   const asker = typeof BudgetUI !== "undefined" && BudgetUI.windowAsking ? BudgetUI.windowAsking() : null;
   changesRunning++;
   const run = budgetQueue.then(() => processBudgetAction(logType, change, undo, requestedAt, asker));
-  budgetQueue = run.catch(() => {}).finally(() => { changesRunning--; });
+  budgetQueue = run.catch(() => {}).finally(() => {
+    changesRunning--;
+    changesEnded();
+  });
   return run;
 }
 
 // A page that's left while a change is still being made or saved (like a switch turned off a moment before a link is
 // tapped) waits for it first, so it isn't left half done (Layout.js transitionTo): changesInFlight says whether one is,
-// and whenChangesSaved(maxMs) resolves once none is (true), or after maxMs (false). A change the server couldn't get
-// (offline) isn't waited for: the browser asks before the page is left, as always.
+// and whenChangesSaved(maxMs) resolves once none is (true). Each change's end and each save's end says so (changesEnded),
+// so the wait is never a guess at how long they take; maxMs only catches one that never ends (it resolves false then).
+// A change the server couldn't get (offline) isn't waited for: the browser asks before the page is left, as always.
 let changesRunning = 0;
+const changesSavedWaits = new Set();
 function changesInFlight() {
   return changesRunning > 0 || savingNow;
 }
+// A change or a save ended: once none is left, the waits for them (whenChangesSaved) are told
+function changesEnded() {
+  if (changesInFlight()) return;
+  for (const finish of [...changesSavedWaits]) finish(true);
+}
 function whenChangesSaved(maxMs) {
-  const started = Date.now();
+  if (!changesInFlight()) return Promise.resolve(true);
   return new Promise((resolve) => {
-    const look = () => {
-      if (!changesInFlight()) return resolve(true);
-      if (Date.now() - started >= maxMs) return resolve(false);
-      setTimeout(look, 100);
+    const finish = (saved) => {
+      clearTimeout(timer);
+      changesSavedWaits.delete(finish);
+      resolve(saved);
     };
-    look();
+    const timer = setTimeout(() => finish(false), maxMs);
+    changesSavedWaits.add(finish);
   });
 }
 
@@ -2370,17 +2383,24 @@ function unique(entry) {
 
   // 5. Inject $0 Blockers (Unless is going into history tab). A placeholder's blocker is one too, so it goes with
   // its day.
+  // A day deleted or moved by itself says so on its day while it's ahead (goneWords: "Deleted •" or "12/05 •")
+  const noteGone = (blockerSprite) => {
+    if (!notesData.gone || dateObj < today || (action !== "delete" && dateObj.getTime() === dateMove.getTime())) return;
+    notesData.gone[entryNoteKey(dateObj, title, blockerSprite)] = action === "delete" ? "deleted" : formatToYMD(dateMove);
+  };
   if (dateObj.getTime() >= gridStartDate.getTime()) {
     if (isOriginalVirginRecurring || isMismatchedVirgin) {
       if (dateObj.getTime() !== dateMove.getTime() || finalAmt !== baseAmtOriginal || action === "delete") {
         let blockerSprite = getSpecialType(source.sprite) + source.mark;
         injectOrDefer("set", dateObj, 0, title, blockerSprite, {}, placeholderPart(source.sprite));
+        noteGone(blockerSprite);
       }
     } else if (hasOriginalCheckmark && source && (dateObj.getTime() !== dateMove.getTime() || action === "delete")) {
       // Only inject the blocker if the entry wasn't ALREADY a $0 blocker.
       if (outData.oldAmt !== 0) {
         let blockerSprite = getSpecialType(outData.oldSprite) + originalMark;
         injectOrDefer("set", dateObj, 0, title, blockerSprite, {}, placeholderPart(outData.oldSprite));
+        noteGone(blockerSprite);
       }
     }
   }
@@ -4531,7 +4551,7 @@ function bobCardOn(id) {
 
 // A card's switch
 function turnBobCard(id, on) {
-  return runBudgetAction("💡 Bob's Cards", () => {
+  return runBudgetAction("💡 Bob's Bits", () => {
     if (!BOB_CARDS.has(id)) throw new BudgetInputError("That card couldn't be found. Please reload the page.");
     const bob = bobSettings();
     bob.cards = [...BOB_CARDS.keys()].filter(card => (card === id ? on : bob.cards.includes(card)));
@@ -5057,14 +5077,14 @@ function businessFigures(from, to) {
 // recurring entry's own (notesData.recurringPurposes, keyed like its note): see WAVELENGTH PLANNING.
 
 const NOTE_TYPES = { "❗️": "regular", "✖️": "hidden", "⭕️": "transfer" };
-const NOTE_PARTS = ["entries", "recurring", "reminders", "purposes", "recurringPurposes", "recurringReminders"];
+const NOTE_PARTS = ["entries", "recurring", "reminders", "purposes", "recurringPurposes", "recurringReminders", "gone"];
 const MAX_NOTES_BYTES = LIMITS.notesBytes;         // Every note together (a little under MAX_TABLE_BYTES)
 const MAX_UNDO_NOTE_CHARS = LIMITS.undoNoteChars; // A change's notes kept for Undo in this tab (more than that, Undo leaves them be)
 const NOTES_FULL = "Your notes are full (about 1.8 MB of them together). Make some shorter, or delete some, first.";
 
 // No notes yet
 function emptyNotes() {
-  return { version: 1, entries: {}, recurring: {}, reminders: {}, purposes: {}, recurringPurposes: {}, recurringReminders: {} };
+  return { version: 1, entries: {}, recurring: {}, reminders: {}, purposes: {}, recurringPurposes: {}, recurringReminders: {}, gone: {} };
 }
 
 // The stored notes, checked (none stored is none)
@@ -5082,6 +5102,9 @@ function normalizeApiNotes(stored) {
       } else if (part === "recurringReminders") {
         const text = reminderText(Number(value));
         if (text && !/^\d{4}-\d{2}-\d{2}\|/.test(key)) notes.recurringReminders[key] = text;
+      } else if (part === "gone") {
+        // (A recurring entry's day deleted or moved by itself: "deleted", or the day it moved to)
+        if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && (value === "deleted" || /^\d{4}-\d{2}-\d{2}$/.test(String(value)))) notes.gone[key] = value;
       } else if (part === "purposes" || part === "recurringPurposes") {
         const known = typeof value === "string" && (value === "none" || WAVELENGTH_ID.test(value));
         if (known && (part === "recurringPurposes" || /^\d{4}-\d{2}-\d{2}\|/.test(key))) notes[part][key] = value;
@@ -5101,6 +5124,25 @@ function entryNoteKey(date, title, sprite) {
 // The same, for a day already written as YYYY-MM-DD (many entries on one day share it)
 function dayNoteKey(day, title, sprite) {
   return `${day}|${cleanString(title)}|${NOTE_TYPES[getSpecialType(sprite)]}`;
+}
+
+// What a recurring entry's $0.00 blocker on a day says in place of its amount when that day was deleted or moved by
+// itself (notesData.gone, kept by unique() as it puts the blocker in): "Deleted", or the day it moved to as people
+// read it ("12/05"), shown before its title ("Deleted • Rent", "12/05 • Rent"); "" for any other line
+function goneWords(date, line) {
+  const parts = getParts(line);
+  if (!notesData || !notesData.gone || !(date instanceof Date) || parseAmount(parts[1]) !== 0 || !entryMark(parts[0])) return "";
+  const gone = notesData.gone[entryNoteKey(date, parts.slice(2).join(" "), parts[0])];
+  return gone === "deleted" ? "Deleted" : gone ? showDay(createSafeMidnight(gone, true)) : "";
+}
+
+// Whether a line on a day is a recurring entry's day changed by itself (a temp: its type before its ✔️, from today on,
+// and not a $0.00 blocker, which says goneWords' instead). It doesn't follow changes to the recurring entry anymore, so it
+// says "Changed •" before its title.
+function changedRecurringDay(date, line) {
+  const parts = getParts(line);
+  if (!(date instanceof Date) || date < today || parseAmount(parts[1]) === 0) return false;
+  return entryMark(parts[0]) === RECURRING_MARK && !parts[0].startsWith(RECURRING_MARK);
 }
 
 function recurringNoteKey(title, sprite) {
@@ -5336,6 +5378,9 @@ function dropStrayNotes() {
     for (const key of recurringPurposeKeys) if (!rows.has(key)) delete notesData.recurringPurposes[key];
     for (const key of recurringReminderKeys) if (!rows.has(key)) delete notesData.recurringReminders[key];
   }
+  // A day's "Deleted" or "moved to" goes once the day has passed (it's History's then, like any day)
+  const todayKey = formatToYMD(today);
+  for (const key of Object.keys(notesData.gone || {})) if (key.slice(0, 10) < todayKey) delete notesData.gone[key];
   // Reminders go once their entry's day has come, or when their entry is gone
   const reminderKeys = Object.keys(notesData.reminders);
   if (reminderKeys.length > 0) {
@@ -6240,6 +6285,22 @@ function normalizeApiKitchen(stored) {
         if (until && until >= start) meal.until = until;
         const skip = Array.isArray(item.skip) ? [...new Set(item.skip.map(kitchenDay).filter(Boolean))].sort().slice(-MAX_MEAL_SKIPS) : [];
         if (skip.length > 0) meal.skip = skip;
+        // (The day it lands from, and its days changed by themselves: deleted, a meal of its own now, or the day's own, see
+        // Kitchen.js settleMeals)
+        const from = kitchenDay(item.from);
+        if (from) meal.from = from;
+        const own = {};
+        for (const [day, kept] of Object.entries(item.own && typeof item.own === "object" ? item.own : {}).slice(0, MAX_MEAL_SKIPS)) {
+          if (!kitchenDay(day) || !kept || typeof kept !== "object") continue;
+          if (kept.deleted === true) own[day] = { deleted: true };
+          else if (kitchenDay(kept.moved)) own[day] = { moved: kitchenDay(kept.moved) };
+          else if (kitchenDay(kept.start)) {
+            own[day] = { start: kitchenDay(kept.start) };
+            if (typeof kept.recipe === "string" && recipeIds.has(kept.recipe)) own[day].recipe = kept.recipe;
+            else Object.assign(own[day], { title: kitchenText(kept.title, MAX_TITLE) || "Meal", foods: normalizeKitchenFoods(kept.foods), notes: typeof kept.notes === "string" ? kept.notes.slice(0, MAX_KITCHEN_NOTES) : "" });
+          }
+        }
+        if (Object.keys(own).length > 0) meal.own = own;
       }
       // (One that follows a recipe that's gone keeps going by itself, as a meal of its own)
       if (typeof item.recipe === "string" && recipeIds.has(item.recipe)) {
@@ -8441,6 +8502,7 @@ async function saveChanges() {
   } finally {
     savingNow = false;
     if (budgetConflict) reloadForNewerBudget();
+    changesEnded();
   }
 }
 
@@ -11319,7 +11381,9 @@ function reloadForNewerBudget() {
 
 const BUDGET_NOTICES = {
   conflict: ["Your budget was changed on another device or tab, so this page reloaded with the newest version. Your last change wasn't saved, so please make it again.", true],
-  gone: ["The budget this page had open was deleted, or isn't shared with you anymore, so another of your budgets opened instead.", true]
+  gone: ["The budget this page had open was deleted, or isn't shared with you anymore, so another of your budgets opened instead.", true],
+  businessOn: ["Business Mode is on for this budget: its Business page is in the Menu, and Bob has a Business card.", false],
+  businessOff: ["Business Mode is off for this budget.", false]
 };
 
 // A note for the page to show once it reloads

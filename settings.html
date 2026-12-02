@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=38ec0a5555">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=58f0ceb3e8">
+    <link rel="stylesheet" href="/budgetStyle.css?v=5cc06b4463">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -70,8 +70,6 @@
           <span class="settingsJumpLabel" aria-hidden="true">Go to</span>
           <ul>
             <li><a href="#reminderHeading">Reminders</a></li>
-            <li><a href="#fractalLinksHeading">Calendar Fractals' Links</a></li>
-            <li><a href="#sharingHeading">Sharing</a></li>
             <li><a href="#recipesSettingsHeading">Kitchen</a></li>
             <li><a href="#themeHeading">Theme</a></li>
             <li><a href="#languageHeading">Language And Dates</a></li>
@@ -92,171 +90,154 @@
              screen (.wideColumns), each group under its own heading -->
         <div class="wideColumns">
           <div class="wideColumn">
-            <h2 class="settingsGroup">Budget And Calendar</h2>
-            <div id="settingsView" hidden>
-              <!-- Reminders, in one card: how they come (push notifications on this device, and the calendar link), then which
-                   kinds this account gets (a switch for each), when, and with more than one budget, which budget they're
-                   about. The choices show once either way is on: push here, or the calendar link (Settings Page.js
-                   showReminderChoices). -->
-              <section id="reminderCard" class="budgetCard settingsCard" aria-labelledby="reminderHeading">
-                <h3 id="reminderHeading">Reminders</h3>
-                <p>A "🗓️ Check Budget" reminder at a time you pick, on the days your budget needs a look. It can come as a notification on this device, as an event in your calendar app, or both. Turn one on, then pick what gets a reminder.</p>
+            <div id="budgetGroup" class="settingsGroupFold" data-fold>
+              <h2 class="settingsGroup">Budget And Calendar</h2>
+              <div id="settingsView" hidden>
+                <!-- Reminders, in one card: how they come (push notifications on this device, and the calendar link), then which
+                     kinds this account gets (a switch for each), when, and with more than one budget, which budget they're
+                     about. The choices show once either way is on: push here, or the calendar link (Settings Page.js
+                     showReminderChoices). -->
+                <section id="reminderCard" class="budgetCard settingsCard" data-fold aria-labelledby="reminderHeading">
+                  <h3 id="reminderHeading">Reminders</h3>
+                  <p>A "🗓️ Check Budget" reminder at a time you pick, on the days your budget needs a look. It can come as a notification on this device, as an event in your calendar app, or both. Turn one on, then pick what gets a reminder.</p>
 
-                <h4 id="pushHeading" class="settingsSubheading">Notifications On This Device</h4>
-                <p id="pushStatus"></p>
-                <div id="pushButtons" class="panelButtons"></div>
+                  <h4 id="pushHeading" class="settingsSubheading">Notifications On This Device</h4>
+                  <p id="pushStatus"></p>
+                  <div id="pushButtons" class="panelButtons"></div>
 
-                <h4 id="calendarHeading" class="settingsSubheading">Calendar Link</h4>
-                <p class="panelHint">A private link that Apple Calendar, Google Calendar, Outlook, and most other calendar apps can subscribe to. Each reminder becomes a 30-minute event there, with an alert.</p>
-                <p id="calendarStatus"></p>
-                <input id="calendarUrl" class="linkInput" type="text" readonly aria-label="Calendar link" hidden>
-                <div id="calendarButtons" class="panelButtons"></div>
+                  <h4 id="calendarHeading" class="settingsSubheading">Calendar Link</h4>
+                  <p class="panelHint">A private link that Apple Calendar, Google Calendar, Outlook, and most other calendar apps can subscribe to. Each reminder becomes a 30-minute event there, with an alert.</p>
+                  <p id="calendarStatus"></p>
+                  <input id="calendarUrl" class="linkInput" type="text" readonly aria-label="Calendar link" hidden>
+                  <div id="calendarButtons" class="panelButtons"></div>
 
-                <div id="reminderChoices" class="reminderChoices" hidden>
-                  <h4 id="reminderKindsHeading" class="settingsSubheading">What Gets A Reminder</h4>
-                  <div id="reminderKinds" class="reminderKinds" role="group" aria-labelledby="reminderKindsHeading"></div>
-                  <label class="settingsField">
-                    <span class="fieldLabel">Reminder time</span>
-                    <input id="reminderTime" class="timeInput" type="time" step="300">
-                  </label>
-                  <p id="timeZoneNote" class="panelHint"></p>
-                  <!-- With more than one budget: which one the reminders are about (Settings Page.js) -->
-                  <label id="reminderBudgetField" class="settingsField" hidden>
-                    <span class="fieldLabel">Reminders are about</span>
-                    <select id="reminderBudget" class="selectInput"></select>
-                  </label>
-                </div>
-                <p id="reminderOffNote" class="panelHint">Turn on notifications on this device, or the calendar link, to pick what gets a reminder.</p>
+                  <div id="reminderChoices" class="reminderChoices" hidden>
+                    <h4 id="reminderKindsHeading" class="settingsSubheading">What Gets A Reminder</h4>
+                    <div id="reminderKinds" class="reminderKinds" role="group" aria-labelledby="reminderKindsHeading"></div>
+                    <label class="settingsField">
+                      <span class="fieldLabel">Reminder time</span>
+                      <input id="reminderTime" class="timeInput" type="time" step="300">
+                    </label>
+                    <p id="timeZoneNote" class="panelHint"></p>
+                    <!-- With more than one budget: which one the reminders are about (Settings Page.js) -->
+                    <label id="reminderBudgetField" class="settingsField" hidden>
+                      <span class="fieldLabel">Reminders are about</span>
+                      <select id="reminderBudget" class="selectInput"></select>
+                    </label>
+                  </div>
+                  <p id="reminderOffNote" class="panelHint">Turn on notifications on this device, or the calendar link, to pick what gets a reminder.</p>
 
+                  <ul class="settingsList settingsNotes">
+                    <li><strong>What they say:</strong> the title shows what it's about (like 🗓️🔔⛔️ Check Budget), and the rest says why. Only an entry's reminder names an entry (its title and day); the rest never show titles or amounts.</li>
+                    <li><strong>Notifications</strong> are turned on one device at a time, from that device (after a sign-in, Home alerts each device about its reminders once). On an iPhone or iPad, add Prismal Planning to your Home Screen first (Share, then Add to Home Screen) and turn them on there. Send Test sends one now.</li>
+                    <li><strong>The calendar link:</strong> Apple Calendar and Google Calendar open it with their buttons; in Outlook, use Add calendar, then Subscribe from web. Calendar apps check it on their own schedule (Google Calendar every several hours), so changes take a while there. Keep it private: anyone with it sees your reminder days. New Link replaces it.</li>
+                    <li><strong>Which days:</strong> worked out from your budget as it was the last time it was opened or changed on any device, so opening it now and then keeps them right.</li>
+                  </ul>
+                </section>
+              </div>
+
+              <!-- The Kitchen tab's settings: this device's switches (each off to start), and the account's two kitchen reminders
+                   (the Reminders card's own switches for them, shown here too: Settings Page.js renderRecipesCard) -->
+              <section id="recipesCard" class="budgetCard settingsCard" data-fold aria-labelledby="recipesSettingsHeading">
+                <h3 id="recipesSettingsHeading">Kitchen</h3>
+                <p>For the Kitchen tab, the Pantry, and the calendar's Meals fractal. These switches are this device's own, and each is off to start.</p>
+                <div id="recipesSwitches" class="reminderKinds" role="group" aria-labelledby="recipesSettingsHeading"></div>
+                <h4 id="recipesRemindersHeading" class="settingsSubheading">Reminders</h4>
+                <div id="recipesReminders" class="reminderKinds" role="group" aria-labelledby="recipesRemindersHeading" hidden></div>
+                <p id="recipesRemindersNote" class="panelHint"></p>
                 <ul class="settingsList settingsNotes">
-                  <li><strong>What they say:</strong> the title shows what it's about (like 🗓️🔔⛔️ Check Budget), and the rest says why. Only an entry's reminder names an entry (its title and day); the rest never show titles or amounts.</li>
-                  <li><strong>Notifications</strong> are turned on one device at a time, from that device (after a sign-in, Home alerts each device about its reminders once). On an iPhone or iPad, add Prismal Planning to your Home Screen first (Share, then Add to Home Screen) and turn them on there. Send Test sends one now.</li>
-                  <li><strong>The calendar link:</strong> Apple Calendar and Google Calendar open it with their buttons; in Outlook, use Add calendar, then Subscribe from web. Calendar apps check it on their own schedule (Google Calendar every several hours), so changes take a while there. Keep it private: anyone with it sees your reminder days. New Link replaces it.</li>
-                  <li><strong>Which days:</strong> worked out from your budget as it was the last time it was opened or changed on any device, so opening it now and then keeps them right.</li>
+                  <li><strong>Orange:</strong> the meals from today on use the Pantry up in order, the soonest first, so once a food runs out, only the later days that need it glow. The Kitchen tab's Help says how foods and units count.</li>
+                  <li><strong>Expiration days</strong> are only for their reminder: nothing else goes by them.</li>
                 </ul>
+              </section>
+
+            </div>
+
+            <!-- This device's own choices: they don't need the server, so they show right away (Settings Page.js) -->
+            <div id="deviceGroup" class="settingsGroupFold" data-fold>
+              <h2 class="settingsGroup">This Device</h2>
+              <!-- This device's theme (Boot.js keeps it, themes.css draws it; Settings Page.js fills in a button for each, and
+                   Custom's window) -->
+              <section id="themeView" class="budgetCard settingsCard" data-fold aria-labelledby="themeHeading">
+                <h3 id="themeHeading">Theme</h3>
+                <p>How Prismal Planning looks in this browser: its colors, corners, background, stars, and icons. Each browser keeps its own, even on the same device or budget.</p>
+                <div id="themeChoices" class="choiceList themeChoices" role="radiogroup" aria-labelledby="themeHeading"></div>
+                <!-- Shown once a theme is picked here: everywhere else it has to be picked too (Settings Page.js showThemeNotice) -->
+                <div id="themeNotice" class="themeNotice" role="status" hidden>
+                  <p><strong>Saved in this browser only.</strong> Every other place you use Prismal Planning keeps a theme of its own, so pick this one again in each:</p>
+                  <ul>
+                    <li><strong>Other browsers</strong>, on this device or another (like Chrome as well as Safari).</li>
+                    <li><strong>Quick Budget, Quick Calendar, and Snapshot icons</strong> already on a home screen. Each one is an app of its own, and keeps the theme it was added with: add it again (Home's Quick Budget or Quick Calendar button, or Snapshot's Add To Home Screen) for this one.</li>
+                    <li><strong>Prismal Planning added to a home screen</strong> as an app, which keeps its own as well (pick it in Settings there).</li>
+                  </ul>
+                </div>
+                <p class="panelHint">Custom makes one of your own, starting from any of the others. This browser keeps it, even when you sign out or pick another theme: tap Custom to bring it back, and tap it again while it's on to change it. The login page and the front page look like Prismal (the login page keeps your theme when Quick Budget's or Quick Calendar's Home opens it).</p>
+              </section>
+
+              <section id="languageView" class="budgetCard settingsCard" data-fold aria-labelledby="languageHeading">
+                <h3 id="languageHeading">Language And Dates</h3>
+                <p>Prismal Planning is in English, and your browser can show it in your language:</p>
+                <ul class="settingsList">
+                  <li>🌐 Chrome or Edge: tap ⋮ (or right-click the page) and pick Translate.</li>
+                  <li>🧭 Safari: tap aA (or the translate button) in the address bar, then Translate.</li>
+                  <li>🦊 Firefox: tap the translate button in the address bar.</li>
+                </ul>
+                <p class="panelHint">Your entries, names, amounts, and dates stay just as you typed them. Most browsers offer to translate on their own when a page isn't in your language.</p>
+                <label class="settingsField">
+                  <span class="fieldLabel">Date format (on this device)</span>
+                  <select id="dateFormat" class="dateFormatSelect"></select>
+                </label>
+                <p id="dateFormatNote" class="panelHint"></p>
+                <label class="settingsField">
+                  <span class="fieldLabel">Time format (on this device)</span>
+                  <select id="timeFormat" class="dateFormatSelect"></select>
+                </label>
+                <p id="timeFormatNote" class="panelHint"></p>
+              </section>
+
+              <!-- This device's sounds (Sounds.js, Settings Page.js) -->
+              <section id="soundView" class="budgetCard settingsCard" data-fold aria-labelledby="soundHeading">
+                <h3 id="soundHeading">Sounds</h3>
+                <p>Soft crystal twinkles for what you tap, and music: a quiet bed of far-off twinkles in the background, with a clearer few now and then. They're for this device.</p>
+                <label class="checkboxField settingsSwitch">
+                  <input id="musicSwitch" type="checkbox" class="pillSwitch" role="switch">
+                  <span>Music</span>
+                </label>
+                <label class="checkboxField settingsSwitch">
+                  <input id="effectsSwitch" type="checkbox" class="pillSwitch" role="switch">
+                  <span>Sound effects</span>
+                </label>
+                <p id="soundNote" class="panelHint"></p>
+              </section>
+
+              <!-- This device's motion (Boot.js keeps it; Settings Page.js) -->
+              <section id="motionView" class="budgetCard settingsCard" data-fold aria-labelledby="motionHeading">
+                <h3 id="motionHeading">Reduced Motion</h3>
+                <p>Less movement on this device, whoever signs in on it.</p>
+                <label class="checkboxField settingsSwitch">
+                  <input id="stillStarsSwitch" type="checkbox" class="pillSwitch" role="switch">
+                  <span>Hold the starfield still</span>
+                </label>
+                <label class="checkboxField settingsSwitch">
+                  <input id="lessMotionSwitch" type="checkbox" class="pillSwitch" role="switch">
+                  <span>Turn off other animations</span>
+                </label>
+                <p id="motionNote" class="panelHint"></p>
               </section>
             </div>
 
-            <!-- The calendar's own links: one for every Calendar Fractal together, and one for each (Fractals.js renderLinks) -->
-            <section id="fractalLinksCard" class="budgetCard settingsCard" aria-labelledby="fractalLinksHeading" hidden>
-              <h3 id="fractalLinksHeading">Calendar Fractals' Links</h3>
-              <p>A private link to your calendar's entries that another calendar app (Apple Calendar, Google Calendar, Outlook, and most others) or a spreadsheet can subscribe to: one for every Calendar Fractal together, or one for each. It carries each entry's title, time, location, notes, alerts, and how it repeats.</p>
-              <div id="fractalLinks"></div>
-              <ul class="settingsList settingsNotes">
-                <li>The other calendar shows your entries. Changes made there don't come back here.</li>
-                <li>Calendar apps check a link on their own schedule (Google Calendar only every several hours), so a change can take a while to show up there.</li>
-                <li>Keep a link private: anyone who has it can see those entries. New Link makes a new one (the old one stops working), and Turn Off ends it.</li>
-              </ul>
-            </section>
-
-            <!-- Who the account's own budgets and Calendar Fractals are shared with: the Shared Users window (Settings Page.js
-                 openSharedUsers), with each person's Can Edit, taking someone off, and Share to add someone -->
-            <section id="sharingCard" class="budgetCard settingsCard" aria-labelledby="sharingHeading">
-              <h3 id="sharingHeading">Sharing</h3>
-              <p>Who each of your budgets and Calendar Fractals is shared with, and what they can do: turn each person's Can Edit on or off, take someone off, or share with someone new.</p>
-              <div class="panelButtons">
-                <button id="sharedUsersButton" type="button" class="budgetButton primary">Shared Users</button>
-              </div>
-            </section>
-
-            <!-- The Kitchen tab's settings: this device's switches (each off to start), and the account's two kitchen reminders
-                 (the Reminders card's own switches for them, shown here too: Settings Page.js renderRecipesCard) -->
-            <section id="recipesCard" class="budgetCard settingsCard" aria-labelledby="recipesSettingsHeading">
-              <h3 id="recipesSettingsHeading">Kitchen</h3>
-              <p>For the Kitchen tab, the Pantry, and the calendar's Meals fractal. These switches are this device's own, and each is off to start.</p>
-              <div id="recipesSwitches" class="reminderKinds" role="group" aria-labelledby="recipesSettingsHeading"></div>
-              <h4 id="recipesRemindersHeading" class="settingsSubheading">Reminders</h4>
-              <div id="recipesReminders" class="reminderKinds" role="group" aria-labelledby="recipesRemindersHeading" hidden></div>
-              <p id="recipesRemindersNote" class="panelHint"></p>
-              <ul class="settingsList settingsNotes">
-                <li><strong>Orange:</strong> the meals from today on use the Pantry up in order, the soonest first, so once a food runs out, only the later days that need it glow. The Kitchen tab's Help says how foods and units count.</li>
-                <li><strong>Expiration days</strong> are only for their reminder: nothing else goes by them.</li>
-              </ul>
-            </section>
-
-            <!-- This device's own choices: they don't need the server, so they show right away (Settings Page.js) -->
-            <h2 class="settingsGroup">This Device</h2>
-            <!-- This device's theme (Boot.js keeps it, themes.css draws it; Settings Page.js fills in a button for each, and
-                 Custom's window) -->
-            <section id="themeView" class="budgetCard settingsCard" aria-labelledby="themeHeading">
-              <h3 id="themeHeading">Theme</h3>
-              <p>How Prismal Planning looks in this browser: its colors, corners, background, stars, and icons. Each browser keeps its own, even on the same device or budget.</p>
-              <div id="themeChoices" class="choiceList themeChoices" role="radiogroup" aria-labelledby="themeHeading"></div>
-              <!-- Shown once a theme is picked here: everywhere else it has to be picked too (Settings Page.js showThemeNotice) -->
-              <div id="themeNotice" class="themeNotice" role="status" hidden>
-                <p><strong>Saved in this browser only.</strong> Every other place you use Prismal Planning keeps a theme of its own, so pick this one again in each:</p>
-                <ul>
-                  <li><strong>Other browsers</strong>, on this device or another (like Chrome as well as Safari).</li>
-                  <li><strong>Quick Budget, Quick Calendar, and Snapshot icons</strong> already on a home screen. Each one is an app of its own, and keeps the theme it was added with: add it again (Home's Quick Budget or Quick Calendar button, or Snapshot's Add To Home Screen) for this one.</li>
-                  <li><strong>Prismal Planning added to a home screen</strong> as an app, which keeps its own as well (pick it in Settings there).</li>
-                </ul>
-              </div>
-              <p class="panelHint">Custom makes one of your own, starting from any of the others. This browser keeps it, even when you sign out or pick another theme: tap Custom to bring it back, and tap it again while it's on to change it. The login page and the front page look like Prismal (the login page keeps your theme when Quick Budget's or Quick Calendar's Home opens it).</p>
-            </section>
-
-            <section id="languageView" class="budgetCard settingsCard" aria-labelledby="languageHeading">
-              <h3 id="languageHeading">Language And Dates</h3>
-              <p>Prismal Planning is in English, and your browser can show it in your language:</p>
-              <ul class="settingsList">
-                <li>🌐 Chrome or Edge: tap ⋮ (or right-click the page) and pick Translate.</li>
-                <li>🧭 Safari: tap aA (or the translate button) in the address bar, then Translate.</li>
-                <li>🦊 Firefox: tap the translate button in the address bar.</li>
-              </ul>
-              <p class="panelHint">Your entries, names, amounts, and dates stay just as you typed them. Most browsers offer to translate on their own when a page isn't in your language.</p>
-              <label class="settingsField">
-                <span class="fieldLabel">Date format (on this device)</span>
-                <select id="dateFormat" class="dateFormatSelect"></select>
-              </label>
-              <p id="dateFormatNote" class="panelHint"></p>
-              <label class="settingsField">
-                <span class="fieldLabel">Time format (on this device)</span>
-                <select id="timeFormat" class="dateFormatSelect"></select>
-              </label>
-              <p id="timeFormatNote" class="panelHint"></p>
-            </section>
-
-            <!-- This device's sounds (Sounds.js, Settings Page.js) -->
-            <section id="soundView" class="budgetCard settingsCard" aria-labelledby="soundHeading">
-              <h3 id="soundHeading">Sounds</h3>
-              <p>Soft crystal twinkles for what you tap, and music: a quiet bed of far-off twinkles in the background, with a clearer few now and then. They're for this device.</p>
-              <label class="checkboxField settingsSwitch">
-                <input id="musicSwitch" type="checkbox" class="pillSwitch" role="switch">
-                <span>Music</span>
-              </label>
-              <label class="checkboxField settingsSwitch">
-                <input id="effectsSwitch" type="checkbox" class="pillSwitch" role="switch">
-                <span>Sound effects</span>
-              </label>
-              <p id="soundNote" class="panelHint"></p>
-            </section>
-
-            <!-- This device's motion (Boot.js keeps it; Settings Page.js) -->
-            <section id="motionView" class="budgetCard settingsCard" aria-labelledby="motionHeading">
-              <h3 id="motionHeading">Reduced Motion</h3>
-              <p>Less movement on this device, whoever signs in on it.</p>
-              <label class="checkboxField settingsSwitch">
-                <input id="stillStarsSwitch" type="checkbox" class="pillSwitch" role="switch">
-                <span>Hold the starfield still</span>
-              </label>
-              <label class="checkboxField settingsSwitch">
-                <input id="lessMotionSwitch" type="checkbox" class="pillSwitch" role="switch">
-                <span>Turn off other animations</span>
-              </label>
-              <p id="motionNote" class="panelHint"></p>
-            </section>
-
           </div>
           <div class="wideColumn">
-            <div id="accountView" hidden>
+            <div id="accountView" class="settingsGroupFold" data-fold hidden>
               <h2 class="settingsGroup">Your Account</h2>
               <!-- An account without a password: what needs one takes a sign-in from the last few minutes instead (Settings Page.js) -->
-              <section id="confirmYou" class="budgetCard settingsCard" aria-labelledby="confirmYouHeading" hidden>
+              <section id="confirmYou" class="budgetCard settingsCard" data-fold aria-labelledby="confirmYouHeading" hidden>
                 <h3 id="confirmYouHeading">Confirm It's You</h3>
                 <p id="confirmYouStatus"></p>
                 <div id="confirmYouButtons" class="panelButtons"></div>
               </section>
 
-              <section id="email" class="budgetCard settingsCard" aria-labelledby="emailHeading">
+              <section id="email" class="budgetCard settingsCard" data-fold aria-labelledby="emailHeading">
                 <h3 id="emailHeading">Email</h3>
                 <p id="emailStatus"></p>
                 <p id="verifyStatus" hidden></p>
@@ -283,7 +264,7 @@
                 </div>
               </section>
 
-              <section class="budgetCard settingsCard" aria-labelledby="ageHeading">
+              <section id="birthDateCard" class="budgetCard settingsCard" data-fold aria-labelledby="ageHeading">
                 <h3 id="ageHeading">Birth Date</h3>
                 <p id="ageStatus"></p>
                 <form id="ageForm" class="settingsForm">
@@ -299,7 +280,7 @@
                 </form>
               </section>
 
-              <section class="budgetCard settingsCard" aria-labelledby="passwordHeading">
+              <section id="passwordCard" class="budgetCard settingsCard" data-fold aria-labelledby="passwordHeading">
                 <h3 id="passwordHeading">Password</h3>
                 <form id="passwordForm" class="settingsForm">
                   <p class="panelHint">A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, and Snapshot icons. This device stays signed in.</p>
@@ -326,7 +307,7 @@
                 <div id="passwordButtons" class="panelButtons"></div>
               </section>
 
-              <section class="budgetCard settingsCard" aria-labelledby="passkeyHeading">
+              <section id="passkeysCard" class="budgetCard settingsCard" data-fold aria-labelledby="passkeyHeading">
                 <h3 id="passkeyHeading">Passkeys (Face ID, Touch ID, Windows Hello)</h3>
                 <p id="passkeyStatus"></p>
                 <div id="passkeyButtons" class="panelButtons"></div>
@@ -350,13 +331,13 @@
               </section>
 
               <!-- On standby: Apple, Google, and Microsoft, each one the server has set up, connected to this account or not (Settings Page.js)
-              <section id="signInWith" class="budgetCard settingsCard" aria-labelledby="signInWithHeading" hidden>
+              <section id="signInWith" class="budgetCard settingsCard" data-fold aria-labelledby="signInWithHeading" hidden>
                 <h3 id="signInWithHeading">Apple, Google, And Microsoft</h3>
                 <p id="signInWithStatus"></p>
                 <ul id="signInWithList" class="passkeyList"></ul>
               </section> -->
 
-              <section class="budgetCard settingsCard" aria-labelledby="devicesHeading">
+              <section id="devicesCard" class="budgetCard settingsCard" data-fold aria-labelledby="devicesHeading">
                 <h3 id="devicesHeading">Signed-In Devices</h3>
                 <h4 class="settingsSubheading">Home Screen Icons</h4>
                 <p id="quickIconStatus"></p>
@@ -380,7 +361,7 @@
                 </div>
               </section>
 
-              <section class="budgetCard settingsCard" aria-labelledby="privacyHeading">
+              <section id="privacyCard" class="budgetCard settingsCard" data-fold aria-labelledby="privacyHeading">
                 <h3 id="privacyHeading">Your Data And Privacy</h3>
                 <p>Download a copy of everything stored for your account (your budgets, who they're shared with, settings, and account details) as a JSON file. Budgets other accounts shared with you are theirs, so they're only named. Passwords, keys, and private link codes are left out.</p>
                 <div class="panelButtons">
@@ -397,7 +378,7 @@
                 <div id="analyticsButtons" class="panelButtons"></div>
               </section>
 
-              <section class="budgetCard settingsCard" aria-labelledby="deleteHeading">
+              <section id="deleteCard" class="budgetCard settingsCard" data-fold aria-labelledby="deleteHeading">
                 <h3 id="deleteHeading">Delete Account</h3>
                 <p>This permanently deletes your account and everything in your budgets, for everyone they're shared with too. It can't be undone. What you added to budgets other accounts shared with you stays in them.</p>
                 <form id="deleteForm" class="settingsForm">
@@ -419,6 +400,29 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261201">
+                  <h4 id="update20261201">12.01.2026.A</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>A repeating entry (on the calendar, in the budget, or a meal) stays one entry when you change or delete just one of its days: that day's change is kept in it, a deleted day says "Deleted •", a moved one says the day it moved to, and one changed some other way says "Changed •" (it doesn't follow changes to the rest anymore). Changing every time leaves those days as they are.</li>
+                    <li>Repeating calendar entries and meals never change the past: each day that passes is saved as an entry of its own, and changing or deleting the repeating one later leaves those days as they were. A new one can start on a day that's already passed (like a shift schedule that began weeks ago), and those days count.</li>
+                    <li>Shards: save calendar entries you add often on a Quick Calendar icon's page (Add Shard), like Quick Budget's prisms.</li>
+                    <li>New Entry has Prisms, Shards, and Recipes buttons, each opening a list to fill the entry in from, when you're signed in too.</li>
+                    <li>Hold a card (or right-click it, or press the keyboard's menu key in it) to share a link straight to it.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>Settings' three groups and their cards fold open and shut, shut to start, and so do the cards on Budgets, Calendars &amp; Spreadsheets.</li>
+                    <li>Calendar Fractals' Links and Sharing moved from Settings to Budgets, Calendars &amp; Spreadsheets.</li>
+                    <li>Bob's Cards is Bob's Bits, and Wavelength Planning is a folding card of its own.</li>
+                    <li>Home's Calendar Fractals list has an All box to check or uncheck every fractal.</li>
+                    <li>‹ on Home's calendar goes to the start of this month first, then the month before.</li>
+                    <li>A zoomed day's hours turn the day's colors with it.</li>
+                    <li>Calendar entries more than a month back are packed by month, so your calendar can keep years of them: they don't count toward the 5,000 an account can have, and going back to an old month reads it first. Calendar links carry the last month and everything ahead to calendar apps (a budget that links one still reads all of it).</li>
+                    <li>Pages, windows, flashes, and messages move on the moment what they wait for is done (a slide, a save, the check that you're a person) instead of after a set time, and Business Mode opens its page again as soon as it's saved.</li>
+                    <li>The Privacy Policy covers shards, a repeating entry's days kept by themselves and its passed days kept as entries of their own, where Calendar Fractals' Links and Sharing moved, and what a calendar app gets from a calendar link.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261127">
                   <h4 id="update20261127">11.27.2026.A</h4>
                   <p class="updatesKind">Bigger changes</p>
@@ -677,7 +681,7 @@
         <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Settings Help</h3>
-          <p><strong>Go to</strong>, at the top, has a button for every card: tap one to jump straight to it. The cards are in three groups: <strong>Budget And Calendar</strong> (reminders, calendar links, sharing, and Kitchen), <strong>This Device</strong> (its theme, dates, sounds, and motion, which each device keeps for itself), and <strong>Your Account</strong> (your email, password, sign-in, devices, and data), then Updates.</p>
+          <p><strong>Go to</strong>, at the top, has a button for every card: tap one to jump straight to it. The cards are in three groups that fold open and shut (tap a group's title, then a card's: each starts shut, and Go To opens the ones around the card it goes to): <strong>Budget And Calendar</strong> (reminders and Kitchen), <strong>This Device</strong> (its theme, dates, sounds, and motion, which each device keeps for itself), and <strong>Your Account</strong> (your email, password, sign-in, devices, and data), then Updates.</p>
 
           <h4>Reminders And Your Calendar</h4>
           <ul>

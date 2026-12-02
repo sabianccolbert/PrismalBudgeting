@@ -507,9 +507,11 @@ function wireCalendarHeader() {
   });
 
   const range = calendarRange();
+  // (‹ from partway through a month goes to that month's first week before the month before it)
   const stepMonth = (step) => {
     const anchor = viewAnchor || today;
-    moveCalendar(new Date(anchor.getFullYear(), anchor.getMonth() + step, 1));
+    const back = step < 0 && anchor.getDate() !== 1 ? 0 : step;
+    moveCalendar(new Date(anchor.getFullYear(), anchor.getMonth() + back, 1));
   };
   document.getElementById("calendarPrev").addEventListener("click", () => stepMonth(-1));
   document.getElementById("calendarNext").addEventListener("click", () => stepMonth(1));
@@ -965,7 +967,7 @@ function openLookAheadPanel(origin) {
 // Each one has a link to its card on Bob's page. They're worked out a moment after the page draws, so the
 // calendar never waits on them.
 
-let bobWarningsQueued = 0;
+let bobWarningsQueued = false;
 let shownWarnings = []; // The warnings showing, for Okay
 
 // Okay on his card
@@ -980,15 +982,21 @@ function wireBobWarnings() {
   });
 }
 
-// Work them out once the page has drawn (again after each change), when nothing else is happening: with goals and Equity
-// accounts they work the budget out years ahead, which on a slow device would hold up whatever a tap just started (a
-// window closing, a day zooming). Several changes at once work them out once.
+// Work them out once the page has drawn (again after each change), what a tap just started has said it's done (a window
+// closing, a day zooming: their animations' own finished messages, Layout.js), and nothing else is happening: with goals
+// and Equity accounts they work the budget out years ahead, which on a slow device would hold those up. Changes made
+// while they wait are worked out with them, once.
 function queueBobWarnings() {
-  clearTimeout(bobWarningsQueued);
-  bobWarningsQueued = setTimeout(() => {
-    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(renderBobWarnings, { timeout: 1500 });
-    else renderBobWarnings();
-  }, 250);
+  if (bobWarningsQueued) return;
+  bobWarningsQueued = true;
+  const run = () => {
+    bobWarningsQueued = false;
+    renderBobWarnings();
+  };
+  afterNextPaint().then(() => whenAnimationsDone(document)).then(() => {
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 1500 });
+    else run();
+  });
 }
 
 // His card's warnings, and where the card goes (over the calendar while there's one)

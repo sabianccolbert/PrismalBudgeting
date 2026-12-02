@@ -48,12 +48,17 @@ window.Fractals = (() => {
 
   // How the calendar is read and saved. The Quick Calendar page swaps in its own (its key instead of a sign-in), where
   // entries wait to be added and nothing else changes. save's sharesFrom: a new entry is shared with the people another
-  // of the account's entries is (a repeating entry's day changed by itself).
+  // of the account's entries is (a repeating entry's day changed by itself). A packed entry (more than a month back, see
+  // OLDER ENTRIES) comes back into the list before it's saved or deleted (live); archive reads packed ones, and restore
+  // brings one back.
   let store = {
     quick: false,
     load: () => call(`/api/fractals${iconsQuery()}`),
-    save: (id, fractal, event, sharesFrom = null) => call("/api/fractals/event", { ...(id ? { id } : {}), fractal, event, ...(sharesFrom ? { sharesFrom } : {}) }),
-    remove: (id) => call("/api/fractals/event/delete", { id })
+    save: async (id, fractal, event, sharesFrom = null) => (await live(id)) || call("/api/fractals/event", { ...(id ? { id } : {}), fractal, event, ...(sharesFrom ? { sharesFrom } : {}) }),
+    // (takeBack: Undo taking back an entry's own creation, so the API keeps none of its days: none were anyone's past)
+    remove: async (id, { takeBack = false } = {}) => (await live(id)) || call("/api/fractals/event/delete", { id, ...(takeBack ? { takeBack: true } : {}) }),
+    archive: (from, to) => call(`/api/fractals/archive?from=${from}&to=${to}`),
+    restore: (fractal, month, id) => call("/api/fractals/archive/restore", { fractal, month, id })
   };
 
   // One request (a POST of JSON with a body, a GET without): { ok, status, data }, never throwing (status 0: no answer).
@@ -86,6 +91,8 @@ window.Fractals = (() => {
 
   // A new copy of the calendar from the API (every route about it answers with one)
   function took(answer) {
+    // (Shards come with a Quick Calendar icon's answers; one without them keeps the ones there)
+    const shards = Array.isArray(answer.shards) ? answer.shards : data && Array.isArray(data.shards) ? data.shards : [];
     data = {
       fractals: answer.fractals,
       events: Array.isArray(answer.events) ? answer.events : [],
@@ -98,8 +105,14 @@ window.Fractals = (() => {
       // (How many entries are kept under the account, for Limits.near)
       kept: Number.isInteger(answer.kept) ? answer.kept : null,
       // (A Quick Calendar icon's answer: its budget's linked fractals, Holidays, and order, see budgetSheets)
-      sheets: answer.sheets && typeof answer.sheets === "object" ? answer.sheets : null
+      sheets: answer.sheets && typeof answer.sheets === "object" ? answer.sheets : null,
+      // (The Quick Calendar page's shards, see SHARDS)
+      shards
     };
+    // (Entries this read packed into their months, or other fractals shown (another budget): the packed months read
+    // before are out of date)
+    const fractalIds = data.fractals.map(fractal => fractal.id).join();
+    if (answer.packed || fractalIds !== archiveFractals) forgetArchive(fractalIds);
     dayCache = new Map();
     document.dispatchEvent(new CustomEvent("fractals:changed"));
   }
@@ -117,6 +130,11 @@ window.Fractals = (() => {
 
   // A change to the calendar: the answer is the calendar as it is now. Resolves to the request's result.
   async function change(route, body) {
+    // (A packed entry comes back into the list before it's shared, or stops being shared: OLDER ENTRIES)
+    if (route === "share" || route === "unshare") {
+      const stopped = await live(body.event);
+      if (stopped) return stopped;
+    }
     const before = data ? counts(data) : null;
     const result = await call(`/api/fractals/${route}`, body);
     if (result.ok && result.data && Array.isArray(result.data.fractals)) {
@@ -223,6 +241,16 @@ window.Fractals = (() => {
     document.dispatchEvent(new CustomEvent("fractals:changed"));
   }
 
+  // Check or uncheck every fractal in a list at once (the list's All box)
+  function setAllShown(fractalIds, on) {
+    const listed = new Set(fractalIds.map(String));
+    const rest = hidden().filter(id => !listed.has(id));
+    write(OFF_KEY, JSON.stringify(on ? rest : [...rest, ...listed]));
+    shownKept = null;
+    dayCache = new Map();
+    document.dispatchEvent(new CustomEvent("fractals:changed"));
+  }
+
   // Does a zoomed day list its calendar entries (instead of drawing them beside the hours)?
   const listMode = () => read(LIST_KEY) === "1";
 
@@ -267,13 +295,15 @@ window.Fractals = (() => {
 
   const dayOf = (ymd) => createSafeMidnight(ymd, true);
   const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-  // (Worked out in Dates.js, which meals share: occurrenceDay, firstOccurrenceFrom, occurrences)
-  const { occurrenceDay, firstOccurrenceFrom, occurrences, plusDays, daysBetween } = Repeats;
+  // (Worked out in Dates.js, which meals share: occurrences, and a repeating entry's day of its own, ownView)
+  const { occurrences, ownView, plusDays, daysBetween } = Repeats;
 
   // The part of an occurrence that's on one day: { event, day, last, whole (all of that day), start, end (minutes) }, or
   // null when none of it is (one that ends at midnight isn't on the day after)
   function partOn(occurrence, ymd) {
     const { event, day, last } = occurrence;
+    // (A day deleted or moved by itself leaves its mark on its own day, as a line)
+    if (occurrence.gone) return ymd === day ? { ...occurrence, on: ymd, whole: true, start: 0, end: DAY_MINUTES } : null;
     if (event.allDay) return { ...occurrence, on: ymd, whole: true, start: 0, end: DAY_MINUTES };
     const start = ymd === day ? minutesOf(event.startTime) : 0;
     const end = ymd === last ? minutesOf(event.endTime) : DAY_MINUTES;
@@ -286,14 +316,18 @@ window.Fractals = (() => {
   // its own (so a change of clocks in either zone moves it as it should), on the days that come to here: [{ event (a copy
   // with this device's times, and shownFrom, its own zone), day, last, zoneDay (its day in its own zone, which taps and
   // changes go by) }]. Any other is as occurrences gives it.
-  function shownOccurrences(event, from, to) {
-    if (event.allDay || !event.startTime || !Zones.differs(event.zone)) return occurrences(event, from, to);
+  function shownOccurrences(event, from, to, marks = false) {
+    if (event.allDay || !event.startTime || !Zones.differs(event.zone)) return occurrences(event, from, to, { marks });
     const shown = [];
-    for (const occurrence of occurrences(event, plusDays(from, -1), plusDays(to, 1))) {
+    for (const occurrence of occurrences(event, plusDays(from, -1), plusDays(to, 1), { marks })) {
+      if (occurrence.gone) {
+        if (occurrence.day >= from && occurrence.day <= to) shown.push(occurrence);
+        continue;
+      }
       const start = Zones.toDevice(occurrence.day, minutesOf(event.startTime), event.zone);
       const end = Zones.toDevice(occurrence.last, minutesOf(event.endTime), event.zone);
       if (end.ymd < from || start.ymd > to) continue;
-      shown.push({ event: { ...event, startTime: clock(start.minutes), endTime: clock(end.minutes), shownFrom: event.zone }, day: start.ymd, last: end.ymd, zoneDay: occurrence.day });
+      shown.push({ event: { ...event, startTime: clock(start.minutes), endTime: clock(end.minutes), shownFrom: event.zone }, day: start.ymd, last: end.ymd, zoneDay: occurrence.day, ...(occurrence.changed ? { changed: true } : {}) });
     }
     return shown;
   }
@@ -318,9 +352,9 @@ window.Fractals = (() => {
     const off = hidden();
     // (A linked fractal's entries, and Holidays', are worked out for just these days: see LINKED FRACTALS and HOLIDAYS)
     const linked = otherFractals().filter(fractal => !off.includes(fractal.id)).flatMap(fractal => otherEventsIn(fractal, from, to));
-    for (const event of [...data.events, ...linked]) {
+    for (const event of [...data.events, ...archivedIn(from, to), ...linked]) {
       if (off.includes(String(event.fractal))) continue;
-      for (const occurrence of shownOccurrences(event, from, to)) {
+      for (const occurrence of shownOccurrences(event, from, to, true)) {
         for (let day = occurrence.day < from ? from : occurrence.day; day <= occurrence.last && day <= to; day = plusDays(day, 1)) {
           const part = partOn(occurrence, day);
           if (part) days.get(day).push(part);
@@ -334,11 +368,12 @@ window.Fractals = (() => {
   }
 
   // Every entry that happens from one day through another (YYYY-MM-DD), checked here or not, linked fractals' and
-  // Holidays' too: [{ event, day, last }] (Home's Search)
+  // Holidays' too, and packed ones once their months are in (they're read now: OLDER ENTRIES): [{ event, day, last }]
+  // (Home's Search)
   function occurrencesBetween(from, to) {
     if (!data) return [];
     const linked = otherFractals().flatMap(fractal => otherEventsIn(fractal, from, to));
-    return [...data.events, ...linked].flatMap(event => shownOccurrences(event, from, to));
+    return [...data.events, ...archivedIn(from, to), ...linked].flatMap(event => shownOccurrences(event, from, to));
   }
 
   // Each fractal's hours from one day through another (YYYY-MM-DD), checked or not, linked fractals' too: the time its
@@ -364,6 +399,135 @@ window.Fractals = (() => {
     if (!dayCache.has(ymd)) prepare(ymd, ymd);
     return dayCache.get(ymd) || [];
   }
+
+  //#endregion
+
+  // =====================================================================
+  // #region OLDER ENTRIES (packed by the API, a month at a time)
+  // =====================================================================
+  // The API packs an entry that ended more than a month back into its fractal's month (its fractals.js archiveDue: not
+  // one that repeats, is shared with anyone, or changed in the last day), so a calendar kept for years stays small, and
+  // those aren't in the list. Their months are read when the calendar shows days that far back (Home, the Quick Calendar
+  // page, Search, a fractal's hours), LIMITS.archiveReadMonths at a time, and kept for the page: archived, by id, each an
+  // entry like the list's with archived: { fractal, month } (where it's packed). The list's own copy of one wins. One
+  // changed, deleted, or shared is brought back into the list first (live).
+
+  const ARCHIVE_EDGE_DAYS = 27;          // Days back before which entries can be packed (a month is 28 days or more, less a
+                                         // day for time zones)
+  const ARCHIVE_RETRY_MS = 60 * 1000;    // A month that couldn't be read is tried again after this
+  let archived = new Map();
+  let archiveMonths = new Map();         // "YYYY-MM" -> "reading", "read", or when a read of it failed
+  let archiveFractals = null;            // The fractals they were read for (their ids, joined)
+  let archiveGeneration = 0;             // Goes up when they're forgotten, so a read on its way then is let go
+  let archiveReads = Promise.resolve();  // The reads, one after another
+
+  // Forget the packed months read (a read of the list packed more, or other fractals show now)
+  function forgetArchive(fractals) {
+    archived = new Map();
+    archiveMonths = new Map();
+    archiveFractals = fractals;
+    archiveGeneration++;
+  }
+
+  // The months from one through another ("YYYY-MM"), and a month's first and last days
+  function monthsFrom(first, last) {
+    const months = [];
+    let [year, month] = first.split("-").map(Number);
+    const [lastYear, lastMonth] = last.split("-").map(Number);
+    while (year < lastYear || (year === lastYear && month <= lastMonth)) {
+      months.push(`${year}-${String(month).padStart(2, "0")}`);
+      month++;
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+    return months;
+  }
+  const monthFirst = (month) => `${month}-01`;
+  const monthLast = (month) => `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`;
+
+  // The packed entries this page read that are on any of the days from one through another (YYYY-MM-DD). Months it hasn't
+  // read are read now, and the calendar draws again once they're in (fractals:changed).
+  function archivedIn(from, to) {
+    if (!data || !store.archive) return [];
+    const edge = plusDays(formatToYMD(today), -ARCHIVE_EDGE_DAYS);
+    if (from >= edge) return [];
+    const now = Date.now();
+    const wanted = monthsFrom(from.slice(0, 7), (to < edge ? to : edge).slice(0, 7)).filter((month) => {
+      const state = archiveMonths.get(month);
+      return state === undefined || (typeof state === "number" && now - state > ARCHIVE_RETRY_MS);
+    });
+    if (wanted.length > 0) readArchive(wanted);
+    if (archived.size === 0) return [];
+    // (A day's room on each side, for one shown in another time zone)
+    const first = plusDays(from, -1);
+    const last = plusDays(to, 1);
+    const listed = new Set(data.events.map(event => event.id));
+    const fractals = new Set(data.fractals.map(fractal => fractal.id));
+    return [...archived.values()].filter(event => !listed.has(event.id) && fractals.has(event.fractal) && event.start <= last && event.end >= first);
+  }
+
+  // Read packed months: the ones next to each other together, LIMITS.archiveReadMonths at a time, one read after another
+  function readArchive(months) {
+    for (const month of months) archiveMonths.set(month, "reading");
+    const runs = [];
+    for (const month of months) {
+      const run = runs[runs.length - 1];
+      if (run && run.length < LIMITS.archiveReadMonths && monthsFrom(run[run.length - 1], month).length === 2) run.push(month);
+      else runs.push([month]);
+    }
+    const generation = archiveGeneration;
+    archiveReads = archiveReads.then(async () => {
+      let changed = false;
+      for (const run of runs) {
+        if (generation !== archiveGeneration) return;
+        const result = await store.archive(monthFirst(run[0]), monthLast(run[run.length - 1]));
+        if (generation !== archiveGeneration) return;
+        if (!result.ok || !result.data || !Array.isArray(result.data.months)) {
+          for (const month of run) archiveMonths.set(month, Date.now());
+          continue;
+        }
+        // (Drawn again only when a read brought entries: months with none packed change nothing)
+        for (const month of result.data.months) {
+          for (const entry of Array.isArray(month.entries) ? month.entries : []) {
+            archived.set(entry.id, packedEntry(entry, month));
+            changed = true;
+          }
+        }
+        for (const month of run) archiveMonths.set(month, "read");
+      }
+      if (changed) {
+        dayCache = new Map();
+        document.dispatchEvent(new CustomEvent("fractals:changed"));
+      }
+    }).catch(() => {});
+  }
+
+  // A packed entry as the list has one: it's this account's to change when its fractal is, and a fractal shared with it
+  // names its owner (a packed entry is never shared by itself)
+  function packedEntry(entry, month) {
+    const fractal = data && data.fractals.find(item => item.id === month.fractal);
+    return {
+      ...entry, fractal: month.fractal, owned: !!fractal && fractal.canChange !== false, people: [],
+      ...(fractal && fractal.sharedBy ? { owner: fractal.sharedBy } : {}), archived: { fractal: month.fractal, month: month.month }
+    };
+  }
+
+  // Bring a packed entry back into the list before it's changed, deleted, or shared (the API changes only the list's).
+  // Resolves to null when it's there (or never was packed), or to the request's result when it couldn't come back.
+  async function live(id) {
+    const entry = id ? archived.get(id) : null;
+    if (!entry || !store.restore || (data && data.events.some(event => event.id === id))) return null;
+    const result = await store.restore(entry.archived.fractal, entry.archived.month, id);
+    if (!result.ok || !result.data || !Array.isArray(result.data.fractals)) return result;
+    archived.delete(id);
+    took(result.data);
+    return result.data.error ? result : null;
+  }
+
+  // How many entries a fractal has: the list's, and its packed ones (the API counts them)
+  const entriesIn = (fractal) => (data ? data.events.filter(event => event.fractal === fractal.id).length : 0) + (fractal.packed || 0);
 
   //#endregion
 
@@ -437,8 +601,10 @@ window.Fractals = (() => {
   function mark(node, part) {
     node.classList.add("fractalEvent");
     node.dataset.event = part.event.id;
-    // (One from another time zone is opened and changed by its day there)
+    // (One from another time zone is opened and changed by its day there; a repeating one's day changed by itself, by the
+    // day it would have landed too)
     node.dataset.day = part.zoneDay || part.day;
+    if (part.event.ownDay) node.dataset.own = part.event.ownDay;
     // (One a Quick Calendar icon added that hasn't joined the calendar yet has a dashed edge)
     node.classList.toggle("isWaiting", !!part.event.waiting);
     const color = colorOf(part.event.fractal);
@@ -448,10 +614,29 @@ window.Fractals = (() => {
 
   // An entry as a line: its calendar mark, when it is, and its title, in a block of its fractal's color
   function eventLine(part) {
+    if (part.gone) return goneLine(part);
     const line = BudgetUI.noTranslate(el("div", "lineEvent fractalPart"));
     line.style.background = mark(line, part);
-    line.append(sprite(), el("span", "eventTime", partWords(part)), ` ${part.event.title}`);
-    line.setAttribute("aria-label", `${part.event.title}, ${partWords(part, false)}`);
+    line.append(sprite(), el("span", "eventTime", partWords(part)), " ", ...changedWords(part), part.event.title);
+    line.setAttribute("aria-label", `${part.event.title}, ${partWords(part, false)}${part.changed ? ", changed by itself" : ""}`);
+    return line;
+  }
+
+  // A repeating entry's day changed by itself, still on its own day: "Changed •" before its title (it doesn't follow
+  // changes to the entry anymore), or nothing for any other
+  function changedWords(part) {
+    return part.changed ? [el("span", "eventGone", "Changed"), " • "] : [];
+  }
+
+  // A repeating entry's day deleted or moved by itself, on the day it would have landed: "Deleted • Title", or the day it
+  // moved to, "12/05 • Title", dimmed. It isn't one to tap: its own day is.
+  function goneLine(part) {
+    const line = BudgetUI.noTranslate(el("div", "lineEvent fractalPart isGone"));
+    const color = colorOf(part.event.fractal);
+    line.style.background = color;
+    line.style.color = textOn(color);
+    line.append(el("span", "eventGone", part.gone === "deleted" ? "Deleted" : showDay(dayOf(part.gone))), ` • ${part.event.title}`);
+    line.setAttribute("aria-label", part.gone === "deleted" ? `${part.event.title}, deleted on this day` : `${part.event.title}, moved to ${showWeekdayDate(dayOf(part.gone))}`);
     return line;
   }
 
@@ -589,8 +774,10 @@ window.Fractals = (() => {
       }
       node.setAttribute("role", "button");
       node.tabIndex = 0;
-      node.setAttribute("aria-label", `${block.part.event.title}, ${partWords(block.part, false)}`);
-      node.append(el("span", "timeBlockTitle", block.part.event.title));
+      node.setAttribute("aria-label", `${block.part.event.title}, ${partWords(block.part, false)}${block.part.changed ? ", changed by itself" : ""}`);
+      const blockTitle = el("span", "timeBlockTitle");
+      blockTitle.append(...changedWords(block.part), block.part.event.title);
+      node.append(blockTitle);
       if (block.end - block.start >= SHORT_BLOCK_MINUTES) node.append(el("span", "timeBlockTime", partWords(block.part, false)));
       else node.dataset.short = "1";
       area.append(node);
@@ -762,7 +949,7 @@ window.Fractals = (() => {
     }
     // Each line (a List's, or an all-day one over the times) is a stop for the Tab key that Enter or Space opens, like
     // the budget's entries and the blocks (a line hidden behind the blocks is skipped)
-    content.querySelectorAll(".lineEvent").forEach(line => {
+    content.querySelectorAll(".lineEvent:not(.isGone)").forEach(line => {
       line.tabIndex = 0;
       line.setAttribute("role", "button");
     });
@@ -776,19 +963,23 @@ window.Fractals = (() => {
     if (time === null) return;
     renderDay(td, new Date(time));
     if (view() !== "calendar") return;
-    setTimeout(() => {
+    // (Once its zoom says it's done, so where the block is measured is where it stays: Layout.js)
+    whenAnimationsDone(td).then(() => {
       const first = td.classList.contains("is-editing") ? td.querySelector(".timeBlock") : null;
       if (!first) return;
       const top = first.getBoundingClientRect().top;
       if (top > window.innerHeight * 0.7) window.scrollBy({ top: top - window.innerHeight * 0.35, behavior: window.lessMotion && window.lessMotion() ? "auto" : "smooth" });
-    }, 520);
+    });
   }
 
   // The entry a tapped line or block is: { event, day }, or null (a linked fractal's, Holidays', or a meal, from the days
   // drawn)
   function tapped(node) {
-    const event = (data && data.events.find(item => item.id === node.dataset.event)) || linkedEvents.get(node.dataset.event) || mealEvents.get(node.dataset.event);
-    return event ? { event, day: node.dataset.day } : null;
+    const event = (data && data.events.find(item => item.id === node.dataset.event)) || archived.get(node.dataset.event) || linkedEvents.get(node.dataset.event) || mealEvents.get(node.dataset.event);
+    if (!event) return null;
+    // (A repeating one's day changed by itself opens as it is now)
+    const own = node.dataset.own;
+    return { event: own && event.own && event.own[own] ? ownView(event, own) : event, day: node.dataset.day };
   }
 
   // Home's List Mode (Calendar Page.js): a day's calendar entries as lines, each a stop for the Tab key (none while the
@@ -798,6 +989,7 @@ window.Fractals = (() => {
     const parts = eventsOn(date);
     const lines = parts.map((part) => {
       const line = eventLine(part);
+      if (part.gone) return line;
       line.tabIndex = 0;
       line.setAttribute("role", "button");
       return line;
@@ -1172,10 +1364,17 @@ window.Fractals = (() => {
     mealEvents = new Map();
     return window.Kitchen.data().meals.map((meal) => {
       const shown = window.Kitchen.mealView(meal);
+      // (A repeating meal's days of their own, as a repeating entry's: Dates.js Repeats)
+      const own = meal.repeat && meal.own ? Object.fromEntries(Object.entries(meal.own).map(([day, kept]) => {
+        if (kept.deleted || kept.moved) return [day, kept];
+        const view = window.Kitchen.mealView(window.Kitchen.ownMeal(meal, day));
+        return [day, { title: view.title, allDay: true, start: kept.start, end: kept.start, startTime: null, endTime: null, location: null, travel: 0, notes: view.notes }];
+      })) : null;
       const event = {
         id: `meal:${meal.id}`, fractal: MEALS_ID, title: shown.title, allDay: true, start: meal.start, end: meal.start, startTime: null,
         endTime: null, travel: 0, location: null, notes: shown.notes, repeat: meal.repeat || null, until: meal.until || null,
-        skip: meal.skip || [], meal: meal.id, owned: true, ...(window.Kitchen.isWaiting(meal) ? { waiting: true } : {})
+        skip: meal.skip || [], ...(meal.repeat && meal.from ? { from: meal.from } : {}), ...(own ? { own } : {}),
+        meal: meal.id, owned: true, ...(window.Kitchen.isWaiting(meal) ? { waiting: true } : {})
       };
       mealEvents.set(event.id, event);
       return event;
@@ -1247,6 +1446,7 @@ window.Fractals = (() => {
     const box = el("input");
     box.type = "checkbox";
     box.checked = isShown(fractal.id);
+    box.dataset.fractal = String(fractal.id);
     box.addEventListener("change", () => setShown(fractal.id, box.checked));
     const name = el("span", "budgetName", fractal.name);
     name.translate = false;
@@ -1328,9 +1528,30 @@ window.Fractals = (() => {
       list.append(...items);
       box.append(list);
     };
-    section("Yours", inOrder([...data.fractals.filter(fractal => !fractal.sharedBy), ...holidayFractals(), ...mealFractals()]).map(fractalItem));
-    section("Linked", inOrder(linkedFractals()).map(fractalItem));
-    section("Shared With You", [...inOrder(data.fractals.filter(fractal => fractal.sharedBy)), ...(hasShared() ? [{ id: SHARED, name: "Shared With You", color: SHARED_COLOR }] : [])].map(fractalItem));
+    const yours = inOrder([...data.fractals.filter(fractal => !fractal.sharedBy), ...holidayFractals(), ...mealFractals()]);
+    const linked = inOrder(linkedFractals());
+    const shared = [...inOrder(data.fractals.filter(fractal => fractal.sharedBy)), ...(hasShared() ? [{ id: SHARED, name: "Shared With You", color: SHARED_COLOR }] : [])];
+    // (With more than one, a box at the top checks or unchecks them all: half checked while only some show)
+    const listed = [...yours, ...linked, ...shared];
+    if (listed.length > 1) {
+      const showing = listed.filter(fractal => isShown(fractal.id)).length;
+      const label = el("label", "fractalCheck fractalCheckAll");
+      const all = el("input");
+      all.type = "checkbox";
+      all.dataset.fractal = "all";
+      all.checked = showing === listed.length;
+      all.indeterminate = showing > 0 && showing < listed.length;
+      all.addEventListener("change", () => setAllShown(listed.map(fractal => fractal.id), all.checked));
+      label.append(all, el("span", "budgetName", "All"));
+      const item = el("li", "budgetItem fractalItem");
+      item.append(label);
+      const list = el("ul", "budgetList fractalAllList");
+      list.append(item);
+      box.append(list);
+    }
+    section("Yours", yours.map(fractalItem));
+    section("Linked", linked.map(fractalItem));
+    section("Shared With You", shared.map(fractalItem));
     section("Invitations", [...data.fractalInvitations.map(fractalInvitationItem), ...data.invitations.map(invitationItem)]);
   }
 
@@ -1380,7 +1601,12 @@ window.Fractals = (() => {
             { label: "Manage", onClick: () => { window.location.href = "/menu/spreadsheets.html#fractals"; } }
           ]));
         }
-        refill = () => fillList(box);
+        // (Drawn again with every change: a box that had the focus keeps it)
+        refill = () => {
+          const focused = box.contains(document.activeElement) ? document.activeElement.dataset.fractal : null;
+          fillList(box);
+          if (focused) box.querySelector(`input[data-fractal="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+        };
         document.addEventListener("fractals:changed", refill);
       }
     });
@@ -1428,7 +1654,7 @@ window.Fractals = (() => {
         if (fractal) buttons.splice(1, 0, { label: "Share", onClick: (event) => openShare(event.currentTarget, fractal) });
         if (fractal && data.fractals.filter(item => !item.sharedBy).length > 1) {
           buttons.push({ label: "Delete", kind: "danger", onClick: async () => {
-            const count = data.events.filter(event => event.fractal === fractal.id).length;
+            const count = entriesIn(fractal);
             const everyone = fractal.perBudget && typeof budgetInfo !== "undefined" && budgetInfo && budgetInfo.shared ? ", for everyone in this budget" : "";
             if (!window.confirm(`Delete ${fractal.name}${count > 0 ? ` and its ${count} ${count === 1 ? "entry" : "entries"}` : ""}${everyone}? This can't be undone.`)) return;
             panel.setBusy(true);
@@ -1521,7 +1747,7 @@ window.Fractals = (() => {
   function locationField(location) {
     const field = BudgetUI.textField({ label: "Location", value: location ? location.text : "", placeholder: "An address or a place", optional: true, maxLength: LIMITS.location });
     field.input.autocomplete = "off";
-    return { el: field.el, value: () => (field.value() ? { text: field.value() } : null) };
+    return { el: field.el, value: () => (field.value() ? { text: field.value() } : null), set: (text) => { field.input.value = text; } };
   }
 
   // Alerts: push notifications some minutes, days, weeks, or months before the entry starts, or after it starts (while it's
@@ -1567,6 +1793,11 @@ window.Fractals = (() => {
     const box = el("div", "alertBox");
     box.append(rows, add);
     return {
+      // (A shard's alerts, in place of the ones there)
+      set(list) {
+        rows.replaceChildren();
+        list.forEach(addRow);
+      },
       el: BudgetUI.field("Alerts", box, { optional: true, hint: "Push notifications before it starts, or after it starts (while it's on), on your devices with notifications on (Settings turns them on). Alarm: it stays on the screen until you dismiss it, vibrates where the phone allows, and rings a loud chime while Prismal is open. A phone's own alert sound can't be changed by a website, so a locked phone gives its usual notification sound." }),
       value() {
         const list = [];
@@ -1758,6 +1989,24 @@ window.Fractals = (() => {
       // What's typed so far, for another kind of New Entry: { title, date (a Date, or null) }
       typed: () => ({ title: titleField.value(), date: starts.value() || null }),
       pendingShares: () => (share ? share.pending() : []),
+      // A shard's keeps, put in (the rest stays as it is): its times go on the day it starts, and one that ends before it
+      // starts ends the next day
+      fill(shard) {
+        if (shard.title) titleField.input.value = shard.title;
+        if (shard.fractal && fractals.some(fractal => fractal.id === shard.fractal)) fractalField.input.value = String(shard.fractal);
+        if (shard.allDay) allDay.input.checked = true;
+        if (shard.startTime) {
+          allDay.input.checked = false;
+          startTime.value = shard.startTime;
+          endTime.value = shard.endTime;
+          const from = starts.value() || dayOf(startDay);
+          ends.input.value = showDate(shard.endTime < shard.startTime ? addDays(from, 1) : from);
+          travel.input.value = String(TRAVEL_CHOICES.includes(shard.travel) ? shard.travel : 0);
+        }
+        if (shard.location) location.set(shard.location.text);
+        if (shard.alerts) alerts.set(shard.alerts);
+        showParts();
+      },
       read() {
         const from = starts.value();
         const to = ends.value();
@@ -1789,7 +2038,8 @@ window.Fractals = (() => {
             title: titleField.value(), allDay: whole, start, startTime: whole ? null : startTime.value.slice(0, 5), end, endTime: whole ? null : endTime.value.slice(0, 5),
             // (One being changed keeps its own time zone, whose times the form shows; a new one is this device's)
             zone: (event && event.zone) || timeZone(), location: location.value(), travel: whole ? 0 : Number(travel.value()), repeat, until: last,
-            skip: repeat && event && event.repeat ? event.skip || [] : [], alerts: alertList, notes: notes.value().trim()
+            skip: repeat && event && event.repeat ? event.skip || [] : [], ...(repeat && event && event.repeat && event.own ? { own: event.own } : {}),
+            alerts: alertList, notes: notes.value().trim()
           }
         };
       }
@@ -1831,7 +2081,7 @@ window.Fractals = (() => {
 
   // New Entry as a calendar entry (date: the day it starts; title: what was typed in the other kind's form; repeat: it
   // starts with Repeat on, from the Recurring page). Its other buttons go to those forms.
-  function openNewEvent(origin, { date = today, title = "", repeat = false } = {}) {
+  function openNewEvent(origin, { date = today, title = "", repeat = false, shard = null } = {}) {
     BudgetUI.openPanel({
       origin,
       size: "large",
@@ -1839,13 +2089,14 @@ window.Fractals = (() => {
       build(form, panel) {
         panel.panel.classList.add("eventPanel");
         const fields = eventFields({ day: formatToYMD(date), title, repeat });
+        if (shard) fields.fill(shard);
         const switchable = !store.quick || window.KitchenUI;
         const kinds = switchable && window.PAGE !== "recurring" ? [kindSwitch("calendar", (kind) => {
           const typed = fields.typed();
           if (kind === "budget") BudgetUI.openNewEntry(origin, { date: typed.date || date, kind: "budget" });
           if (kind === "meal") window.KitchenUI.openNewMeal(origin, { date: typed.date || date, title: typed.title });
         })] : [];
-        form.append(...kinds, ...fields.els, BudgetUI.buttonRow([
+        form.append(...kinds, BudgetUI.presetButton("Shards", (button) => pickShard(button, fields)), ...fields.els, BudgetUI.buttonRow([
           { label: "Add Entry", kind: "primary", type: "submit" },
           { label: "Cancel", onClick: () => panel.close() }
         ]), fields.noteEl);
@@ -1868,45 +2119,33 @@ window.Fractals = (() => {
   // An entry as the API stores it (without what the list adds to it: its id, fractal, and who it's shared with)
   function storedOf(event) {
     const stored = { ...event };
-    for (const added of ["id", "fractal", "owned", "owner", "people", "waiting"]) delete stored[added];
+    for (const added of ["id", "fractal", "owned", "owner", "people", "waiting", "ownDay", "archived"]) delete stored[added];
     return stored;
   }
 
-  // A repeating entry's Delete, Just this day: the days before it keep the entry, which now stops repeating the day
-  // before (with none before, it goes), and a new one starts on its next day, repeating the same way through the same
-  // last day, with its alerts, notes, and people (shared with whoever the old one is). One with no next day only stops.
-  // A monthly one whose next day a shorter month moved (the 31st, on April 30th) would go on repeating on that day, so
-  // that day is only left out instead. When the new one can't be saved, the old one goes back to how it was. Resolves to
-  // { ok, message }.
-  async function deleteOneDay(event, day) {
-    const stored = storedOf(event);
-    const span = daysBetween(event.start, event.end);
-    const earlier = occurrences(event, event.start, plusDays(day, -1)).some(item => item.day < day);
-    let next = null;
-    let index = firstOccurrenceFrom(event, plusDays(day, 1));
-    for (let tries = 0; tries < 4000; tries++, index++) {
-      const candidate = occurrenceDay(event, index);
-      if (event.until && candidate > event.until) break;
-      if (candidate <= day || (event.skip && event.skip.includes(candidate))) continue;
-      next = candidate;
-      break;
-    }
-    const after = (from) => (event.skip || []).filter(skipped => skipped > from);
-    if (!earlier && !next) {
-      const result = await removeEvent(event.id);
-      if (!result.ok || !result.data) return { ok: false, message: problem(result, "Couldn't delete it. Please try again.") };
-      return result.data.error ? { ok: false, message: result.data.error } : { ok: true };
-    }
-    if (next && event.repeat.unit === "months" && next.slice(8) !== event.start.slice(8)) {
-      return saveEvent(event.id, event.fractal, { ...stored, skip: [...(event.skip || []), day] });
-    }
-    if (!earlier) return saveEvent(event.id, event.fractal, { ...stored, start: next, end: plusDays(next, span), skip: after(next) });
-    const ended = await saveEvent(event.id, event.fractal, { ...stored, until: plusDays(day, -1), skip: (event.skip || []).filter(skipped => skipped < day) });
-    if (!ended.ok || !next) return ended;
-    const made = await saveEvent(null, event.fractal, { ...stored, start: next, end: plusDays(next, span), until: event.until || null, skip: after(next) }, [], event.id);
-    if (made.ok) return made;
-    const restored = await saveEvent(event.id, event.fractal, stored);
-    return { ok: false, message: restored.ok ? made.message : `It ends before ${showDate(dayOf(day))} now, but its days after couldn't be saved. Check your connection, then change its end back.` };
+  // The repeating entry a day's view is of (an entry as it is, for any other)
+  const seriesOf = (event) => (event.ownDay && data && data.events.find(item => item.id === event.id)) || event;
+
+  // A day's own data, from an entry as a form has it: what a day changed by itself keeps (its alerts are the entry's)
+  const ownOf = (shown) => ({ title: shown.title, allDay: shown.allDay, start: shown.start, startTime: shown.startTime, end: shown.end, endTime: shown.endTime, location: shown.location, travel: shown.travel, notes: shown.notes });
+
+  // A repeating entry's days of their own, moved by as many days as the whole entry (Every time's Move)
+  const shiftOwn = (own, moved) => Object.fromEntries(Object.entries(own).map(([day, kept]) => [plusDays(day, moved), kept]));
+
+  // A repeating entry's day changed by itself (Just this day): it's kept in the entry (own: the API's readOwn), under the
+  // day it would have landed (one repeating entry, each changed day's data kept in it, and a change to every time
+  // leaving those days as they are). kept: { deleted: true }, { moved: day } (an entry of its own in
+  // another fractal now), or the day's own title, times, and so on (ownOf). day: the day tapped (a day's view knows the
+  // day it would have landed). Resolves to { ok, message }.
+  function saveOwnDay(event, day, kept) {
+    const series = seriesOf(event);
+    const at = event.ownDay || day;
+    return saveEvent(series.id, series.fractal, { ...storedOf(series), own: { ...(series.own || {}), [at]: kept } });
+  }
+
+  // A repeating entry's Delete, Just this day: that day is kept in it as deleted, and says so on its day ("Deleted •")
+  function deleteOneDay(event, day) {
+    return saveOwnDay(event, day, { deleted: true });
   }
 
   // A tapped entry's window. One shared with the account (or, on the Quick Calendar page, one already on the calendar)
@@ -1916,7 +2155,7 @@ window.Fractals = (() => {
   function openEvent(origin, event, day = event.start, { every = false } = {}) {
     if (event.meal && window.KitchenUI && window.Kitchen) {
       const meal = window.Kitchen.data().meals.find(item => item.id === event.meal);
-      return meal ? window.KitchenUI.openMeal(origin, { meal, day: every ? null : day }) : null;
+      return meal ? window.KitchenUI.openMeal(origin, { meal, day: every ? null : day, ownDay: every ? null : event.ownDay || null }) : null;
     }
     // (A linked fractal's entry only shows, too: it comes from another calendar. So does a meal on a page without its window)
     const locked = !event.owned || !!event.linked || !!event.meal || (store.quick && !event.waiting);
@@ -2013,19 +2252,22 @@ window.Fractals = (() => {
           panel.setBusy(true);
           const one = repeating && scope.value() === "one";
           const result = await undoable(one ? `changed ${event.title} (just ${showDay(dayOf(day))}) on your calendar` : `changed ${event.title} on your calendar`, async () => {
+            const series = seriesOf(event);
             if (one) {
-              // The tapped day comes out of the repeating entry, and goes on by itself as the form has it (shared with
-              // the same people)
-              const left = await saveEvent(event.id, event.fractal, { ...storedOf(event), skip: [...(event.skip || []), day] });
+              // The day is kept in the repeating entry as the form has it. In another fractal, it goes on by itself there
+              // (shared with the same people), and its day here says where it went.
+              if (picked === series.fractal) return saveOwnDay(event, day, ownOf(changed));
+              const left = await saveOwnDay(event, day, { moved: changed.start });
               return left.ok ? saveEvent(null, picked, { ...changed, repeat: null, until: null, skip: [] }, [], event.id) : left;
             }
             if (repeating && changed.repeat) {
               // The form shows the tapped day: the days it moved by move the whole entry (its first day, and the days
-              // left out of it)
+              // left out of it or of their own, which stay as they are)
               const moved = daysBetween(day, changed.start);
-              const first = plusDays(event.start, moved);
-              const skip = (changed.skip || []).map(skipped => plusDays(skipped, moved));
-              return saveEvent(event.id, picked, { ...changed, start: first, end: plusDays(first, daysBetween(changed.start, changed.end)), skip });
+              const first = plusDays(series.start, moved);
+              const skip = (series.skip || []).map(skipped => plusDays(skipped, moved));
+              const own = series.own ? { own: shiftOwn(series.own, moved) } : {};
+              return saveEvent(event.id, picked, { ...changed, start: first, end: plusDays(first, daysBetween(changed.start, changed.end)), skip, ...own });
             }
             // One that happens once (or stops repeating): it's on the days the form shows
             return saveEvent(event.id, picked, changed);
@@ -2067,16 +2309,14 @@ window.Fractals = (() => {
             if (to === day) return Promise.resolve({ ok: true });
             const one = repeating && scope.value() === "one";
             return undoable(one ? `moved ${event.title} (just ${when}) to ${showDay(target)} on your calendar` : `moved ${event.title} to ${showDay(target)} on your calendar`, async () => {
-              const stored = storedOf(event);
-              if (one) {
-                // (The day comes out of the repeating entry, and goes on by itself on the new day, shared with the same people)
-                const left = await saveEvent(event.id, event.fractal, { ...stored, skip: [...(event.skip || []), day] });
-                return left.ok ? saveEvent(null, event.fractal, { ...stored, start: to, end: plusDays(to, span), repeat: null, until: null, skip: [] }, [], event.id) : left;
-              }
+              // (Just this day: the day is kept in the repeating entry, on the new day, and its own day says where it went)
+              if (one) return saveOwnDay(event, day, { ...ownOf(event), start: to, end: plusDays(to, span) });
+              const series = seriesOf(event);
+              const stored = storedOf(series);
               const moved = daysBetween(day, to);
-              const first = plusDays(event.start, moved);
-              return saveEvent(event.id, event.fractal, { ...stored, start: first, end: plusDays(first, span),
-                ...(repeating ? { skip: (event.skip || []).map(skipped => plusDays(skipped, moved)), until: event.until ? plusDays(event.until, moved) : null } : {}) });
+              const first = plusDays(series.start, moved);
+              return saveEvent(series.id, series.fractal, { ...stored, start: first, end: plusDays(first, daysBetween(series.start, series.end)),
+                ...(repeating ? { skip: (series.skip || []).map(skipped => plusDays(skipped, moved)), until: series.until ? plusDays(series.until, moved) : null, ...(series.own ? { own: shiftOwn(series.own, moved) } : {}) } : {}) });
             });
           }
         });
@@ -2146,13 +2386,16 @@ window.Fractals = (() => {
 
   // An entry of the account's as it is now: { fractal, event, people (their names) }, or null when it isn't there
   function entryNow(id) {
-    const found = data && data.events.find(event => event.id === id && !event.waiting);
+    const found = data && (data.events.find(event => event.id === id && !event.waiting) || archived.get(id));
     return found ? { fractal: found.fractal, event: storedOf(found), people: (found.people || []).map(person => person.name).filter(Boolean) } : null;
   }
 
-  // An entry's two versions compared as the API keeps them (the order of their keys doesn't count)
+  // An entry's two versions compared as the API keeps them (the order of their keys doesn't count). A repeating entry's
+  // from is the API's own (it moves on as the entry's passed days are saved, and every save of it sets it again, Undo's
+  // too), so it isn't part of what a step changed: compared with it, Redo after an Undo would always say it changed.
   const sortedJson = (value) => JSON.stringify(value, (key, part) => (part && typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.keys(part).sort().map(name => [name, part[name]])) : part));
-  const sameEntry = (a, b) => (!a || !b ? !a && !b : sortedJson({ fractal: a.fractal, event: a.event }) === sortedJson({ fractal: b.fractal, event: b.event }));
+  const withoutFrom = ({ from, ...event }) => event;
+  const sameEntry = (a, b) => (!a || !b ? !a && !b : sortedJson({ fractal: a.fractal, event: withoutFrom(a.event) }) === sortedJson({ fractal: b.fractal, event: withoutFrom(b.event) }));
 
   // Note one entry's change, once it's saved (before and after: entryNow's, or null)
   function noteChange(id, before, after, sharesFrom = null) {
@@ -2193,7 +2436,8 @@ window.Fractals = (() => {
   // Put one entry to a version: { fractal, event }, or null to delete it (made: it isn't there now, so it's added).
   // Resolves to { ok, id, message }.
   async function putEntry(item, version, made) {
-    const result = !version ? await store.remove(item.id) : await store.save(made ? null : item.id, version.fractal, version.event, made && item.sharesFrom ? item.sharesFrom : null);
+    // (Undo of one that was added takes it back whole: takeBack)
+    const result = !version ? await store.remove(item.id, { takeBack: !item.before }) : await store.save(made ? null : item.id, version.fractal, version.event, made && item.sharesFrom ? item.sharesFrom : null);
     if (!result.ok || !result.data || result.data.error) return { ok: false, message: (result.data && result.data.error) || problem(result, "Couldn't reach your calendar. Check your connection, then try again.") };
     if (Array.isArray(result.data.fractals)) took(result.data);
     return { ok: true, id: version && made ? result.data.saved : item.id };
@@ -2320,7 +2564,7 @@ window.Fractals = (() => {
         const name = el("span", "budgetName");
         name.translate = false;
         name.append(swatch(fractal.color), fractal.name);
-        const count = data.events.filter(event => event.fractal === fractal.id).length;
+        const count = entriesIn(fractal);
         about.append(name, hoursOf(fractal.id), el("span", "budgetDetail", `${count} ${count === 1 ? "entry" : "entries"}${data.links.fractals[fractal.id] ? " · calendar link on" : ""}`));
         const buttons = el("div", "budgetInvitationButtons");
         // Default: new entries start in it (pressed on the one that is)
@@ -2450,18 +2694,19 @@ window.Fractals = (() => {
     return result;
   }
 
-  // Hold a fractal's ≡ and drag it up or down; save(ids) runs with the new order when it's let go. The pointer is followed
-  // on the whole page (moving the item in the list would make the browser let go of a pointer capture).
-  function dragToOrder(event, item, save) {
+  // Hold a fractal's ≡ (or a shard's: key "shard") and drag it up or down; save(ids) runs with the new order (each row's
+  // data-<key>) when it's let go. The pointer is followed on the whole page (moving the item in the list would make the
+  // browser let go of a pointer capture).
+  function dragToOrder(event, item, save, key = "fractal") {
     event.preventDefault();
     const pointerId = event.pointerId;
     const list = item.parentElement;
-    const order = () => [...list.querySelectorAll("li[data-fractal]")].map(other => other.dataset.fractal);
+    const order = () => [...list.querySelectorAll(`li[data-${key}]`)].map(other => other.dataset[key]);
     const startOrder = order().join();
     item.classList.add("dragging");
     const onMove = (moveEvent) => {
       if (moveEvent.pointerId !== pointerId) return;
-      const others = [...list.querySelectorAll("li[data-fractal]")].filter(other => other !== item);
+      const others = [...list.querySelectorAll(`li[data-${key}]`)].filter(other => other !== item);
       const before = others.find(other => moveEvent.clientY < other.getBoundingClientRect().top + other.getBoundingClientRect().height / 2);
       if (before && item.nextElementSibling !== before) list.insertBefore(item, before);
       if (!before && others.length > 0 && others[others.length - 1].nextElementSibling !== item) others[others.length - 1].after(item);
@@ -2620,7 +2865,7 @@ window.Fractals = (() => {
   }
 
   // Someone one of the account's own fractals is shared with: their name, whether they joined, their Can Edit switch, and
-  // Remove (or Cancel Invite). panel: the window it's in, which says what went wrong. Settings' Shared Users uses it too.
+  // Remove (or Cancel Invite). panel: the window it's in, which says what went wrong. Shared Users (the Budgets, Calendars & Spreadsheets page) uses it too.
   function personRow(fractal, person, panel) {
     const item = el("li", "budgetItem");
     const about = el("div", "budgetOpen");
@@ -2665,6 +2910,250 @@ window.Fractals = (() => {
 
   //#endregion
 
+  // =====================================================================
+  // #region SHARDS (preset calendar entries, like Quick Budget's prisms)
+  // =====================================================================
+  // A shard keeps what a new calendar entry fills in, to use again: a title, a Calendar Fractal, All day or its times
+  // (with travel time), a location, and alerts, never a day (the API's readShard). They're the account's, made and changed
+  // on the Quick Calendar page (Add Shard, Edit Shards), and picked there and in New Entry's Calendar Entry (Shards).
+
+  // The shards: the Quick Calendar page's from its key's answers; New Entry's elsewhere from BudgetUI.presets
+  const shardsHere = () => (data && Array.isArray(data.shards) ? data.shards : []);
+  // (Resolves to the list, or null when New Entry's can't be read)
+  async function shardsNow() {
+    if (store.quick) return shardsHere();
+    const got = await BudgetUI.presets();
+    return got ? got.shards : null;
+  }
+
+  // A shard's times in words ("9:00 AM to 10:00 AM", "All day"), or ""
+  function shardTimes(shard) {
+    if (shard.allDay) return "All day";
+    if (!shard.startTime) return "";
+    const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+    return `${timeText(minutes(shard.startTime))} to ${timeText(minutes(shard.endTime))}`;
+  }
+
+  // A shard's name: its title, or its fractal's, or its times, or its location
+  function shardLabel(shard) {
+    return shard.title || (shard.fractal ? nameOf(shard.fractal) : "") || shardTimes(shard) || (shard.location ? shard.location.text : "") || "A shard";
+  }
+
+  // What a shard keeps besides its name, in words
+  function shardDetail(shard) {
+    return [shard.title && shard.fractal ? nameOf(shard.fractal) : "", shardTimes(shard), shard.location && shard.title ? shard.location.text : ""].filter(Boolean).join(", ");
+  }
+
+  // New Entry's Shards: tapping one puts what it keeps into the form
+  async function pickShard(origin, fields) {
+    const shards = await shardsNow();
+    if (!shards) return toast("Couldn't read your shards just now. Check your connection and try again.", true);
+    BudgetUI.openPicker({
+      origin,
+      title: "Shards",
+      empty: store.quick ? "No shards yet. Tap Add Shard on this page to keep a calendar entry you add often." : "No shards yet. Make them on a Quick Calendar icon's page (Home's Quick Calendar button makes the icon), with Add Shard.",
+      items: shards.map(shard => ({ shard, title: shardLabel(shard), detail: shardDetail(shard), color: shard.color })),
+      onPick: ({ shard }) => {
+        fields.fill(shard);
+        fields.titleInput.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  // New Shard's and Change Shard's fields: what a shard can keep, and its button's card color. read(): { shard } or
+  // { error }.
+  function shardFields(shard = null) {
+    const fractals = data ? inOrder(data.fractals.filter(fractal => fractal.canChange !== false)) : [];
+    const titleField = BudgetUI.textField({ label: "Title", value: shard ? shard.title : "", placeholder: "Like Gym or Team Meeting", optional: true, maxLength: MAX_TITLE });
+    const fractalField = BudgetUI.selectField({
+      label: "Calendar Fractal",
+      options: [{ value: "", label: "Not kept (New Entry's own)" }, ...fractals.map(fractal => ({ value: fractal.id, label: fractal.name }))],
+      value: shard && shard.fractal && fractals.some(fractal => fractal.id === shard.fractal) ? shard.fractal : ""
+    });
+    const timing = BudgetUI.selectField({
+      label: "When",
+      options: [{ value: "times", label: "These times" }, { value: "allDay", label: "All day" }, { value: "none", label: "Not kept" }],
+      value: shard ? (shard.allDay ? "allDay" : shard.startTime ? "times" : "none") : "times"
+    });
+    const startTime = timeBox(shard && shard.startTime ? shard.startTime : "09:00", "Start time");
+    const endTime = timeBox(shard && shard.endTime ? shard.endTime : "10:00", "End time");
+    const times = el("div", "dateRow shardTimes");
+    times.append(startTime, el("span", "shardTimesTo", "to"), endTime);
+    const timesField = BudgetUI.field("Times", times, { hint: "An end before the start ends the next day." });
+    const travel = BudgetUI.selectField({
+      label: "Travel time",
+      options: TRAVEL_CHOICES.map(minutes => ({ value: minutes, label: minutes === 0 ? "None" : minutes < 60 ? `${minutes} minutes` : `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}` })),
+      value: shard && TRAVEL_CHOICES.includes(shard.travel) ? shard.travel : 0
+    });
+    const location = locationField(shard ? shard.location : null);
+    const alerts = alertsField(shard ? shard.alerts || [] : []);
+    const color = BudgetUI.colorField(shard && shard.color, { label: "Card color", none: "No color", hint: "Its button on this page shows in this color." });
+    const showParts = () => {
+      timesField.hidden = travel.el.hidden = timing.value() !== "times";
+    };
+    timing.input.addEventListener("change", showParts);
+    showParts();
+    return {
+      els: [titleField.el, fractalField.el, timing.el, timesField, travel.el, location.el, alerts.el, color.el],
+      read() {
+        const keep = timing.value();
+        const start = startTime.value.slice(0, 5);
+        const end = endTime.value.slice(0, 5);
+        if (keep === "times" && (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end))) return { error: "Pick the time it starts and the time it ends." };
+        if (keep === "times" && start === end) return { error: "Pick an end time other than its start time." };
+        const list = alerts.value();
+        if (!list) return { error: `Each alert is 0 to ${LIMITS.frequencyCount} minutes, days, weeks, or months before or after it starts.` };
+        const made = {
+          title: titleField.value(), fractal: Number(fractalField.value()) || null,
+          ...(keep === "allDay" ? { allDay: true } : {}),
+          ...(keep === "times" ? { startTime: start, endTime: end, ...(Number(travel.value()) ? { travel: Number(travel.value()) } : {}) } : {}),
+          ...(location.value() ? { location: location.value() } : {}), ...(list.length > 0 ? { alerts: list } : {}), ...(color.value() ? { color: color.value() } : {})
+        };
+        if (!made.title && !made.fractal && keep === "none" && !made.location) return { error: "Fill in or pick at least one thing for this shard: a title, a calendar fractal, when it is, or a location." };
+        return { shard: made };
+      }
+    };
+  }
+
+  // Save the whole list of shards (the Quick Calendar page's store, with its key), and draw them again: true when saved
+  async function saveShards(list) {
+    const before = shardsHere().length;
+    const result = store.saveShards ? await store.saveShards(list) : { ok: false, status: 403, data: null };
+    if (!result.ok || !result.data || !Array.isArray(result.data.shards)) {
+      toast(problem(result, "Couldn't save the shards. Please try again."), true);
+      return false;
+    }
+    data.shards = result.data.shards;
+    if (data.shards.length > before) Limits.near("shards", data.shards.length);
+    renderShards();
+    return true;
+  }
+
+  // New Shard (at: null) or Change Shard (at: its place in the list)
+  function openShardForm(origin, at = null) {
+    const list = shardsHere();
+    const shard = at === null ? null : list[at];
+    BudgetUI.openPanel({
+      origin,
+      size: "large",
+      title: shard ? "Change Shard" : "New Shard",
+      build(form, panel) {
+        panel.panel.classList.add("eventPanel", "prismDraft");
+        const fields = shardFields(shard);
+        form.append(el("p", "panelHint prismDraftHint", "Fill in or pick only what this shard should keep. A shard never keeps a day: New Entry puts it on the day it's for."), ...fields.els, BudgetUI.buttonRow([
+          { label: "Save Shard", kind: "primary", type: "submit" },
+          { label: "Cancel", onClick: () => panel.close() }
+        ]));
+        form.addEventListener("submit", async (submitted) => {
+          submitted.preventDefault();
+          panel.setError("");
+          const { shard: made, error } = fields.read();
+          if (error) return panel.setError(error);
+          if (!shard && list.length >= LIMITS.shards) return panel.setError(`You can have up to ${LIMITS.shards} shards. Delete one in Edit Shards first.`);
+          panel.setBusy(true);
+          const saved = await saveShards(shard ? list.map((old, i) => (i === at ? made : old)) : [...list, made]);
+          panel.setBusy(false);
+          if (!saved) return;
+          panel.close();
+          toast(`${shard ? "Shard changed" : "Shard saved"}: ${shardLabel(made)}.`);
+        });
+      }
+    });
+  }
+
+  // A shard's card color on its button or its row in Edit Shards (like a prism's): its edge, and a little over the glass
+  function colorShard(node, shard) {
+    const color = BudgetUI.readColor(shard.color);
+    node.classList.toggle("hasColor", !!color);
+    if (!color) return;
+    node.style.setProperty("--cardColor", color);
+    node.style.setProperty("--cardTint", BudgetUI.colorTint(color, 0.3));
+  }
+
+  let editingShards = false; // Edit Shards is on
+
+  // The Quick Calendar page's Shards: a button for each (it opens New Entry filled in from it), Add Shard, its ?, and Edit
+  // Shards (each row: ≡ to drag it, or the arrow keys; its name to change it; × to delete it)
+  function wireShards() {
+    const section = document.getElementById("shardSection");
+    if (!section || section.dataset.wired) return;
+    section.dataset.wired = "1";
+    document.getElementById("addShardButton").addEventListener("click", (event) => openShardForm(event.currentTarget));
+    const help = document.getElementById("shardHelp");
+    const helpButton = document.getElementById("shardHelpButton");
+    helpButton.addEventListener("click", () => {
+      help.hidden = !help.hidden;
+      helpButton.setAttribute("aria-expanded", String(!help.hidden));
+    });
+    document.getElementById("editShardsButton").addEventListener("click", () => {
+      editingShards = !editingShards;
+      renderShards();
+    });
+    document.addEventListener("fractals:changed", renderShards);
+    section.hidden = false;
+    renderShards();
+  }
+
+  // The shards as they are now: a button for each, or with Edit Shards on, a row for each; and the words for none
+  function renderShards() {
+    const list = document.getElementById("shardList");
+    if (!list) return;
+    const shards = shardsHere();
+    if (shards.length === 0) editingShards = false;
+    list.classList.toggle("isEditing", editingShards);
+    list.replaceChildren(...shards.map((shard, at) => (editingShards ? shardEditRow(shard, at, shards) : shardButton(shard))));
+    document.getElementById("shardEmpty").hidden = shards.length > 0;
+    const edit = document.getElementById("editShardsButton");
+    edit.hidden = shards.length === 0;
+    edit.textContent = editingShards ? "Done" : "Edit Shards";
+    edit.classList.toggle("primary", editingShards);
+  }
+
+  // A shard's button, in its card color: New Entry, filled in from it, on today
+  function shardButton(shard) {
+    const item = el("li", "prismItem");
+    const button = BudgetUI.noTranslate(el("button", "budgetButton prismButton", shardLabel(shard)));
+    button.type = "button";
+    const detail = shardDetail(shard);
+    button.setAttribute("aria-label", detail ? `${shardLabel(shard)}, ${detail}` : shardLabel(shard));
+    colorShard(button, shard);
+    button.addEventListener("click", (event) => openNewEvent(event.currentTarget, { date: today, shard }));
+    item.append(button);
+    return item;
+  }
+
+  // A shard's row in Edit Shards: ≡ to drag it (or the arrow keys), its name to change it, and × to delete it
+  function shardEditRow(shard, at, shards) {
+    const label = shardLabel(shard);
+    const item = el("li", "prismItem prismEditRow");
+    item.dataset.shard = String(at);
+    colorShard(item, shard);
+    const handle = el("span", "prismHandle", "≡");
+    handle.setAttribute("aria-label", `Move ${label} (arrow keys)`);
+    handle.addEventListener("pointerdown", (event) => dragToOrder(event, item, (order) => saveShards(order.map(index => shards[Number(index)])), "shard"));
+    BudgetUI.keyMoves(handle, at, shards.length, async (to) => {
+      const next = [...shards];
+      next.splice(to, 0, next.splice(at, 1)[0]);
+      await saveShards(next);
+      document.querySelectorAll("#shardList .prismHandle")[to]?.focus({ preventScroll: true });
+    });
+    const change = BudgetUI.noTranslate(el("button", "prismLabel", label));
+    change.type = "button";
+    change.setAttribute("aria-label", `Change ${label}`);
+    change.addEventListener("click", (event) => openShardForm(event.currentTarget, at));
+    const remove = el("button", "panelClose prismDelete", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Delete ${label}`);
+    remove.addEventListener("click", async () => {
+      if (!window.confirm(`Delete the shard ${label}?`)) return;
+      if (await saveShards(shards.filter((_, i) => i !== at))) toast(`Deleted the shard ${label}.`);
+    });
+    item.append(handle, change, remove);
+    return item;
+  }
+
+  //#endregion
+
   return {
     SHARED,
     load,
@@ -2696,6 +3185,7 @@ window.Fractals = (() => {
     openList,
     openFractal,
     openNewEvent,
+    wireShards,
     openEvent,
     quickMenu,
     openShare,

@@ -1253,8 +1253,7 @@ function openCalendarPanel(id, origin) {
         showMode();
         if (wasHidden) {
           for (const part of [basics, section]) {
-            part.classList.add("isOpening");
-            setTimeout(() => part.classList.remove("isOpening"), 600);
+            playClassOnce(part, "isOpening"); // (Off once it has grown in: Layout.js)
           }
           name.input.focus({ preventScroll: true });
         }
