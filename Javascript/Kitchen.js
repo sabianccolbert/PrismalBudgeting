@@ -17,7 +17,7 @@ window.Kitchen = (() => {
 
   const MEALS_ID = "meals";          // The Meals fractal's id on the calendar (Fractals.js)
   const SETTINGS_KEY = "prismal_kitchen"; // This device's Kitchen settings (kept through a sign-out: Layout.js DEVICE_SETTINGS)
-  const SETTING_NAMES = ["glowDays", "glowRecipes", "glowPantry", "useMeals"];
+  const SETTING_NAMES = ["glowDays", "glowRecipes", "glowPantry", "useMeals", "listLow", "listMeals"];
   const WALK_AHEAD_DAYS = 120;       // The fewest days the Pantry is walked ahead (more when a later day is asked about)
   const KITCHEN_FULL = "Your recipes, Pantry, and meals are full (about 1.9 MB together). Delete some, or make some notes shorter, first.";
 
@@ -332,10 +332,12 @@ window.Kitchen = (() => {
   // =====================================================================
   // #region THIS DEVICE'S SETTINGS
   // =====================================================================
-  // Settings' Kitchen card (each off to start): glowDays (Home's days the Pantry is short on glow orange, while Meals
-  // shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab), glowPantry (the Pantry's foods the
-  // calendar's meals run short of glow), and useMeals (a meal's foods come out of the Pantry on its day, from useSince: the
-  // day it was turned on). Its two reminders are the account's (Settings Page.js), like the Reminders card's.
+  // Settings' Kitchen card (each on to start, until it's turned off on the device): glowDays (Home's days the Pantry is
+  // short on glow orange, while Meals shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab),
+  // glowPantry (the Pantry's foods the calendar's meals run short of glow), useMeals (a meal's foods come out of the
+  // Pantry on its day, from useSince: the day it was turned on, or first read on), and the Lists page's Shopping list
+  // taking in what's low in the Pantry (listLow) and what the meals are short of (listMeals). Its two reminders are the
+  // account's (Settings Page.js), like the Reminders card's, and stay off to start.
 
   let settingsRead = null;
 
@@ -344,8 +346,13 @@ window.Kitchen = (() => {
     let stored = null;
     try { stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch {}
     const read = {};
-    for (const name of SETTING_NAMES) read[name] = !!(stored && stored[name] === true);
-    read.useSince = stored && read.useMeals ? kitchenDay(stored.useSince) || formatToYMD(today) : "";
+    for (const name of SETTING_NAMES) read[name] = stored && typeof stored[name] === "boolean" ? stored[name] : true;
+    read.useSince = read.useMeals ? (stored && kitchenDay(stored.useSince)) || "" : "";
+    // (On without a first day yet, as it is to start: from today, kept so it doesn't move each day)
+    if (read.useMeals && !read.useSince) {
+      read.useSince = formatToYMD(today instanceof Date ? today : new Date());
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(read)); } catch {}
+    }
     settingsRead = read;
     return read;
   }
@@ -488,7 +495,8 @@ window.Kitchen = (() => {
       if (index === null && rows.filter(row => String(row[0]).trim() !== "-").length >= MAX_PANTRY_ROWS) {
         throw new BudgetInputError(`The Pantry can hold up to ${MAX_PANTRY_ROWS} foods. Delete some first.`);
       }
-      const row = [foodName(fields.name), foodAmount(fields.amount), kitchenText(fields.unit, MAX_FOOD_UNIT), kitchenExpires(fields.expires), was ? was[4] : ""];
+      const lowAt = fields.lowAt !== undefined ? lowAtAmount(fields.lowAt) : was ? was[4] : null;
+      const row = [foodName(fields.name), foodAmount(fields.amount), kitchenText(fields.unit, MAX_FOOD_UNIT), kitchenExpires(fields.expires), lowAt];
       if (was) rows[index] = row;
       else rows.push(row);
       learnFoods([[row[0], row[1], row[2]]]);
@@ -500,17 +508,33 @@ window.Kitchen = (() => {
     });
   }
 
-  // Check or uncheck a Pantry food as on the shopping list (everyone the budget is shared with sees it)
-  function setShopping(index, on) {
+  // A Pantry food's Low At (a number, or null for none): once its amount is at or below it, it's low (red, and on the Lists
+  // page's Shopping list). Everyone the budget is shared with sees it.
+  function setLowAt(index, value) {
     const row = data().pantry[index];
     const name = row ? row[0] : "";
-    return run("🥫 Pantry", `${on ? "checked" : "unchecked"} ${name} on the shopping list`, () => {
+    const lowAt = lowAtAmount(value);
+    return run("🥫 Pantry", `set ${name}'s Low At to ${lowAt === null ? "none" : showAmount(lowAt)}`, () => {
       const now = kitchenData.pantry[index];
       if (!now || String(now[0]).trim() === "-" || now[0] !== name) throw new BudgetInputError("That food isn't in the Pantry anymore.");
-      now[4] = on ? "1" : "";
-      formEntryRow[3] = `${on ? "On" : "Off"} The Shopping List: ${name}`;
+      now[4] = lowAt;
+      formEntryRow[3] = `Low At: ${name}`;
+      formEntryRow[4] = lowAt === null ? "None" : `At or below ${showAmount(lowAt)}${now[2] ? " " + now[2] : ""}`;
       return {};
     });
+  }
+
+  // A typed Low At: a number from 0 up, or null for none (blank, or anything else)
+  function lowAtAmount(value) {
+    if (value === null || value === undefined || String(value).trim() === "") return null;
+    const amount = kitchenAmount(value);
+    return amount !== null && amount >= 0 ? amount : null;
+  }
+
+  // Is a Pantry food low? Its Low At is set, and its amount (none counts as 0) is at or below it.
+  function isLow(row) {
+    if (!row || String(row[0]).trim() === "-" || typeof row[4] !== "number") return false;
+    return (typeof row[1] === "number" ? row[1] : 0) <= row[4];
   }
 
   /* ---------- Your foods ---------- */
@@ -840,7 +864,8 @@ window.Kitchen = (() => {
     saveRecipe,
     deleteRecipe,
     savePantryFood,
-    setShopping,
+    setLowAt,
+    isLow,
     saveFood,
     saveMeal,
     deleteMeal,

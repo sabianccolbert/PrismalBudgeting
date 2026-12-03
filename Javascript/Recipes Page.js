@@ -1,7 +1,7 @@
 // Recipes Page: the Kitchen tab (menu/recipes.html). Three cards that open and close by their headings (each stays as it
 // was left, on this device):
-//   - Pantry: each food's name, amount, unit, and expiration, with a checkbox at its left that puts it on the shopping
-//     list (red); Edit adds sections, moves foods, and deletes, like Recurring Entries'
+//   - Pantry: each food's name, amount, unit, and expiration, with a Low At box at its left (at or below it, the food
+//     is low: red, and on the Lists page's Shopping list); Edit adds sections, moves foods, and deletes, like Recurring Entries'
 //   - Recipes: a list with a search box as its first line (tap one to open it, its + to put it on the calendar as a meal)
 //   - Your Foods: each food used, with the unit used last and its other names; Edit moves and deletes, with Select All
 // The tables and their Edit mode are Budget Pages.js's (buildRowTable), which draws this page like the menu data pages
@@ -139,16 +139,18 @@
     const short = glow ? Kitchen.shortFoods(formatToYMD(gridEndDate)) : new Map();
     const table = buildRowTable({
       tableName: "pantry",
-      columns: [{ label: "Buy", className: "shopHead" }, { label: "Food", className: "titleHead" }, "Amount", "Unit", "Expires"],
+      columns: [{ label: "Low At", className: "shopHead" }, { label: "Food", className: "titleHead" }, "Amount", "Unit", "Expires"],
       rows,
       extraClass: "pantryTable",
       editing: editing === "pantry",
       renderEntry(tr, row, index) {
         const isShort = short.has(Kitchen.foodKey(row[0]));
-        tr.classList.toggle("isShopping", row[4] === "1");
+        const low = Kitchen.isLow(row);
+        tr.classList.toggle("isShopping", low);
         tr.classList.toggle("isShort", isShort);
         tr.append(shopCell(row, index));
         const title = noTranslate(clippedCell(row[0], "titleCell"));
+        if (low) title.append(el("span", "srOnly", ", low"));
         if (isShort) title.append(el("span", "srOnly", ", not enough for the calendar's meals"));
         tr.append(title, noTranslate(cell(Kitchen.showAmount(row[1]), "kitchenAmountCell")), noTranslate(cell(row[2], "unitCell")), row[3] ? noTranslate(dateCell(row[3])) : cell("", "dateCell"));
       },
@@ -166,22 +168,34 @@
     markClipped(table);
   }
 
-  // A food's checkbox at its left: on the shopping list or not (everyone the budget is shared with sees it)
+  // A food's Low At box at its left: a number, and once its amount is at or below it, the food is low (red, and on the Lists
+  // page's Shopping list). Blank for none. Everyone the budget is shared with sees it.
   function shopCell(row, index) {
     const td = el("td", "shopCell");
-    const box = el("input", "shopBox");
-    box.type = "checkbox";
-    box.checked = row[4] === "1";
+    const box = el("input", "lowAtBox");
+    box.type = "text";
+    box.inputMode = "decimal";
+    box.autocomplete = "off";
+    box.maxLength = 10;
+    box.placeholder = "-";
+    const shown = typeof row[4] === "number" ? Kitchen.showAmount(row[4]) : "";
+    box.value = shown;
     box.disabled = editing === "pantry";
-    box.setAttribute("aria-label", `${row[0]} on the shopping list`);
-    // (Checking it isn't tapping the row, which opens the food)
+    box.setAttribute("aria-label", `${row[0]}: low at`);
+    // (Typing in it isn't tapping the row, which opens the food)
     box.addEventListener("click", (event) => event.stopPropagation());
+    box.addEventListener("keydown", (event) => { if (event.key === "Enter") box.blur(); });
     box.addEventListener("change", async () => {
+      const typed = box.value.trim();
+      if (typed !== "" && !(Number(typed.replace(",", ".")) >= 0)) {
+        box.value = shown;
+        return toast("Low At is a number, like 2, or blank for none.", true);
+      }
       box.disabled = true;
-      const result = await Kitchen.setShopping(index, box.checked);
+      const result = await Kitchen.setLowAt(index, typed === "" ? null : typed);
+      box.disabled = false;
       if (!result.ok) {
-        box.checked = !box.checked;
-        box.disabled = false;
+        box.value = shown;
         return toast(result.message || "That didn't work. Please try again.", true);
       }
       BudgetUI.warnIfUnsaved(result);

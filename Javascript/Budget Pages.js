@@ -192,7 +192,7 @@ function renderRecurringRepeats() {
   mealsView.replaceChildren(wrapScroll(tableEl));
   markClipped(tableEl);
 }
-// Recurring's three sections start shut: a tap on a heading opens its section, and another shuts it (the budget's
+// Recurring's four sections start shut: a tap on a heading opens its section, and another shuts it (the budget's
 // entries keep their Monthly and Yearly showing). Which are open is kept for this tab, so coming back keeps them. Its
 // tables are measured again as a section opens (a shut one's can't be).
 const RECURRING_OPEN_KEY = "prismal_recurring_open";
@@ -203,7 +203,8 @@ function foldRecurringSections() {
   const sections = [
     { key: "budget", heading: document.getElementById("pageTitle"), boxes: [document.querySelector(".recurringControls"), document.getElementById("recurringBudgetCard")], controls: "pageToolbar recurringBudgetCard" },
     { key: "calendar", heading: document.getElementById("calendarRepeatsHeading"), boxes: [document.getElementById("calendarRepeatsCard")], controls: "calendarRepeatsView" },
-    { key: "meals", heading: document.getElementById("mealsHeading"), boxes: [document.getElementById("mealsCard")], controls: "mealsView" }
+    { key: "meals", heading: document.getElementById("mealsHeading"), boxes: [document.getElementById("mealsCard")], controls: "mealsView" },
+    { key: "lists", heading: document.getElementById("listsRepeatsHeading"), boxes: [document.getElementById("listsRepeatsCard")], controls: "listsRepeatsView" }
   ];
   for (const { key, heading, boxes, controls } of sections) {
     if (!heading) continue;
@@ -230,8 +231,81 @@ function foldRecurringSections() {
   }
 }
 
+// Go To Recurring and Add To Recurring (BudgetUI.goToRecurring, from Home's windows): what to open, kept for this tab
+// ("prismal_recurring_go") and taken once. Its section opens with the page; its window opens once the page has slid in and
+// what it needs is in (the budget, and for a calendar entry the calendar).
+const RECURRING_GO_KEY = "prismal_recurring_go";
+const RECURRING_GO_SECTION = { budget: "budget", event: "calendar", meal: "meals" };
+function readRecurringGo() {
+  let go = null;
+  try {
+    go = JSON.parse(sessionStorage.getItem(RECURRING_GO_KEY) || "null");
+    sessionStorage.removeItem(RECURRING_GO_KEY);
+  } catch (e) {}
+  return go && typeof go === "object" && RECURRING_GO_SECTION[go.kind] ? go : null;
+}
+
+// Its section open, kept like a tap on its heading keeps it (foldRecurringSections reads it)
+function openRecurringSection(go) {
+  let open = [];
+  try { open = JSON.parse(sessionStorage.getItem(RECURRING_OPEN_KEY) || "[]"); } catch (e) {}
+  if (!Array.isArray(open)) open = [];
+  const key = RECURRING_GO_SECTION[go.kind];
+  if (!open.includes(key)) open.push(key);
+  try { sessionStorage.setItem(RECURRING_OPEN_KEY, JSON.stringify(open)); } catch (e) {}
+  const heading = document.getElementById({ budget: "pageTitle", calendar: "calendarRepeatsHeading", meals: "mealsHeading" }[key]);
+  const toggle = heading && heading.querySelector(".foldToggle");
+  if (toggle && toggle.getAttribute("aria-expanded") !== "true") toggle.click();
+}
+
+// Its window: the one named, or a new one filled in from the draft
+function openRecurringGo(go) {
+  const gone = (what) => BudgetUI.showToast(`That ${what} isn't on the Recurring Entries page anymore.`, true);
+  if (go.kind === "budget") {
+    if (go.draft) {
+      const start = go.draft.start ? createSafeMidnight(go.draft.start, true) : today;
+      return openRecurringPanel(null, null, { title: go.draft.title || "", account: go.draft.account || "", sprite: go.draft.sprite || "❗️", amount: typeof go.draft.amount === "number" ? go.draft.amount : null, start: isNaN(start) ? today : start });
+    }
+    const index = recurringData.findIndex((row, at) => at >= 2 && String(row[0] ?? "").trim() !== "-" && cleanString(row[0]) === cleanString(go.title) && getSpecialType(String(row[5] ?? "")) === go.sprite);
+    return index === -1 ? gone("recurring entry") : openRecurringPanel(null, index);
+  }
+  if (go.kind === "event") {
+    if (!window.Fractals) return null;
+    if (go.draft) return window.Fractals.openNewEvent(null, { repeat: true, draft: go.draft });
+    const event = (window.Fractals.data()?.events || []).find(item => String(item.id) === String(go.id));
+    return event ? window.Fractals.openEvent(null, event, event.start, { every: true }) : gone("calendar entry");
+  }
+  if (!window.Kitchen || !window.KitchenUI) return null;
+  if (go.draft) return window.KitchenUI.openMeal(null, { draft: go.draft });
+  const meal = window.Kitchen.data().meals.find(item => item.id === go.id);
+  return meal ? window.KitchenUI.openMeal(null, { meal }) : gone("meal");
+}
+
+// Open it once it can be: after the page has slid in, the budget is in, and for a calendar entry, the calendar
+function openRecurringGoWhenReady(go) {
+  const slid = typeof whenAnimationsDone === "function" && typeof getTransitionContainer === "function" && getTransitionContainer()
+    ? whenAnimationsDone(getTransitionContainer()) : Promise.resolve();
+  Promise.all([slid, window.workspaceReady]).then(([, loaded]) => {
+    if (!loaded) return;
+    const ready = go.kind === "event" && window.Fractals ? window.Fractals.load() : Promise.resolve();
+    return ready.then(() => openRecurringGo(go));
+  });
+}
+
+// Go To Recurring used on this page itself (a window it opened): its section, then its window
+window.takeRecurringGo = () => {
+  const go = readRecurringGo();
+  if (!go) return;
+  openRecurringSection(go);
+  openRecurringGoWhenReady(go);
+};
+
 if (window.PAGE === "recurring") {
+  // (The section Go To Recurring opens is open as the page draws, then its window opens)
+  const go = readRecurringGo();
+  if (go) openRecurringSection(go);
   foldRecurringSections();
+  if (go) openRecurringGoWhenReady(go);
   // (The calendar loads by itself, before or after the budget: either way the cards are drawn once both are in)
   window.workspaceReady.then((loaded) => {
     if (!loaded || !window.Fractals) return;
@@ -1004,9 +1078,108 @@ function renderBusinessPage(view) {
     card.append(toggle, body);
     list.append(card);
   }
-  view.append(list);
+  view.append(businessTaxesCard(year, figures), list);
   view.append(businessTitlesCard(), businessOwnersCard());
 }
+
+// The Business page's Taxes card: the year's figures someone doing the business's taxes asks for, from its entries (the
+// days before today), with Download For An Accountant (a .csv of the year's entries in a category, then the totals).
+// Loans, Sales Tax, and Tax Payments never count in profit; the balances (what's owed, the assets' value, each owner's
+// capital) are through the year's end, from the budget's first day. Tax Payments are the owners' own taxes, so they come
+// out of the owners' capital in equal shares, like the profit (one owner's alone is a Distribution in their name: Home's
+// Help With Business Entries). They're estimates from the entries, and the card says so.
+function businessTaxesCard(year, figures) {
+  const card = BudgetUI.element("section", "budgetCard businessTaxes");
+  card.id = "businessTaxesCard";
+  card.setAttribute("aria-labelledby", "businessTaxesHeading");
+  card.dataset.fold = "";
+  const heading = BudgetUI.element("h3", "", "Taxes");
+  heading.id = "businessTaxesHeading";
+  const yearEnd = new Date(year, 11, 31);
+  const since = figuresSince(yearEnd);
+  const owners = businessCategories().filter(category => category.id.startsWith("owner:"));
+  const total = (id) => figures.totals[id] || { gains: 0, costs: 0, net: 0 };
+  const rows = [
+    ["Revenue (gross receipts)", figures.revenue],
+    ["Expenses", figures.expenses],
+    ["Net profit (or loss)", figures.profit],
+    ["Paid for assets this year (for depreciation, or a Section 179 deduction)", -figures.assetsBought],
+    ["The assets' value at the year's end", since.assetValue],
+    ["Loans: borrowed this year", total("loans").gains],
+    ["Loans: paid back this year (principal)", total("loans").costs],
+    ["Loans: still owed at the year's end", -since.totals.loans.net],
+    ["Sales tax: collected this year", total("salesTax").gains],
+    ["Sales tax: paid to the state this year", total("salesTax").costs],
+    ["Sales tax: still owed at the year's end", -since.totals.salesTax.net],
+    ["Owners' estimated taxes paid by the business", total("taxPayments").costs],
+    ...owners.flatMap(owner => [
+      [`${owner.name}: put in this year (contributions)`, total(owner.id).gains],
+      [`${owner.name}: taken out this year (distributions)`, total(owner.id).costs],
+      [`${owner.name}: capital at the year's end`, Math.round(((since.totals[owner.id]?.net ?? 0) + (since.profit + since.totals.taxPayments.net) / owners.length) * 100) / 100]
+    ])
+  ];
+  const table = createDataTable(["", "Amount"]);
+  table.classList.add("businessTaxTable");
+  for (const [label, amount] of rows) {
+    const tr = document.createElement("tr");
+    tr.append(noTranslate(cell(label)), noTranslate(cell(formatMoney(amount), `amountCell ${BudgetUI.amountClass(amount)}`)));
+    table.tBodies[0].append(tr);
+  }
+  card.append(
+    heading,
+    BudgetUI.element("p", "panelHint", `${year === today.getFullYear() ? "So far this year" : `All of ${year}`}, from the entries whose titles are in a category. These are estimates from your entries, not tax or legal advice: give them, and the download, to whoever does the business's taxes.`),
+    wrapScroll(table),
+    BudgetUI.element("p", "panelHint", "An owner's capital is what they put in, less what they took out, with an equal share of the profit (or loss), less an equal share of the owners' taxes the business paid (Tax Payments), since the budget's first day. If the owners split it another way, their accountant works it out from the download. A loan's interest is an expense: give it a title of its own in Expenses. Home's Help With Business Entries says how to enter each kind."),
+    BudgetUI.buttonRow([{ label: "Download For An Accountant", kind: "primary", onClick: () => {
+      saveTextFile(`business-${year}.csv`, businessCsv(year, figures, rows), "text/csv");
+      BudgetUI.showToast(`Saved business-${year}.csv.`);
+    } }])
+  );
+  return card;
+
+  // The categories' figures from the budget's first day through the year's end (the balances)
+  function figuresSince(last) {
+    const first = oldestHistoryDay() || new Date(year, 0, 1);
+    return businessFigures(first < last ? first : new Date(year, 0, 1), last);
+  }
+}
+
+// The year's business entries as a .csv: Day, Title, Category, Type, Amount for each, then the Taxes card's figures
+function businessCsv(year, figures, rows) {
+  const text = (value) => {
+    const words = String(value ?? "");
+    // (A cell starting like a formula is kept as words, so a spreadsheet never runs it)
+    const safe = /^[=+\-@\t\r]/.test(words) ? `'${words}` : words;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const number = (amount) => (Math.round(amount * 100) / 100).toFixed(2);
+  const lines = [["Day", "Title", "Category", "Type", "Amount"].join(",")];
+  const all = [];
+  for (const category of businessCategories()) {
+    for (const entry of figures.entries[category.id] || []) all.push({ ...entry, category: category.name });
+  }
+  all.sort((a, b) => a.date - b.date || a.title.localeCompare(b.title));
+  for (const entry of all) {
+    const type = BUSINESS_TYPES.find(item => item.key === businessTypeOf(entry.sprite, entry.title, entry.amount))?.name || REFRACTION_NAMES.get(getSpecialType(entry.sprite)) || "Regular";
+    lines.push([text(formatToYMD(entry.date)), text(entry.title), text(entry.category), text(type), number(entry.amount)].join(","));
+  }
+  lines.push("", [text(`Totals for ${year} (estimates from the entries, not tax advice)`), "", "", "", ""].join(","));
+  for (const [label, amount] of rows) lines.push([text(label), "", "", "", number(amount)].join(","));
+  return lines.join("\r\n") + "\r\n";
+}
+
+// A file this device saves (name, its text, and its type)
+function saveTextFile(name, contents, type) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([contents], { type }));
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // (The address is let go once the download has had time to start; there's no event for when it has)
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 
 // The titles in each category, each with a list to move it to another (or None), and a box to put a title in one
 function businessTitlesCard() {
@@ -2835,6 +3008,7 @@ function openRecurringPanel(origin, index, fill = null) {
       const refraction = BudgetUI.refractionField({
         value: existing ? getSpecialType(existing[5]) : fill?.sprite ?? "❗️",
         allowAuto: false,
+        business: true,
         onChange: (key) => account.setVisible(BudgetUI.isAccountType(key))
       });
       account.setVisible(BudgetUI.isAccountType(refraction.value()));
@@ -2865,6 +3039,7 @@ function openRecurringPanel(origin, index, fill = null) {
       // Its Wavelength (once Bob's card for it is on): its title's, following a new title as it's typed
       const purpose = BudgetUI.purposeField({ shown: bobCardOn("purposes"), title: existing ? String(existing[0]) : "", own: existing ? noteText("recurringPurposes", recurringNoteKey(existing[0], existing[5])) : "" });
       const business = BudgetUI.businessField({ title: existing ? String(existing[0]) : "" });
+      BudgetUI.linkBusinessType({ refraction, business, amount, start: existing ? businessTypeOf(existing[5], String(existing[0]), parseAmount(existing[1])) : null });
       const followTitle = () => {
         purpose.follow(withAccount(title.value(), account.value(), account.from()));
         business.follow(withAccount(title.value(), account.value(), account.from()));

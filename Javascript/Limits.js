@@ -95,6 +95,12 @@ const LIMITS = Object.freeze({
   foodAmount: 1000000,
   mealSkips: 500,
 
+  // The Lists page (kept with the kitchen)
+  listGroups: 20,
+  listsPerGroup: 30,
+  listItems: 300,           // On one list
+  listName: 40,
+
   // Calendar Fractals (the API keeps the same)
   fractals: 20,             // An account's own (and a budget's)
   fractalName: 30,
@@ -170,6 +176,9 @@ const Limits = (() => {
     pantrySections: { what: "sections", where: "your Pantry" },
     foodRows: { what: "foods", where: "Your Foods" },
     meals: { what: "meals", where: "your calendar's meals" },
+    listGroups: { what: "groups", where: "your Lists" },
+    listsPerGroup: { what: "lists", where: "this group" },
+    listItems: { what: "items", where: "this list" },
     linked: { what: "linked calendars", where: "this budget" },
     sheets: { what: "connected spreadsheets and calendars", where: "this budget" },
     presets: { what: "gems or crystals", where: "the calculators" },

@@ -149,11 +149,14 @@ window.Budgets = (() => {
     document.dispatchEvent(new CustomEvent("budgets:changed"));
   }
 
-  // The Menu's Business link shows for a budget with Business Mode on (the one this tab has open)
+  // The Menu's Business link, and Home's Help With Business Entries, show for a budget with Business Mode on (the one
+  // this tab has open)
   function showBusinessLink() {
-    const link = document.getElementById("businessLink");
-    if (!link || !listed) return;
-    link.hidden = !listed.budgets.find(budget => budget.id === id())?.business;
+    if (!listed) return;
+    const on = !!listed.budgets.find(budget => budget.id === id())?.business;
+    for (const shown of [document.getElementById("businessLink"), document.getElementById("businessHelpButton")]) {
+      if (shown) shown.hidden = !on;
+    }
   }
 
   // Business Mode on or off for one of the account's own budgets. A page with it open loads again, so its Business page

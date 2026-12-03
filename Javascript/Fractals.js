@@ -717,13 +717,13 @@ window.Fractals = (() => {
   }
 
   // A repeating entry's day deleted or moved by itself, on the day it would have landed: "Deleted • Title", or the day it
-  // moved to, "12/05 • Title", dimmed. It isn't one to tap: its own day is.
+  // moved to, "Moved 12/05 • Title", dimmed. It isn't one to tap: its own day is.
   function goneLine(part) {
     const line = BudgetUI.noTranslate(el("div", "lineEvent fractalPart isGone"));
     const color = colorOf(part.event.fractal);
     line.style.background = color;
     line.style.color = textOn(color);
-    line.append(el("span", "eventGone", part.gone === "deleted" ? "Deleted" : showDay(dayOf(part.gone))), ` • ${part.event.title}`);
+    line.append(el("span", "eventGone", part.gone === "deleted" ? "Deleted" : `Moved ${showDay(dayOf(part.gone))}`), ` • ${part.event.title}`);
     line.setAttribute("aria-label", part.gone === "deleted" ? `${part.event.title}, deleted on this day` : `${part.event.title}, moved to ${showWeekdayDate(dayOf(part.gone))}`);
     return line;
   }
@@ -2389,8 +2389,9 @@ window.Fractals = (() => {
 
   // The form's fields for a calendar entry. event: the one being changed (null for a new one); day: the day of it that
   // was tapped (a repeating one's), or the day a new one starts. read(): { event, fractal } as the API takes them, or
-  // { error }. noteEl goes under the form's buttons, like a budget entry's note.
-  function eventFields({ event = null, day = null, title = "", repeat = false } = {}) {
+  // { error }. noteEl goes under the form's buttons, like a budget entry's note. noRepeat: Repeat and its parts don't show
+  // (Home's windows: how an entry repeats is changed on the Recurring Entries page, see Go To Recurring).
+  function eventFields({ event = null, day = null, title = "", repeat = false, noRepeat = false } = {}) {
     // (Only the fractals it can add to: not one shared with it, or a budget's, that it can only look at)
     const fractals = data ? inOrder(data.fractals.filter(fractal => fractal.canChange !== false)) : [];
     const startDay = day || (event ? event.start : formatToYMD(today));
@@ -2447,8 +2448,9 @@ window.Fractals = (() => {
     const showParts = () => {
       startTime.hidden = endTime.hidden = allDay.input.checked;
       travel.el.hidden = allDay.input.checked;
-      repeatBox.hidden = !repeats.input.checked;
+      repeatBox.hidden = noRepeat || !repeats.input.checked;
     };
+    repeats.el.hidden = noRepeat;
     allDay.input.addEventListener("change", showParts);
     repeats.input.addEventListener("change", showParts);
     // A start moved past the end takes the end with it
@@ -2576,15 +2578,20 @@ window.Fractals = (() => {
   }
 
   // New Entry as a calendar entry (date: the day it starts; title: what was typed in the other kind's form; repeat: it
-  // starts with Repeat on, from the Recurring page). Its other buttons go to those forms.
-  function openNewEvent(origin, { date = today, title = "", repeat = false, shard = null } = {}) {
+  // starts with Repeat on, from the Recurring page; draft: an entry as a form had it, to start from, Add To Recurring's).
+  // Its other buttons go to those forms. Off the Recurring page (and the Quick Calendar page, which has none), it has no
+  // Repeat: Add To Recurring takes what's typed to a new entry there instead, ready to save.
+  function openNewEvent(origin, { date = today, title = "", repeat = false, shard = null, draft = null } = {}) {
+    const toRecurring = !repeat && !store.quick && window.PAGE !== "recurring";
     BudgetUI.openPanel({
       origin,
       size: "large",
       title: "New Entry",
       build(form, panel) {
         panel.panel.classList.add("eventPanel");
-        const fields = eventFields({ day: formatToYMD(date), title, repeat });
+        const fields = draft
+          ? eventFields({ event: { ...draft, owned: true, repeat: draft.repeat || { count: 1, unit: "weeks" } }, day: draft.start })
+          : eventFields({ day: formatToYMD(date), title, repeat, noRepeat: toRecurring });
         if (shard) fields.fill(shard);
         const switchable = !store.quick || window.KitchenUI;
         const kinds = switchable && window.PAGE !== "recurring" ? [kindSwitch("calendar", (kind) => {
@@ -2594,6 +2601,12 @@ window.Fractals = (() => {
         })] : [];
         form.append(...kinds, BudgetUI.presetButton("Shards", (button) => pickShard(button, fields)), ...fields.els, BudgetUI.buttonRow([
           { label: "Add Entry", kind: "primary", type: "submit" },
+          ...(toRecurring ? [{ label: "Add To Recurring", onClick: () => {
+            const { event, fractal, error } = fields.read();
+            if (error) return panel.setError(error);
+            panel.close();
+            BudgetUI.goToRecurring({ kind: "event", draft: { ...event, fractal } });
+          } }] : []),
           { label: "Cancel", onClick: () => panel.close() }
         ]), fields.noteEl);
         form.addEventListener("submit", async (submitted) => {
@@ -2645,8 +2658,9 @@ window.Fractals = (() => {
   }
 
   // A tapped entry's window. One shared with the account (or, on the Quick Calendar page, one already on the calendar)
-  // only shows; the account's own can be changed or deleted, and a repeating one asks whether that's for the tapped day
-  // or every time (every: it starts on Every time, from the Recurring page). It says it opened ("entry:opened"), so Home
+  // only shows; the account's own can be changed or deleted. A repeating one's change or Delete is for the tapped day, and
+  // Go To Recurring opens it on the Recurring Entries page, where it's changed every time (every: opened there; on the
+  // Quick Calendar page, which has no Recurring page, it still asks Just this day or Every time). It says it opened ("entry:opened"), so Home
   // can give it ‹ and › to the entries around it. A meal opens the meal's own window (Kitchen UI.js).
   function openEvent(origin, event, day = event.start, { every = false } = {}) {
     if (event.meal && window.KitchenUI && window.Kitchen) {
@@ -2690,24 +2704,32 @@ window.Fractals = (() => {
           return;
         }
 
-        const fields = eventFields({ event, day });
+        const repeating = !!event.repeat;
+        const toRecurring = repeating && !every && !store.quick;
+        const fields = eventFields({ event, day, noRepeat: toRecurring });
         fields.titleInput.dataset.skipFocus = "1";
         // (Its times are in another time zone than this device's: the form shows them as they are there)
         const zoneNote = zoneWords(event, day);
         if (zoneNote) form.append(el("p", "panelHint eventZoneNote", zoneNote));
-        const repeating = !!event.repeat;
-        // Just this day to start, so a change or Delete only reaches the other days when that's picked. Changing how it
-        // repeats (Repeat, Frequency, End repeat) is about every time, so that picks Every time by itself.
+        // (On the Quick Calendar page: Just this day to start, so a change or Delete only reaches the other days when that's
+        // picked, and changing how it repeats picks Every time by itself. Elsewhere it's Just this day on Home, and Every
+        // time on the Recurring page.)
         const scope = BudgetUI.segmented([{ key: "one", label: "Just this day" }, { key: "all", label: "Every time" }], every ? "all" : "one");
         const scopeField = BudgetUI.field("Change or delete", scope.el, { hint: `It repeats (${repeatWords(event).toLowerCase()}). Just this day leaves the rest as they are; changing how it repeats changes every time.` });
-        scopeField.hidden = !repeating;
+        scopeField.hidden = !(repeating && store.quick && !every);
+        const recurringNote = el("p", "panelHint", `It repeats (${repeatWords(event).toLowerCase()}). A change here is for ${showDate(dayOf(day))} only. To change every time, tap Go To Recurring.`);
+        recurringNote.hidden = !toRecurring;
         if (repeating) {
           for (const part of fields.repeatEls) {
             for (const type of ["input", "change"]) part.addEventListener(type, () => scope.set("all"));
           }
         }
-        form.append(...fields.els, scopeField, BudgetUI.buttonRow([
+        form.append(...fields.els, scopeField, recurringNote, BudgetUI.buttonRow([
           { label: "Save", kind: "primary", type: "submit" },
+          ...(toRecurring ? [{ label: "Go To Recurring", onClick: () => {
+            panel.close();
+            BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id });
+          } }] : []),
           { label: "Delete", kind: "danger", onClick: async () => {
             const one = repeating && scope.value() === "one";
             if (!window.confirm(one ? `Delete ${event.title} on ${showDate(dayOf(day))} only?` : `Delete ${event.title}${repeating ? ", every time it repeats" : ""}?${store.quick ? " This can't be undone." : ""}`)) return;
@@ -2780,8 +2802,8 @@ window.Fractals = (() => {
   }
 
   // A calendar entry held down or right-clicked (node: its line or block, see tapped; point: where): Edit (its window), Move,
-  // Copy, and Delete, each the way its window does them, as Undo steps. A repeating one's Move and Delete ask whether it's
-  // just that day or every time. One that can't be changed here (shared with the account, linked, a holiday, a meal, or
+  // Copy, and Delete, each the way its window does them, as Undo steps. A repeating one's Move and Delete are for that day
+  // only, and Go To Recurring opens it on the Recurring Entries page, to change every time. One that can't be changed here (shared with the account, linked, a holiday, a meal, or
   // on the Quick Calendar page) just opens, as a tap opens it.
   function quickMenu(node, point = null) {
     const found = tapped(node);
@@ -2794,16 +2816,14 @@ window.Fractals = (() => {
     BudgetUI.quickMenu(node, [
       { label: "Edit", onClick: () => openEvent(node, event, day) },
       { label: "Move", onClick: () => {
-        const scope = repeating ? BudgetUI.segmented([{ key: "one", label: "Just this day" }, { key: "all", label: "Every time" }], "one") : null;
         BudgetUI.openMoveTo(node, {
           hint: repeating
-            ? `${event.title} repeats (${repeatWords(event).toLowerCase()}). Just this day moves only ${when}'s to the day you pick, at the same times; Every time moves every one by as many days.`
+            ? `${event.title} repeats (${repeatWords(event).toLowerCase()}). Only ${when}'s moves to the day you pick, at the same times. To move every one, use Go To Recurring.`
             : `${event.title} moves to the day you pick, at the same times.`,
-          scope: scope ? BudgetUI.field("Move", scope.el) : null,
           move: (target) => {
             const to = formatToYMD(target);
             if (to === day) return Promise.resolve({ ok: true });
-            const one = repeating && scope.value() === "one";
+            const one = repeating;
             return undoable(one ? `moved ${event.title} (just ${when}) to ${showDay(target)} on your calendar` : `moved ${event.title} to ${showDay(target)} on your calendar`, async () => {
               // (Just this day: the day is kept in the repeating entry, on the new day, and its own day says where it went)
               if (one) return saveOwnDay(event, day, { ...ownOf(event), start: to, end: plusDays(to, span) });
@@ -2824,12 +2844,13 @@ window.Fractals = (() => {
           return undoable(`copied ${event.title} to ${showDay(target)} on your calendar`, () => saveEvent(null, event.fractal, { ...storedOf(event), start, end: plusDays(start, span), repeat: null, until: null, skip: [] }));
         }
       }) },
+      ...(repeating ? [{ label: "Go To Recurring", onClick: () => BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id }) }] : []),
       { label: "Delete", danger: true, onClick: () => deleteFromMenu(node, event, day) }
     ], { label: `${event.title} on ${when}`, point });
   }
 
-  // A calendar entry's Delete from its quick menu: one that happens once after asking, and a repeating one in a small window
-  // with Just This Day and Every Time
+  // A calendar entry's Delete from its quick menu, after asking: the entry, or a repeating one's day (deleting every time is
+  // on the Recurring Entries page)
   function deleteFromMenu(node, event, day) {
     const when = showDate(dayOf(day));
     const run = async (one) => {
@@ -2845,23 +2866,7 @@ window.Fractals = (() => {
       if (window.confirm(`Delete ${event.title}?`)) run(false);
       return;
     }
-    BudgetUI.openPanel({
-      origin: node,
-      size: "small",
-      title: `Delete ${event.title}`,
-      build(form, panel) {
-        form.addEventListener("submit", (submitted) => submitted.preventDefault());
-        form.append(BudgetUI.noTranslate(el("p", "panelHint", `It repeats (${repeatWords(event).toLowerCase()}). Delete only ${when}'s, or every time?`)), BudgetUI.buttonRow([
-          { label: "Just This Day", kind: "danger", onClick: () => { panel.close(); run(true); } },
-          { label: "Every Time", kind: "danger", onClick: () => {
-            if (!window.confirm(`Delete ${event.title}, every time it repeats?`)) return;
-            panel.close();
-            run(false);
-          } },
-          { label: "Cancel", onClick: () => panel.close() }
-        ]));
-      }
-    });
+    if (window.confirm(`Delete ${event.title} on ${when} only? (To delete every time, use Go To Recurring.)`)) run(true);
   }
 
   //#endregion
