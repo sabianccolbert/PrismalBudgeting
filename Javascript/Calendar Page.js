@@ -438,7 +438,7 @@ function renderCalendar() {
     td.classList.toggle("isNegative", dayBelowZero(calendarData[r][c], date) && mode !== "calendar");
     // (Orange: a day whose meals the Pantry doesn't have enough for, with Settings' switch on and Meals showing)
     td.classList.toggle("isMealShort", !!window.Kitchen && window.Kitchen.dayGlows(date));
-    // (Yellow: a day with an entry whose reminder comes today)
+    // (Yellow: a day from today on with an entry that has a reminder)
     td.classList.toggle("isReminded", mode !== "calendar" && remindedToday().has(date.getTime()));
     labelDay(td, date, shownDayText(calendarData[r][c], date));
     window.Fractals.renderDay(td, date);

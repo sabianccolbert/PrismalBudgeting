@@ -554,9 +554,9 @@ const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 // signing out slides right, as if the login page sat to the left of the budget (and to the right of the front page,
 // so Sign In there slides left too). Between the budget's four pages, only what's under their tabs slides. The page
 // that opens slides in the same way the last one slid out (Boot.js reads the note transitionTo leaves).
-const MENU_PAGES = ["menu", "recurring", "spreadsheets", "calculator", "payments", "logs", "business", "settings"];
+const MENU_PAGES = ["menu", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "settings"];
 const SIDE_PAGES = ["quick", "quickcal", "privacy"];
-const BUDGET_TABS = ["home", "recipes", "accounts", "bob"];
+const BUDGET_TABS = ["home", "recipes", "lists", "bob"];
 
 // The way from page FROM to page TO: "left", "right", "up", "down", "tab", or null (anything else: the page slides
 // down and out, and the next one up into view)

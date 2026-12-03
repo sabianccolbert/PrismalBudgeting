@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=9883460024">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=ca0d6afb30">
+    <link rel="stylesheet" href="/budgetStyle.css?v=3ec5ddbf66">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Recurring Entries</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -95,11 +95,17 @@
           <div id="mealsView"></div>
         </section>
 
+        <section id="listsRepeatsCard" class="budgetCard pageCard repeatsCard" aria-labelledby="listsRepeatsHeading" hidden>
+          <h2 id="listsRepeatsHeading" class="repeatsHeading">Recurring List Items</h2>
+          <p class="panelHint">Items on the Lists page that come back every so often: checked off, each waits for its next day.</p>
+          <div id="listsRepeatsView"></div>
+        </section>
+
         <!-- Help: opens this page's help, floating over the page (Layout.js) -->
         <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Recurring Entries Help</h3>
-          <p>Everything that repeats, in three cards: your budget's recurring entries, your Calendar Fractals' entries that repeat, and your meals that repeat (the Meals fractal's). Recurring budget entries are added to your calendar for you, like paychecks and bills, on every day they land on from today on. They start with a checkmark: ✔️ Regular, ✔️✖️ Hidden, or ✔️⭕️ Transfer. Help on the home page explains what each refraction type does.</p>
+          <p>Everything that repeats, in four cards: your budget's recurring entries, your Calendar Fractals' entries that repeat, your meals that repeat (the Meals fractal's), and the Lists page's items that repeat. Recurring budget entries are added to your calendar for you, like paychecks and bills, on every day they land on from today on. They start with a checkmark: ✔️ Regular, ✔️✖️ Hidden, or ✔️⭕️ Transfer. Help on the home page explains what each refraction type does.</p>
 
           <h4>Recurring Calendar Entries And Meal Entries</h4>
           <ul>

@@ -627,23 +627,68 @@ const BudgetUI = (() => {
   }
 
   // Refraction type picker. value(): "" (Auto), "❗️", "✖️", or "⭕️". onChange(key) runs when one is tapped.
-  // A tiny ? next to its label shows what each type does.
-  function refractionField({ value = "", allowAuto = true, optional = allowAuto, onChange = null } = {}) {
-    const options = allowAuto ? [{ key: "", label: "Auto" }, ...REFRACTION_TYPES] : REFRACTION_TYPES;
-    const picker = segmented(options, value || (allowAuto ? "" : "❗️"), onChange);
-    const hint = allowAuto ? "Auto matches an entry that's already there, or uses Regular." : "";
-    const el = field("Refraction Type", picker.el, { optional, hint });
-    addFieldHelp(el, "What the refraction types do", refractionHelp(allowAuto));
-    // set(key) picks a type the way a tap does (onChange runs too)
-    const set = (key) => {
-      picker.set(key);
-      if (onChange) onChange(key);
+  // A tiny ? next to its label shows what each type does. business: a form with a Business choice (businessField), which
+  // in a budget with Business Mode on also offers Business Mode's types (Asset, Contribution, Distribution: see
+  // BUSINESS_TYPES in Process Budget.js), each a Transfer to value() and its key to businessType() (linkBusinessType
+  // keeps the Business choice and the amount's sign with it). It says which was picked with a "refraction:pick" event.
+  function refractionField({ value = "", allowAuto = true, optional = allowAuto, onChange = null, business = false } = {}) {
+    const extra = business && typeof businessOn === "function" && businessOn() ? BUSINESS_TYPES.map(type => ({ key: type.key, label: `${type.icon} ${type.name}` })) : [];
+    const options = [...(allowAuto ? [{ key: "", label: "Auto" }] : []), ...REFRACTION_TYPES, ...extra];
+    let el = null;
+    const picked = (key) => {
+      if (onChange) onChange(key); // (A business type's key: no Equity account, since isAccountType is false for it)
+      el.dispatchEvent(new CustomEvent("refraction:pick", { detail: { key } }));
     };
-    return { el, value: () => picker.value(), set };
+    const picker = segmented(options, value || (allowAuto ? "" : "❗️"), picked);
+    picker.el.classList.toggle("businessTypes", extra.length > 0);
+    const hint = allowAuto ? "Auto matches an entry that's already there, or uses Regular." : "";
+    el = field("Refraction Type", picker.el, { optional, hint });
+    addFieldHelp(el, "What the refraction types do", refractionHelp(allowAuto, extra.length > 0));
+    // set(key) picks a type the way a tap does (onChange runs too; quiet: without the "refraction:pick" event, for the
+    // type a form starts on)
+    const set = (key, { quiet = false } = {}) => {
+      picker.set(key);
+      if (quiet) {
+        if (onChange) onChange(key);
+        return;
+      }
+      picked(key);
+    };
+    return {
+      el,
+      // (A business type is a Transfer here)
+      value: () => (isBusinessType(picker.value()) ? "⭕️" : picker.value()),
+      businessType: () => (isBusinessType(picker.value()) ? picker.value() : null),
+      set
+    };
+  }
+
+  const isBusinessType = (key) => typeof BUSINESS_TYPES !== "undefined" && BUSINESS_TYPES.some(type => type.key === key);
+
+  // A form's Business Mode types kept with the rest of it (refraction: refractionField's, business: businessField's,
+  // amount: amountField's): picking Asset puts the title in Assets; Contribution and Distribution in an owner's category
+  // (the one it's in, or the first owner), as a gain or a cost. start: the type it starts on (an entry's, see
+  // businessTypeOf), picked without changing anything.
+  function linkBusinessType({ refraction, business, amount, start = null }) {
+    if (!refraction.businessType || !business || business.value() === undefined) return;
+    if (start) refraction.set(start, { quiet: true });
+    refraction.el.addEventListener("refraction:pick", (event) => {
+      const type = BUSINESS_TYPES.find(item => item.key === event.detail.key);
+      business.setNote("");
+      if (!type) return;
+      if (type.category === "owner") {
+        const owners = businessCategories().filter(category => category.id.startsWith("owner:"));
+        if (owners.length === 0) return business.setNote("Add the business's owners on the Business page (in the Menu) first, then pick who this is for here.");
+        if (!business.value().startsWith("owner:")) business.set(owners[0].id);
+      } else {
+        business.set(type.category);
+      }
+      if (type.sign && amount) amount.setSign(type.sign);
+    });
   }
 
   // What each refraction type does (the same as Home's Help, in short)
-  function refractionHelp(allowAuto) {
+  function refractionHelp(allowAuto, business = false) {
     const list = element("ul");
     list.appendChild(element("li", "", "An entry's refraction type says how it counts: Regular for most, Hidden and Transfer for money outside your budget's bank account or moving between your accounts."));
     const item = (sprite, name, text) => {
@@ -657,6 +702,11 @@ const BudgetUI = (() => {
     const example = element("li");
     example.append(element("strong", "", "Paying a loan or card"), " from your bank account (a car payment, say): a ⭕️ Transfer, as a cost, with its Equity account picked. In Bank goes down by the payment, and the loan comes up by it, toward $0.00.");
     list.appendChild(example);
+    if (business) {
+      item("🏷️", "Asset", "(Business Mode) something the business owns, like a laptop or a truck, bought with its money (a cost) or sold (a gain). It's a Transfer: In Bank changes, but it's never an expense or revenue, and the Business page's asset value goes up by what was paid. An asset given by an owner, with no money moving, is two Hidden entries: one for the owner, one in Assets.");
+      item("📥", "Contribution", "(Business Mode) an owner putting money into the business. A Transfer for their category: In Bank goes up, but it isn't revenue.");
+      item("📤", "Distribution", "(Business Mode) an owner taking money out (a draw). A Transfer for their category: In Bank goes down, but it isn't an expense.");
+    }
     if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one.");
     else list.appendChild(element("li", "", "Recurring entries show these behind a ✔️ (✔️ is Regular), and connected spreadsheets' entries behind a ➕."));
     return list;
@@ -1355,10 +1405,23 @@ const BudgetUI = (() => {
     select.addEventListener("change", () => { touched = true; });
     const el = field("Business", select, { hint: "What it is for the business. Every entry with this title shares it, and the Business page (in the Menu) adds them up." });
     el.hidden = !shown;
+    const note = element("p", "panelHint businessNote");
+    note.hidden = true;
+    el.append(note);
     return {
       el,
       follow(newTitle) {
         if (shown && !touched) select.value = businessOf(newTitle);
+      },
+      // Pick one (Business Mode's types do), as if it were picked here
+      set(category) {
+        if (!shown || ![...select.options].some(option => option.value === category)) return;
+        select.value = category;
+        touched = true;
+      },
+      setNote(text) {
+        note.textContent = text;
+        note.hidden = !text;
       },
       value: () => (shown ? select.value : undefined)
     };
@@ -1621,11 +1684,12 @@ const BudgetUI = (() => {
     const amount = amountField();
     const dateInput = dateField({ label: "Date", date });
     const account = accountField({ accounts, amount, type: () => refraction.value() });
-    const refraction = refractionField({ onChange: (key) => { account.setVisible(isAccountType(key)); followTitle(); } });
+    const refraction = refractionField({ business: true, onChange: (key) => { account.setVisible(isAccountType(key)); followTitle(); } });
     const placeholder = placeholderField();
     const reminder = reminderField();
     const purpose = purposeField({ shown: purposes, lookup: purposeLookup, wavelengths });
     const business = businessField();
+    linkBusinessType({ refraction, business, amount });
     const note = noteField({ maxLength: noteMax });
     // (The placeholder and reminder follow the day picked: one from today on can be a placeholder, and one after today
     // can have a reminder)
@@ -1812,6 +1876,7 @@ const BudgetUI = (() => {
         move: (to) => (to.getTime() === date.getTime() ? Promise.resolve({ ok: true }) : changeEntry({ title, sprite: refraction, date, action: "set", amount: "", moveDate: to }))
       }) },
       { label: "Copy", onClick: () => copyBudgetEntry(target, line, date) },
+      ...(!inHistory && recurringOf(line) ? [{ label: "Go To Recurring", onClick: () => goToRecurring(recurringOf(line)) }] : []),
       { label: "Delete", danger: true, onClick: async () => {
         if (!window.confirm(`Delete ${title} on ${showDay(date)}?`)) return;
         const result = await changeEntry({ title, sprite: refraction, date, action: "delete" });
@@ -1993,6 +2058,8 @@ const BudgetUI = (() => {
     const changeEntry = inHistory ? changeHistoryEntry : changeCalendarEntry;
     const changeKind = inHistory ? changeHistoryEntry : changeEntryKind;
     const renamable = canRenameEntry(parts[0], date);
+    // (One from a recurring entry: a change here is for this day, and Go To Recurring changes every day it lands on)
+    const fromRecurring = inHistory ? null : recurringOf(line);
 
     const opened = openPanel({
       origin,
@@ -2047,7 +2114,7 @@ const BudgetUI = (() => {
 
         // Its refraction type and Equity account can change too. Then it comes off as it is and goes on as the new
         // one, adding into an entry already on that day with the same title and type.
-        const type = refractionField({ value: refraction, allowAuto: false, onChange: (key) => accountPicker.setVisible(isAccountType(key)) });
+        const type = refractionField({ value: refraction, allowAuto: false, business: true, onChange: (key) => accountPicker.setVisible(isAccountType(key)) });
         const accountPicker = accountField({ accounts: otherAccounts(), amount, type: () => type.value(), account: account ? account.name : "", from: source ? source.name : "" });
         accountPicker.setVisible(isAccountType(refraction));
         const startAccount = accountPicker.value();
@@ -2077,6 +2144,7 @@ const BudgetUI = (() => {
         const purpose = purposeField({ shown: bobCardOn("purposes"), title, own: ownPurpose });
         const startPurpose = entryWavelength(date, title, parts[0]);
         const business = businessField({ title });
+        linkBusinessType({ refraction: type, business, amount, start: businessTypeOf(parts[0], title, currentAmount) });
         const newTitleNow = () => withAccount(titleBox ? titleBox.value() : ownTitle, accountPicker.value(), accountPicker.from());
         const followTitle = () => {
           purpose.follow(newTitleNow());
@@ -2090,6 +2158,7 @@ const BudgetUI = (() => {
 
         form.append(display, ...[accountNote, historyNote, titleBox?.el, titleNote].filter(Boolean), type.el, accountPicker.el, field("Change the amount", modeToggle.el), amount.el, moveTo.el, placeholder.el, reminder.el, purpose.el, business.el, buttonRow([
           { label: "Save", kind: "primary", type: "submit" },
+          ...(fromRecurring ? [{ label: "Go To Recurring", onClick: () => goToRecurring(fromRecurring) }] : []),
           { label: "Delete", kind: "danger", onClick: deleteEntry },
           { label: "Copy", onClick: (event) => copyEntry(event.currentTarget) },
           { label: "Cancel", onClick: () => panel.close() }
@@ -2437,8 +2506,19 @@ const BudgetUI = (() => {
         keptNote.hidden = true;
         form.append(...fields.els, matchField, keptNote, buttonRow([
           { label: "Add Entry", kind: "primary", type: "submit" },
+          { label: "Add To Recurring", onClick: addToRecurring },
           { label: "Cancel", onClick: () => panel.close() }
         ]), fields.noteEl);
+
+        // Add To Recurring: what's typed becomes a new recurring entry on the Recurring Entries page, starting on its day,
+        // ready to save there (its amount is a cost or a gain as typed; a % one's is typed again there)
+        function addToRecurring() {
+          const typed = fields.values();
+          if (!typed.title) return panel.setError("Give the entry a title.");
+          if (typed.date === undefined) return panel.setError("That day isn't a date. Type one, or pick one.");
+          const start = typed.date instanceof Date ? typed.date : date;
+          goToRecurring({ kind: "budget", draft: { title: typed.title, account: typed.account || "", sprite: typed.sprite || "❗️", amount: Number.isFinite(typed.amount) ? typed.amount : null, start: formatToYMD(start) } });
+        }
 
         // The entry already there, if there's one (looked up again as the form changes; not while it's being added, when
         // it would find the new entry itself)
@@ -2637,7 +2717,7 @@ const BudgetUI = (() => {
       if (day) el.appendChild(noTranslate(element("span", "", showStoredDate(day[2]))));
       return el;
     }
-    // (A recurring entry's day deleted or moved by itself: "⭕️✔️ Deleted • Rent", or the day it moved to, "12/05 • Rent";
+    // (A recurring entry's day deleted or moved by itself: "⭕️✔️ Deleted • Rent", or the day it moved to, "Moved 12/05 • Rent";
     // changed by itself: "⭕️✔️ $-30.00 Changed • Rent", after a percent when it has one: "$-30.00 (10%) Changed • Rent")
     const gone = date ? goneWords(date, line) : "";
     const changed = !gone && !!date && changedRecurringDay(date, line);
@@ -2801,7 +2881,42 @@ const BudgetUI = (() => {
 
   //#endregion
 
+  // =====================================================================
+  // #region GO TO RECURRING (Home's windows, to the Recurring Entries page)
+  // =====================================================================
+  // A repeating entry is changed every time on the Recurring Entries page: Go To Recurring (a budget entry from a recurring
+  // entry, a repeating calendar entry, or a repeating meal) slides there and opens it, and New Entry's Add To Recurring
+  // takes what's typed there as a new one, ready to save. go: { kind: "budget" | "event" | "meal", then the one to open
+  // (budget: title, with its Equity account, and sprite, its type; event and meal: id), or draft (what's typed, as that
+  // kind's form reads it, dates as YYYY-MM-DD) }. It's kept for this tab until the Recurring page takes it (Budget
+  // Pages.js takeRecurringGo), and the page opens on its section.
+  const RECURRING_GO_KEY = "prismal_recurring_go";
+  const RECURRING_SECTIONS = { budget: "recurringBudgetCard", event: "calendarRepeatsCard", meal: "mealsCard" };
+  function goToRecurring(go) {
+    try { sessionStorage.setItem(RECURRING_GO_KEY, JSON.stringify(go)); } catch (e) {}
+    closeAllPanels();
+    const url = `/menu/recurring.html#${RECURRING_SECTIONS[go.kind] || "recurringBudgetCard"}`;
+    if (window.PAGE === "recurring") return window.takeRecurringGo && window.takeRecurringGo();
+    if (typeof window.transitionTo === "function") window.transitionTo(url);
+    else location.href = url;
+  }
+
+  // Does this budget entry (its line as its day stores it) land from a recurring entry that's still there? Its title and
+  // type, for Go To Recurring, or null.
+  function recurringOf(line) {
+    const parts = getParts(line);
+    if (entryMark(parts[0]) !== RECURRING_MARK) return null;
+    const title = parts.slice(2).join(" ");
+    const sprite = getSpecialType(parts[0]);
+    const found = recurringData.some((row, index) => index >= 2 && String(row[0] ?? "").trim() !== "-" && cleanString(row[0]) === cleanString(title) && getSpecialType(String(row[5] ?? "")) === sprite);
+    return found ? { kind: "budget", title, sprite } : null;
+  }
+
+  //#endregion
+
   return {
+    goToRecurring,
+    recurringOf,
     renderUndoButtons,
     wireUndoButtons,
     openCopyTo,
@@ -2864,6 +2979,7 @@ const BudgetUI = (() => {
     openEntryOptions,
     openInBankOptions,
     buttonRow,
+    linkBusinessType,
     setPickTarget,
     datePickerButton,
     datePickActive,
