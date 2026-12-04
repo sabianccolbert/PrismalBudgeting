@@ -70,6 +70,7 @@ const PUSH_BLOCKED_TEXT = "Notifications are blocked for this site. Allow them i
 let budgetList = null;
 
 wireDateFormat(); // This device's choices, so they work before (and without) the server
+wireDeviceName();
 wireTimeFormat();
 wireThemes();
 wireSounds();
@@ -417,6 +418,32 @@ function formatTime12(hhmm) {
 // Translating is the browser's own (the card says how). The date format is this device's own (from its
 // language and region) unless one is picked here; it's kept on this device, even after signing out, and
 // decides how dates show and how typed ones are read (see "Dates people see and type" in Dates.js).
+
+// This device's name (Layout.js thisDeviceName): kept on this device, even after signing out, and saved with each change
+// made here from then on. Saved when the box is left (or Enter is pressed); blank goes back to the kind of device it is.
+function wireDeviceName() {
+  const input = document.getElementById("deviceName");
+  if (!input) return;
+  input.placeholder = guessDeviceName();
+  input.maxLength = DEVICE_NAME_MAX;
+  try { input.value = localStorage.getItem(DEVICE_NAME_KEY) || ""; } catch (e) {}
+  let saved = input.value;
+  input.addEventListener("keydown", (event) => { if (event.key === "Enter") input.blur(); });
+  input.addEventListener("change", () => {
+    const name = input.value.replace(/\s+/g, " ").trim().slice(0, DEVICE_NAME_MAX);
+    input.value = name;
+    if (name === saved) return;
+    try {
+      if (name) localStorage.setItem(DEVICE_NAME_KEY, name);
+      else localStorage.removeItem(DEVICE_NAME_KEY);
+    } catch (e) {
+      BudgetUI.showToast("This browser isn't keeping site data, so its name can't be saved.", true);
+      return;
+    }
+    saved = name;
+    BudgetUI.showToast(`Changes made here show as ${thisDeviceName()} in Change Logs now.`);
+  });
+}
 
 function wireDateFormat() {
   const select = document.getElementById("dateFormat");

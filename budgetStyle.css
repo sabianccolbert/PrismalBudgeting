@@ -759,6 +759,15 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   position: relative;
 }
 
+/* (Its heading's words start after the arrow; a centered one keeps as much room at its other end, so it stays centered) */
+.dataTable .categoryRow td.hasSectionFold {
+  padding-left: 2.4em;
+}
+
+.dataTable .categoryRow td.hasSectionFold:only-child {
+  padding-right: 2.4em;
+}
+
 .sectionFold {
   position: absolute;
   top: 50%;
@@ -839,9 +848,10 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   cursor: default;
 }
 
-/* Recurring Entries and Change Logs fit the screen, with no sideways scrolling: column titles can take two lines, and the
-   title (or action) column gets the room that's left, left-aligned, its text cut short with "..." (Budget Pages.js
-   clippedCell: tapping it shows it whole, wrapped, and tapping again cuts it short) */
+/* Recurring Entries fits the screen, with no sideways scrolling, and Change Logs does on a wide one (on a narrower one it
+   scrolls sideways, so Details keeps its room): column titles can take two lines, and the title (or action) column gets
+   the room that's left, left-aligned, its text cut short with "..." (Budget Pages.js clippedCell: tapping it shows it
+   whole, wrapped, and tapping again cuts it short) */
 .dataTable.recurringTable,
 .dataTable.logsTable {
   table-layout: auto;
@@ -948,13 +958,28 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
 }
 
 .logsTable td.actionCell {
-  width: 32%;
+  width: 22%;
+  min-width: 9em;
   max-width: 0;
   white-space: normal;
 }
 
+/* (Wide enough for Details and Added By to keep their room: narrower screens scroll sideways) */
+.dataTable.logsTable {
+  min-width: 56em;
+}
+
 .logsTable .detailsCell {
+  width: 40%;
+  min-width: 19em;
   font-size: 0.9em;
+}
+
+.logsTable .addedByCell {
+  max-width: 9em;
+  font-size: 0.85em;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
 }
 
 .dataTable .aliasBox.detailsBox {
@@ -1217,6 +1242,96 @@ body.datePicking .elastic-table td {
 @keyframes pickedFlash {
   from { box-shadow: 0 0 0 3px var(--LINK_LIGHT), 0 0 22px var(--LINK_LIGHT); }
   to   { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* Tap To Add (New Entry's More Start Days, Budget UI.js): the window steps out of the way so the calendar is in front, a
+   bar at the bottom of the screen says how many days are added (with Done), and each added day has a bright edge, in the
+   table and in List Mode's list */
+.budgetPanel.isTapAdding {
+  visibility: hidden;
+}
+
+.elastic-table td.isTapAdded .cell-content,
+.calendarList .listDay.isTapAdded {
+  box-shadow: inset 0 0 0 3px rgba(var(--PICK_RGB), 0.95), 0 0 14px rgba(var(--PICK_RGB), 0.55);
+}
+
+body.tapAdding .calendarList .listDay {
+  cursor: crosshair;
+}
+
+.tapAddBar {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em 0.9em;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 0.6em 0.8em 0.6em 1.2em;
+  font-size: var(--UI_TEXT);
+  transform: translateX(-50%);
+  color: var(--TEXT_BRIGHT);
+  background: var(--GLASS);
+  border: 1px solid var(--GLASS_LINE_BRIGHT);
+  border-radius: 18px;
+  box-shadow: var(--GLASS_SHADOW);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+
+.tapAddBar p {
+  margin: 0;
+  font-size: 1em;
+  line-height: 1.3;
+}
+
+.tapAddCount {
+  color: var(--TEXT_DIM);
+  font-variant-numeric: tabular-nums;
+}
+
+.tapAddBar .budgetButton {
+  margin: 0;
+}
+
+/* More Start Days in New Entry: each added day, with × to take it off, then Tap To Add */
+.moreDaysBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.moreDaysList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moreDaysList[hidden] {
+  display: none;
+}
+
+.moreDay {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0.15em 0.2em 0.15em 0.7em;
+  border: 1px solid var(--PANEL_BORDER);
+  border-radius: 999px;
+  background: var(--BOX_FILL);
+}
+
+.moreDaysBox .tapToAdd {
+  margin: 0;
 }
 
 /*========================================*
@@ -4394,6 +4509,44 @@ button.fractalColor.noColor {
 .alertAlarm {
   align-self: flex-start;
   font-size: 0.92em;
+}
+
+/* An entry's reminders (Budget UI.js reminderField): each one's days and ×, like an alert's. Greyed out for a day that
+   isn't after today, with its note under it. */
+.reminderRow .frequencyCount {
+  flex: 0 0 auto;
+}
+
+.reminderField.isOff > .checkboxField > span {
+  opacity: 0.55;
+}
+
+.reminderOffNote {
+  margin: 0.25em 0 0;
+}
+
+/* Its day's glow: OK highlighted in the reminder yellow while the day glows, R once it's stopped */
+.reminderOkRow {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+
+.reminderOkRow .panelHint {
+  margin: 0;
+}
+
+.budgetButton.reminderOk {
+  flex: 0 0 auto;
+  min-width: 3.2em;
+  margin: 0;
+}
+
+.budgetButton.reminderOk.isGlowing {
+  color: #1a1400; /* (The reminder yellow with dark words, in every theme) */
+  background: rgb(255, 214, 64);
+  border-color: rgb(255, 236, 150);
+  box-shadow: 0 0 12px rgba(255, 214, 64, 0.55);
 }
 
 .shareRow {
@@ -9495,17 +9648,42 @@ html.lightCards {
 }
 
 /*========================================*
- *  THE LISTS PAGE (Lists.js): Groups and its buttons in the top card, a card for each list, and its items
+ *  THE LISTS PAGE (Lists.js): Undo, Redo, and + in the top card, the Groups card under it, a card for each list, and
+ *  its items
  *========================================*/
-.listsTools {
+/* The top card's row: Undo and Redo, then + (New Item: Home's New Entry prism, smaller and without its name) */
+.listsToolbar {
+  align-items: center;
+}
+
+.listsNewItem {
+  margin-left: 0.2em;
+}
+
+.listsNewItem .newEntryPrism {
+  width: 2.9em;
+  height: 2.9em;
+}
+
+.listsNewItem .newEntryPlus {
+  font-size: 1.9em;
+}
+
+.listsNewItem:disabled {
+  opacity: 0.5;
+}
+
+.budgetCard.listsTools {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.6em 1em;
-  margin: 0.6em 0 0.4em;
 }
 
-/* (Groups' label is a label outside a card, so it sets its own size: the global label is much bigger) */
+.budgetCard.listsTools[hidden] {
+  display: none;
+}
+
 .listsTools .panelField {
   flex: 1 1 12em;
   margin: 0;

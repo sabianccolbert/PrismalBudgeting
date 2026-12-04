@@ -63,6 +63,11 @@ document.addEventListener("fractals:changed", () => {
   }
 });
 
+// An entry's OK or R (its window, see REMINDER OKS in Process Budget.js) changes which days glow yellow
+document.addEventListener("reminders:ok", () => {
+  if (workspaceLoaded) renderCalendar();
+});
+
 // Settings' Kitchen switches (on this device, or in another tab) change which days glow orange
 document.addEventListener("kitchen:settings", () => {
   if (!workspaceLoaded) return;
@@ -465,6 +470,7 @@ function renderCalendar() {
   });
   renderCalendarNav();
   renderCalendarList();
+  BudgetUI.markTapAdded();
 }
 
 // Taps on the calendar: filling a waiting date box, and an entry on a zoomed day
@@ -643,6 +649,8 @@ function wireListMode() {
     const dayEl = event.target.closest(".listDay");
     if (!dayEl) return;
     const date = createSafeMidnight(dayEl.dataset.date, true);
+    // (Tap To Add: a tapped day goes on New Entry's More Start Days instead)
+    if (BudgetUI.tapAddActive()) return BudgetUI.pickDate(date, dayEl);
     const add = event.target.closest(".listDayAdd");
     if (add) return BudgetUI.openNewEntry(add, { date });
     const eventLine = event.target.closest(".fractalEvent");

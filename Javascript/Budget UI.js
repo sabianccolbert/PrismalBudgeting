@@ -145,6 +145,7 @@ const BudgetUI = (() => {
     if (!api) return;
     currentPanel = null;
     if (pickTarget && api.panel.contains(pickTarget)) setPickTarget(null);
+    if (tapAdd && tapAdd.panel === api.panel) endTapAdd();
 
     const panel = api.panel;
     api.resizes?.disconnect();
@@ -1253,54 +1254,128 @@ const BudgetUI = (() => {
     };
   }
 
-  // An entry's reminder (see ENTRY REMINDERS in Process Budget.js): a pill switch, and while it's on, how many days before
-  // the entry's day (0: on its day). It comes at the reminder time, as a push notification or on the calendar link, while
-  // entries' reminders are on in Settings. It's offered for a day after today: setDate(date) hides it for any other (date:
-  // a Date, or null for today). days: the reminder to start with (null for none). value(): days (a whole number), null
-  // while it's off or hidden, NaN when the days can't be read.
-  const REMINDER_HINT = "A notification at your reminder time, that many days before its day (0: on its day). Settings has the reminders' switches and time.";
-  function reminderField({ days = null } = {}) {
-    const toggle = checkboxField({ label: "Remind me", checked: days !== null });
-    const count = element("input", "frequencyCount reminderDays");
-    count.type = "text";
-    count.inputMode = "numeric";
-    count.maxLength = String(LIMITS.reminderDays).length;
-    count.placeholder = "0";
-    count.value = String(days ?? 1);
-    count.setAttribute("aria-label", "How many days before its day");
-    const row = element("div", "frequencyRow");
-    row.append(count, element("span", "rangeWord", "days before"));
-    const daysField = field("Reminder", row, { hint: REMINDER_HINT });
+  // An entry's reminders (see ENTRY REMINDERS in Process Budget.js): a pill switch, and while it's on, each reminder's days
+  // before the entry's day (0, or left blank: on its day), with × to take one off and + Add Reminder for another (up to
+  // LIMITS.entryReminders), like a calendar entry's alerts. Each comes at the reminder time, as a push notification or on
+  // the calendar link, while entries' reminders are on in Settings. They're for a day after today: setDate(date) greys the
+  // switch out for any other, with offNote under it (date: a Date, or null for none picked). days: the reminders to start
+  // with (a number, a list, or null for none). value(): the days (a list, most first, each once), null while it's off, hidden, or has none, NaN when
+  // any one can't be read.
+  const REMINDER_HINT = "Notifications at your reminder time, that many days before its day (0 or blank: on its day). Settings has the reminders' switches and time.";
+  function reminderField({ days = null, offNote = "Change date to use reminders" } = {}) {
+    const start = days === null || days === undefined ? [] : Array.isArray(days) ? days : [days];
+    let usable = true; // (A day after today is picked)
+    const toggle = checkboxField({ label: "Remind me", checked: start.length > 0 });
+    const rows = element("div", "alertRows reminderRows");
+    const addRow = (value = null) => {
+      const row = element("div", "frequencyRow reminderRow");
+      const count = element("input", "frequencyCount reminderDays");
+      count.type = "text";
+      count.inputMode = "numeric";
+      count.maxLength = String(LIMITS.reminderDays).length;
+      count.placeholder = "0";
+      count.value = Number.isInteger(value) ? String(value) : "";
+      count.setAttribute("aria-label", "How many days before its day");
+      const remove = element("button", "panelClose termRemove", "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Remove this reminder");
+      remove.addEventListener("click", () => {
+        const next = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        if (rows.childElementCount === 0) {
+          toggle.input.checked = false;
+          showDays();
+          toggle.input.focus({ preventScroll: true });
+        } else {
+          next.querySelector("input")?.focus({ preventScroll: true });
+        }
+      });
+      row.append(count, element("span", "rangeWord", "days before"), remove);
+      rows.append(row);
+      return count;
+    };
+    start.forEach(addRow);
+    const add = element("button", "budgetButton termAdd", "+ Add Reminder");
+    add.type = "button";
+    add.addEventListener("click", () => {
+      if (rows.childElementCount >= LIMITS.entryReminders) return showToast(`An entry can have up to ${LIMITS.entryReminders} reminders.`, true);
+      const count = addRow();
+      Limits.near("entryReminders", rows.childElementCount);
+      if (window.matchMedia("(pointer: fine)").matches) count.focus({ preventScroll: true });
+    });
+    const box = element("div", "alertBox reminderBox");
+    box.append(rows, add);
+    const daysField = field("Reminders", box, { hint: REMINDER_HINT });
     const el = element("div", "panelField reminderField");
-    const showDays = () => { daysField.hidden = !toggle.input.checked; };
+    const note = element("p", "panelHint reminderOffNote", offNote);
+    note.hidden = true;
+    const showDays = () => { daysField.hidden = !usable || !toggle.input.checked; };
     toggle.input.addEventListener("change", () => {
+      // (Turned on with none yet: one, blank, which is its day)
+      const first = toggle.input.checked && rows.childElementCount === 0 ? addRow() : rows.querySelector("input");
       showDays();
-      if (toggle.input.checked && window.matchMedia("(pointer: fine)").matches) count.focus({ preventScroll: true });
+      if (toggle.input.checked && first && window.matchMedia("(pointer: fine)").matches) first.focus({ preventScroll: true });
     });
     showDays();
-    el.append(toggle.el, daysField);
-    addSwitchHelp(toggle.el, "How an entry's reminder works", helpList([
-      ["What it does: ", "a reminder naming the entry, at your reminder time, that many days before its day (0: on its day)."],
-      ["It needs: ", "notifications on for one of your devices, or the calendar link, with 🔔 Entry reminders on (all in Settings' Reminders). Without either, it has nowhere to go."],
-      ["A recurring entry's ", "comes before each day it lands on."]
+    el.append(toggle.el, note, daysField);
+    addSwitchHelp(toggle.el, "How an entry's reminders work", helpList([
+      ["What they do: ", "a reminder naming the entry, at your reminder time, that many days before its day (0 or blank: on its day). + Add Reminder adds another, like a week before and the day before."],
+      ["They need: ", "notifications on for one of your devices, or the calendar link, with 🔔 Entry reminders on (all in Settings' Reminders). Without either, they have nowhere to go."],
+      ["A recurring entry's ", "come before each day it lands on."]
     ]));
     return {
       el,
-      setDate(date) { el.hidden = !(date instanceof Date && !isNaN(date.getTime()) && date > today); },
-      // On with that many days, or off (null)
+      setDate(date) {
+        usable = date instanceof Date && !isNaN(date.getTime()) && date > today;
+        toggle.input.disabled = !usable;
+        el.classList.toggle("isOff", !usable);
+        note.hidden = usable;
+        showDays();
+      },
+      // On with those days (a number or a list), or off (null)
       set(value) {
-        toggle.input.checked = typeof value === "number";
-        if (typeof value === "number") count.value = String(value);
+        const list = value === null || value === undefined ? [] : Array.isArray(value) ? value : [value];
+        rows.replaceChildren();
+        list.forEach(addRow);
+        toggle.input.checked = list.length > 0;
         showDays();
       },
       value() {
-        if (el.hidden || !toggle.input.checked) return null;
-        const text = count.value.trim();
-        const number = text === "" ? 0 : Number(text);
-        return Number.isInteger(number) && number >= 0 && number <= MAX_REMINDER_DAYS ? number : NaN;
+        if (el.hidden || !usable || !toggle.input.checked) return null;
+        const list = [...rows.querySelectorAll("input")].map(input => (input.value.trim() === "" ? 0 : Number(input.value.trim())));
+        if (list.length === 0) return null;
+        if (list.length > LIMITS.entryReminders || !list.every(number => Number.isInteger(number) && number >= 0 && number <= MAX_REMINDER_DAYS)) return NaN;
+        return [...new Set(list)].sort((a, b) => b - a);
       }
     };
   }
+  // An entry's OK for its day's glow (see REMINDER OKS in Process Budget.js), while its day glows for its reminders: OK
+  // (highlighted yellow) stops the glow until its next reminder, then R starts it again. Each tap is kept at once, on this
+  // device. null when its day has no glow to stop (no reminders, or a day that passed).
+  function reminderOkButton(date, title, sprite) {
+    if (typeof reminderGlow !== "function" || !reminderGlow(date, title, sprite)) return null;
+    const row = element("div", "panelField reminderOkRow");
+    const okButton = element("button", "budgetButton reminderOk");
+    okButton.type = "button";
+    const words = element("span", "panelHint");
+    const show = () => {
+      const glow = reminderGlow(date, title, sprite);
+      const ok = !!glow && glow.ok;
+      okButton.textContent = ok ? "R" : "OK";
+      okButton.classList.toggle("isGlowing", !ok);
+      okButton.setAttribute("aria-label", ok ? "Glow its day again for its reminders" : "OK: stop its day's glow until its next reminder");
+      words.textContent = ok ? "Its day's glow is off until its next reminder. R turns it back on." : "Its day glows for its reminders. OK turns that off until the next one.";
+    };
+    okButton.addEventListener("click", () => {
+      const glow = reminderGlow(date, title, sprite);
+      setReminderOk(date, title, sprite, !(glow && glow.ok));
+      show();
+    });
+    show();
+    row.append(okButton, words);
+    return row;
+  }
+
   // (Worked out when it's needed: the Menu page has this file without Process Budget.js, which has MAX_REMINDER_DAYS)
   const reminderError = () => `Enter how many days before its day to be reminded: a whole number from 0 to ${MAX_REMINDER_DAYS}.`;
 
@@ -1726,7 +1801,7 @@ const BudgetUI = (() => {
         if (newAccount) account.pick(newAccount);
         if (newFrom) account.pickFrom(newFrom);
         if (newPlaceholder) placeholder.set(true, newUntil);
-        if (Number.isInteger(newReminder)) reminder.set(newReminder);
+        if (Number.isInteger(newReminder) || Array.isArray(newReminder)) reminder.set(newReminder);
         title.input.dispatchEvent(new Event("input", { bubbles: true }));
         account.setVisible(isAccountType(refraction.value())); // Shown for Hidden or Transfer
         if (typeof percent === "number" && percent !== 0) amount.setPercent(percent);
@@ -2127,6 +2202,8 @@ const BudgetUI = (() => {
         // Its reminder (for a day after today, see ENTRY REMINDERS): it follows Move to's day too
         const currentReminder = inHistory ? null : entryReminder(date, title, refraction);
         const reminder = reminderField({ days: currentReminder });
+        // (While its day glows for its reminders: OK, or R once tapped)
+        const glowOk = inHistory ? null : reminderOkButton(date, title, refraction);
         const showPlaceholder = () => {
           const move = moveTo.value();
           const target = move instanceof Date ? move : date;
@@ -2156,7 +2233,7 @@ const BudgetUI = (() => {
         const currentNote = entryNote(date, title, refraction);
         const note = noteField({ note: currentNote });
 
-        form.append(display, ...[accountNote, historyNote, titleBox?.el, titleNote].filter(Boolean), type.el, accountPicker.el, field("Change the amount", modeToggle.el), amount.el, moveTo.el, placeholder.el, reminder.el, purpose.el, business.el, buttonRow([
+        form.append(display, ...[accountNote, historyNote, titleBox?.el, titleNote].filter(Boolean), type.el, accountPicker.el, field("Change the amount", modeToggle.el), amount.el, moveTo.el, placeholder.el, reminder.el, ...(glowOk ? [glowOk] : []), purpose.el, business.el, buttonRow([
           { label: "Save", kind: "primary", type: "submit" },
           ...(fromRecurring ? [{ label: "Go To Recurring", onClick: () => goToRecurring(fromRecurring) }] : []),
           { label: "Delete", kind: "danger", onClick: deleteEntry },
@@ -2194,7 +2271,7 @@ const BudgetUI = (() => {
           // (Hidden for a day that isn't after today: one it had goes, see followEntryNote)
           const pickedReminder = reminder.value();
           if (Number.isNaN(pickedReminder)) return panel.setError(reminderError());
-          const newReminder = pickedReminder !== currentReminder ? pickedReminder : undefined;
+          const newReminder = JSON.stringify(pickedReminder) !== JSON.stringify(currentReminder) ? pickedReminder : undefined;
 
           const newSprite = type.value();
           const newAccount = accountPicker.value();
@@ -2474,23 +2551,30 @@ const BudgetUI = (() => {
   // openNewEvent), and a meal (Kitchen UI.js openNewMeal). kind: which it opens as; left out, a calendar entry while the calendar shows only calendar entries, or
   // for a day before the budget's History starts (where a budget entry can't go), and a budget entry otherwise. Its
   // Prisms button fills it in from one of the budget's prisms (pickPrism).
-  function openNewEntry(origin, { date = today, kind = "" } = {}) {
+  function openNewEntry(origin, { date = today, kind = "", days = [] } = {}) {
     // (The Quick Calendar page has no budget: a zoomed day's + there is always a calendar entry)
-    if (window.Fractals && window.Fractals.isQuick()) return window.Fractals.openNewEvent(origin, { date });
+    if (window.Fractals && window.Fractals.isQuick()) return window.Fractals.openNewEvent(origin, { date, days });
     const calendar = !!(window.Fractals && window.Fractals.data());
     if (calendar && !kind) kind = window.Fractals.view() === "calendar" || (date < gridStartDate && !historyHasDay(date)) ? "calendar" : "budget";
-    if (calendar && kind === "calendar") return window.Fractals.openNewEvent(origin, { date });
+    if (calendar && kind === "calendar") return window.Fractals.openNewEvent(origin, { date, days });
     openPanel({
       origin,
       size: "large",
       title: "New Entry",
       build(form, panel) {
         const fields = newEntryFields({ date, accounts: otherAccounts() });
+        // More Start Days (with the calendar on the page): the same entry on other days too, in one change
+        const more = moreDaysField({ first: () => fields.values().date || date });
+        if (more) for (const day of days) more.days.set(day.getTime(), day);
+        if (more) more.changed();
+        const els = [...fields.els];
+        if (more) els.splice(els.indexOf(fields.dateEl) + 1, 0, more.el);
         if (calendar) {
           form.append(window.Fractals.kindSwitch("budget", (picked) => {
             const typed = fields.values();
-            if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: typed.date || date, title: typed.title || "" });
-            if (picked === "meal") window.KitchenUI.openNewMeal(origin, { date: typed.date || date, title: typed.title || "" });
+            const moreDays = more ? more.value() : [];
+            if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: typed.date || date, title: typed.title || "", days: moreDays });
+            if (picked === "meal") window.KitchenUI.openNewMeal(origin, { date: typed.date || date, title: typed.title || "", days: moreDays });
           }));
         }
         form.append(presetButton("Prisms", (button) => pickPrism(button, fields)));
@@ -2504,7 +2588,7 @@ const BudgetUI = (() => {
         // (A day before today, on or before the last Catchup: see IN BANK AND THE LAST CATCHUP in Process Budget.js)
         const keptNote = element("p", "panelHint");
         keptNote.hidden = true;
-        form.append(...fields.els, matchField, keptNote, buttonRow([
+        form.append(...els, matchField, keptNote, buttonRow([
           { label: "Add Entry", kind: "primary", type: "submit" },
           { label: "Add To Recurring", onClick: addToRecurring },
           { label: "Cancel", onClick: () => panel.close() }
@@ -2552,14 +2636,26 @@ const BudgetUI = (() => {
           const { entry, error } = fields.read();
           if (error) return panel.setError(error);
           findMatch();
+          // (Each other day's: the same entry, a placeholder only from today on and then for its own day)
+          const moreDays = more ? more.value() : [];
+          if (typeof entry.percent === "number" && moreDays.some(day => day < today)) return panel.setError(PERCENT_PAST_DAY);
+          const copies = moreDays.map((day) => {
+            const { until, ...rest } = entry;
+            return { ...rest, date: day, placeholder: entry.placeholder === true && day >= today };
+          });
           if (match && mode === "set") {
             const sprite = entry.sprite || getSpecialType(match.sprite);
             const amount = typeof entry.percent === "number" ? { amount: "", percent: entry.percent } : { amount: String(entry.amount) };
             // (A note goes after the one the entry has, like adding to it does)
             const note = entry.note.trim() ? joinNotes(entryNote(entry.date, entry.title, sprite), entry.note) : undefined;
-            return submit(panel, () => changeCalendarEntry({ title: entry.title, sprite, date: entry.date, action: "set", ...amount, placeholder: entry.placeholder, ...(entry.until ? { until: entry.until } : {}), purpose: entry.purpose, purposePerTitle: entry.purposePerTitle, business: entry.business, note, ...(entry.reminder !== undefined ? { reminder: entry.reminder } : {}) }));
+            const set = () => changeCalendarEntry({ title: entry.title, sprite, date: entry.date, action: "set", ...amount, placeholder: entry.placeholder, ...(entry.until ? { until: entry.until } : {}), purpose: entry.purpose, purposePerTitle: entry.purposePerTitle, business: entry.business, note, ...(entry.reminder !== undefined ? { reminder: entry.reminder } : {}) });
+            // (Set to this is for its first day; the other days' are added, as a change of their own)
+            return submit(panel, copies.length === 0 ? set : async () => {
+              const first = await set();
+              return first.ok ? addCalendarEntries(copies) : first;
+            });
           }
-          submit(panel, () => addCalendarEntry(entry));
+          submit(panel, () => addCalendarEntries([entry, ...copies]));
         });
       }
     });
@@ -2659,13 +2755,14 @@ const BudgetUI = (() => {
     document.body.classList.toggle("datePicking", !!pickTarget && hasCalendar());
   }
 
-  // Is a date box waiting for a day to be tapped?
+  // Is a date box waiting for a day to be tapped (or Tap To Add on)?
   function datePickActive() {
-    return !!pickTarget && pickTarget.isConnected && hasCalendar();
+    return !!tapAdd || (!!pickTarget && pickTarget.isConnected && hasCalendar());
   }
 
-  // A calendar day was tapped while picking
+  // A calendar day was tapped while picking (or while Tap To Add is on: it's added to that list, or taken off it)
   function pickDate(date, cellEl) {
+    if (tapAdd) return tapAddDay(date, cellEl);
     if (!datePickActive()) return false;
     const input = pickTarget;
     input.value = showDate(date);
@@ -2682,6 +2779,149 @@ const BudgetUI = (() => {
   document.addEventListener("input", (event) => {
     if (event.target.matches && event.target.matches("input.dateInput")) event.target.dataset.touched = "1";
   });
+
+  let tapAdd = null; // While Tap To Add is on: { field (More Start Days), panel, bar, count (the bar's words), opener }
+
+  // New Entry's More Start Days (with the calendar on the page: Home and the Quick Calendar page): the same entry on other
+  // days too, each listed with × to take it off, up to LIMITS.startDays in all. Tap To Add brings the calendar to the
+  // front: the window steps out of the way, and a bar at the bottom of the screen says how many days are added, with
+  // Done (or Escape). Each day tapped then is added (and tapped again, taken off) instead of zooming in, and the added
+  // days are outlined on the calendar (markTapAdded, which the calendar calls as it's drawn). first(): the form's own day
+  // (a Date, or null), which is never added twice. value(): the added days (Dates, in order), not the first. null where
+  // there's no calendar to tap.
+  function moreDaysField({ first }) {
+    if (!hasCalendar()) return null;
+    const days = new Map();
+    const list = element("ul", "moreDaysList");
+    const button = element("button", "budgetButton tapToAdd", "Tap To Add");
+    button.type = "button";
+    const box = element("div", "moreDaysBox");
+    box.append(list, button);
+    const fieldEl = field("More Start Days", box, { optional: true, hint: "Tap To Add, then tap each day on the calendar it's on too (tap one again to take it off). It's added on every one, the same as on its first day." });
+    fieldEl.classList.add("moreDaysField");
+    const show = () => {
+      const sorted = [...days.values()].sort((a, b) => a - b);
+      list.replaceChildren(...sorted.map((date) => {
+        const item = element("li", "moreDay");
+        const remove = element("button", "panelClose termRemove", "×");
+        remove.type = "button";
+        remove.setAttribute("aria-label", `Take off ${showDate(date)}`);
+        remove.addEventListener("click", () => {
+          days.delete(date.getTime());
+          show();
+          markTapAdded();
+          button.focus({ preventScroll: true });
+        });
+        item.append(noTranslate(element("span", "", showDate(date))), remove);
+        return item;
+      }));
+      list.hidden = sorted.length === 0;
+      if (tapAdd && tapAdd.field === api) tapAdd.count.textContent = `${sorted.length} ${sorted.length === 1 ? "day" : "days"} added`;
+    };
+    const api = {
+      el: fieldEl,
+      days,
+      first,
+      changed: show,
+      value: () => [...days.values()].filter(date => { const one = first(); return !one || date.getTime() !== one.getTime(); }).sort((a, b) => a - b)
+    };
+    button.addEventListener("click", () => startTapAdd(api, button));
+    show();
+    return api;
+  }
+
+  // Tap To Add on, for a More Start Days field (opener: its button, which gets the focus back when it's Done)
+  function startTapAdd(field, opener) {
+    const panel = field.el.closest(".budgetPanel");
+    if (!panel) return;
+    endTapAdd();
+    // (A zoomed day covers the days around it)
+    if (typeof activeEditCell !== "undefined" && activeEditCell && typeof closeZoomedDay === "function") closeZoomedDay(true);
+    const bar = element("div", "tapAddBar");
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", "Tap To Add");
+    const words = element("p", "tapAddWords", "Tap the days to add it on");
+    const count = element("p", "tapAddCount");
+    count.setAttribute("role", "status");
+    const done = element("button", "budgetButton primary", "Done");
+    done.type = "button";
+    done.addEventListener("click", () => endTapAdd());
+    bar.append(words, count, done);
+    tapAdd = { field, panel, bar, count, opener };
+    field.changed();
+    panel.classList.add("isTapAdding");
+    document.body.classList.add("tapAdding", "datePicking");
+    onScreen(bar, true);
+    markTapAdded();
+    // (The calendar comes into view: its days, or List Mode's list)
+    const calendar = document.querySelector(".calendarCard");
+    if (calendar) {
+      const box = calendar.getBoundingClientRect();
+      if (box.top < 0 || box.top > window.innerHeight * 0.5) calendar.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+    done.focus({ preventScroll: true });
+  }
+
+  // Tap To Add off: the window comes back (with the days added listed), and the bar goes
+  function endTapAdd() {
+    if (!tapAdd) return;
+    const { panel, bar, opener } = tapAdd;
+    tapAdd = null;
+    bar.remove();
+    panel.classList.remove("isTapAdding");
+    document.body.classList.remove("tapAdding");
+    document.body.classList.toggle("datePicking", !!pickTarget && hasCalendar());
+    markTapAdded();
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+  }
+
+  // A day tapped while Tap To Add is on: added, or taken off when it's there already (its own first day stays as it is)
+  function tapAddDay(date, cellEl) {
+    const { field } = tapAdd;
+    const day = createSafeMidnight(date);
+    const first = field.first();
+    if (first && first.getTime() === day.getTime()) {
+      showToast(`${showDate(day)} is its first day already.`);
+      return true;
+    }
+    if (field.days.has(day.getTime())) {
+      field.days.delete(day.getTime());
+    } else {
+      if (field.days.size + 1 >= LIMITS.startDays) {
+        showToast(`One New Entry can go on up to ${LIMITS.startDays} days at once.`, true);
+        return true;
+      }
+      field.days.set(day.getTime(), day);
+    }
+    field.changed();
+    markTapAdded();
+    if (cellEl) playClassOnce(cellEl, "pickedFlash", { subtree: true });
+    return true;
+  }
+
+  // Is Tap To Add on? (List Mode's taps ask: in the table, datePickActive says it)
+  const tapAddActive = () => !!tapAdd;
+
+  // Outline the days Tap To Add has added (the calendar calls this each time it's drawn): the table's days and List Mode's
+  function markTapAdded() {
+    const added = tapAdd ? tapAdd.field.days : null;
+    document.querySelectorAll(".elastic-table td").forEach((td) => {
+      const time = added && typeof dayTime === "function" ? dayTime(td) : null;
+      td.classList.toggle("isTapAdded", time !== null && added.has(time));
+    });
+    document.querySelectorAll(".calendarList .listDay").forEach((section) => {
+      const time = added ? createSafeMidnight(section.dataset.date, true).getTime() : null;
+      section.classList.toggle("isTapAdded", time !== null && added.has(time));
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (tapAdd && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      endTapAdd();
+    }
+  }, true);
 
   document.addEventListener("pointerdown", (event) => {
     if (!pickTarget) return;
@@ -2985,6 +3225,10 @@ const BudgetUI = (() => {
     datePickerButton,
     datePickActive,
     pickDate,
+    moreDaysField,
+    tapAddActive,
+    markTapAdded,
+    endTapAdd,
     renderEntryLine,
     amountClass,
     noTranslate,

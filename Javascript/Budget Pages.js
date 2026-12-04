@@ -567,8 +567,9 @@ function renderLogsPage(view) {
     return;
   }
 
-  // The whole table fits the screen: the time takes two lines, the action is cut short (tap it to see it whole), and the
-  // details scroll in a box about two lines tall (tap it to open it all the way), like the tracker's aliases
+  // The table scrolls sideways when it's wider than the screen: the time takes two lines, the action is cut short (tap it
+  // to see it whole), the details scroll in a box about two lines tall (tap it to open it all the way), like the tracker's
+  // aliases, and Added By says where each change came from
   const tableEl = createDataTable(LOG_COLUMNS);
   tableEl.classList.add("logsTable");
   const body = tableEl.tBodies[0];
@@ -602,20 +603,29 @@ function renderLogsPage(view) {
   logsWatch?.observe(more);
 }
 
-const LOG_COLUMNS = ["Time", "Took", { label: "Action", className: "actionHead" }, "Details", { label: "Undo", className: "undoHead" }];
+const LOG_COLUMNS = ["Time", "Took", { label: "Action", className: "actionHead" }, { label: "Details", className: "detailsHead" }, { label: "Added By", className: "addedByHead" }, { label: "Undo", className: "undoHead" }];
 const LOGS_AT_ONCE = 100;
 let logsShown = LOGS_AT_ONCE; // (How many rows the page shows, kept when it's drawn again, like after an Undo)
 let logsWatch = null; // (What brings older rows in as Show Older Changes comes into view)
 
 const logsUnseen = new Set(); // Rows other devices made that hadn't been seen here when the page opened (their logMark)
 
-// A Change Logs row's details, one per line: what the change wrote, its status, and in a shared budget who made it. (An
-// older row's "Move To: None" said nothing, so it's left out.)
+// A Change Logs row's details, one per line: what the change wrote, and its status. (An older row's "Move To: None" said
+// nothing, so it's left out.)
 function logDetails(row) {
   const details = row.slice(3, 7).filter(detail => String(detail).trim() !== "" && String(detail).trim() !== "Move To: None");
   if (row[7]) details.push("Status: " + row[7]);
-  if (row[9] && budgetIsShared()) details.push("By: " + row[9]);
   return details;
+}
+
+// Where a change came from (its Added By): the device it was made on, for this account's own, or the account that made
+// it, for anyone else's in a shared budget. An older row has no device, so it's blank (or the account, in a shared one).
+function logAddedBy(row) {
+  const who = String(row[9] ?? "").trim();
+  const device = String(row[10] ?? "").trim();
+  const mine = !who || who.toLowerCase() === signedInName().toLowerCase();
+  if (mine) return device || (who && budgetIsShared() ? who : "");
+  return who;
 }
 
 // One Change Logs row (the page's table, and its Search results), with Undo at its right while its change can be taken
@@ -636,6 +646,7 @@ function logRow(row) {
   const detailsCell = cell("", "detailsCell");
   detailsCell.appendChild(aliasBox(logDetails(row).join("\n"), "detailsBox"));
   tr.appendChild(noTranslate(detailsCell)); // Titles, amounts, and dates
+  tr.appendChild(noTranslate(cell(logAddedBy(row), "addedByCell"))); // (A device's or an account's name)
   const undoCell = cell("", "undoCell");
   const record = logRecord(row);
   if (record && !record.undone) {
@@ -759,7 +770,8 @@ function openLogWindow(row, origin) {
       form.addEventListener("submit", (event) => event.preventDefault());
       const facts = noTranslate(BudgetUI.element("ul", "logFacts"));
       const when = [String(row[0] ?? "").trim(), row[1] ? `took ${String(row[1]).replace(" Seconds", "s")}` : ""].filter(Boolean).join(", ");
-      for (const text of [when, ...logDetails(row)]) facts.append(BudgetUI.element("li", "", text));
+      const addedBy = logAddedBy(row);
+      for (const text of [when, ...logDetails(row), addedBy ? `Added by: ${addedBy}` : ""].filter(Boolean)) facts.append(BudgetUI.element("li", "", text));
       form.append(facts);
       const changes = logChanges(row, record);
       if (changes.length === 0) {
@@ -2383,7 +2395,7 @@ const PAGE_SEARCHES = {
     tableClass: "logsTable",
     columns: LOG_COLUMNS,
     rows: () => logsData.map((row, index) => ({ index, row })).slice(1).filter(({ row }) => !isBlankRow(row)),
-    text: (row) => row.slice(0, LOG_UNDO_COLUMN).join(" "),
+    text: (row) => [...row.slice(0, LOG_UNDO_COLUMN), logAddedBy(row)].join(" "),
     render: logRow,
     open: null
   }
@@ -2753,6 +2765,7 @@ function wireSectionFolds(tableEl, tableName) {
       keepSectionFolded(section.key, !open);
     });
     section.tr.cells[0]?.prepend(arrow);
+    section.tr.cells[0]?.classList.add("hasSectionFold");
     show(!shut.has(section.key));
   }
 }
@@ -3094,7 +3107,7 @@ function openRecurringPanel(origin, index, fill = null) {
           fields.until = placeholder.until();
           if (Number.isNaN(fields.until) || Math.abs(fields.until) > MAX_PLACEHOLDER_DAYS) return fail(`Enter how many days ahead of the current day each placeholder is deleted: a whole number from 0 to ${MAX_PLACEHOLDER_DAYS}.`);
         }
-        // (Its reminder: days, or null for none; hidden for one that's ended, which keeps none)
+        // (Its reminders: their days, or null for none; hidden for one that's ended, which keeps none)
         fields.reminder = reminder.value();
         if (Number.isNaN(fields.reminder)) return fail(`Enter how many days before each day it lands on to be reminded: a whole number from 0 to ${MAX_REMINDER_DAYS}.`);
         fields.purpose = purpose.value();
