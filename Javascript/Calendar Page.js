@@ -323,6 +323,9 @@ function openLinkedItem({ day: dayText = null, entry = null, event = null } = {}
   const day = dayText ? createSafeMidnight(dayText, true) : null;
   const goodDay = day && !isNaN(day.getTime());
   if (!goodDay && !event) return;
+  // (A list item's reminder opens the Lists page, at its list)
+  const list = entry && !event ? listItemNamed(entry, goodDay ? day : null) : null;
+  if (list) return transitionTo(`/menu/lists.html#list-${list}`);
   if (goodDay) moveCalendar(day);
   const started = Date.now();
   const open = async () => {
@@ -339,6 +342,23 @@ function openLinkedItem({ day: dayText = null, entry = null, event = null } = {}
   open();
 }
 window.openLinkedItem = openLinkedItem;
+
+// The list (its id) holding the list item a reminder names, "Milk (Shopping)" (Process Budget.js listReminders), when no
+// budget entry on its day has that title; or null
+function listItemNamed(title, day) {
+  const wanted = String(title).trim().toLowerCase();
+  const onDay = day && String(budgetDayAt(day)?.text || "").split("\n").some((line) => {
+    const parsed = readLine(line);
+    return !parsed.blank && !parsed.system && String(parsed.title || "").trim().toLowerCase() === wanted;
+  });
+  if (onDay) return null;
+  for (const group of kitchenData?.lists?.groups || []) {
+    for (const list of group.lists) {
+      if (list.items.some(item => `${item.title} (${list.name})`.toLowerCase() === wanted)) return list.id;
+    }
+  }
+  return null;
+}
 
 // The zoomed day's entry with this title (a reminder's, which can have its Equity accounts after it), opened as if tapped
 function openRemindedEntry(day, title) {
@@ -438,7 +458,7 @@ function renderCalendar() {
     td.classList.toggle("isNegative", dayBelowZero(calendarData[r][c], date) && mode !== "calendar");
     // (Orange: a day whose meals the Pantry doesn't have enough for, with Settings' switch on and Meals showing)
     td.classList.toggle("isMealShort", !!window.Kitchen && window.Kitchen.dayGlows(date));
-    // (Yellow: a day with an entry whose reminder comes today)
+    // (Yellow: a day from today on with an entry that has a reminder)
     td.classList.toggle("isReminded", mode !== "calendar" && remindedToday().has(date.getTime()));
     labelDay(td, date, shownDayText(calendarData[r][c], date));
     window.Fractals.renderDay(td, date);

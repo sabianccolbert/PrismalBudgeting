@@ -322,7 +322,7 @@ async function setReminderKind(key, on) {
   renderReminderCard();
 }
 
-// Settings' Kitchen card: this device's own switches (Kitchen.js settings, each off to start), and the account's two
+// Settings' Kitchen card: this device's own switches (Kitchen.js settings, each on to start), and the account's two
 // kitchen reminders (the Reminders card's own switches for them, shown here too, once they're in)
 const RECIPE_SWITCHES = [
   { key: "glowDays", label: "Glow days the Pantry is short", detail: "On Home, while the calendar shows Meals: a day whose meals the Pantry doesn't have enough for glows orange (red at its top and orange at its bottom when it's below $0 too)",
@@ -337,7 +337,7 @@ const RECIPE_SWITCHES = [
   { key: "glowPantry", label: "Glow foods the meals run short of", detail: "In the Pantry: a food the meals on your calendar's five weeks need more of glows orange",
     help: [
       ["Which foods: ", "the ones the meals from today through the end of your calendar's five weeks need more of than the Pantry will have when they come."],
-      ["On the shopping list too: ", "red on its left and orange on its right."],
+      ["Low too: ", "a food at or below its Low At is red, so one that's both is red on its left and orange on its right."],
       ["Not in the Pantry at all: ", "a note under the Pantry names the foods the meals need that it doesn't have."]
     ] },
   { key: "useMeals", label: "Use meals from the Pantry", detail: "On a meal's day, its foods come out of the Pantry, never below 0 (each meal once, from today's on). Change Logs can undo it.",
@@ -346,6 +346,16 @@ const RECIPE_SWITCHES = [
       ["How much: ", "each of the meal's foods, from the Pantry's foods from the top down, never below 0. A Pantry food without an amount stays as it is."],
       ["Once: ", "the budget keeps the last day it reached, so another device with this on never takes the same meals out again."],
       ["Taking it back: ", "Change Logs lists it, and its Undo puts the amounts back."]
+    ] },
+  { key: "listLow", label: "Shopping list: low foods", detail: "On the Lists page: the Pantry's foods at or below their Low At go on the Shopping list by themselves, in red",
+    help: [
+      ["Low At: ", "the box at a food's left in the Pantry. Once its amount is at or below it, the food is low."],
+      ["Off the list: ", "it comes off by itself once the Pantry has more than that again."]
+    ] },
+  { key: "listMeals", label: "Shopping list: foods the meals need", detail: "On the Lists page: the foods the meals on your calendar's five weeks need more of go on the Shopping list by themselves, in orange",
+    help: [
+      ["Which foods: ", "the same ones \"Glow foods the meals run short of\" finds, and the ones the Pantry doesn't have at all, with how much more the meals need when that's known."],
+      ["Off the list: ", "it comes off by itself once the Pantry has enough."]
     ] }
 ];
 

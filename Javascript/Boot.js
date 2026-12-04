@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.02.2026.A";
+  const SITE_VERSION = "12.03.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,33 +27,35 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "4a3563aeb4",
-    "/Javascript/Budget Pages.js": "4113098d50",
+    "/Javascript/Budget Pages.js": "33953b65f3",
     "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "0b82b53902",
-    "/Javascript/Budgets.js": "1b3c9b7e96",
-    "/Javascript/Calendar Page.js": "b6b53a6b12",
+    "/Javascript/Budget UI.js": "722d67fc89",
+    "/Javascript/Budgets.js": "5c83c4ed05",
+    "/Javascript/Calendar Page.js": "689b3d65ac",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "15b458fed5",
     "/Javascript/Dates.js": "d106347978",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "a5b1024255",
+    "/Javascript/Fractals.js": "720267a7a1",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
-    "/Javascript/Kitchen UI.js": "75493110e2",
-    "/Javascript/Kitchen.js": "f62e2e2819",
-    "/Javascript/Layout.js": "200ebd2721",
-    "/Javascript/Limits.js": "f892ebfdb4",
+    "/Javascript/Kitchen UI.js": "8b45bb9357",
+    "/Javascript/Kitchen.js": "daee769fea",
+    "/Javascript/Layout.js": "f13d5347fc",
+    "/Javascript/Limits.js": "7ba9d62bc9",
     "/Javascript/Line Graph.js": "a6cb081e64",
+    "/Javascript/Lists.js": "2b0946b7de",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "9338d55db4",
+    "/Javascript/Process Budget.js": "ead668f6c4",
     "/Javascript/Quick Calendar.js": "5e31a1560e",
     "/Javascript/Quick Entry.js": "45b5fa3d45",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
-    "/Javascript/Recipes Page.js": "9a4031fe96",
+    "/Javascript/Recipes Page.js": "d2af1278a9",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "6ddac0e00a",
+    "/Javascript/Settings Page.js": "e052f12762",
+    "/Javascript/Sheet Upload.js": "669083d507",
     "/Javascript/Snapshot Page.js": "4b75fcc779",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",
@@ -118,6 +120,7 @@
     if (p === "/menu/recurring") return "recurring";
     if (p === "/menu/recipes") return "recipes";
     if (p === "/menu/accounts") return "accounts";
+    if (p === "/menu/lists") return "lists";
     if (p === "/menu/spreadsheets") return "spreadsheets";
     if (p === "/menu/calculator") return "calculator";
     if (p === "/menu/payments") return "payments";
@@ -673,7 +676,7 @@
   // in. Layout.js takes the class off once it's in. Anything else (Back, Forward, a reload, or a link from somewhere
   // else) slides it up into view.
   const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop", tab: "tabSlide" };
-  const TAB_PAGES = ["home", "recipes", "accounts", "bob"];
+  const TAB_PAGES = ["home", "recipes", "lists", "bob"];
   let slide = null;
   try {
     slide = JSON.parse(sessionStorage.getItem("prismal_slide") || "null");
@@ -705,7 +708,7 @@
 
   // Quick Budget and Quick Calendar borrow the budget helpers and forms without loading a budget (see Quick Entry.js
   // and Quick Calendar.js)
-  const BUDGET_PAGES = ["home", "recurring", "recipes", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "bob", "settings", "snapshot", "quick", "quickcal"];
+  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "bob", "settings", "snapshot", "quick", "quickcal"];
 
   // The script that draws each budget page (the menu data pages share Budget Pages.js)
   const PAGE_SCRIPTS = {
@@ -716,7 +719,8 @@
     bob: "/Javascript/Bob Page.js",
     quick: "/Javascript/Quick Entry.js",
     quickcal: "/Javascript/Quick Calendar.js",
-    recipes: "/Javascript/Recipes Page.js"
+    recipes: "/Javascript/Recipes Page.js",
+    lists: "/Javascript/Lists.js"
   };
 
   // Add a script at the end of the page, at its fingerprinted address (they run in the order they're added)
@@ -772,6 +776,8 @@
       if (page === "home" || page === "spreadsheets" || page === "quickcal") scripts.push("/Javascript/Calendars.js");
       // Search (Home's): before the page script, which opens it
       if (page === "home") scripts.push("/Javascript/Budget Search.js");
+      // The one-time Upload The Old Spreadsheet button (take it out, with its file, once it's been used)
+      if (page === "home") scripts.push("/Javascript/Sheet Upload.js");
       // The Holidays fractal's days, where linked fractals show (before Fractals.js, which shows them)
       if (page === "home" || page === "spreadsheets" || page === "quickcal") scripts.push("/Javascript/Holidays.js");
       // The calendar (Calendar Fractals and their entries): Home shows it, the Budgets, Calendars & Spreadsheets page
@@ -791,7 +797,9 @@
       // Snapshot draws its cards with both.
       if (page === "home" || page === "snapshot") scripts.push("/Javascript/Bob Page.js");
       if (page === "bob" || page === "snapshot" || page === "recipes") scripts.push("/Javascript/Budget Pages.js");
-      scripts.push(PAGE_SCRIPTS[page] || "/Javascript/Budget Pages.js");
+      // The Lists page's windows and its card on Recurring (after Budget Pages.js, which draws the rest of that page)
+      if (page === "recurring") scripts.push("/Javascript/Budget Pages.js", "/Javascript/Lists.js");
+      if (page !== "recurring") scripts.push(PAGE_SCRIPTS[page] || "/Javascript/Budget Pages.js");
       // The Budgets, Calendars & Spreadsheets page's calendars
       if (page === "spreadsheets") scripts.push("/Javascript/Calendars Page.js");
     }

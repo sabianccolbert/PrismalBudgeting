@@ -274,9 +274,20 @@ window.KitchenUI = (() => {
   // date (a new one's day, a Date), recipe (a recipe to fill a new one in from), repeat (a new one starts repeating),
   // title (what was typed in another kind of New Entry), kinds (New Entry's three buttons: a budget entry, a calendar
   // entry, or a meal), ownDay (a repeating meal's day changed by itself, opened as it is now: the day it would have
-  // landed). A meal filled in from a recipe follows it (it changes when the recipe does) until its title, foods, or notes
+  // landed), draft (a meal as another window had it, Add To Recurring's: a new repeating one starts from it). On Home, a
+  // repeating meal's change or Delete is for the day tapped, and Go To Recurring opens it on the Recurring Entries page,
+  // where it changes every time; a new one has no Repeat there, and Add To Recurring takes it to that page instead. A meal
+  // filled in from a recipe follows it (it changes when the recipe does) until its title, foods, or notes
   // are changed here; then they're its own. Only the title has to be filled in.
-  function openMeal(origin, { meal = null, day = null, date = today, recipe = null, repeat = false, title = "", kinds = false, ownDay = null } = {}) {
+  function openMeal(origin, { meal = null, day = null, date = today, recipe = null, repeat = false, title = "", kinds = false, ownDay = null, draft = null } = {}) {
+    if (draft) {
+      repeat = true;
+      title = draft.title || "";
+      date = createSafeMidnight(draft.start, true);
+      recipe = draft.recipe ? Kitchen.recipeById(draft.recipe) : null;
+    }
+    // (Home's: a repeating meal's day tapped goes to Recurring for every time, and a new one is added there to repeat)
+    const toRecurring = !store && window.PAGE !== "recurring" && (meal ? !!(meal.repeat && day) : !repeat);
     const dayMeal = meal && ownDay && meal.own && meal.own[ownDay] ? Kitchen.ownMeal(meal, ownDay) : meal;
     const view = meal ? Kitchen.mealView(dayMeal) : null;
     const locked = !!(meal && store && store.locked && store.locked(meal));
@@ -296,13 +307,14 @@ window.KitchenUI = (() => {
         }
         if (locked) return lockedMeal(form, panel, meal, view, day);
 
-        let followed = meal ? dayMeal.recipe || null : recipe ? recipe.id : null;
+        let followed = meal ? dayMeal.recipe || null : draft ? draft.recipe || null : recipe ? recipe.id : null;
         const start = meal ? (day || meal.start) : formatToYMD(date);
         const titleField = BudgetUI.textField({ label: "Title", value: view ? view.title : recipe ? recipe.title : title, placeholder: "Like Breakfast or Chili", maxLength: MAX_TITLE });
         const dayField = BudgetUI.dateField({ label: "Day", date: createSafeMidnight(start, true) });
         const repeatParts = repeatFields(meal, repeat);
-        const foods = foodRowsField({ rows: view ? view.foods : recipe ? recipe.foods : [] });
-        const notes = BudgetUI.noteField({ note: view ? view.notes : recipe ? recipe.notes : "", maxLength: MAX_KITCHEN_NOTES });
+        if (toRecurring) for (const part of repeatParts.els) part.hidden = true;
+        const foods = foodRowsField({ rows: draft ? draft.foods : view ? view.foods : recipe ? recipe.foods : [] });
+        const notes = BudgetUI.noteField({ note: draft ? draft.notes : view ? view.notes : recipe ? recipe.notes : "", maxLength: MAX_KITCHEN_NOTES });
 
         // Recipes: a window of them over this one, with a search box as its first line (BudgetUI.openPicker, the same as New
         // Entry's Prisms and Shards); one picked fills the meal in, and it follows the recipe
@@ -336,14 +348,11 @@ window.KitchenUI = (() => {
         pickField.append(follows);
         showFollows();
 
-        // (A repeating one: just this day, or every time; changing how it repeats is about every time)
+        // (A repeating one's day tapped on Home: a change or Delete is for that day; anywhere else, for every time)
         const repeating = !!(meal && meal.repeat);
-        const scope = BudgetUI.segmented([{ key: "one", label: "Just this day" }, { key: "all", label: "Every time" }], "one");
-        const scopeField = BudgetUI.field("Change or delete", scope.el, { hint: repeating ? `It repeats (${Kitchen.repeatWords(meal.repeat).toLowerCase()}). Just this day leaves the rest as they are; changing how it repeats changes every time.` : "" });
-        scopeField.hidden = !repeating || !day || !!store;
-        if (repeating) {
-          for (const part of repeatParts.els) for (const type of ["input", "change"]) part.addEventListener(type, () => scope.set("all"));
-        }
+        const oneDay = !!(repeating && day && !store);
+        const recurringNote = own(el("p", "panelHint", repeating && day ? `It repeats (${Kitchen.repeatWords(meal.repeat).toLowerCase()}). A change here is for ${showDate(createSafeMidnight(day, true))} only. To change every time, tap Go To Recurring.` : ""));
+        recurringNote.hidden = !(toRecurring && meal);
 
         const kindPicker = kinds && window.Fractals ? [window.Fractals.kindSwitch("meal", (picked) => {
           const typed = { date: dayField.value() || date, title: titleField.value() };
@@ -351,9 +360,17 @@ window.KitchenUI = (() => {
           if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: typed.date, title: typed.title });
         })] : [];
         const buttons = [{ label: meal ? "Save" : "Add Meal", kind: "primary", type: "submit" }];
-        if (meal) buttons.push({ label: "Delete", kind: "danger", onClick: () => removeMeal(panel, meal, view, day, !!(repeating && day && !store && scope.value() === "one"), ownDay) });
+        if (toRecurring && meal) buttons.push({ label: "Go To Recurring", onClick: () => { panel.close(); BudgetUI.goToRecurring({ kind: "meal", id: meal.id }); } });
+        if (toRecurring && !meal) buttons.push({ label: "Add To Recurring", onClick: () => {
+          if (!titleField.value()) return panel.setError("Give the meal a title.");
+          const picked = dayField.value();
+          if (!picked) return panel.setError(picked === undefined ? "That day isn't a date. Type one, or pick one." : "Pick the day it's on.");
+          panel.close();
+          BudgetUI.goToRecurring({ kind: "meal", draft: { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked) } });
+        } });
+        if (meal) buttons.push({ label: "Delete", kind: "danger", onClick: () => removeMeal(panel, meal, view, day, oneDay, ownDay) });
         buttons.push({ label: "Cancel", onClick: () => panel.close() });
-        form.append(...kindPicker, pickField, titleField.el, dayField.el, ...repeatParts.els, foods.el, scopeField, BudgetUI.buttonRow(buttons), notes.el);
+        form.append(...kindPicker, pickField, titleField.el, dayField.el, ...repeatParts.els, foods.el, recurringNote, BudgetUI.buttonRow(buttons), notes.el);
 
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
@@ -364,7 +381,7 @@ window.KitchenUI = (() => {
           const repeatRead = repeatParts.read();
           if (repeatRead.error) return panel.setError(repeatRead.error);
           const fields = { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), repeat: repeatRead.repeat, until: repeatRead.until };
-          const options = { id: meal ? meal.id : null, day, scope: repeating && day && !store ? scope.value() : "all", ownDay };
+          const options = { id: meal ? meal.id : null, day, scope: oneDay ? "one" : "all", ownDay };
           panel.setBusy(true);
           const result = store ? await store.save(fields, options, meal) : await Kitchen.saveMeal(fields, options);
           panel.setBusy(false);

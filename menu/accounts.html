@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=9883460024">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=ca0d6afb30">
+    <link rel="stylesheet" href="/budgetStyle.css?v=3e3b8ea5ca">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Equity</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -41,19 +41,19 @@
       <header>
         <div class="brand">
           <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
-          <div class="brandText">
-            <p class="logo" translate="no"><span class="logoStrong">Prismal</span> Planning</p>
-            <p class="tagline">Track • Plan • Learn</p>
+          <div class="brandText stacked">
+            <h1>Equity</h1>
+            <h2 translate="no">Prismal Planning</h2>
           </div>
         </div>
-        <nav class="navButtons" aria-label="Snapshot, menu, and logout">
-          <a class="navButton" href="/snapshot.html">
-            <img class="navIcon" src="/Resources/Icons/Snapshot.svg?v=fe2019cd62" alt="">
-            <span>Snapshot</span>
+        <nav class="navButtons" aria-label="Pages">
+          <a id="menuBack" class="navButton" href="/menu/">
+            <img class="navIcon" src="/Resources/Icons/BackNav.webp?v=5fc649006a" alt="">
+            <span>Back</span>
           </a>
-          <a class="navButton" href="/menu/">
-            <img class="navIcon" src="/Resources/Icons/Menu.webp?v=d60f1cd0ff" alt="">
-            <span>Menu</span>
+          <a class="navButton" href="/">
+            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <span>Home</span>
           </a>
           <a id="logoutButton" class="navButton logoutButton" href="logout">
             <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
@@ -62,24 +62,16 @@
         </nav>
       </header>
       <main>
-        <!-- The budget's four pages, as tabs (the one showing glows), beside this page's title and buttons (Budget Pages.js) -->
-        <div class="pageTop">
-          <nav class="pageTabs" aria-label="Budget pages">
-            <a class="pageTab" href="/"><img class="tabIcon" src="/Resources/Icons/Home.webp?v=995586f434" alt=""><span>Home</span></a>
-            <a class="pageTab" href="/menu/recipes.html"><img class="tabIcon" src="/Resources/Icons/Recipes.svg?v=5583bfc710" alt=""><span>Kitchen</span></a>
-            <a class="pageTab" href="/menu/accounts.html" aria-current="page"><img class="tabIcon" src="/Resources/Icons/Accounts.webp?v=ced77c103a" alt=""><span>Equity</span></a>
-            <a class="pageTab" href="/menu/bob.html"><img class="tabIcon tabPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
-          </nav>
-          <div class="controlsCard pageControls">
-            <div class="cardHeader">
-              <span class="cardIcon"><img src="/Resources/Icons/Accounts.webp?v=ced77c103a" alt=""></span>
-              <div class="cardHeading">
-                <h1 id="pageTitle" class="cardTitle">Equity</h1>
-                <p id="pageSubtitle" class="cardSubtitle">Savings, cash, loans, and cards outside your budget's account</p>
-              </div>
+        <!-- This page's title and buttons (Budget Pages.js); it's in the Menu -->
+        <div class="controlsCard pageControls">
+          <div class="cardHeader">
+            <span class="cardIcon"><img src="/Resources/Icons/Accounts.webp?v=ced77c103a" alt=""></span>
+            <div class="cardHeading">
+              <h2 id="pageTitle" class="cardTitle">Equity</h2>
+              <p id="pageSubtitle" class="cardSubtitle">Savings, cash, loans, and cards outside your budget's account</p>
             </div>
-            <div id="pageToolbar" class="tableToolbar"></div>
           </div>
+          <div id="pageToolbar" class="tableToolbar"></div>
         </div>
         <div id="panelSlot"></div>
         <section id="accountsCard" class="budgetCard pageCard" aria-label="Equity accounts" data-card-name="Equity">

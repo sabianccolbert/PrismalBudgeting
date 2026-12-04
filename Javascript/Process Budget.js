@@ -1207,7 +1207,7 @@ function entryKindChange(change) {
   if (ownTitle(change.title) !== ownTitle(change.newTitle) && landsByItself(change.title, change.sprite, createSafeMidnight(change.date))) {
     throw new BudgetInputError(RENAME_LANDED);
   }
-  unique({ title: change.title, sprite: change.sprite, date: change.date, action: "delete" });
+  unique({ title: change.title, sprite: change.sprite, date: change.date, action: "delete", goneTo: change.moveDate || null });
   if (notFound) return {};
   return unique({
     title: change.newTitle,
@@ -2386,10 +2386,14 @@ function unique(entry) {
 
   // 5. Inject $0 Blockers (Unless is going into history tab). A placeholder's blocker is one too, so it goes with
   // its day.
-  // A day deleted or moved by itself says so on its day while it's ahead (goneWords: "Deleted •" or "12/05 •")
+  // A day deleted or moved by itself says so on its day while it's ahead (goneWords: "Deleted •" or "Moved 12/05 •").
+  // entry.goneTo: the day a delete is taking it to (a change of its type or Equity account that also moves it comes off
+  // its day first, then goes on there), so it says Moved too.
+  const goneTo = action === "delete" && entry.goneTo ? createSafeMidnight(entry.goneTo) : null;
   const noteGone = (blockerSprite) => {
     if (!notesData.gone || dateObj < today || (action !== "delete" && dateObj.getTime() === dateMove.getTime())) return;
-    notesData.gone[entryNoteKey(dateObj, title, blockerSprite)] = action === "delete" ? "deleted" : formatToYMD(dateMove);
+    const movedTo = goneTo && goneTo.getTime() !== dateObj.getTime() ? goneTo : action === "delete" ? null : dateMove;
+    notesData.gone[entryNoteKey(dateObj, title, blockerSprite)] = movedTo ? formatToYMD(movedTo) : "deleted";
   };
   if (dateObj.getTime() >= gridStartDate.getTime()) {
     if (isOriginalVirginRecurring || isMismatchedVirgin) {
@@ -4954,13 +4958,45 @@ function saveWavelengths(list, undefinedGoal = undefined, undefinedMax = undefin
 // out), picked in every entry form (like a wavelength, it's the title's, so every entry with it shares it) or on the
 // Business page. Only days before today count (History, and the calendar's days that passed), each year on its own.
 // accountsData.business = { owners: [{ id, name }], titles: { <a title, see titleKey>: a category } }; a category is
-// "revenue", "expenses", "assets", "purchases", or "owner:<an owner's id>".
+// "revenue", "expenses", "assets", "purchases", "loans", "salesTax", "taxPayments", or "owner:<an owner's id>".
+// Loans (money borrowed and paid back: not revenue or expenses; a loan's interest is an expense of its own), Sales Tax
+// (collected for the state and paid to it: owed, not revenue), and Tax Payments (an owner's estimated taxes paid by the
+// business) are kept apart for the Taxes card, so they never count in profit.
 const BUSINESS_CATEGORIES = [
   { id: "revenue", name: "Revenue" },
   { id: "expenses", name: "Expenses" },
   { id: "purchases", name: "Asset Purchases" },
-  { id: "assets", name: "Assets" }
+  { id: "assets", name: "Assets" },
+  { id: "loans", name: "Loans" },
+  { id: "salesTax", name: "Sales Tax" },
+  { id: "taxPayments", name: "Tax Payments" }
 ];
+
+// Business Mode's own refraction types, picked beside Regular, Hidden, and Transfer in the forms with a Business choice.
+// Each is a Transfer for the budget (it changes In Bank, and it's never a cost or gain), and puts its title in a category:
+// Asset (something the business owns, bought or sold with its money: the Assets category, whose value goes up by what's
+// paid), Contribution (an owner putting money in: their category, a gain), and Distribution (an owner taking money out:
+// their category, a cost). icon: how its entries show on days in place of ⭕️ (only while Business Mode is on).
+const BUSINESS_TYPES = [
+  { key: "asset", name: "Asset", icon: "🏷️", category: "assets" },
+  { key: "contribution", name: "Contribution", icon: "📥", category: "owner", sign: 1 },
+  { key: "distribution", name: "Distribution", icon: "📤", category: "owner", sign: -1 }
+];
+
+// Which of Business Mode's types an entry is (its sprite, title, and amount), or null: a Transfer whose title is in
+// Assets, or in an owner's category (a gain is a Contribution, a cost a Distribution)
+function businessTypeOf(sprite, title, amount) {
+  if (!businessOn()) return null;
+  return businessTypeIn(businessOf(title), sprite, amount);
+}
+
+// The same for a category picked in a form, before its title is kept in it (Add To Recurring's)
+function businessTypeIn(category, sprite, amount) {
+  if (getSpecialType(String(sprite || "")) !== "⭕️") return null;
+  if (category === "assets") return "asset";
+  if (String(category || "").startsWith("owner:")) return amount > 0 ? "contribution" : amount < 0 ? "distribution" : null;
+  return null;
+}
 const MAX_OWNERS = LIMITS.businessOwners;
 const MAX_OWNER_NAME = LIMITS.businessOwnerName;
 const MAX_BUSINESS_TITLES = LIMITS.businessTitles;
@@ -5123,7 +5159,17 @@ function businessFigures(from, to) {
   for (const list of Object.values(entries)) list.reverse();
   const revenue = totals.revenue.net;
   const expenses = totals.expenses.net;
-  return { totals, entries, revenue, expenses, profit: Math.round((revenue + expenses) * 100) / 100 };
+  // (The Assets category's value: a Hidden entry is a change in what they're worth with no money moving, like an asset an
+  // owner gave the business, or wear (depreciation); any other is money paid for one, or got for selling one)
+  let assetValue = 0;
+  let assetsBought = 0;
+  for (const entry of entries.assets) {
+    const hidden = getSpecialType(entry.sprite) === "✖️";
+    assetValue = Math.round((assetValue + (hidden ? entry.amount : -entry.amount)) * 100) / 100;
+    if (!hidden && entry.amount < 0) assetsBought = Math.round((assetsBought - entry.amount) * 100) / 100;
+  }
+  assetsBought = Math.round((assetsBought - Math.min(0, totals.purchases.costs)) * 100) / 100;
+  return { totals, entries, revenue, expenses, profit: Math.round((revenue + expenses) * 100) / 100, assetValue, assetsBought };
 }
 
 /* ---------- Entry notes ---------- */
@@ -5190,13 +5236,13 @@ function dayNoteKey(day, title, sprite) {
 }
 
 // What a recurring entry's $0.00 blocker on a day says in place of its amount when that day was deleted or moved by
-// itself (notesData.gone, kept by unique() as it puts the blocker in): "Deleted", or the day it moved to as people
-// read it ("12/05"), shown before its title ("Deleted • Rent", "12/05 • Rent"); "" for any other line
+// itself (notesData.gone, kept by unique() as it puts the blocker in): "Deleted", or "Moved" and the day it moved to as
+// people read it ("Moved 12/05"), shown before its title ("Deleted • Rent", "Moved 12/05 • Rent"); "" for any other line
 function goneWords(date, line) {
   const parts = getParts(line);
   if (!notesData || !notesData.gone || !(date instanceof Date) || parseAmount(parts[1]) !== 0 || !entryMark(parts[0])) return "";
   const gone = notesData.gone[entryNoteKey(date, parts.slice(2).join(" "), parts[0])];
-  return gone === "deleted" ? "Deleted" : gone ? showDay(createSafeMidnight(gone, true)) : "";
+  return gone === "deleted" ? "Deleted" : gone ? `Moved ${showDay(createSafeMidnight(gone, true))}` : "";
 }
 
 // Whether a line on a day is a recurring entry's day changed by itself (a temp: its type before its ✔️, from today on,
@@ -5607,9 +5653,9 @@ function remindedEntries() {
   return found;
 }
 
-// The days whose entries' reminders come today (Home's days with one glow yellow): a Set of their times. An entry's own
-// reminder, or a recurring entry's on a day it lands on (recurringRemindedDays, for the days a reminder of today's
-// reaches). Worked out once for each change and day, then kept.
+// The days from today on with an entry that has a reminder (Home's days with one glow yellow, from the day it's set until
+// its own day passes): a Set of their times. An entry's own reminder, or a recurring entry's on each day it lands on
+// through the calendar's last day (recurringRemindedDays). Worked out once for each change and day, then kept.
 let remindedTodayKept = null;
 document.addEventListener('budget:updated', () => { remindedTodayKept = null; });
 
@@ -5620,12 +5666,10 @@ function remindedToday() {
   try {
     const own = remindedEntries();
     for (const entry of own.values()) {
-      if (addDays(entry.date, -entry.days).getTime() === today.getTime()) days.add(entry.date.getTime());
+      if (entry.date >= today) days.add(entry.date.getTime());
     }
     if (Object.keys(notesData?.recurringReminders || {}).length > 0) {
-      const last = addDays(today, MAX_REMINDER_DAYS);
-      const sheetDays = last > gridEndDate ? sheetEntriesByDay(afterCalendarStart, last) : new Map();
-      for (const entry of recurringRemindedDays(today, own, getParsedRecurringRows(), groupFutureRowsByDate(), sheetDays)) {
+      for (const entry of recurringRemindedDays(gridEndDate, own, getParsedRecurringRows(), groupFutureRowsByDate(), new Map(), { landing: true })) {
         days.add(entry.date.getTime());
       }
     }
@@ -6009,6 +6053,15 @@ function backupPlans(backup) {
         settle();
       });
     }
+    // The Lists page's groups, by their ids (a group both have is either side's whole, as picked)
+    const groupsOf = (lists) => (lists && Array.isArray(lists.groups) ? lists.groups : []);
+    const hasLists = (lists) => groupsOf(lists).some(group => group.id !== LISTS_SHOPPING || group.lists.length > 1 || group.lists.some(list => list.items.length > 0));
+    if (hasLists(theirs.lists)) {
+      const count = (choice) => mergeKeyed(numbered(groupsOf(kitchenData.lists), group => group.id), numbered(groupsOf(theirs.lists), group => group.id), choice);
+      plan("lists", "Lists", "groups", groupsOf(kitchenData.lists).length, groupsOf(theirs.lists).length, count(null).clashes, (choice) => {
+        kitchenData.lists = normalizeLists({ groups: JSON.parse(JSON.stringify(count(choice).items)) });
+      });
+    }
   }
 
   if (backup.logs && backup.logs.some(usedRow)) {
@@ -6232,14 +6285,21 @@ function saveHolidays(fields) {
 /* ---------- The kitchen (the Kitchen tab, and the Meals fractal) ---------- */
 // The budget's recipes, Pantry, meals, and foods are its kitchen table (saved like the rest of the budget, so everyone it's
 // shared with sees them), worked with by Kitchen.js:
-//   pantry:  rows of [name, amount (a number, or null for none), unit, expires (MM/DD/YYYY or ""), shop ("1" while it's
-//            checked as on the shopping list, or "")]; a section is ["-", title, null, "", ""] (ROW_TABLES.pantry)
+//   pantry:  rows of [name, amount (a number, or null for none), unit, expires (MM/DD/YYYY or ""), low at (a number: it's
+//            low, red, and on the Lists page's Shopping list once its amount is at or below it; or null)]; a section is
+//            ["-", title, null, "", ""] (ROW_TABLES.pantry). A food saved before Low At, checked as on the shopping list
+//            ("1"), reads as low at its amount then, so it stays on the list.
 //   foods:   rows of [name, unit (the last one used with it), other names ([...])] (ROW_TABLES.foods)
 //   recipes: [{ id, title, foods: [[name, amount, unit]], notes }]
 //   meals:   [{ id, start, repeat ({ count, unit }), until, skip ([...]), then either recipe (the recipe's id: it shows the
 //            recipe as it is now) or its own title, foods, and notes, and waiting (the Quick Calendar entry it came from) }]:
 //            the Meals fractal's entries, with days as YYYY-MM-DD like the calendar's (Fractals.js)
 //   color:   the Meals fractal's color; usedThrough: the last day (YYYY-MM-DD) whose meals came out of the Pantry
+//   lists:   the Lists page's (Lists.js): { groups: [{ id, name, lists: [{ id, name, items: [{ id, title, day (YYYY-MM-DD:
+//            when it's for, or ""), reminder (days before its day, or null), repeat ({ count, unit }: it comes back on the
+//            list that often, its day moving on when it's checked off; or null) }] }] }] }. The Shopping group and its
+//            Shopping list (LISTS_SHOPPING) are always there, and the Pantry's low foods and the meals' short ones show on
+//            that list too (worked out, never kept).
 const KITCHEN_VERSION = 1;
 const MAX_RECIPES = LIMITS.recipes;
 const MAX_RECIPE_FOODS = LIMITS.recipeFoods;
@@ -6256,10 +6316,84 @@ const MAX_MEAL_SKIPS = LIMITS.mealSkips;
 const MEALS_COLOR = "#3fbf5f";
 const KITCHEN_ID = /^[a-z0-9]{6,16}$/;
 const KITCHEN_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const LISTS_SHOPPING = "shopping"; // The Shopping group's id, and its Shopping list's (neither can be deleted)
+const MAX_LIST_GROUPS = LIMITS.listGroups;
+const MAX_LISTS = LIMITS.listsPerGroup;
+const MAX_LIST_ITEMS = LIMITS.listItems;
+const MAX_LIST_NAME = LIMITS.listName;
+const LIST_REPEAT_UNITS = ["days", "weeks", "months"];
 
 // No kitchen yet
 function emptyKitchen() {
-  return { version: KITCHEN_VERSION, pantry: [], foods: [], recipes: [], meals: [], color: MEALS_COLOR, usedThrough: "" };
+  return { version: KITCHEN_VERSION, pantry: [], foods: [], recipes: [], meals: [], color: MEALS_COLOR, usedThrough: "", lists: emptyLists() };
+}
+
+// The Lists page with nothing on it: the Shopping group, with its Shopping list
+function emptyLists() {
+  return { groups: [{ id: LISTS_SHOPPING, name: "Shopping", lists: [{ id: LISTS_SHOPPING, name: "Shopping", items: [] }] }] };
+}
+
+// Stored lists, checked (anything that isn't one is left out, and the Shopping group and list are put back when missing)
+function normalizeLists(stored) {
+  const lists = { groups: [] };
+  const groupIds = new Set();
+  const listId = (id) => (id === LISTS_SHOPPING || KITCHEN_ID.test(String(id ?? "")) ? String(id) : null);
+  for (const group of (stored && Array.isArray(stored.groups) ? stored.groups : []).slice(0, MAX_LIST_GROUPS)) {
+    const id = listId(group?.id);
+    const name = kitchenText(group?.name, MAX_LIST_NAME);
+    if (!id || !name || groupIds.has(id)) continue;
+    groupIds.add(id);
+    const ids = new Set();
+    const kept = { id, name, lists: [] };
+    for (const list of (Array.isArray(group.lists) ? group.lists : []).slice(0, MAX_LISTS)) {
+      const own = listId(list?.id);
+      const title = kitchenText(list?.name, MAX_LIST_NAME);
+      if (!own || !title || ids.has(own) || (own === LISTS_SHOPPING && id !== LISTS_SHOPPING)) continue;
+      ids.add(own);
+      kept.lists.push({ id: own, name: title, items: normalizeListItems(list.items) });
+    }
+    lists.groups.push(kept);
+  }
+  let shopping = lists.groups.find(group => group.id === LISTS_SHOPPING);
+  if (!shopping) {
+    shopping = emptyLists().groups[0];
+    lists.groups.unshift(shopping);
+  }
+  if (!shopping.lists.some(list => list.id === LISTS_SHOPPING)) shopping.lists.unshift({ id: LISTS_SHOPPING, name: "Shopping", items: [] });
+  return lists;
+}
+
+// A list's items, checked
+function normalizeListItems(items) {
+  const ids = new Set();
+  return (Array.isArray(items) ? items : []).map((item) => {
+    const id = String(item?.id ?? "");
+    const title = kitchenText(item?.title, MAX_TITLE);
+    if (!KITCHEN_ID.test(id) || ids.has(id) || !title) return null;
+    ids.add(id);
+    const day = kitchenDay(item.day);
+    const reminder = day && Number.isInteger(item.reminder) && item.reminder >= 0 && item.reminder <= MAX_REMINDER_DAYS ? item.reminder : null;
+    const repeat = item.repeat && Number.isInteger(item.repeat.count) && item.repeat.count >= 1 && item.repeat.count <= LIMITS.frequencyCount && LIST_REPEAT_UNITS.includes(item.repeat.unit)
+      ? { count: item.repeat.count, unit: item.repeat.unit } : null;
+    return { id, title, day, reminder, repeat: day ? repeat : null };
+  }).filter(Boolean).slice(0, MAX_LIST_ITEMS);
+}
+
+// The Lists page's items with a reminder whose reminder comes from today through lastDay: [{ date (its day), title (with
+// its list's name), days }], for the reminders' plan (they come as entries' reminders do)
+function listReminders(lastDay) {
+  const found = [];
+  for (const group of kitchenData?.lists?.groups || []) {
+    for (const list of group.lists) {
+      for (const item of list.items) {
+        if (!item.day || item.reminder === null) continue;
+        const date = createSafeMidnight(item.day, true);
+        const on = addDays(date, -item.reminder);
+        if (on >= today && on <= lastDay) found.push({ date, title: `${item.title} (${list.name})`, days: item.reminder });
+      }
+    }
+  }
+  return found;
 }
 
 // A new id for a recipe or a meal
@@ -6328,7 +6462,9 @@ function normalizeApiKitchen(stored) {
       }
       const name = kitchenText(row[0], MAX_FOOD_NAME);
       if (!name) return null;
-      return [name, kitchenAmount(row[1]), kitchenText(row[2], MAX_FOOD_UNIT), kitchenExpires(row[3]), row[4] === "1" ? "1" : ""];
+      const amount = kitchenAmount(row[1]);
+      const lowAt = row[4] === "1" ? (amount ?? 0) : typeof row[4] === "number" ? kitchenAmount(row[4]) : null;
+      return [name, amount, kitchenText(row[2], MAX_FOOD_UNIT), kitchenExpires(row[3]), lowAt !== null && lowAt >= 0 ? lowAt : null];
     }).filter(Boolean);
     // (Up to MAX_PANTRY_ROWS foods, and MAX_PANTRY_SECTIONS sections besides)
     let foods = 0;
@@ -6411,6 +6547,7 @@ function normalizeApiKitchen(stored) {
   const color = String(stored.color ?? "").toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(color)) kitchen.color = color;
   kitchen.usedThrough = kitchenDay(stored.usedThrough);
+  kitchen.lists = normalizeLists(stored.lists);
   return kitchen;
 }
 
@@ -8483,7 +8620,7 @@ function buildReminderPlan() {
   // Entries' reminders, on the day each one is due (the soonest entries first, at most MAX_DAY_REMINDERS a day), and
   // recurring entries' before each day they land on (a day with a reminder of its own goes by that one)
   const ownReminders = remindedEntries();
-  const reminded = [...ownReminders.values(), ...recurringRemindedDays(lastDay, ownReminders, recurringRows, futureByDate, sheetDays)].sort((a, b) => a.date - b.date);
+  const reminded = [...ownReminders.values(), ...recurringRemindedDays(lastDay, ownReminders, recurringRows, futureByDate, sheetDays), ...listReminders(lastDay)].sort((a, b) => a.date - b.date);
   for (const entry of reminded) {
     const on = addDays(entry.date, -entry.days);
     if (on < today) continue;
@@ -8511,7 +8648,8 @@ const MAX_DAY_REMINDERS = LIMITS.dayReminders; // Entries' reminders on one day 
 // from today through lastDay: [{ date, title, days }]. A day is looked at as the budget has it (a day it was changed on
 // keeps it, under its own amount; one it was deleted from, or $0.00 on, doesn't), and a day whose entry has a reminder
 // of its own (own: remindedEntries) is left to that one. recurringRows, futureByDate, and sheetDays: buildReminderPlan's.
-function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetDays) {
+// landing: the days they land on from today through lastDay instead, whenever their reminder comes (Home's yellow days).
+function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetDays, { landing = false } = {}) {
   const wanted = notesData?.recurringReminders || {};
   if (Object.keys(wanted).length === 0) return [];
   const found = [];
@@ -8521,7 +8659,7 @@ function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetD
     const days = Number(text);
     const type = getSpecialType(row.sprite);
     // (From today on: one 0 days before reminds on its own day, today's too)
-    for (const date of recurringHitDays(row.parsed, addDays(today, days), addDays(lastDay, days))) {
+    for (const date of landing ? recurringHitDays(row.parsed, today, lastDay) : recurringHitDays(row.parsed, addDays(today, days), addDays(lastDay, days))) {
       if (date < today || own.has(entryNoteKey(date, row.title, row.sprite))) continue;
       const spot = date <= gridEndDate ? calendarSpot(date) : null;
       const dayText = spot ? calendarData[spot.r][spot.c] : dayAfterCalendar(date, recurringRows, futureByDate, sheetDays);
@@ -9446,8 +9584,16 @@ function shownLine(line) {
   const parts = getParts(text);
   const sprite = parts[0] || "";
   const percent = percentOf(sprite);
-  if (percent === null) return isPlaceholder(sprite) ? text.replace(sprite, withoutPlaceholder(sprite)) : text;
-  return [baseSprite(sprite), parts[1], `(${showPercent(percent)})`, ...parts.slice(2)].join(" ");
+  const shown = percent === null
+    ? (isPlaceholder(sprite) ? text.replace(sprite, withoutPlaceholder(sprite)) : text)
+    : [baseSprite(sprite), parts[1], `(${showPercent(percent)})`, ...parts.slice(2)].join(" ");
+  // (In Business Mode, an Asset, Contribution, or Distribution shows its own icon in place of ⭕️; asked only then,
+  // since this runs for every line drawn)
+  const type = businessOn() ? businessTypeOf(sprite, parts.slice(2).join(" "), parseAmount(parts[1])) : null;
+  if (!type) return shown;
+  const space = shown.indexOf(" ");
+  const icon = BUSINESS_TYPES.find(item => item.key === type).icon;
+  return space === -1 ? shown : shown.slice(0, space).replace("⭕️", icon) + shown.slice(space);
 }
 
 // A line with just its type and mark in front (no % or placeholder), to sort it with its kind
@@ -10059,7 +10205,7 @@ function labelDay(cell, date, cellText) {
   const inBank = readInBank(cellText);
   const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][date.getDay()];
   // (A yellow day says so too: Calendar Page.js marks it before it's labeled)
-  content.dataset.label = `${weekday} ${showDate(date)}${date.getTime() === today.getTime() ? ', today' : ''}. ${inBank === null ? '' : `In Bank ${formatMoney(inBank)}. `}${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}.${cell.classList.contains('isReminded') ? " An entry's reminder comes today." : ''}`;
+  content.dataset.label = `${weekday} ${showDate(date)}${date.getTime() === today.getTime() ? ', today' : ''}. ${inBank === null ? '' : `In Bank ${formatMoney(inBank)}. `}${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}.${cell.classList.contains('isReminded') ? " An entry on it has a reminder." : ''}`;
   updateDayAccess(cell);
 }
 
@@ -10954,7 +11100,7 @@ function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null)
   const equity = before.equity !== after.equity ? { before: before.equity, after: after.equity } : null;
   // (The kitchen's lists that changed, each as what it took off and put on: see rowsChange)
   const was = kitchenBefore && kitchenData && JSON.stringify(kitchenData) !== kitchenBefore ? JSON.parse(kitchenBefore) : null;
-  const kitchen = was ? KITCHEN_LISTS.map(part => rowsChange(part, was[part] || [], kitchenData[part])).filter(Boolean) : [];
+  const kitchen = was ? KITCHEN_LISTS.map(part => rowsChange(part, kitchenPartRows(was, part), kitchenPartRows(kitchenData, part))).filter(Boolean) : [];
   if (days.length === 0 && !equity && kitchen.length === 0) return null;
   return { label, days, equity, ...(kitchen.length > 0 ? { kitchen } : {}), ...(keepBalances ? { keepBalances } : {}) };
 }
@@ -11079,13 +11225,25 @@ const RECORD_ROWS = {
   ...Object.fromEntries(["pantry", "foods", "recipes", "meals"].map(part => [part, {
     table: "kitchen", pick: (stored) => stored[part] || [], headerRows: 0, get: () => kitchenData[part], set: (rows) => { kitchenData[part] = rows; },
     key: (row) => JSON.stringify(row, (name, value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value))
-  }]))
+  }])),
+  // The Lists page's groups, each a row (a change to a list or an item in a group changes its whole row)
+  lists: {
+    table: "kitchen", pick: (stored) => kitchenPartRows(stored, "lists"), headerRows: 0, get: () => kitchenPartRows(kitchenData, "lists"),
+    set: (rows) => { kitchenData.lists = { ...(kitchenData.lists || {}), groups: rows }; },
+    key: (row) => JSON.stringify(row, (name, value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value))
+  }
 };
-const KITCHEN_LISTS = ["pantry", "foods", "recipes", "meals"];
+const KITCHEN_LISTS = ["pantry", "foods", "recipes", "meals", "lists"];
+// A kitchen's part as rows (the Lists page's groups are in lists.groups)
+function kitchenPartRows(kitchen, part) {
+  if (!kitchen) return [];
+  if (part === "lists") return kitchen.lists && Array.isArray(kitchen.lists.groups) ? kitchen.lists.groups : [];
+  return kitchen[part] || [];
+}
 // Each list in words, for a change that can't be taken back because it changed since
 const ROWS_IN_WORDS = {
   recurring: "your Recurring Entries", tracker: "your tracker", accounts: "your Equity accounts",
-  pantry: "your Pantry", foods: "your list of foods", recipes: "your recipes", meals: "your meals"
+  pantry: "your Pantry", foods: "your list of foods", recipes: "your recipes", meals: "your meals", lists: "your Lists"
 };
 // Other parts kept whole: [what, get(), set(value)]
 const RECORD_VALUES = {

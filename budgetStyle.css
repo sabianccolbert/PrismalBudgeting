@@ -1133,8 +1133,9 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   color: var(--NEGATIVE_TEXT);
 }
 
-/* A cost in a day below $0: a lighter red, so it stands out on the day's own red (a placeholder stays yellow) */
-.elastic-table td.isNegative .lineEntry.negative:not(.isPlaceholder) {
+/* A cost in a day below $0, or one glowing orange or yellow: a lighter red, so it stands out on the day's own color (a
+   placeholder stays yellow; the light themes keep their own red, dark enough on their pale days) */
+.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.negative:not(.isPlaceholder) {
   color: var(--NEGATIVE_ON_RED);
 }
 
@@ -6053,8 +6054,9 @@ html.lessMotion .sheetForm.isOpening {
   line-height: 1.1;
 }
 
-/* An icon's Customize button, over its page's Help */
-.helpButton.customizeIcon {
+/* An icon's Customize button, and Home's Help With Business Entries, over the page's Help */
+.helpButton.customizeIcon,
+.helpButton.businessHelpButton {
   margin-bottom: max(8px, 1.5vmin);
 }
 
@@ -8788,6 +8790,93 @@ button.snapshotChoice:focus-visible {
   outline-offset: -2px;
 }
 
+/* Yellow with the other colors: yellow at the top left, orange at the top right, and red along the bottom. Yellow and
+   orange: yellow on the left, orange on the right. Yellow and red: yellow at the top, red at the bottom. Solid while
+   it's zoomed or magnified, like every colored day. */
+/* (The solid yellow is no lighter than the solid orange, and darkens toward the bottom like it, so every theme's words
+   stay readable on a zoomed day; a lighter yellow put Spooky's words at 3.9:1) */
+:root {
+  --REMIND_DAY_SOLID: linear-gradient(180deg, rgb(72, 58, 3), rgb(36, 29, 2));
+  --YELLOW_ORANGE_DAY_FILL: linear-gradient(90deg, rgba(200, 170, 0, 0.55) 0%, rgba(150, 70, 0, 0.72) 100%);
+  --YELLOW_ORANGE_DAY_SOLID: linear-gradient(180deg, rgba(30, 20, 2, 0) 40%, rgba(30, 20, 2, 0.6) 100%),
+    linear-gradient(90deg, rgb(72, 58, 3), rgb(106, 50, 4));
+  --YELLOW_RED_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.55) 0%, rgba(122, 14, 48, 0.78) 100%);
+  --YELLOW_RED_DAY_SOLID: linear-gradient(180deg, rgb(72, 58, 3), rgb(112, 12, 44));
+  --THREE_DAY_FILL: linear-gradient(180deg, rgba(122, 14, 48, 0) 35%, rgba(122, 14, 48, 0.88) 100%),
+    linear-gradient(90deg, rgba(200, 170, 0, 0.6) 0%, rgba(150, 70, 0, 0.75) 100%);
+  --THREE_DAY_SOLID: linear-gradient(180deg, rgba(112, 12, 44, 0) 35%, rgb(112, 12, 44) 100%),
+    linear-gradient(90deg, rgb(72, 58, 3), rgb(106, 50, 4));
+}
+
+.elastic-table td.isReminded:not(.isNegative):not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded:not(.isNegative):not(.isMealShort) .cell-content::before,
+.elastic-table td.isReminded:not(.isNegative):not(.isMealShort) .dayHours {
+  background: var(--REMIND_DAY_SOLID);
+}
+
+.elastic-table td.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom) .cell-content {
+  background: var(--YELLOW_ORANGE_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
+}
+
+.elastic-table td.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom) .cell-content {
+  background: var(--YELLOW_RED_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
+}
+
+.elastic-table td.isReminded.isNegative.isMealShort:not(.is-fullZoom) .cell-content {
+  background: var(--THREE_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
+}
+
+.elastic-table td.isReminded.isMealShort:not(.isNegative):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded.isMealShort:not(.isNegative) .cell-content::before,
+.elastic-table td.isReminded.isMealShort:not(.isNegative) .dayHours {
+  background: var(--YELLOW_ORANGE_DAY_SOLID);
+}
+
+.elastic-table td.isReminded.isNegative:not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative:not(.isMealShort) .cell-content::before,
+.elastic-table td.isReminded.isNegative:not(.isMealShort) .dayHours {
+  background: var(--YELLOW_RED_DAY_SOLID);
+}
+
+.elastic-table td.isReminded.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative.isMealShort .cell-content::before,
+.elastic-table td.isReminded.isNegative.isMealShort .dayHours {
+  background: var(--THREE_DAY_SOLID);
+}
+
+/* (Today keeps its glow over any of them) */
+.elastic-table td.isToday.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--GLOW_FILL), var(--YELLOW_ORANGE_DAY_FILL);
+}
+
+.elastic-table td.isToday.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--GLOW_FILL), var(--YELLOW_RED_DAY_FILL);
+}
+
+.elastic-table td.isToday.isReminded.isNegative.isMealShort:not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--GLOW_FILL), var(--THREE_DAY_FILL);
+}
+
+/* (The dim weekday is too faint on the yellow too) */
+.elastic-table td.isReminded .lineWeekday {
+  color: var(--TEXT_BRIGHT);
+}
+
+.listDay.isReminded.isMealShort .listDayHead {
+  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
+}
+
+.listDay.isReminded.isNegative .listDayHead {
+  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--NEGATIVE_DAY_EDGE);
+}
+
+.listDay.isReminded.isNegative.isMealShort .listDayHead {
+  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE), inset 9px 0 0 var(--NEGATIVE_DAY_EDGE);
+}
+
 .listDay.isReminded .listDayHead {
   outline: 2px solid var(--REMIND_DAY_EDGE);
   outline-offset: -2px;
@@ -8912,20 +9001,51 @@ button.kitchenToggle:focus-visible {
   white-space: normal;
 }
 
-/* The Pantry: the shopping list's checkbox at each food's left; a food on the list is red, one the calendar's meals run
-   short of orange, and one that's both red on its left and orange on its right */
+/* The Pantry: each food's Low At box at its left; a low food (its amount at or below it) is red, one the calendar's meals
+   run short of orange, and one that's both red on its left and orange on its right */
 .pantryTable .shopCell {
-  width: 2.2em;
+  width: 3.6em;
   text-align: center;
   vertical-align: middle;
 }
 
-.shopBox {
-  width: 1.25em;
-  height: 1.25em;
+/* (As tall as a line of the row's words, so a Pantry row is no taller with it; it wins over the cards' own boxes, which
+   are bigger and start at the left) */
+.dataTable.pantryTable input.lowAtBox {
+  box-sizing: border-box;
+  width: 3.2em;
   margin: 0;
-  accent-color: #e5484d;
-  cursor: pointer;
+  padding: 0 0.3em;
+  font: inherit;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--TEXT_BRIGHT);
+  background: var(--BOX_FILL);
+  border: 1.5px solid var(--PANEL_BORDER);
+  border-radius: 8px;
+}
+
+.dataTable.pantryTable input.lowAtBox:focus-visible {
+  outline: none;
+  border-color: var(--GLOW_EDGE);
+  box-shadow: var(--HOVER_SHADOW);
+}
+
+.dataTable.pantryTable input.lowAtBox::placeholder {
+  color: var(--TEXT_DIM);
+}
+
+.dataTable.pantryTable tr.isShopping input.lowAtBox {
+  border-color: var(--SHOP_ROW_EDGE);
+}
+
+/* Touch screens: 16px at least, or iPhones zoom in on a box when it's tapped (the Lists page's box to add an item too) */
+@media (pointer: coarse) {
+  .dataTable.pantryTable input.lowAtBox,
+  .listAdd input.listAddBox {
+    font-size: max(16px, 1em);
+  }
 }
 
 .pantryTable .kitchenAmountCell,
@@ -9267,6 +9387,38 @@ button.foodRemove {
   margin-bottom: 0;
 }
 
+/* Settings' three groups (Budget And Calendar, This Device, Your Account): each heading is a glass bar of its own,
+   bigger and brighter than a card's, so the page reads as three parts to open. */
+.settingsGroupFold {
+  margin-bottom: 2.2vmin;
+}
+
+.settingsGroupFold > .settingsGroup.foldHeading {
+  padding: 0;
+  font-size: clamp(15px, 2.8vmin, 20px);
+  letter-spacing: 0.1em;
+  color: var(--TEXT_BRIGHT);
+  text-shadow: var(--TITLE_GLOW);
+  background: var(--GLASS);
+  border: 1px solid var(--GLOW_EDGE);
+  border-radius: var(--GLASS_RADIUS);
+  box-shadow: var(--GLASS_SHADOW), 0 0 14px rgba(var(--GLOW_RGB), 0.28);
+}
+
+.settingsGroupFold:not(.isFolded) > .settingsGroup.foldHeading {
+  margin-bottom: 1.6vmin;
+}
+
+.settingsGroupFold > .settingsGroup .foldToggle {
+  padding: 0.75em 1em;
+  border-radius: var(--GLASS_RADIUS);
+}
+
+.settingsGroupFold > .settingsGroup .foldChevron {
+  font-size: 1em;
+  color: var(--TEXT_BRIGHT);
+}
+
 .repeatsHeading {
   margin: 0 0 0.3em;
   font-size: 1.3em;
@@ -9311,6 +9463,13 @@ html.lightCards {
   --REMIND_DAY_FILL: linear-gradient(180deg, #fef3c7, #fffbeb);
   --REMIND_DAY_EDGE: rgba(202, 138, 4, 0.9);
   --REMIND_DAY_GLOW: rgba(202, 138, 4, 0.35);
+  --REMIND_DAY_SOLID: linear-gradient(180deg, #fef3c7, #fffbeb);
+  --YELLOW_ORANGE_DAY_FILL: linear-gradient(90deg, #fef3c7, #ffedd5);
+  --YELLOW_ORANGE_DAY_SOLID: linear-gradient(90deg, #fef3c7, #ffedd5);
+  --YELLOW_RED_DAY_FILL: linear-gradient(180deg, #fef3c7, #fee2e2);
+  --YELLOW_RED_DAY_SOLID: linear-gradient(180deg, #fef3c7, #fee2e2);
+  --THREE_DAY_FILL: linear-gradient(180deg, rgba(254, 226, 226, 0) 35%, #fee2e2 100%), linear-gradient(90deg, #fef3c7, #ffedd5);
+  --THREE_DAY_SOLID: linear-gradient(180deg, rgba(254, 226, 226, 0) 35%, #fee2e2 100%), linear-gradient(90deg, #fef3c7, #ffedd5);
 }
 
 /* An icon's page (Quick Budget, Quick Calendar, a Snapshot icon) showing what it had last, while the server's answer is on
@@ -9332,5 +9491,175 @@ html.lightCards {
   font-size: 0.9em;
   font-weight: bold;
   text-align: center;
+  color: var(--TEXT_BRIGHT);
+}
+
+/*========================================*
+ *  THE LISTS PAGE (Lists.js): Groups and its buttons in the top card, a card for each list, and its items
+ *========================================*/
+.listsTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6em 1em;
+  margin: 0.6em 0 0.4em;
+}
+
+/* (Groups' label is a label outside a card, so it sets its own size: the global label is much bigger) */
+.listsTools .panelField {
+  flex: 1 1 12em;
+  margin: 0;
+  font-size: var(--UI_TEXT);
+}
+
+.listsTools .listsButtons {
+  margin: 0;
+}
+
+.listCard .listHeading {
+  margin: 0 0 0.5em;
+  font-size: 1.3em;
+  font-weight: normal;
+  color: var(--TEXT_BRIGHT);
+  text-shadow: var(--TITLE_GLOW);
+}
+
+/* In Edit Lists, each list is just its name and its buttons */
+.listCard.isEditing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+
+.listCard.isEditing .listHeading {
+  margin: 0;
+}
+
+.listCard.isEditing .panelButtons {
+  margin: 0;
+}
+
+.listItems {
+  margin: 0 0 0.6em;
+  padding: 0;
+  list-style: none;
+}
+
+.listItem {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.35em 0.5em;
+  border-bottom: 1px solid var(--GLASS_LINE);
+}
+
+.listItem:last-child {
+  border-bottom: none;
+}
+
+.listCheck {
+  flex-shrink: 0;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0;
+  accent-color: var(--GLOW_EDGE);
+  cursor: pointer;
+}
+
+/* An item's title is its button (it opens its window), with its day, repeat, and reminder after it, smaller */
+.listItemTitle {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2em 0.7em;
+  min-width: 0;
+  padding: 0.15em 0.2em;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  color: var(--TEXT_BRIGHT);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.listItemTitle:hover,
+.listItemTitle:focus-visible {
+  transform: none;
+  outline: none;
+  background: rgba(var(--GLOW_RGB), 0.14);
+}
+
+.listItemAbout {
+  font-size: 0.82em;
+  color: var(--TEXT_DIM);
+}
+
+/* The kitchen's: red at its left for a low food, orange for one the meals need more of, like the Pantry's rows */
+.listItem.kitchenItem.isLow {
+  background: var(--SHOP_ROW_FILL);
+  box-shadow: inset 3px 0 0 var(--SHOP_ROW_EDGE);
+}
+
+.listItem.kitchenItem.isShort {
+  background: var(--SHORT_ROW_FILL);
+  box-shadow: inset 3px 0 0 var(--SHORT_ROW_EDGE);
+}
+
+.kitchenMark {
+  flex-shrink: 0;
+  min-width: 3.4em;
+  font-size: 0.75em;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--TEXT_BRIGHT);
+}
+
+.listItem.kitchenItem .listItemAbout {
+  color: var(--TEXT_BRIGHT);
+}
+
+.listEmpty {
+  border-bottom: none;
+}
+
+/* A list's box to add an item at its end */
+.listAdd {
+  display: flex;
+  gap: 0.5em;
+}
+
+.listAdd .listAddBox {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Edit Groups: each group, with its buttons beside it */
+.listGroups {
+  display: grid;
+  gap: 0.4em;
+  margin: 0 0 0.8em;
+}
+
+.listGroupRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+
+.listGroupRow .panelButtons {
+  margin: 0;
+}
+
+.listGroupName {
   color: var(--TEXT_BRIGHT);
 }
