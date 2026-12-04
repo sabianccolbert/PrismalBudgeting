@@ -4986,10 +4986,15 @@ const BUSINESS_TYPES = [
 // Which of Business Mode's types an entry is (its sprite, title, and amount), or null: a Transfer whose title is in
 // Assets, or in an owner's category (a gain is a Contribution, a cost a Distribution)
 function businessTypeOf(sprite, title, amount) {
-  if (!businessOn() || getSpecialType(String(sprite || "")) !== "⭕️") return null;
-  const category = businessOf(title);
+  if (!businessOn()) return null;
+  return businessTypeIn(businessOf(title), sprite, amount);
+}
+
+// The same for a category picked in a form, before its title is kept in it (Add To Recurring's)
+function businessTypeIn(category, sprite, amount) {
+  if (getSpecialType(String(sprite || "")) !== "⭕️") return null;
   if (category === "assets") return "asset";
-  if (category.startsWith("owner:")) return amount > 0 ? "contribution" : amount < 0 ? "distribution" : null;
+  if (String(category || "").startsWith("owner:")) return amount > 0 ? "contribution" : amount < 0 ? "distribution" : null;
   return null;
 }
 const MAX_OWNERS = LIMITS.businessOwners;
@@ -9582,8 +9587,9 @@ function shownLine(line) {
   const shown = percent === null
     ? (isPlaceholder(sprite) ? text.replace(sprite, withoutPlaceholder(sprite)) : text)
     : [baseSprite(sprite), parts[1], `(${showPercent(percent)})`, ...parts.slice(2)].join(" ");
-  // (In Business Mode, an Asset, Contribution, or Distribution shows its own icon in place of ⭕️)
-  const type = businessTypeOf(sprite, parts.slice(2).join(" "), parseAmount(parts[1]));
+  // (In Business Mode, an Asset, Contribution, or Distribution shows its own icon in place of ⭕️; asked only then,
+  // since this runs for every line drawn)
+  const type = businessOn() ? businessTypeOf(sprite, parts.slice(2).join(" "), parseAmount(parts[1])) : null;
   if (!type) return shown;
   const space = shown.indexOf(" ");
   const icon = BUSINESS_TYPES.find(item => item.key === type).icon;

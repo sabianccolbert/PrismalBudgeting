@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.02.2026.A";
+  const SITE_VERSION = "12.03.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,11 +27,11 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "4a3563aeb4",
-    "/Javascript/Budget Pages.js": "396b89c105",
+    "/Javascript/Budget Pages.js": "33953b65f3",
     "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "37157392f4",
+    "/Javascript/Budget UI.js": "722d67fc89",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "2b21dad023",
+    "/Javascript/Calendar Page.js": "689b3d65ac",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "15b458fed5",
     "/Javascript/Dates.js": "d106347978",
@@ -44,18 +44,18 @@
     "/Javascript/Layout.js": "f13d5347fc",
     "/Javascript/Limits.js": "7ba9d62bc9",
     "/Javascript/Line Graph.js": "a6cb081e64",
-    "/Javascript/Lists.js": "2750770a54",
+    "/Javascript/Lists.js": "2b0946b7de",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "f1831e9fb0",
+    "/Javascript/Process Budget.js": "ead668f6c4",
     "/Javascript/Quick Calendar.js": "5e31a1560e",
     "/Javascript/Quick Entry.js": "45b5fa3d45",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
     "/Javascript/Recipes Page.js": "d2af1278a9",
     "/Javascript/Session.js": "2ba7a04b3e",
     "/Javascript/Settings Page.js": "e052f12762",
-    "/Javascript/Sheet Upload.js": "23692ebf0b",
+    "/Javascript/Sheet Upload.js": "669083d507",
     "/Javascript/Snapshot Page.js": "4b75fcc779",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",

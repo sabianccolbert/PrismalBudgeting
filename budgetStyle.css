@@ -1133,8 +1133,9 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   color: var(--NEGATIVE_TEXT);
 }
 
-/* A cost in a day below $0: a lighter red, so it stands out on the day's own red (a placeholder stays yellow) */
-.elastic-table td.isNegative .lineEntry.negative:not(.isPlaceholder) {
+/* A cost in a day below $0, or one glowing orange or yellow: a lighter red, so it stands out on the day's own color (a
+   placeholder stays yellow; the light themes keep their own red, dark enough on their pale days) */
+.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.negative:not(.isPlaceholder) {
   color: var(--NEGATIVE_ON_RED);
 }
 
@@ -8792,16 +8793,19 @@ button.snapshotChoice:focus-visible {
 /* Yellow with the other colors: yellow at the top left, orange at the top right, and red along the bottom. Yellow and
    orange: yellow on the left, orange on the right. Yellow and red: yellow at the top, red at the bottom. Solid while
    it's zoomed or magnified, like every colored day. */
+/* (The solid yellow is no lighter than the solid orange, and darkens toward the bottom like it, so every theme's words
+   stay readable on a zoomed day; a lighter yellow put Spooky's words at 3.9:1) */
 :root {
-  --REMIND_DAY_SOLID: linear-gradient(180deg, rgb(96, 80, 4), rgb(40, 34, 2));
+  --REMIND_DAY_SOLID: linear-gradient(180deg, rgb(72, 58, 3), rgb(36, 29, 2));
   --YELLOW_ORANGE_DAY_FILL: linear-gradient(90deg, rgba(200, 170, 0, 0.55) 0%, rgba(150, 70, 0, 0.72) 100%);
-  --YELLOW_ORANGE_DAY_SOLID: linear-gradient(90deg, rgb(96, 80, 4), rgb(106, 50, 4));
+  --YELLOW_ORANGE_DAY_SOLID: linear-gradient(180deg, rgba(30, 20, 2, 0) 40%, rgba(30, 20, 2, 0.6) 100%),
+    linear-gradient(90deg, rgb(72, 58, 3), rgb(106, 50, 4));
   --YELLOW_RED_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.55) 0%, rgba(122, 14, 48, 0.78) 100%);
-  --YELLOW_RED_DAY_SOLID: linear-gradient(180deg, rgb(96, 80, 4), rgb(112, 12, 44));
+  --YELLOW_RED_DAY_SOLID: linear-gradient(180deg, rgb(72, 58, 3), rgb(112, 12, 44));
   --THREE_DAY_FILL: linear-gradient(180deg, rgba(122, 14, 48, 0) 35%, rgba(122, 14, 48, 0.88) 100%),
     linear-gradient(90deg, rgba(200, 170, 0, 0.6) 0%, rgba(150, 70, 0, 0.75) 100%);
   --THREE_DAY_SOLID: linear-gradient(180deg, rgba(112, 12, 44, 0) 35%, rgb(112, 12, 44) 100%),
-    linear-gradient(90deg, rgb(96, 80, 4), rgb(106, 50, 4));
+    linear-gradient(90deg, rgb(72, 58, 3), rgb(106, 50, 4));
 }
 
 .elastic-table td.isReminded:not(.isNegative):not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
@@ -9005,12 +9009,15 @@ button.kitchenToggle:focus-visible {
   vertical-align: middle;
 }
 
-.lowAtBox {
+/* (As tall as a line of the row's words, so a Pantry row is no taller with it; it wins over the cards' own boxes, which
+   are bigger and start at the left) */
+.dataTable.pantryTable input.lowAtBox {
   box-sizing: border-box;
   width: 3.2em;
   margin: 0;
-  padding: 0.2em 0.3em;
+  padding: 0 0.3em;
   font: inherit;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--TEXT_BRIGHT);
@@ -9019,18 +9026,26 @@ button.kitchenToggle:focus-visible {
   border-radius: 8px;
 }
 
-.lowAtBox:focus-visible {
+.dataTable.pantryTable input.lowAtBox:focus-visible {
   outline: none;
   border-color: var(--GLOW_EDGE);
   box-shadow: var(--HOVER_SHADOW);
 }
 
-.lowAtBox::placeholder {
+.dataTable.pantryTable input.lowAtBox::placeholder {
   color: var(--TEXT_DIM);
 }
 
-.dataTable.pantryTable tr.isShopping .lowAtBox {
+.dataTable.pantryTable tr.isShopping input.lowAtBox {
   border-color: var(--SHOP_ROW_EDGE);
+}
+
+/* Touch screens: 16px at least, or iPhones zoom in on a box when it's tapped (the Lists page's box to add an item too) */
+@media (pointer: coarse) {
+  .dataTable.pantryTable input.lowAtBox,
+  .listAdd input.listAddBox {
+    font-size: max(16px, 1em);
+  }
 }
 
 .pantryTable .kitchenAmountCell,
@@ -9490,9 +9505,11 @@ html.lightCards {
   margin: 0.6em 0 0.4em;
 }
 
+/* (Groups' label is a label outside a card, so it sets its own size: the global label is much bigger) */
 .listsTools .panelField {
   flex: 1 1 12em;
   margin: 0;
+  font-size: var(--UI_TEXT);
 }
 
 .listsTools .listsButtons {
