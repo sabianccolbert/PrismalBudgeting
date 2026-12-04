@@ -287,6 +287,15 @@ window.Lists = (() => {
     buttons.classList.add("listsButtons");
     top.replaceChildren(groups.el, buttons);
 
+    // (The same lists showing: each card's name and items are drawn again in place, so a box being typed in keeps its
+    // words and the focus when a change from elsewhere comes in)
+    const shownCards = [...view.querySelectorAll(":scope > .listCard")];
+    if (!editingLists && group.lists.length > 0 && shownCards.length === group.lists.length && shownCards.every((card, at) => card.id === `list-${group.lists[at].id}` && !card.classList.contains("isEditing"))) {
+      group.lists.forEach((list, at) => fillListCard(shownCards[at], group, list));
+      BudgetUI.renderUndoButtons();
+      return;
+    }
+
     const cards = group.lists.map((list, index) => listCard(group, list, index));
     if (editingLists) {
       const add = BudgetUI.buttonRow([{ label: "+ List", kind: "primary", onClick: (event) => askName(event.currentTarget, { title: "New List", label: "Its name", save: (name) => addList(group.id, name) }) }]);
@@ -297,8 +306,8 @@ window.Lists = (() => {
     BudgetUI.renderUndoButtons();
   }
 
-  // A list's card: its name, its items (the Shopping list's from the kitchen first), and a box to add one at its end. In
-  // Edit Lists, only its name, with ↑, ↓, Rename, and Delete.
+  // A list's card: its name, its items (the Shopping list's from the kitchen first: fillListCard), and a box to add one at
+  // its end. In Edit Lists, only its name, with ↑, ↓, Rename, and Delete.
   function listCard(group, list, index) {
     const card = el("section", "budgetCard pageCard listCard");
     card.id = `list-${list.id}`;
@@ -327,15 +336,7 @@ window.Lists = (() => {
       return card;
     }
 
-    const items = el("ul", "listItems");
-    const kitchen = group.id === LISTS_SHOPPING && list.id === LISTS_SHOPPING ? fromKitchen() : [];
-    for (const food of kitchen) items.append(kitchenRow(food));
-    const shown = list.items.filter(showsNow);
-    for (const item of shown) items.append(itemRow(group, list, item));
-    const waiting = list.items.length - shown.length;
-    if (kitchen.length === 0 && shown.length === 0) items.append(el("li", "panelHint listEmpty", "Nothing on it right now."));
-    card.append(items);
-    if (waiting > 0) card.append(el("p", "panelHint", `${waiting} that ${waiting === 1 ? "repeats is" : "repeat are"} waiting for ${waiting === 1 ? "its" : "their"} next day (the Recurring page lists them).`));
+    card.append(el("div", "listBody"));
 
     // Add one here: a box and Add
     const form = el("form", "listAdd");
@@ -343,7 +344,6 @@ window.Lists = (() => {
     box.type = "text";
     box.maxLength = MAX_TITLE;
     box.placeholder = "Add an item";
-    box.setAttribute("aria-label", `Add an item to ${list.name}`);
     const add = el("button", "budgetButton", "Add");
     add.type = "submit";
     form.append(box, add);
@@ -352,14 +352,37 @@ window.Lists = (() => {
       const title = box.value.trim();
       if (!title) return box.focus();
       add.disabled = true;
+      // (The box empties at once, ready for the next one while this one saves, and gets it back if it couldn't be added)
+      box.value = "";
       const result = await addItem(group.id, list.id, { title, day: "", reminder: null, repeat: null });
       add.disabled = false;
-      if (!result.ok) return toast(result.message || "Couldn't add it. Please try again.", true);
+      if (!result.ok) {
+        if (!box.value) box.value = title;
+        return toast(result.message || "Couldn't add it. Please try again.", true);
+      }
       BudgetUI.warnIfUnsaved(result);
       requestAnimationFrame(() => document.querySelector(`#list-${list.id} .listAddBox`)?.focus());
     });
     card.append(form);
+    fillListCard(card, group, list);
     return card;
+  }
+
+  // A list card's name and items, drawn again in place: its box to add one (and what's typed in it) stays as it is
+  function fillListCard(card, group, list) {
+    card.dataset.cardName = list.name;
+    card.querySelector(".listHeading").textContent = list.name;
+    card.querySelector(".listAddBox").setAttribute("aria-label", `Add an item to ${list.name}`);
+    const items = el("ul", "listItems");
+    const kitchen = group.id === LISTS_SHOPPING && list.id === LISTS_SHOPPING ? fromKitchen() : [];
+    for (const food of kitchen) items.append(kitchenRow(food));
+    const shown = list.items.filter(showsNow);
+    for (const item of shown) items.append(itemRow(group, list, item));
+    const waiting = list.items.length - shown.length;
+    if (kitchen.length === 0 && shown.length === 0) items.append(el("li", "panelHint listEmpty", "Nothing on it right now."));
+    const parts = [items];
+    if (waiting > 0) parts.push(el("p", "panelHint", `${waiting} that ${waiting === 1 ? "repeats is" : "repeat are"} waiting for ${waiting === 1 ? "its" : "their"} next day (the Recurring page lists them).`));
+    card.querySelector(".listBody").replaceChildren(...parts);
   }
 
   // An item: a box to check it off, its title (tap it to open its window), and its day, reminder, and repeat in short
@@ -370,6 +393,8 @@ window.Lists = (() => {
     box.setAttribute("aria-label", `Check off ${item.title}`);
     box.addEventListener("change", async () => {
       box.disabled = true;
+      // (Its next day, worked out first: checking it off moves its day on to that one)
+      const next = item.repeat && item.day ? nextDay(item) : null;
       const result = await checkOff(group.id, list.id, item.id);
       if (!result.ok) {
         box.checked = false;
@@ -377,7 +402,7 @@ window.Lists = (() => {
         return toast(result.message || "That didn't work. Please try again.", true);
       }
       BudgetUI.warnIfUnsaved(result);
-      if (item.repeat) toast(`${item.title} comes back on ${showDate(createSafeMidnight(nextDay(item), true))}.`);
+      if (next) toast(`${item.title} comes back on ${showDate(createSafeMidnight(next, true))}.`);
     });
     const open = el("button", "listItemTitle");
     open.type = "button";
@@ -395,8 +420,9 @@ window.Lists = (() => {
     const li = el("li", `listItem kitchenItem ${food.kind === "low" ? "isLow" : "isShort"}`);
     const link = el("a", "listItemTitle");
     link.href = "/menu/recipes.html#pantryCard";
-    link.append(BudgetUI.noTranslate(el("span", "", food.name)), el("span", "listItemAbout", food.detail));
-    link.setAttribute("aria-label", `${food.name}: ${food.kind === "low" ? "low in the Pantry" : "the meals need more"}. ${food.detail}. Opens the Pantry.`);
+    // (Its name is the words it shows, then what a screen reader also needs: a name that leaves them out, or says them in
+    // another order, doesn't match what's seen)
+    link.append(BudgetUI.noTranslate(el("span", "", food.name)), el("span", "srOnly", ": "), el("span", "listItemAbout", food.detail), el("span", "srOnly", `. ${food.kind === "low" ? "Low in the Pantry" : "The meals need more"}. Opens the Pantry.`));
     li.append(el("span", "kitchenMark", food.kind === "low" ? "Low" : "Meals"), link);
     return li;
   }
@@ -623,6 +649,12 @@ window.Lists = (() => {
       if (!loaded) return;
       const status = document.getElementById("dataStatus");
       if (status && window.PAGE === "lists") status.hidden = true;
+      // (An address naming a list, #list-<id>, like a list item's reminder's, shows that list's group)
+      const named = window.PAGE === "lists" ? /^#list-([a-z0-9]+)$/.exec(location.hash) : null;
+      const withList = named ? data().groups.find(group => group.lists.some(list => list.id === named[1])) : null;
+      if (withList) {
+        try { sessionStorage.setItem(GROUP_KEY, withList.id); } catch (e) {}
+      }
       draw();
       document.addEventListener("budget:updated", draw);
       document.addEventListener("kitchen:settings", draw);

@@ -236,6 +236,7 @@ function foldRecurringSections() {
 // what it needs is in (the budget, and for a calendar entry the calendar).
 const RECURRING_GO_KEY = "prismal_recurring_go";
 const RECURRING_GO_SECTION = { budget: "budget", event: "calendar", meal: "meals" };
+// What Go To Recurring left for this tab, taken off as it's read (so it opens once), or null
 function readRecurringGo() {
   let go = null;
   try {
@@ -264,7 +265,7 @@ function openRecurringGo(go) {
   if (go.kind === "budget") {
     if (go.draft) {
       const start = go.draft.start ? createSafeMidnight(go.draft.start, true) : today;
-      return openRecurringPanel(null, null, { title: go.draft.title || "", account: go.draft.account || "", sprite: go.draft.sprite || "❗️", amount: typeof go.draft.amount === "number" ? go.draft.amount : null, start: isNaN(start) ? today : start });
+      return openRecurringPanel(null, null, { title: go.draft.title || "", account: go.draft.account || "", sprite: go.draft.sprite || "❗️", amount: typeof go.draft.amount === "number" ? go.draft.amount : null, start: isNaN(start) ? today : start, business: typeof go.draft.business === "string" ? go.draft.business : null });
     }
     const index = recurringData.findIndex((row, at) => at >= 2 && String(row[0] ?? "").trim() !== "-" && cleanString(row[0]) === cleanString(go.title) && getSpecialType(String(row[5] ?? "")) === go.sprite);
     return index === -1 ? gone("recurring entry") : openRecurringPanel(null, index);
@@ -3038,8 +3039,11 @@ function openRecurringPanel(origin, index, fill = null) {
       showPlaceholder();
       // Its Wavelength (once Bob's card for it is on): its title's, following a new title as it's typed
       const purpose = BudgetUI.purposeField({ shown: bobCardOn("purposes"), title: existing ? String(existing[0]) : "", own: existing ? noteText("recurringPurposes", recurringNoteKey(existing[0], existing[5])) : "" });
-      const business = BudgetUI.businessField({ title: existing ? String(existing[0]) : "" });
-      BudgetUI.linkBusinessType({ refraction, business, amount, start: existing ? businessTypeOf(existing[5], String(existing[0]), parseAmount(existing[1])) : null });
+      const business = BudgetUI.businessField({ title: existing ? String(existing[0]) : fill?.title || "" });
+      // (Add To Recurring's: the Business category New Entry had, and so its type, Asset, Contribution, or Distribution)
+      if (!existing && fill?.business) business.set(fill.business);
+      const startType = existing ? businessTypeOf(existing[5], String(existing[0]), parseAmount(existing[1])) : fill?.business && businessOn() ? businessTypeIn(fill.business, fill.sprite, fill.amount) : null;
+      BudgetUI.linkBusinessType({ refraction, business, amount, start: startType });
       const followTitle = () => {
         purpose.follow(withAccount(title.value(), account.value(), account.from()));
         business.follow(withAccount(title.value(), account.value(), account.from()));

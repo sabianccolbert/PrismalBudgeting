@@ -2511,13 +2511,14 @@ const BudgetUI = (() => {
         ]), fields.noteEl);
 
         // Add To Recurring: what's typed becomes a new recurring entry on the Recurring Entries page, starting on its day,
-        // ready to save there (its amount is a cost or a gain as typed; a % one's is typed again there)
+        // ready to save there (its amount is a cost or a gain as typed; a % one's is typed again there). In Business Mode
+        // its Business category goes too, so an Asset, Contribution, or Distribution picked here is that type there.
         function addToRecurring() {
           const typed = fields.values();
           if (!typed.title) return panel.setError("Give the entry a title.");
           if (typed.date === undefined) return panel.setError("That day isn't a date. Type one, or pick one.");
           const start = typed.date instanceof Date ? typed.date : date;
-          goToRecurring({ kind: "budget", draft: { title: typed.title, account: typed.account || "", sprite: typed.sprite || "❗️", amount: Number.isFinite(typed.amount) ? typed.amount : null, start: formatToYMD(start) } });
+          goToRecurring({ kind: "budget", draft: { title: typed.title, account: typed.account || "", sprite: typed.sprite || "❗️", amount: Number.isFinite(typed.amount) ? typed.amount : null, start: formatToYMD(start), business: typeof typed.business === "string" ? typed.business : null } });
         }
 
         // The entry already there, if there's one (looked up again as the form changes; not while it's being added, when

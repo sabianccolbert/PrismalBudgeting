@@ -3,8 +3,8 @@
 //   - readXlsx reads the file on this device (nothing is sent anywhere but the budget's own save).
 //   - translate turns its tabs into what Settings' Upload A Backup reads (Process Budget.js readBackup's shape): History's
 //     weeks and the Budget tab's calendar (every entry line), Recurring, Future Dates, and the Tracker's own rows. Each
-//     entry's title starts with its category, the old way ("Expenses: Hosting", "LLC Assets: Desk", or an owner's
-//     name: "Ann: Hosting Payment"); that becomes Business Mode's category for the title, and the category decides its
+//     entry's title starts with its category, the old way ("Expenses: Paper", "LLC Assets: Desk", or an owner's
+//     name: "Ann: Supplies"); that becomes Business Mode's category for the title, and the category decides its
 //     type: Expenses and Revenue are Regular, an owner's money a Contribution or a Distribution (a Transfer), and an
 //     asset bought with money an Asset; a Hidden entry stays Hidden (money that didn't move, like an asset an owner gave).
 //     Owners are the tabs headed "<name> Cont/Dist". An owner's entries keep the owner's name in their titles, so two
@@ -338,7 +338,7 @@ window.SheetUpload = (() => {
   // the assets' worth (LLC Assets: "Assets Total:")
   function checks(sheets, ownerTabs, days, business, report) {
     // A summary tab's own rows (under its three heading rows: [day, amount, "type Title"]) beside the upload's entries in
-    // its category: the ones only one side has, as words ("10/24/2026 Ann: Hosting Payment $14.99")
+    // its category: the ones only one side has, as words ("01/05/2026 Ann: Supplies $12.00")
     const differences = (sheet, inCategory) => {
       const key = (date, amount) => `${formatToYMD(date)}|${round(amount).toFixed(2)}`;
       const theirs = new Map();
