@@ -6,11 +6,12 @@
 //     meals on the calendar's five weeks are short of (orange), each switch in Settings' Kitchen card (Kitchen.js
 //     listLow, listMeals). They're worked out from the Kitchen's own figures (Kitchen.isLow, Kitchen.shortFoods), never
 //     kept, so they come off once the Pantry has enough.
-//   - An item has a title, and can have a day, a reminder (days before its day, sent like an entry's: Process Budget.js
-//     listReminders), and a repeat: checked off, an item goes (Undo brings it back), and one that repeats comes back on its
+//   - An item has a title, and can have a day, reminders (each some days before its day, sent like an entry's: Process
+//     Budget.js listReminders), and a repeat: checked off, an item goes (Undo brings it back), and one that repeats comes back on its
 //     next day instead.
-//   - The page's top card: Groups (which group shows, kept for this tab), Edit Lists (the group's lists shut, each with
-//     its order and Delete), Edit Groups (a window doing the same for groups), and New Item (a list in any group).
+//   - The page's top card: Undo, Redo, and + (New Item: a list in any group). Under it, the Groups card: Groups (which
+//     group shows, kept for this tab), Edit Lists (the group's lists shut, each with its order and Delete), and Edit
+//     Groups (a window doing the same for groups).
 
 window.Lists = (() => {
   "use strict";
@@ -68,7 +69,7 @@ window.Lists = (() => {
     return name;
   }
 
-  // An item's fields as a form gives them: { title, day (YYYY-MM-DD or ""), reminder (days, or null), repeat ({ count,
+  // An item's fields as a form gives them: { title, day (YYYY-MM-DD or ""), reminder (a list of days, or null), repeat ({ count,
   // unit }, or null) }, checked like a stored one
   function itemFrom(fields, id) {
     const [item] = normalizeListItems([{ ...fields, id }]);
@@ -269,7 +270,7 @@ window.Lists = (() => {
     render();
   }
 
-  // Draw the page: the top card's Groups and buttons, then a card for each of the group's lists
+  // Draw the page: the Groups card, then a card for each of the group's lists
   function render() {
     const view = document.getElementById("listsView");
     const top = document.getElementById("listsTools");
@@ -280,12 +281,14 @@ window.Lists = (() => {
     BudgetUI.noTranslate(groups.input);
     groups.input.addEventListener("change", () => showGroup(groups.value()));
     const buttons = BudgetUI.buttonRow([
-      { label: "New Item", kind: "primary", onClick: (event) => openItem(event.currentTarget, { group: group.id }) },
       { label: editingLists ? "Done" : "Edit Lists", onClick: () => { editingLists = !editingLists; render(); } },
       { label: "Edit Groups", onClick: (event) => openGroups(event.currentTarget) }
     ]);
     buttons.classList.add("listsButtons");
     top.replaceChildren(groups.el, buttons);
+    top.hidden = false;
+    const newItem = document.getElementById("newItemButton");
+    if (newItem) newItem.disabled = false;
 
     // (The same lists showing: each card's name and items are drawn again in place, so a box being typed in keeps its
     // words and the focus when a change from elsewhere comes in)
@@ -509,7 +512,7 @@ window.Lists = (() => {
         const title = BudgetUI.textField({ label: "Title", value: item ? item.title : "", placeholder: "Milk, batteries, call the dentist...", maxLength: MAX_TITLE });
         const day = BudgetUI.dateField({ label: "Day", date: item && item.day ? createSafeMidnight(item.day, true) : null, optional: true, hint: "When it's for. Blank: no day." });
         const repeat = repeatField(item ? item.repeat : null);
-        const reminder = BudgetUI.reminderField({ days: item ? item.reminder : null });
+        const reminder = BudgetUI.reminderField({ days: item ? item.reminder : null, offNote: "Pick a day after today to use reminders" });
         const showReminder = () => reminder.setDate(day.value() || null);
         day.input.addEventListener("input", showReminder);
         day.input.addEventListener("change", showReminder);
@@ -644,7 +647,10 @@ window.Lists = (() => {
   // settings); the Recurring page draws its card the same way
   if (window.PAGE === "lists" || window.PAGE === "recurring") {
     const draw = () => (window.PAGE === "lists" ? render() : renderRecurringCard());
-    if (window.PAGE === "lists") BudgetUI.wireUndoButtons();
+    if (window.PAGE === "lists") {
+      BudgetUI.wireUndoButtons();
+      document.getElementById("newItemButton")?.addEventListener("click", (event) => openItem(event.currentTarget, { group: shownGroup().id }));
+    }
     window.workspaceReady.then((loaded) => {
       if (!loaded) return;
       const status = document.getElementById("dataStatus");

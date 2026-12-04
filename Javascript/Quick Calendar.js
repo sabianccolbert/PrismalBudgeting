@@ -134,7 +134,7 @@
         return { ok: false, message: error.message };
       }
       const shown = window.Kitchen.mealView(checked);
-      const sent = { title: shown.title, start: checked.start, repeat: checked.repeat || null, until: checked.until || null, foods: shown.foods, notes: shown.notes, recipe: checked.recipe || null };
+      const sent = { title: shown.title, start: checked.start, repeat: checked.repeat || null, until: checked.until || null, foods: shown.foods, notes: shown.notes, recipe: checked.recipe || null, ...(checked.amount ? { amount: checked.amount } : {}) };
       const result = meal ? await ask("mealchange", { id: meal.waiting, meal: sent }) : nearWaiting(await ask("meal", { meal: sent }));
       if (!result.ok || !result.data) return { ok: false, message: window.Fractals.problem(result, "Couldn't save it. Please try again.") };
       if (Array.isArray(result.data.fractals)) window.Fractals.took(result.data);
@@ -157,6 +157,7 @@
     const start = addDays(anchor, -anchor.getDay());
     viewAnchor = anchor;
     viewStart = start > latest ? latest : start;
+    listScrollTo = "today";
     if (activeEditCell) closeZoomedDay(true);
     renderCalendar();
   }
@@ -175,13 +176,108 @@
     document.getElementById("calendarNext").disabled = new Date(viewAnchor.getFullYear(), viewAnchor.getMonth() + 1, 1) > range.last;
     document.getElementById("calendarToday").classList.toggle("isCurrent", viewStart.getTime() === addDays(today, -today.getDay()).getTime());
     const waiting = window.Fractals.data().events.filter(event => event.waiting).length + window.Kitchen.data().meals.filter(window.Kitchen.isWaiting).length;
+    renderList();
+    BudgetUI.markTapAdded();
     const note = document.getElementById("waitingNote");
     note.hidden = waiting === 0;
     note.textContent = `${waiting} ${waiting === 1 ? "entry is" : "entries are"} waiting to join your calendar (the ${waiting === 1 ? "one" : "ones"} with a dashed edge). ${waiting === 1 ? "It joins" : "They join"} the next time Prismal Planning opens on the device that made this icon. Tap one to change it or delete it.`;
   }
 
-  // The header: Calendar Fractals, Today, the month (a list) with its ‹ and ›, and the year (like Home's)
+  // List Mode: the five weeks as one list, like Home's (Calendar Page.js LIST MODE), with each day's calendar entries and
+  // a + for a new one on it. On or off is kept on this device for each icon (LIST_KEY: the icons with it on, each known by
+  // a short scramble of its key, never the key itself; the newest LIST_ICONS).
+  const LIST_KEY = "prismal_quickcal_list";
+  const LIST_ICONS = 20;
+  const FULL_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const iconMark = (() => {
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < key.length; i++) {
+      h1 = Math.imul(h1 ^ key.charCodeAt(i), 2654435761);
+      h2 = Math.imul(h2 ^ key.charCodeAt(i), 1597334677);
+    }
+    return ((h2 >>> 0).toString(36) + (h1 >>> 0).toString(36)).slice(0, 12);
+  })();
+  const listIcons = () => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(LIST_KEY) || "[]");
+      return Array.isArray(kept) ? kept.filter(mark => typeof mark === "string") : [];
+    } catch (e) {
+      return [];
+    }
+  };
+  const listOn = () => listIcons().includes(iconMark);
+  let listScrollTo = "today"; // Once the list is drawn: "today" scrolls to today (or the top), null leaves it where it was
+
+  function wireListMode() {
+    const toggle = document.getElementById("listModeSwitch");
+    const list = document.getElementById("calendarList");
+    toggle.checked = listOn();
+    toggle.addEventListener("change", () => {
+      const others = listIcons().filter(mark => mark !== iconMark);
+      try {
+        localStorage.setItem(LIST_KEY, JSON.stringify((toggle.checked ? [iconMark, ...others] : others).slice(0, LIST_ICONS)));
+      } catch (e) {}
+      if (activeEditCell) closeZoomedDay(true);
+      listScrollTo = "today";
+      renderList();
+    });
+    list.addEventListener("click", (event) => {
+      // (Tap To Add: a tapped day goes on New Entry's More Start Days instead)
+      const dayEl = event.target.closest(".listDay");
+      if (dayEl && BudgetUI.tapAddActive()) return BudgetUI.pickDate(createSafeMidnight(dayEl.dataset.date, true), dayEl);
+      const add = event.target.closest(".listDayAdd");
+      if (add) return window.Fractals.openNewEvent(add, { date: createSafeMidnight(add.closest(".listDay").dataset.date, true) });
+      const line = event.target.closest(".fractalEvent");
+      if (line) window.Fractals.openLine(line);
+    });
+  }
+
+  // The list, while List Mode is on (the table otherwise)
+  function renderList() {
+    const list = document.getElementById("calendarList");
+    const table = document.querySelector("#calendarCard .elastic-table");
+    const on = listOn();
+    list.hidden = !on;
+    table.hidden = on;
+    document.getElementById("calendarCard").classList.toggle("isListMode", on);
+    if (!on) {
+      list.replaceChildren();
+      return;
+    }
+    const kept = list.scrollTop;
+    const fragment = document.createDocumentFragment();
+    let todayEl = null;
+    for (let index = 0; index < CALENDAR_DAYS; index++) {
+      const date = addDays(viewStart, index);
+      const section = BudgetUI.element("section", "listDay");
+      section.dataset.date = formatToMMDDYYYY(date);
+      section.classList.toggle("isToday", date.getTime() === today.getTime());
+      section.classList.toggle("isPast", date < today);
+      if (date.getTime() === today.getTime()) todayEl = section;
+      const head = BudgetUI.element("div", "listDayHead");
+      const name = BudgetUI.element("h3", "listDayName");
+      name.append(BudgetUI.element("span", "listWeekday", FULL_WEEKDAYS[date.getDay()]), " ",
+        BudgetUI.noTranslate(BudgetUI.element("span", "", date.getFullYear() === today.getFullYear() ? showDay(date) : showDate(date))));
+      const add = BudgetUI.element("button", "listDayAdd", "+");
+      add.type = "button";
+      add.setAttribute("aria-label", `New entry on ${FULL_WEEKDAYS[date.getDay()]} ${showDate(date)}`);
+      head.append(name, add);
+      section.append(head);
+      const events = window.Fractals.listLines(date);
+      section.append(...events);
+      if (events.length === 0) section.append(BudgetUI.element("p", "listDayEmpty", "Nothing on this day"));
+      fragment.append(section);
+    }
+    list.replaceChildren(fragment);
+    if (listScrollTo === "today") list.scrollTop = todayEl ? todayEl.offsetTop - list.firstElementChild.offsetTop : 0;
+    else list.scrollTop = kept;
+    listScrollTo = null;
+  }
+
+  // The header: Calendar Fractals, Today, the month (a list) with its ‹ and ›, the year (like Home's), and List Mode
   function wireHeader() {
+    wireListMode();
     window.Fractals.wirePicker(document.getElementById("fractalPicker"));
     // (‹ from partway through a month goes to that month's first week before the month before it, like Home's)
     const stepMonth = (step) => moveCalendar(new Date(viewAnchor.getFullYear(), viewAnchor.getMonth() + (step < 0 && viewAnchor.getDate() !== 1 ? 0 : step), 1));

@@ -46,7 +46,7 @@ const TABLE_SHAPES = {
   calculator: { cols: 2, minRows: 21 }, // [r][1] values read by the paycheck calculator
   accounts:   { cols: 17, minRows: 1 }, // Equity: [0] column titles, then [name, balance, "default" | "cash" | "", starting amount, interest rate, interest (and escrow) since, max, compounds, added every, added on, "separate" | "", interest balance when it started counting, escrow a month, escrow's day, escrow due when it started counting, interest counted from, kind ("car", "mortgage", "credit", "debit", or "" for other)]
   account:    { cols: 3, minRows: 3 },  // Each LLC equity table: 3 header rows, then [date, amount, title]
-  logs:       { cols: 10, minRows: 1 }  // [0] column titles, then [time, duration, action, 4 details, status, what it changed (for its Undo, see CHANGE LOG UNDO), who made it]
+  logs:       { cols: 11, minRows: 1 }  // [0] column titles, then [time, duration, action, 4 details, status, what it changed (for its Undo, see CHANGE LOG UNDO), who made it, the device it was made on]
 };
 
 // Limits on what's typed in. Amounts go up to a billion dollars (the API's Quick Budget has the same limit):
@@ -1033,34 +1033,61 @@ let changeLogStart = 0;
 // New calendar entry. entry: { title, sprite, amount (signed number), percent (signed, for a % amount instead; see
 // PERCENT_MARK), date, placeholder, until (a placeholder's last day: a Date, or left out for its own day), purpose (what its title's money is for: one of the wavelengths, see WAVELENGTH
 // PLANNING; left out, it stays as it is), note (see ENTRY NOTES: added to the entry's, when it goes into one already
-// there), reminder (days before its day, for a day after today; see ENTRY REMINDERS) }. Can be undone.
+// there), reminder (its reminders' days before its day, for a day after today; see ENTRY REMINDERS) }. Can be undone.
 function addCalendarEntry(entry) {
+  return runBudgetAction("", () => {
+    addEntryNow(entry);
+    return {};
+  }, { label: `added ${capitalize(String(entry.title || "").trim())} (${entryAmountWords(entry)}) on ${showDay(createSafeMidnight(entry.date || today))}`, dates: [entry.date || today] });
+}
+
+// The same entry on several days (New Entry's More Start Days): entries as addCalendarEntry takes them, one for each day,
+// added in one change (one step for Undo, and one Change Logs row whose On lists the days). Can be undone.
+function addCalendarEntries(entries) {
+  if (entries.length <= 1) return addCalendarEntry(entries[0]);
+  const days = entries.map(entry => createSafeMidnight(entry.date || today));
+  return runBudgetAction("", () => {
+    let first = null;
+    for (const entry of entries) {
+      addEntryNow(entry);
+      if (!first) first = formEntryRow.slice(3, 7);
+    }
+    // (The first day's row, with every day in its On: each entry's own would have said its reminders again)
+    formEntryRow[3] = first[0];
+    formEntryRow[4] = `On: ${days.slice(0, 7).map(showDate).join(", ")}${days.length > 7 ? ` and ${days.length - 7} more` : ""}`;
+    formEntryRow[6] = first[3];
+    return {};
+  }, { label: `added ${capitalize(String(entries[0].title || "").trim())} (${entryAmountWords(entries[0])}) on ${days.length} days`, dates: days });
+}
+
+// Within a change: one new entry, as addCalendarEntry takes it (with its purpose, business category, note, and reminders)
+function addEntryNow(entry) {
   const hasPercent = typeof entry.percent === "number";
   const signed = hasPercent ? entry.percent : entry.amount;
-  return runBudgetAction("", () => {
-    const landed = unique({
-      title: entry.title,
-      sprite: entry.sprite,
-      action: signed > 0 ? "add" : "subtract",
-      amount: hasPercent ? "" : String(Math.abs(entry.amount)),
-      percent: hasPercent ? entry.percent : null,
-      date: entry.date,
-      placeholder: entry.placeholder === true,
-      ...(entry.until !== undefined ? { until: entry.until } : {}),
-      adding: true
-    });
-    applyEntryPurpose(entry.date || today, entry.title, landed.entryType, entry.purpose, entry.purposePerTitle);
-    noteEntryBusiness(entry.title, entry.business);
-    addEntryNote(entry.date || today, entry.title, landed.entryType, entry.note);
-    addEntryReminder(entry.date || today, entry.title, landed.entryType, entry.reminder ?? null);
-    return {};
-  }, { label: `added ${capitalize(String(entry.title || "").trim())} (${hasPercent ? showPercent(entry.percent) : formatMoney(entry.amount)}) on ${showDay(createSafeMidnight(entry.date || today))}`, dates: [entry.date || today] });
+  const landed = unique({
+    title: entry.title,
+    sprite: entry.sprite,
+    action: signed > 0 ? "add" : "subtract",
+    amount: hasPercent ? "" : String(Math.abs(entry.amount)),
+    percent: hasPercent ? entry.percent : null,
+    date: entry.date,
+    placeholder: entry.placeholder === true,
+    ...(entry.until !== undefined ? { until: entry.until } : {}),
+    adding: true
+  });
+  applyEntryPurpose(entry.date || today, entry.title, landed.entryType, entry.purpose, entry.purposePerTitle);
+  noteEntryBusiness(entry.title, entry.business);
+  addEntryNote(entry.date || today, entry.title, landed.entryType, entry.note);
+  addEntryReminder(entry.date || today, entry.title, landed.entryType, entry.reminder ?? null);
 }
+
+// A new entry's amount for Undo's words: "-$5.00", or its percent
+const entryAmountWords = (entry) => (typeof entry.percent === "number" ? showPercent(entry.percent) : formatMoney(entry.amount));
 
 // Change, move, or delete a calendar entry (or one in Upcoming; History's go through changeHistoryEntry). change: { title,
 // sprite, date, action, amount, moveDate, renameTo (a new title of its own, see renameEntry), purpose (its title's, see
-// addCalendarEntry), note (its own, see ENTRY NOTES; left out, it keeps the one it has), reminder (days before its day,
-// or null for none, see ENTRY REMINDERS; left out, it keeps the one it has) }. Can be undone.
+// addCalendarEntry), note (its own, see ENTRY NOTES; left out, it keeps the one it has), reminder (its reminders' days before
+// its day, or null for none, see ENTRY REMINDERS; left out, it keeps the one it has) }. Can be undone.
 function changeCalendarEntry(change) {
   return runBudgetAction("", () => keepEntryDetails(entryChange(change), change), { label: describeEntryChange(change), dates: [change.date, change.moveDate].filter(Boolean) });
 }
@@ -1819,7 +1846,7 @@ function quickEntry(quick) {
   formEntryRow[5] = "⚡ Quick Budget"; // Where "Move To" goes (quick entries never move)
   applyEntryPurpose(date, entry.title, landed.entryType, entry.purpose, false); // (Picked on the Quick Budget page: this entry's)
   addEntryNote(date, entry.title, landed.entryType, entry.note, true);
-  addEntryReminder(date, entry.title, landed.entryType, typeof entry.remind === "number" ? entry.remind : null, true);
+  addEntryReminder(date, entry.title, landed.entryType, typeof entry.remind === "number" || Array.isArray(entry.remind) ? entry.remind : null, true);
   return { quickEntry: { id: quick.id, table } };
 }
 
@@ -2056,7 +2083,9 @@ function nearBudgetLimits(before) {
 
 /* ---------- Change Logs (the spreadsheet's "Form Entries" tab) ---------- */
 // Row: [time, duration, action, detail, detail, detail, detail, status ("" | "Not Found" | "Error"), what it changed (for
-// its Undo), who made it (the account's username: the Change Logs page shows it while the budget is shared)]
+// its Undo), who made it (the account's username), the device it was made on (Layout.js thisDeviceName: Settings' Device
+// Name)]. The Change Logs page's Added By shows the device for the account's own changes and the account for anyone
+// else's.
 
 // startedAt (performance.now() time): when the change was asked for, which is the row's time. finishChangeLog
 // works out how long it took.
@@ -2072,7 +2101,7 @@ function beginChangeLog(type, startedAt = performance.now()) {
 function finishChangeLog(record = null) {
   formEntryRow[1] = ((performance.now() - changeLogStart) / 1000).toFixed(2) + " Seconds";
   const status = hadError ? "Error" : (notFound ? "Not Found" : "");
-  logsData.splice(1, 0, [...formEntryRow.slice(0, 7), status, hadError ? "" : record || "", signedInName()]);
+  logsData.splice(1, 0, [...formEntryRow.slice(0, 7), status, hadError ? "" : record || "", signedInName(), typeof thisDeviceName === "function" ? thisDeviceName() : ""]);
   if (logsData.length > MAX_LOG_ROWS + 1) logsData.length = MAX_LOG_ROWS + 1;
   noteOwnLogRow(logsData[1]);
   trimLogUndo();
@@ -5206,10 +5235,10 @@ function normalizeApiNotes(stored) {
       // (A "__proto__" key would replace the object's prototype instead of adding a note)
       if (key === "__proto__" || !key.includes("|")) continue;
       if (part === "reminders") {
-        const text = reminderText(Number(value));
+        const text = reminderText(readReminder(value));
         if (text && /^\d{4}-\d{2}-\d{2}\|/.test(key)) notes.reminders[key] = text;
       } else if (part === "recurringReminders") {
-        const text = reminderText(Number(value));
+        const text = reminderText(readReminder(value));
         if (text && !/^\d{4}-\d{2}-\d{2}\|/.test(key)) notes.recurringReminders[key] = text;
       } else if (part === "gone") {
         // (A recurring entry's day deleted or moved by itself: "deleted", or the day it moved to)
@@ -5325,8 +5354,8 @@ function addEntryNote(date, title, sprite, note, skipWhenFull = false) {
 
 // Within a change to an entry: its note goes where it went (another day, title, type, or Equity account), after the note
 // of an entry it went into, and the form's note (change.note) takes its place; it goes when the entry is deleted. Its
-// reminder goes with it the same way (the form's, change.reminder: days before its day, or null for none, takes its
-// place), on a day after today (on any other, it goes); one it went into keeps its own when it had none.
+// reminders go with it the same way (the form's, change.reminder: their days before its day, or null for none, take their
+// place), on a day after today (on any other, they go); one it went into keeps its own when it had none.
 function followEntryNote(change, deleted) {
   if (!notesData) return;
   const from = entryNoteKey(change.date, change.title, change.sprite);
@@ -5375,17 +5404,18 @@ function followRecurringNote(before, fields) {
   const oldPurpose = noteText("recurringPurposes", from);
   if (to !== from) putNote("recurringPurposes", from, "");
   putNote("recurringPurposes", to, fields.entryPurpose !== undefined ? fields.entryPurpose : oldPurpose);
-  // Its reminder before each day it lands on (the form's, fields.reminder: days, or null for none; left out, as it was)
+  // Its reminders before each day it lands on (the form's, fields.reminder: their days, or null for none; left out, as
+  // they were)
   const oldReminder = noteText("recurringReminders", from);
   if (to !== from) putNote("recurringReminders", from, "");
   putNote("recurringReminders", to, fields.reminder !== undefined ? checkedReminder(fields.reminder) : oldReminder);
   logReminderChange(oldReminder, noteText("recurringReminders", to));
 }
 
-// A recurring entry's reminder before each day it lands on: how many days before, or null for none (for its form)
+// A recurring entry's reminders before each day it lands on: how many days before each (most first), or null for none
+// (for its form)
 function recurringReminder(title, sprite) {
-  const text = noteText("recurringReminders", recurringNoteKey(title, sprite));
-  return text === "" ? null : Number(text);
+  return readReminder(noteText("recurringReminders", recurringNoteKey(title, sprite)));
 }
 
 // Within a recurring entry's new title, Equity account, or type (after moveRecurringTemps): the notes on its days from
@@ -5569,50 +5599,75 @@ function saveEntryExtras(date, title, sprite, { purpose, purposePerTitle = false
 }
 
 /* ---------- Entry reminders ---------- */
-// An entry on a day after today can have a reminder: a number of days before its day (0: on the day itself), on which
-// it comes with that day's reminder, as a push notification or on the calendar link (Settings), at the reminder time:
-// "🔔 Rent is in 3 days (Fri, Nov 27)" (see buildReminderPlan; the API words it). They're kept with the notes
-// (notesData.reminders: { "YYYY-MM-DD|title as compared|type": "3" }, keyed like the entry's note, see entryNoteKey),
+// An entry on a day after today can have reminders, up to MAX_ENTRY_REMINDERS: each a number of days before its day (0: on
+// the day itself), on which it comes with that day's reminder, as a push notification or on the calendar link
+// (Settings), at the reminder time: "🔔 Rent is in 3 days (Fri, Nov 27)" (see buildReminderPlan; the API words it). In
+// code they're a list of those days, most first ([7, 1, 0]), or null for none. They're kept with the notes
+// (notesData.reminders: { "YYYY-MM-DD|title as compared|type": "7,1,0" }, keyed like the entry's note, see entryNoteKey),
 // and go wherever their entry goes, the same way (another day, title, type, or Equity account; with Undo and Redo too).
 // One goes when its entry does, or once its day has come (dropStrayNotes). A recurring entry's or a connected
 // spreadsheet's day can have one too, like a note.
 
 const MAX_REMINDER_DAYS = LIMITS.reminderDays;
+const MAX_ENTRY_REMINDERS = LIMITS.entryReminders;
 
-// A reminder as it's kept: how many days before its day, as text ("" for none, or for one that isn't a whole number from
-// 0 to MAX_REMINDER_DAYS)
-function reminderText(days) {
-  return Number.isInteger(days) && days >= 0 && days <= MAX_REMINDER_DAYS ? String(days) : "";
+// Reminders as code uses them (most days first, each once), from a form's or a kept one: a number, a list of numbers,
+// or kept text ("7,1,0", or an older "3"). null for none, and NaN when any one isn't a whole number from 0 to
+// MAX_REMINDER_DAYS or there are more than MAX_ENTRY_REMINDERS.
+function readReminder(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const list = typeof value === "number" ? [value]
+    : Array.isArray(value) ? value
+    : typeof value === "string" ? value.split(",").map(part => (part.trim() === "" ? NaN : Number(part))) : [NaN];
+  if (list.length === 0) return null;
+  if (list.length > MAX_ENTRY_REMINDERS || !list.every(days => Number.isInteger(days) && days >= 0 && days <= MAX_REMINDER_DAYS)) return NaN;
+  return [...new Set(list)].sort((a, b) => b - a);
 }
 
-// Within a change: a reminder from a form (days, or null for none) as it's kept, refused when it isn't one
-function checkedReminder(days) {
-  if (days === null || days === undefined) return "";
-  const text = reminderText(days);
-  if (!text) throw new BudgetInputError(`Enter how many days before its day to be reminded: a whole number from 0 to ${MAX_REMINDER_DAYS}.`);
-  return text;
+// Reminders as they're kept: "7,1,0" ("" for none, or for any that can't be read)
+function reminderText(value) {
+  const list = readReminder(value);
+  return Array.isArray(list) ? list.join(",") : "";
 }
 
-// An entry's reminder on its day: how many days before it, or null for none (for its forms)
+// Within a change: reminders from a form (days, a list of them, or null for none) as they're kept, refused when any one
+// isn't right
+function checkedReminder(value) {
+  const list = readReminder(value);
+  if (list === null) return "";
+  if (!Array.isArray(list)) throw new BudgetInputError(reminderProblem(value));
+  return list.join(",");
+}
+
+// What's wrong with reminders that can't be kept
+function reminderProblem(value) {
+  return Array.isArray(value) && value.length > MAX_ENTRY_REMINDERS
+    ? `An entry can have up to ${MAX_ENTRY_REMINDERS} reminders.`
+    : `Enter how many days before its day to be reminded: a whole number from 0 to ${MAX_REMINDER_DAYS}.`;
+}
+
+// An entry's reminders on its day: how many days before it for each (most first), or null for none (for its forms)
 function entryReminder(date, title, sprite) {
-  const text = noteText("reminders", entryNoteKey(date, title, sprite));
-  return text === "" ? null : Number(text);
+  return readReminder(noteText("reminders", entryNoteKey(date, title, sprite)));
 }
 
-// Change Logs say when a change added, changed, or took off a reminder
+// Change Logs say when a change added, changed, or took off reminders
 function logReminderChange(before, after) {
-  const words = !before && after ? `Reminder Added: ${reminderWords(Number(after))}` : before && !after ? "Reminder Removed" : before && after && before !== after ? `Reminder Changed: ${reminderWords(Number(after))}` : "";
+  const noun = (text) => (String(text).includes(",") ? "Reminders" : "Reminder");
+  const words = !before && after ? `${noun(after)} Added: ${reminderWords(after)}` : before && !after ? `${noun(before)} Removed` : before && after && before !== after ? `${noun(after)} Changed: ${reminderWords(after)}` : "";
   if (words) formEntryRow[3] = `${formEntryRow[3]} (${words})`.trim();
 }
 
-// "3 days before", "1 day before", or "on its day"
-function reminderWords(days) {
-  return days === 0 ? "on its day" : `${days} day${days === 1 ? "" : "s"} before`;
+// "3 days before", "1 day before", or "on its day", for each (from a number, a list, or kept text)
+function reminderWords(value) {
+  const list = readReminder(value);
+  if (!Array.isArray(list)) return "";
+  return list.map(days => (days === 0 ? "on its day" : `${days} day${days === 1 ? "" : "s"} before`)).join(", ");
 }
 
-// Within a change: a new entry's reminder (days: from its form, or null for none), on the entry it landed as (sprite: its
-// type), on a day after today (it takes the place of one the entry it went into had). skipBad: a quick entry, which
-// still joins the budget without one that isn't right.
+// Within a change: a new entry's reminders (days: from its form, a number or a list, or null for none), on the entry it
+// landed as (sprite: its type), on a day after today (they take the place of any the entry it went into had). skipBad: a
+// quick entry, which still joins the budget without ones that aren't right.
 function addEntryReminder(date, title, sprite, days, skipBad = false) {
   if (!notesData || days === null || days === undefined) return;
   const day = createSafeMidnight(date);
@@ -5624,8 +5679,8 @@ function addEntryReminder(date, title, sprite, days, skipBad = false) {
   logReminderChange(before, noteText("reminders", key));
 }
 
-// The entries with a reminder that are still to come, as they are: Map(key -> { date, title (as the entry has it),
-// days }). A day from today on is looked at as the budget has it (the calendar's, then after it, Upcoming's and what lands
+// The entries with reminders that are still to come, as they are: Map(key -> { date, title (as the entry has it),
+// days (a list, most first) }). A day from today on is looked at as the budget has it (the calendar's, then after it, Upcoming's and what lands
 // there by itself, see dayAfterCalendar), and a reminder whose entry isn't on its day (anymore) is left out.
 function remindedEntries() {
   const found = new Map();
@@ -5647,37 +5702,109 @@ function remindedEntries() {
       const line = readLine(lineText);
       if (line.blank || line.system || !line.title) continue;
       const key = entryNoteKey(date, line.title, line.sprite);
-      if (wanted.has(key) && !found.has(key)) found.set(key, { date, title: line.title, days: Number(wanted.get(key)) });
+      const days = wanted.has(key) && !found.has(key) ? readReminder(wanted.get(key)) : null;
+      if (Array.isArray(days)) found.set(key, { date, title: line.title, days });
     }
   }
   return found;
 }
 
-// The days from today on with an entry that has a reminder (Home's days with one glow yellow, from the day it's set until
-// its own day passes): a Set of their times. An entry's own reminder, or a recurring entry's on each day it lands on
-// through the calendar's last day (recurringRemindedDays). Worked out once for each change and day, then kept.
+// The days from today on with an entry that has reminders (Home's days with one glow yellow, from the day they're set
+// until its own day passes): a Set of their times. An entry's own reminders, or a recurring entry's on each day it lands on
+// through the calendar's last day (recurringRemindedDays). An entry's OK (in its window, see REMINDER OKS) stops its glow
+// until its next reminder comes. Worked out once for each change and day, then kept, with each entry's (items).
 let remindedTodayKept = null;
 document.addEventListener('budget:updated', () => { remindedTodayKept = null; });
 
-// Today's: the kept Set, or worked out again after a change or a new day
+// Today's: the kept Set, or worked out again after a change, an OK, or a new day
 function remindedToday() {
-  if (remindedTodayKept && remindedTodayKept.day === today.getTime()) return remindedTodayKept.days;
+  return remindedTodayAll().days;
+}
+
+// { days (the Set), items: Map(entry key -> { date, list (its reminders' days) }) }
+function remindedTodayAll() {
+  if (remindedTodayKept && remindedTodayKept.day === today.getTime()) return remindedTodayKept;
   const days = new Set();
+  const items = new Map();
   try {
     const own = remindedEntries();
-    for (const entry of own.values()) {
-      if (entry.date >= today) days.add(entry.date.getTime());
+    for (const [key, entry] of own) {
+      if (entry.date >= today) items.set(key, { date: entry.date, list: entry.days });
     }
     if (Object.keys(notesData?.recurringReminders || {}).length > 0) {
       for (const entry of recurringRemindedDays(gridEndDate, own, getParsedRecurringRows(), groupFutureRowsByDate(), new Map(), { landing: true })) {
-        days.add(entry.date.getTime());
+        if (!items.has(entry.key)) items.set(entry.key, { date: entry.date, list: entry.list });
       }
+    }
+    const oks = reminderOks();
+    for (const [key, item] of items) {
+      if (!reminderOkHides(oks[key], item)) days.add(item.date.getTime());
     }
   } catch (error) {
     console.warn("Couldn't find today's reminders:", error);
   }
-  remindedTodayKept = { day: today.getTime(), days };
-  return days;
+  remindedTodayKept = { day: today.getTime(), days, items };
+  return remindedTodayKept;
+}
+
+/* ---------- Reminder OKs (this device's) ---------- */
+// An entry with reminders glows its day yellow from the start, so they're seen. Its window's OK stops the glow until its
+// next reminder comes (that day it glows again), and R (OK's place once tapped) starts it again now. Kept in this browser
+// only, for each budget (REMINDERS_OK_KEY: { <budget id>: { <entry key, like its note's>: "YYYY-MM-DD", the day OK was
+// tapped } }), and each goes once its entry's day has passed.
+const REMINDERS_OK_KEY = "prismal_reminders_ok";
+const reminderOkBudget = () => (budgetInfo && budgetInfo.id ? String(budgetInfo.id) : "own");
+
+// This budget's OKs: { key: day }
+function reminderOks() {
+  try {
+    const all = JSON.parse(localStorage.getItem(REMINDERS_OK_KEY) || "{}");
+    const mine = all && typeof all === "object" ? all[reminderOkBudget()] : null;
+    return mine && typeof mine === "object" && !Array.isArray(mine) ? mine : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+// Does an OK tapped on okDay (YYYY-MM-DD, or nothing) still stop an entry's glow (item: { date, list })? Until a reminder
+// comes after the day it was tapped.
+function reminderOkHides(okDay, item) {
+  if (typeof okDay !== "string") return false;
+  const todayText = formatToYMD(today);
+  return !item.list.some(days => {
+    const due = formatToYMD(addDays(item.date, -days));
+    return due > okDay && due <= todayText;
+  });
+}
+
+// An entry's glow on its day (title, sprite: as its line has them): null when it has no reminders to glow for (or its
+// day passed), or { ok: true while its OK stops the glow }
+function reminderGlow(date, title, sprite) {
+  if (!(date instanceof Date) || date < today) return null;
+  const key = entryNoteKey(date, title, sprite);
+  const item = remindedTodayAll().items.get(key);
+  return item ? { ok: reminderOkHides(reminderOks()[key], item) } : null;
+}
+
+// OK (on) or R (off) for an entry on its day: the glow stops until its next reminder, or starts again. Home draws its days
+// again (reminders:ok).
+function setReminderOk(date, title, sprite, on) {
+  const key = entryNoteKey(date, title, sprite);
+  const todayText = formatToYMD(today);
+  try {
+    const all = JSON.parse(localStorage.getItem(REMINDERS_OK_KEY) || "{}");
+    const store = all && typeof all === "object" && !Array.isArray(all) ? all : {};
+    const mine = reminderOks();
+    // (Ones whose day has passed go)
+    for (const kept of Object.keys(mine)) if (kept.slice(0, 10) < todayText) delete mine[kept];
+    if (on) mine[key] = todayText;
+    else delete mine[key];
+    if (Object.keys(mine).length > 0) store[reminderOkBudget()] = mine;
+    else delete store[reminderOkBudget()];
+    localStorage.setItem(REMINDERS_OK_KEY, JSON.stringify(store));
+  } catch (e) {}
+  remindedTodayKept = null;
+  document.dispatchEvent(new CustomEvent("reminders:ok"));
 }
 
 /* ---------- Backups (Settings' Upload A Backup) ---------- */
@@ -6372,24 +6499,27 @@ function normalizeListItems(items) {
     if (!KITCHEN_ID.test(id) || ids.has(id) || !title) return null;
     ids.add(id);
     const day = kitchenDay(item.day);
-    const reminder = day && Number.isInteger(item.reminder) && item.reminder >= 0 && item.reminder <= MAX_REMINDER_DAYS ? item.reminder : null;
+    const read = day ? readReminder(item.reminder) : null;
+    const reminder = Array.isArray(read) ? read : null;
     const repeat = item.repeat && Number.isInteger(item.repeat.count) && item.repeat.count >= 1 && item.repeat.count <= LIMITS.frequencyCount && LIST_REPEAT_UNITS.includes(item.repeat.unit)
       ? { count: item.repeat.count, unit: item.repeat.unit } : null;
     return { id, title, day, reminder, repeat: day ? repeat : null };
   }).filter(Boolean).slice(0, MAX_LIST_ITEMS);
 }
 
-// The Lists page's items with a reminder whose reminder comes from today through lastDay: [{ date (its day), title (with
-// its list's name), days }], for the reminders' plan (they come as entries' reminders do)
+// The Lists page's items with reminders, for each reminder that comes from today through lastDay: [{ date (its day), title
+// (with its list's name), days }], for the reminders' plan (they come as entries' reminders do)
 function listReminders(lastDay) {
   const found = [];
   for (const group of kitchenData?.lists?.groups || []) {
     for (const list of group.lists) {
       for (const item of list.items) {
-        if (!item.day || item.reminder === null) continue;
+        if (!item.day || !Array.isArray(item.reminder)) continue;
         const date = createSafeMidnight(item.day, true);
-        const on = addDays(date, -item.reminder);
-        if (on >= today && on <= lastDay) found.push({ date, title: `${item.title} (${list.name})`, days: item.reminder });
+        for (const days of item.reminder) {
+          const on = addDays(date, -days);
+          if (on >= today && on <= lastDay) found.push({ date, title: `${item.title} (${list.name})`, days });
+        }
       }
     }
   }
@@ -6447,6 +6577,11 @@ function kitchenRepeat(repeat) {
   if (!repeat || typeof repeat !== "object") return null;
   const count = Number(repeat.count);
   return Number.isInteger(count) && count >= 1 && count <= LIMITS.frequencyCount && ["days", "weeks", "months"].includes(repeat.unit) ? { count, unit: repeat.unit } : null;
+}
+
+// A meal's Amount worth keeping: a number more than 0 (and not 1, which is none) up to LIMITS.mealAmount
+function mealAmountKept(amount) {
+  return typeof amount === "number" && Number.isFinite(amount) && amount > 0 && amount !== 1 && amount <= LIMITS.mealAmount;
 }
 
 // The stored kitchen, checked (none stored is none)
@@ -6527,6 +6662,7 @@ function normalizeApiKitchen(stored) {
             own[day] = { start: kitchenDay(kept.start) };
             if (typeof kept.recipe === "string" && recipeIds.has(kept.recipe)) own[day].recipe = kept.recipe;
             else Object.assign(own[day], { title: kitchenText(kept.title, MAX_TITLE) || "Meal", foods: normalizeKitchenFoods(kept.foods), notes: typeof kept.notes === "string" ? kept.notes.slice(0, MAX_KITCHEN_NOTES) : "" });
+            if (mealAmountKept(kept.amount)) own[day].amount = kept.amount;
           }
         }
         if (Object.keys(own).length > 0) meal.own = own;
@@ -6540,6 +6676,8 @@ function normalizeApiKitchen(stored) {
         meal.notes = typeof item.notes === "string" ? item.notes.slice(0, MAX_KITCHEN_NOTES) : "";
       }
       if (Number.isSafeInteger(item.waiting) && item.waiting > 0) meal.waiting = item.waiting;
+      // (Its Amount: how many times its foods it makes, kept only when it isn't 1)
+      if (mealAmountKept(item.amount)) meal.amount = item.amount;
       return meal;
     }).filter(Boolean).slice(0, MAX_MEALS);
   }
@@ -8618,9 +8756,11 @@ function buildReminderPlan() {
   }
 
   // Entries' reminders, on the day each one is due (the soonest entries first, at most MAX_DAY_REMINDERS a day), and
-  // recurring entries' before each day they land on (a day with a reminder of its own goes by that one)
+  // recurring entries' before each day they land on (a day with reminders of its own goes by those). An entry with
+  // several has one for each.
   const ownReminders = remindedEntries();
-  const reminded = [...ownReminders.values(), ...recurringRemindedDays(lastDay, ownReminders, recurringRows, futureByDate, sheetDays), ...listReminders(lastDay)].sort((a, b) => a.date - b.date);
+  const ownEach = [...ownReminders.values()].flatMap(entry => entry.days.map(days => ({ date: entry.date, title: entry.title, days })));
+  const reminded = [...ownEach, ...recurringRemindedDays(lastDay, ownReminders, recurringRows, futureByDate, sheetDays), ...listReminders(lastDay)].sort((a, b) => a.date - b.date);
   for (const entry of reminded) {
     const on = addDays(entry.date, -entry.days);
     if (on < today) continue;
@@ -8644,28 +8784,32 @@ function buildReminderPlan() {
 
 const MAX_DAY_REMINDERS = LIMITS.dayReminders; // Entries' reminders on one day (the API keeps that many)
 
-// The days recurring entries with a reminder of their own (notesData.recurringReminders) land on, whose reminder comes
-// from today through lastDay: [{ date, title, days }]. A day is looked at as the budget has it (a day it was changed on
+// The days recurring entries with reminders of their own (notesData.recurringReminders) land on, for each reminder that
+// comes from today through lastDay: [{ date, title, days (that reminder's) }]. A day is looked at as the budget has it (a day it was changed on
 // keeps it, under its own amount; one it was deleted from, or $0.00 on, doesn't), and a day whose entry has a reminder
 // of its own (own: remindedEntries) is left to that one. recurringRows, futureByDate, and sheetDays: buildReminderPlan's.
-// landing: the days they land on from today through lastDay instead, whenever their reminder comes (Home's yellow days).
+// landing: the days they land on from today through lastDay instead, once each, whenever their reminders come (Home's
+// yellow days): [{ date, title, key (its day's, like an entry's own), list (its reminders' days) }].
 function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetDays, { landing = false } = {}) {
   const wanted = notesData?.recurringReminders || {};
   if (Object.keys(wanted).length === 0) return [];
   const found = [];
   for (const row of recurringRows) {
-    const text = wanted[recurringNoteKey(row.title, row.sprite)];
-    if (!text) continue;
-    const days = Number(text);
+    const list = readReminder(wanted[recurringNoteKey(row.title, row.sprite)]);
+    if (!Array.isArray(list)) continue;
     const type = getSpecialType(row.sprite);
     // (From today on: one 0 days before reminds on its own day, today's too)
-    for (const date of landing ? recurringHitDays(row.parsed, today, lastDay) : recurringHitDays(row.parsed, addDays(today, days), addDays(lastDay, days))) {
-      if (date < today || own.has(entryNoteKey(date, row.title, row.sprite))) continue;
-      const spot = date <= gridEndDate ? calendarSpot(date) : null;
-      const dayText = spot ? calendarData[spot.r][spot.c] : dayAfterCalendar(date, recurringRows, futureByDate, sheetDays);
-      const landed = String(dayText ?? "").split("\n").slice(1).map(readLine)
-        .find(line => !line.blank && !line.system && line.clean === row.parsed.cleanTitle && getSpecialType(line.sprite) === type);
-      if (landed && Math.round(landed.amount * 100) !== 0) found.push({ date, title: landed.title, days });
+    for (const days of landing ? [null] : list) {
+      for (const date of days === null ? recurringHitDays(row.parsed, today, lastDay) : recurringHitDays(row.parsed, addDays(today, days), addDays(lastDay, days))) {
+        if (date < today || own.has(entryNoteKey(date, row.title, row.sprite))) continue;
+        const spot = date <= gridEndDate ? calendarSpot(date) : null;
+        const dayText = spot ? calendarData[spot.r][spot.c] : dayAfterCalendar(date, recurringRows, futureByDate, sheetDays);
+        const landed = String(dayText ?? "").split("\n").slice(1).map(readLine)
+          .find(line => !line.blank && !line.system && line.clean === row.parsed.cleanTitle && getSpecialType(line.sprite) === type);
+        if (!landed || Math.round(landed.amount * 100) === 0) continue;
+        if (days === null) found.push({ date, title: landed.title, key: entryNoteKey(date, row.title, row.sprite), list });
+        else found.push({ date, title: landed.title, days });
+      }
     }
   }
   return found;
