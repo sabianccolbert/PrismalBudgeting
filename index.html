@@ -6,7 +6,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=9883460024">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=ca0d6afb30">
+    <link rel="stylesheet" href="/budgetStyle.css?v=3e3b8ea5ca">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - See Your Bank Balance Years Ahead</title>
     <meta name="description" content="Prismal Planning is a calendar budget that shows what will be in your bank account at the end of every day, years ahead. It fills in your paychecks and bills, and points out low days before they happen.">
@@ -151,7 +151,7 @@
           <nav class="pageTabs" aria-label="Budget pages">
             <a class="pageTab" href="/" aria-current="page"><img class="tabIcon" src="/Resources/Icons/Home.webp?v=995586f434" alt=""><span>Home</span></a>
             <a class="pageTab" href="/menu/recipes.html"><img class="tabIcon" src="/Resources/Icons/Recipes.svg?v=5583bfc710" alt=""><span>Kitchen</span></a>
-            <a class="pageTab" href="/menu/accounts.html"><img class="tabIcon" src="/Resources/Icons/Accounts.webp?v=ced77c103a" alt=""><span>Equity</span></a>
+            <a class="pageTab" href="/menu/lists.html"><img class="tabIcon" src="/Resources/Icons/Lists.svg?v=d351162b6f" alt=""><span>Lists</span></a>
             <a class="pageTab" href="/menu/bob.html"><img class="tabIcon tabPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
           </nav>
           <div class="controlsCard homeControls">
@@ -393,8 +393,72 @@
           </div>
         </section>
 
-        <!-- Help: opens this page's help, floating over the page (Layout.js) -->
+        <!-- Help: opens this page's help, floating over the page (Layout.js). First, so it's the one that moves under the
+             footer's line. -->
         <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <!-- Help With Business Entries: shown for a budget with Business Mode on (Budgets.js showBusinessLink), the page's
+             last button, over the footer's line. How to enter each kind of business money so In Bank, the Business page,
+             and each owner's capital come out right. -->
+        <button id="businessHelpButton" class="helpButton businessHelpButton" type="button" data-toggle="businessHelpView" aria-controls="businessHelpView" aria-expanded="false" hidden>Help With Business Entries</button>
+        <section id="businessHelpView" class="budgetCard helpView" aria-labelledby="businessHelpTitle" hidden>
+          <h3 id="businessHelpTitle">Help With Business Entries</h3>
+          <p>How to enter each kind of business money so In Bank, the Business page, and each owner's capital come out right. Two things decide it: the entry's <strong>refraction type</strong>, and its title's <strong>category</strong>.</p>
+
+          <h4>The Two Questions</h4>
+          <ul>
+            <li><strong>Did money go into or out of the business's bank account?</strong> Yes: ❗️ Regular, ⭕️ Transfer, or one of Business Mode's types (🏷️ Asset, 📥 Contribution, 📤 Distribution), which all change In Bank. No (an owner paid with their own money, or handed over something they own): ✖️ Hidden, which never changes In Bank.</li>
+            <li><strong>Which category is its title in?</strong> Pick it under <strong>Business</strong> in the entry's window. It's what the Business page counts the entry as, and a title with no category isn't counted there at all. Picking Asset, Contribution, or Distribution picks the category with it (for an owner's, check that it's the right owner).</li>
+          </ul>
+
+          <h4>At A Glance</h4>
+          <ul>
+            <li><strong>The business buys something it keeps</strong> (equipment, a computer): 🏷️ Asset. In Bank goes down and the assets' value goes up. No owner's capital changes.</li>
+            <li><strong>An owner gives the business something they own:</strong> two ✖️ Hidden gains, one in Assets and one in the owner's category. In Bank stays the same, and their capital goes up.</li>
+            <li><strong>An owner puts money in:</strong> 📥 Contribution. In Bank and their capital go up.</li>
+            <li><strong>An owner takes money out:</strong> 📤 Distribution. In Bank and their capital go down.</li>
+          </ul>
+
+          <h4>Money Coming In</h4>
+          <ul>
+            <li><strong>Sales, and anything else the business earns:</strong> ❗️ Regular, a gain, with its title in Revenue. A refund you give a customer is a Regular cost in the same title.</li>
+            <li><strong>An owner putting money in:</strong> 📥 Contribution. In Bank goes up and so does their capital, but it isn't revenue, so the business isn't taxed on it.</li>
+            <li><strong>Money the business borrows:</strong> ⭕️ Transfer, a gain, with a title in Loans (like the lender's name). It isn't revenue. Money an owner lends the business, to be paid back, goes in Loans too, not in their category: it's a debt, not capital (best with a written note of when it's paid back, and at what interest).</li>
+            <li><strong>Sales tax you collect:</strong> it's owed to the state, so it isn't revenue. Enter the sale's price in its Revenue title and the tax as a ⭕️ Transfer gain in a Sales Tax title: two entries on the same day.</li>
+          </ul>
+
+          <h4>Money Going Out</h4>
+          <ul>
+            <li><strong>The costs of running the business</strong> (supplies, subscriptions, fees, ads, repairs, and the business's own taxes and fees, like a yearly state fee): ❗️ Regular, a cost, with its title in Expenses. A refund you get back is a Regular gain in the same title.</li>
+            <li><strong>Something the business keeps and uses for more than a year</strong> (equipment, a computer, a vehicle): 🏷️ Asset, a cost. In Bank goes down, and the assets' value goes up by what was paid. It isn't an expense when it's bought (see Write-Offs, below). Something that costs $200 or less, or won't last a year, usually counts as a supply instead: put it in Expenses. (Asset Purchases is the older way: a cost there, with a Hidden gain in Assets for its value. Asset does both in one entry.)</li>
+            <li><strong>An owner taking money out for themselves</strong> (a draw): 📤 Distribution. In Bank goes down and so does their capital, but it isn't an expense. When the business's money pays an owner's personal bills, that's a Distribution too, never an expense.</li>
+            <li><strong>With partners, a set amount paid to one for their work</strong> (agreed on ahead, whatever the business earns: a guaranteed payment): ❗️ Regular, a cost, with a title of its own in Expenses. It's an expense of the business and income to that owner, not a distribution. With one owner, whatever they take is a Distribution.</li>
+            <li><strong>Paying a loan back:</strong> what goes toward the amount owed is a ⭕️ Transfer cost in its Loans title, and the interest is a ❗️ Regular cost with a title of its own in Expenses (like "Loan Interest").</li>
+            <li><strong>Paying the state its sales tax:</strong> a ⭕️ Transfer cost in the Sales Tax title.</li>
+            <li><strong>Owners' income taxes</strong> (like estimated taxes) paid with the business's money: they're the owners' own taxes, so they come out of the owners' capital and are never an expense. A title in Tax Payments comes out of each owner's capital in equal shares (with one owner, all of it). When it's one owner's taxes alone, enter it as a 📤 Distribution in their name instead.</li>
+          </ul>
+
+          <h4>When No Money Goes Through The Business's Account</h4>
+          <ul>
+            <li><strong>An owner gives the business something they own</strong> (bought with their own money, even for the business): two ✖️ Hidden gains on the day they hand it over: one with the item's title in Assets (the assets' value goes up), and one for the same amount with a title in the owner's category, like "Alex: Camera" (their capital goes up). Use what the owner paid for it, and keep the receipt: for taxes, that's what's added to their capital. If it's worth much less now (used, or older), put what it's worth now in its note too, since the write-offs may have to use that.</li>
+            <li><strong>An owner pays a business cost with their own money,</strong> and the business won't pay them back: two ✖️ Hidden entries on that day: the cost in its Expenses title, and the same amount as a gain in the owner's category. It's an expense of the business and a contribution from them. If the business pays them back instead, enter just the payback, as a ❗️ Regular cost in Expenses, and nothing in their category (paid back in a later year? Ask whoever does your taxes which year the cost counts in).</li>
+            <li><strong>Money for the business that an owner gets and keeps</strong> (a customer paid them directly): two ✖️ Hidden entries: the gain in its Revenue title, and the same amount as a cost in the owner's category. It's the business's revenue, and a distribution to them.</li>
+          </ul>
+
+          <h4>Write-Offs, And Selling An Asset</h4>
+          <ul>
+            <li><strong>Writing an asset off:</strong> for taxes, an asset's cost comes off a little each year it's used (depreciation), or all at once in the year it was bought (a Section 179 deduction or bonus depreciation, when they apply, or the de minimis safe harbor for things of $2,500 or less). Whoever does the business's taxes picks which. Each year, enter what came off as two ✖️ Hidden costs on the year's last day: one in the asset's Assets title (its value goes down), and one in an Expenses title like "Depreciation" (the profit goes down). Then the profit and each owner's capital match what's figured for taxes.</li>
+            <li><strong>Selling an asset:</strong> enter what it's still worth (what it cost, less what's come off) as a 🏷️ Asset gain in its Assets title, so its value goes to $0.00. Sold for more: the rest is a ❗️ Regular gain with a title of its own in Revenue (like "Gain On Sale"), so whoever does your taxes can report it apart from sales. Sold for less: enter what it sold for as the Asset gain, then the difference as two ✖️ Hidden costs, one in its Assets title and one in an Expenses title (like "Loss On Sale").</li>
+          </ul>
+
+          <h4>Keeping It Right</h4>
+          <ul>
+            <li><strong>Each owner's capital</strong> (on the Business page's Taxes card) is what they put in, less what they took out, plus their share of the profit (or less their share of a loss). The card shares it equally. If the owners' agreement splits it another way, whoever does your taxes works it out from Download For An Accountant.</li>
+            <li><strong>Money already in the account when the budget started</strong> (its Starting Balance) is the owners' too: give it a title in the category of the owner it came from (with more than one, an entry for each), so their capital counts it.</li>
+          </ul>
+
+          <h4>Who This Fits</h4>
+          <p>A business owned by one person (a sole proprietorship, or an LLC with one owner) or by partners (a partnership, or an LLC taxed as one). A corporation, an LLC taxed as an S corporation included, works differently: owners who work in it are paid wages through payroll, and what each owns isn't kept as capital like this. This is general information, not tax, accounting, or legal advice: whoever does your business's taxes decides how yours are entered and reported.</p>
+        </section>
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Home Help</h3>
 
@@ -452,7 +516,7 @@
           <p>Amounts fill in from the cents, like a cash register, so there's no decimal point to type: 5 is $0.05, and 1234 is $12.34. A blank amount is $0.00. Cost and Gain (or Negative and Positive, for a balance) pick its sign. With Hidden or Transfer and an Equity account picked, a $ / % switch shows at the amount's left: % makes the amount a percent of that account's balance (see Equity, below).</p>
 
           <h4>Pages</h4>
-          <p>The tabs at the top open your budget's four pages: Home, Recipes, Equity, and Bob (the one you're on glows). Going from one of them to another, the top of the page stays put while the rest slides down and the next page slides up, and the glow slides over to the tab you tapped. Menu, at the top right, has the rest: Recurring Entries, Budgets, Calendars &amp; Spreadsheets, Paycheck Calculator, Accrual Calculator, Change Logs, and Settings (each of those has a Back button instead of Menu). <strong>Snapshot</strong>, beside Menu, is one page of the numbers and graphs you pick from across your budget: its Edit adds cards (+), moves them (≡), and takes them off (×), and Add To Home Screen shows how to put it on your phone's home screen.</p>
+          <p>The tabs at the top open your budget's four pages: Home, Kitchen, Lists, and Bob (the one you're on glows). Going from one of them to another, the top of the page stays put while the rest slides down and the next page slides up, and the glow slides over to the tab you tapped. Menu, at the top right, has the rest: Recurring Entries, Equity, Budgets, Calendars &amp; Spreadsheets, Paycheck Calculator, Accrual Calculator, Change Logs, and Settings (and Business, for a budget with Business Mode on; each of those has a Back button instead of Menu). With Business Mode on, <strong>Help With Business Entries</strong> (beside Help, at the bottom of Home) says how to enter each kind of business money. <strong>Snapshot</strong>, beside Menu, is one page of the numbers and graphs you pick from across your budget: its Edit adds cards (+), moves them (≡), and takes them off (×), and Add To Home Screen shows how to put it on your phone's home screen.</p>
 
           <h4>Entry Types</h4>
           <p>The emojis at the start of each entry show what kind of entry it is.</p>

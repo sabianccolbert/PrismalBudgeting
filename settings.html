@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=9883460024">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=ca0d6afb30">
+    <link rel="stylesheet" href="/budgetStyle.css?v=3e3b8ea5ca">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -140,7 +140,7 @@
                    (the Reminders card's own switches for them, shown here too: Settings Page.js renderRecipesCard) -->
               <section id="recipesCard" class="budgetCard settingsCard" data-fold aria-labelledby="recipesSettingsHeading">
                 <h3 id="recipesSettingsHeading">Kitchen</h3>
-                <p>For the Kitchen tab, the Pantry, and the calendar's Meals fractal. These switches are this device's own, and each is off to start.</p>
+                <p>For the Kitchen tab, the Pantry, the calendar's Meals fractal, and the Lists page's Shopping list. These switches are this device's own, and each is on to start (the reminders under them are off to start).</p>
                 <div id="recipesSwitches" class="reminderKinds" role="group" aria-labelledby="recipesSettingsHeading"></div>
                 <h4 id="recipesRemindersHeading" class="settingsSubheading">Reminders</h4>
                 <div id="recipesReminders" class="reminderKinds" role="group" aria-labelledby="recipesRemindersHeading" hidden></div>
@@ -400,6 +400,24 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261203">
+                  <h4 id="update20261203">12.03.2026.A</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>The Lists tab: groups of lists, with a Shopping list that fills in by itself from what the Pantry is low on and what your meals need. Items can have a day, a reminder, and repeat. Equity moved to the Menu.</li>
+                    <li>Go To Recurring: on Home, a repeating entry, meal, or calendar entry changes just that day, and Go To Recurring opens it on the Recurring Entries page to change every time. New Entry's Add To Recurring makes a new one there from what you typed.</li>
+                    <li>Business Mode has its own entry types (Asset, Contribution, and Distribution), Loans, Sales Tax, and Tax Payments categories, and a Taxes card on the Business page with Download For An Accountant.</li>
+                    <li>Help With Business Entries, at the bottom of Home in a budget with Business Mode on: how to enter assets the business buys or an owner gives it, contributions, distributions, loans, sales tax, owners' taxes, and write-offs, so each owner's capital comes out right.</li>
+                    <li>The Pantry's Buy checkbox is now Low At: type an amount, and once a food is at or below it, it glows red and goes on the Shopping list.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>Every day with an entry that has a reminder glows yellow, and a day that's also orange or red blends the colors.</li>
+                    <li>A repeating entry's day moved by itself says "Moved" and the day it went to.</li>
+                    <li>The Kitchen's switches start on (its reminders still start off).</li>
+                    <li>Settings' three groups stand out more.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261202">
                   <h4 id="update20261202">12.02.2026.A</h4>
                   <p class="updatesKind">Bigger changes</p>
