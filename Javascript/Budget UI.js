@@ -628,15 +628,21 @@ const BudgetUI = (() => {
   }
 
   // Refraction type picker. value(): "" (Auto), "❗️", "✖️", or "⭕️". onChange(key) runs when one is tapped.
-  // A tiny ? next to its label shows what each type does. business: a form with a Business choice (businessField), which
-  // in a budget with Business Mode on also offers Business Mode's types (Asset, Contribution, Distribution: see
-  // BUSINESS_TYPES in Process Budget.js), each a Transfer to value() and its key to businessType() (linkBusinessType
-  // keeps the Business choice and the amount's sign with it). It says which was picked with a "refraction:pick" event.
+  // A tiny ? next to its label shows what each type does. business: a form that makes or changes an entry, which in a
+  // budget with Business Mode on also offers Business Mode's types (Asset, Contribution, Distribution: see BUSINESS_TYPES
+  // in Process Budget.js), each its key to businessType() and a Transfer to value(), or a Hidden entry with the "No money
+  // went through the business's account" switch under the types on (shown while one is picked). linkBusinessType keeps
+  // the form's Owner choice and the amount's sign with them. It says which was picked with a "refraction:pick" event.
   function refractionField({ value = "", allowAuto = true, optional = allowAuto, onChange = null, business = false } = {}) {
     const extra = business && typeof businessOn === "function" && businessOn() ? BUSINESS_TYPES.map(type => ({ key: type.key, label: `${type.icon} ${type.name}` })) : [];
     const options = [...(allowAuto ? [{ key: "", label: "Auto" }] : []), ...REFRACTION_TYPES, ...extra];
     let el = null;
+    let noMoney = null;
+    const showNoMoney = () => {
+      if (noMoney) noMoney.box.hidden = !isBusinessType(picker.value());
+    };
     const picked = (key) => {
+      showNoMoney();
       if (onChange) onChange(key); // (A business type's key: no Equity account, since isAccountType is false for it)
       el.dispatchEvent(new CustomEvent("refraction:pick", { detail: { key } }));
     };
@@ -645,11 +651,20 @@ const BudgetUI = (() => {
     const hint = allowAuto ? "Auto matches an entry that's already there, or uses Regular." : "";
     el = field("Refraction Type", picker.el, { optional, hint });
     addFieldHelp(el, "What the refraction types do", refractionHelp(allowAuto, extra.length > 0));
+    if (extra.length > 0) {
+      const toggle = checkboxField({ label: "No money went through the business's account" });
+      const box = element("div", "businessNoMoney");
+      box.append(toggle.el, element("p", "panelHint", "Like something an owner gave the business, a cost an owner paid with their own money, or an asset written off. It's Hidden: In Bank stays the same."));
+      noMoney = { box, input: toggle.input };
+      el.append(box);
+      showNoMoney();
+    }
     // set(key) picks a type the way a tap does (onChange runs too; quiet: without the "refraction:pick" event, for the
     // type a form starts on)
     const set = (key, { quiet = false } = {}) => {
       picker.set(key);
       if (quiet) {
+        showNoMoney();
         if (onChange) onChange(key);
         return;
       }
@@ -657,9 +672,14 @@ const BudgetUI = (() => {
     };
     return {
       el,
-      // (A business type is a Transfer here)
-      value: () => (isBusinessType(picker.value()) ? "⭕️" : picker.value()),
+      // (A business type is a Transfer here, or Hidden with its switch on)
+      value: () => (isBusinessType(picker.value()) ? (noMoney && noMoney.input.checked ? "✖️" : "⭕️") : picker.value()),
       businessType: () => (isBusinessType(picker.value()) ? picker.value() : null),
+      // (The type's own key: "" for Auto, a sprite, or a business type's)
+      key: () => picker.value(),
+      setNoMoney(on) {
+        if (noMoney) noMoney.input.checked = !!on;
+      },
       set
     };
   }
@@ -667,24 +687,84 @@ const BudgetUI = (() => {
   const isBusinessType = (key) => typeof BUSINESS_TYPES !== "undefined" && BUSINESS_TYPES.some(type => type.key === key);
 
   // A form's Business Mode types kept with the rest of it (refraction: refractionField's, business: businessField's,
-  // amount: amountField's): picking Asset puts the title in Assets; Contribution and Distribution in an owner's category
-  // (the one it's in, or the first owner), as a gain or a cost. start: the type it starts on (an entry's, see
-  // businessTypeOf), picked without changing anything.
-  function linkBusinessType({ refraction, business, amount, start = null }) {
-    if (!refraction.businessType || !business || business.value() === undefined) return;
-    if (start) refraction.set(start, { quiet: true });
-    refraction.el.addEventListener("refraction:pick", (event) => {
-      const type = BUSINESS_TYPES.find(item => item.key === event.detail.key);
-      business.setNote("");
-      if (!type) return;
-      if (type.category === "owner") {
-        const owners = businessCategories().filter(category => category.id.startsWith("owner:"));
-        if (owners.length === 0) return business.setNote("Add the business's owners on the Business page (in the Menu) first, then pick who this is for here.");
-        if (!business.value().startsWith("owner:")) business.set(owners[0].id);
-      } else {
-        business.set(type.category);
+  // amount: amountField's): the type picked goes to the Owner choice (businessField, shown for Contribution and
+  // Distribution), and those two set the amount's sign. start: the type it starts on (an entry's, see businessTypeOf),
+  // picked without changing anything, with its switch on for a Hidden one. follow: a new entry's form, where a title
+  // typed that's in Assets or an owner's picks its type, like Auto does (until a type is picked by hand): an owner's goes
+  // the way its newest entry went (businessTitleNewest), Contribution or Distribution with the amount's sign to match,
+  // and its switch on if that one was Hidden.
+  function linkBusinessType({ refraction, business, amount, start = null, follow = false }) {
+    if (!refraction.businessType || !business || !business.shown) return;
+    let handPicked = !!start;
+    let followed = null; // (The type the form had before a title picked one: put back once the title isn't one)
+    // (A type picked here runs the form's onChange, which follows the title again: the second time is let be)
+    let following = false;
+    let signPicked = false; // (The amount's sign changed by hand: a title followed after keeps it)
+    let ownSign = false;
+    const setSign = (sign) => {
+      ownSign = true;
+      try {
+        amount.setSign(sign);
+      } finally {
+        ownSign = false;
       }
-      if (type.sign && amount) amount.setSign(type.sign);
+    };
+    if (start) {
+      const hidden = refraction.value() === "✖️";
+      refraction.set(start, { quiet: true });
+      refraction.setNoMoney(hidden);
+    }
+    business.setType(refraction.businessType(), { start: true });
+    refraction.el.addEventListener("refraction:pick", (event) => {
+      handPicked = true;
+      followed = null;
+      business.setType(refraction.businessType());
+      const type = BUSINESS_TYPES.find(item => item.key === event.detail.key);
+      if (type && type.sign && amount) setSign(type.sign);
+    });
+    // (And the other way: the amount's sign changed by hand makes a Contribution a Distribution, or back, as it's saved)
+    if (amount && amount.onSign) amount.onSign((sign) => {
+      if (ownSign || following) return;
+      signPicked = true;
+      const picked = refraction.key();
+      const other = picked === "contribution" && sign < 0 ? "distribution" : picked === "distribution" && sign > 0 ? "contribution" : null;
+      if (!other) return;
+      following = true;
+      try {
+        refraction.set(other, { quiet: true });
+        business.setType(other, { start: true });
+      } finally {
+        following = false;
+      }
+    });
+    if (!follow) return;
+    business.onTitle((title) => {
+      if (handPicked || following) return;
+      const category = businessOf(title);
+      // (An owner's title goes the way its newest entry went: a Contribution or a Distribution, with the amount's sign
+      // to match unless it was picked by hand, and Hidden again if it was)
+      const owner = category.startsWith("owner:");
+      const newest = owner ? businessTitleNewest(title) : null;
+      const sign = newest && !signPicked ? newest.sign : amount ? amount.sign() : -1;
+      const key = category === "assets" ? "asset" : owner ? (sign > 0 ? "contribution" : "distribution") : null;
+      following = true;
+      try {
+        if (key && refraction.key() !== key) {
+          if (followed === null) followed = refraction.key();
+          refraction.set(key, { quiet: true });
+          refraction.setNoMoney(!!newest?.hidden);
+          if (newest && amount && !signPicked) setSign(newest.sign);
+          business.setType(key, { start: true });
+        } else if (!key && followed !== null) {
+          const back = followed;
+          followed = null;
+          refraction.set(back, { quiet: true });
+          refraction.setNoMoney(false);
+          business.setType(null, { start: true });
+        }
+      } finally {
+        following = false;
+      }
     });
   }
 
@@ -704,9 +784,11 @@ const BudgetUI = (() => {
     example.append(element("strong", "", "Paying a loan or card"), " from your bank account (a car payment, say): a ⭕️ Transfer, as a cost, with its Equity account picked. In Bank goes down by the payment, and the loan comes up by it, toward $0.00.");
     list.appendChild(example);
     if (business) {
-      item("🏷️", "Asset", "(Business Mode) something the business owns, like a laptop or a truck, bought with its money (a cost) or sold (a gain). It's a Transfer: In Bank changes, but it's never an expense or revenue, and the Business page's asset value goes up by what was paid. An asset given by an owner, with no money moving, is two Hidden entries: one for the owner, one in Assets.");
-      item("📥", "Contribution", "(Business Mode) an owner putting money into the business. A Transfer for their category: In Bank goes up, but it isn't revenue.");
-      item("📤", "Distribution", "(Business Mode) an owner taking money out (a draw). A Transfer for their category: In Bank goes down, but it isn't an expense.");
+      list.appendChild(element("li", "", "In Business Mode, the Business page (in the Menu) counts every Regular or Hidden gain as revenue and every cost as an expense. A Transfer counts as neither: money moving between the business's own accounts, a loan borrowed or paid back (its interest is a Regular cost), or sales tax collected or paid."));
+      item("🏷️", "Asset", "(Business Mode) something the business owns, like a laptop or a truck, bought with its money (a cost) or sold (a gain). In Bank changes, but it's never an expense or revenue, and the Business page's asset value goes up by what was paid.");
+      item("📥", "Contribution", "(Business Mode) an owner putting money into the business: In Bank and their capital go up, but it isn't revenue.");
+      item("📤", "Distribution", "(Business Mode) an owner taking money out (a draw): In Bank and their capital go down, but it isn't an expense.");
+      list.appendChild(element("li", "", "No money went through the business's account (the switch under these three): an owner gave the business something they own (an Asset gain and a Contribution), paid a business cost with their own money (a Hidden cost and a Contribution), or kept money a customer paid them (a Hidden gain and a Distribution), or an asset was written off (an Asset cost and a Hidden cost). In Bank stays the same."));
     }
     if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one.");
     else list.appendChild(element("li", "", "Recurring entries show these behind a ✔️ (✔️ is Regular), and connected spreadsheets' entries behind a ➕."));
@@ -1464,41 +1546,69 @@ const BudgetUI = (() => {
     }
   }
 
-  // Business: a title's business category (see Business Mode in Process Budget.js), in every form that makes or changes an
-  // entry while Business Mode is on for the budget: None, Revenue, Expenses, Asset Purchases, Assets, or one of its owners.
-  // Like a wavelength, it's the title's, so it starts on the title's and follows the title as it's typed, until one is
-  // picked. value(): a category or "none"; undefined while it isn't shown.
+  // Business Mode's Owner: who a Contribution or Distribution is for (see BUSINESS_TYPES in Process Budget.js), in every
+  // form that makes or changes an entry while Business Mode is on. It shows for those two types only, and only with more
+  // than one owner (with one, it's theirs; with none, it says to add them). Like a wavelength, it's the title's, so it
+  // starts on the title's owner (or the first) and follows the title as it's typed, until one is picked. The form's type
+  // comes from linkBusinessType (setType). value(): the category its title goes in, "assets" or an owner's, for Business
+  // Mode's types; "none" when a type picked by hand takes a title out of Assets or an owner's (every entry with that
+  // title goes with it, since the category is the title's); undefined otherwise (its category stays as it is), and
+  // while Business Mode is off. problem(): what's missing before it can be saved, or "".
   function businessField({ title = "" } = {}) {
     const shown = typeof businessOn === "function" && businessOn();
+    const owners = shown ? businessCategories().filter(category => category.id.startsWith("owner:")) : [];
+    let current = String(title ?? "");
+    let type = null;
+    let changed = false;
     let touched = false;
+    let titleHook = null;
+    const ownerOf = (text) => (owners.some(owner => owner.id === businessOf(text)) ? businessOf(text) : null);
     const select = element("select", "selectInput businessPick");
     noTranslate(select); // (Owners' names)
-    if (shown) {
-      select.append(new Option("None", "none"), ...businessCategories().map(category => new Option(category.name, category.id)));
-      select.value = businessOf(title);
-    }
+    select.append(...owners.map(owner => new Option(owner.name, owner.id)));
+    if (owners.length > 0) select.value = ownerOf(current) || owners[0].id;
     select.addEventListener("change", () => { touched = true; });
-    const el = field("Business", select, { hint: "What it is for the business. Every entry with this title shares it, and the Business page (in the Menu) adds them up." });
-    el.hidden = !shown;
-    const note = element("p", "panelHint businessNote");
-    note.hidden = true;
+    const el = field("Owner", select, { hint: "Who put it in, or took it out." });
+    const note = element("p", "panelHint businessNote", "Add the business's owners on the Business page (in the Menu) first, then pick this type.");
     el.append(note);
+    const forOwner = () => type === "contribution" || type === "distribution";
+    const show = () => {
+      el.hidden = !shown || !forOwner() || owners.length === 1;
+      select.hidden = owners.length === 0;
+      note.hidden = owners.length > 0;
+    };
+    show();
     return {
       el,
-      follow(newTitle) {
-        if (shown && !touched) select.value = businessOf(newTitle);
+      shown,
+      // The type the form has picked (a business type's key, or null), by hand or (start) as it opens
+      setType(key, { start = false } = {}) {
+        type = key || null;
+        if (!start) changed = true;
+        show();
       },
-      // Pick one (Business Mode's types do), as if it were picked here
+      onTitle(hook) {
+        titleHook = hook;
+      },
+      follow(newTitle) {
+        current = String(newTitle ?? "");
+        if (shown && !touched && ownerOf(current)) select.value = ownerOf(current);
+        if (shown && titleHook) titleHook(current);
+      },
+      // An owner's category picked (Add To Recurring's, from the entry it came from), as if picked here
       set(category) {
-        if (!shown || ![...select.options].some(option => option.value === category)) return;
+        if (!shown || !owners.some(owner => owner.id === category)) return;
         select.value = category;
         touched = true;
       },
-      setNote(text) {
-        note.textContent = text;
-        note.hidden = !text;
-      },
-      value: () => (shown ? select.value : undefined)
+      problem: () => (shown && forOwner() && owners.length === 0 ? "Add the business's owners on the Business page (in the Menu) first." : ""),
+      value() {
+        if (!shown) return undefined;
+        if (type === "asset") return "assets";
+        if (forOwner()) return owners.length > 0 ? select.value : undefined;
+        const kept = businessOf(current);
+        return changed && (kept === "assets" || kept.startsWith("owner:")) ? "none" : undefined;
+      }
     };
   }
 
@@ -1764,7 +1874,7 @@ const BudgetUI = (() => {
     const reminder = reminderField();
     const purpose = purposeField({ shown: purposes, lookup: purposeLookup, wavelengths });
     const business = businessField();
-    linkBusinessType({ refraction, business, amount });
+    linkBusinessType({ refraction, business, amount, follow: true });
     const note = noteField({ maxLength: noteMax });
     // (The placeholder and reminder follow the day picked: one from today on can be a placeholder, and one after today
     // can have a reminder)
@@ -1812,6 +1922,7 @@ const BudgetUI = (() => {
         if (hasTitleArrow(title.value())) return { error: TITLE_ARROW };
         const entry = { title: withAccount(title.value(), account.value(), account.from()), amount: amount.value() ?? 0, date: dateInput.value(), sprite: refraction.value(), purpose: purpose.value(), purposePerTitle: purpose.perTitle(), business: business.value(), note: note.value() };
         if (!entry.title) return { error: "Give the entry a title." };
+        if (business.problem()) return { error: business.problem() };
         if (account.from() && cleanString(account.from()) === cleanString(account.value())) return { error: SAME_ACCOUNT };
         const { percent, error } = readPercentField(amount);
         if (error) return { error };
@@ -2265,6 +2376,7 @@ const BudgetUI = (() => {
           }
           const newPurpose = purpose.value();
           const newPerTitle = purpose.perTitle();
+          if (business.problem()) return panel.setError(business.problem());
           const newBusiness = business.value();
           // (Left out when it didn't change, so the entry keeps its own wherever it goes)
           const newNote = note.value() !== currentNote ? note.value() : undefined;
