@@ -31,7 +31,7 @@
     "/Javascript/Budget Search.js": "436d674aa8",
     "/Javascript/Budget UI.js": "8ba6c77111",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "6cf58a3937",
+    "/Javascript/Calendar Page.js": "fe0c5802ba",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "c1d2e79628",
     "/Javascript/Dates.js": "e2f027d7b8",
@@ -40,11 +40,11 @@
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
-    "/Javascript/Kitchen.js": "cfb09aec53",
-    "/Javascript/Layout.js": "265359272b",
+    "/Javascript/Kitchen.js": "61821b0123",
+    "/Javascript/Layout.js": "1f00c48d29",
     "/Javascript/Limits.js": "d5961300b9",
     "/Javascript/Line Graph.js": "a6cb081e64",
-    "/Javascript/Lists.js": "589e1b1cfe",
+    "/Javascript/Lists.js": "d3a6abc8ae",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
@@ -52,9 +52,9 @@
     "/Javascript/Quick Calendar.js": "b763feb73a",
     "/Javascript/Quick Entry.js": "adaead3e54",
     "/Javascript/Quick Icon.js": "3b1c7a22ba",
-    "/Javascript/Recipes Page.js": "d2af1278a9",
+    "/Javascript/Recipes Page.js": "503f3e6b3c",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "9d8da97c53",
+    "/Javascript/Settings Page.js": "52200147a8",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "8ec7610ddc",
     "/Javascript/Sounds.js": "21207f2cfd",
@@ -607,6 +607,24 @@
 
   // Show this page's theme: its data-theme, a Custom theme's tokens and choices, the browser's color around the page,
   // and the starfield's look
+  // The cards' waves (budgetStyle.css CARD WAVES): soft waves like the Lowest card's, in four shapes, each in the theme's
+  // glow over its chosen color, made here so every theme (a Custom one too) colors them itself. On html, as
+  // --CARD_WAVE_1 to --CARD_WAVE_4.
+  const CARD_WAVES = [
+    { box: "0 0 400 60", paths: ["M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z", "M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z"] },
+    { box: "0 0 400 60", paths: ["M0 46 C 120 40, 230 20, 400 6 L 400 60 L 0 60 Z", "M0 54 C 150 50, 270 36, 400 26 L 400 60 L 0 60 Z"] },
+    { box: "0 0 400 60", paths: ["M0 40 C 40 26, 90 54, 133 40 S 226 26, 266 40 S 360 54, 400 40 L 400 60 L 0 60 Z", "M0 50 C 50 40, 100 62, 150 50 S 250 38, 300 50 S 370 60, 400 52 L 400 60 L 0 60 Z"] },
+    { box: "0 0 200 120", paths: ["M200 0 C 172 58, 112 100, 0 120 L 200 120 Z", "M200 42 C 180 82, 138 110, 56 120 L 200 120 Z"] }
+  ];
+  function setCardWaves(root, glow, chosen, light) {
+    const fill = (hex, alpha) => `rgba(${rgbText(rgbOf(hex))}, ${alpha})`;
+    const colors = [fill(glow, light ? 0.13 : 0.16), fill(chosen, light ? 0.09 : 0.12)];
+    CARD_WAVES.forEach((wave, at) => {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${wave.box}' preserveAspectRatio='none'>${wave.paths.map((path, layer) => `<path d='${path}' fill='${colors[layer]}'/>`).join("")}</svg>`;
+      root.style.setProperty(`--CARD_WAVE_${at + 1}`, `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`);
+    });
+  }
+
   function applyTheme() {
     const shown = previewing || shownTheme();
     const custom = typeof shown === "object" ? shown : shown === "custom" ? handedLook()?.custom || savedCustom() || tidyCustom(null) : null;
@@ -623,6 +641,8 @@
       root.style.setProperty(name, value);
       CUSTOM_SET.add(name);
     });
+    const palette = custom || THEME_PALETTES[base] || THEME_PALETTES.prismal;
+    setCardWaves(root, palette.glow, palette.chosen, custom ? lightCards(custom) : LIGHT_THEMES.includes(base));
     const choices = { corners: custom ? custom.corners : "theme", icons: custom ? iconsFor(custom) : "theme" };
     for (const [part, choice] of Object.entries(choices)) {
       if (choice !== "theme") root.dataset[part] = choice;

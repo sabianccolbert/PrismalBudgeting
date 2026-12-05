@@ -39,9 +39,40 @@
     renderRecipesPage();
   }
 
+  // Each card's ? (beside its heading, never in its button, so it doesn't open or close the card), with a short note on
+  // what the card is for under the heading
+  const CARD_HELP = {
+    pantry: "The foods you have on hand, and how much of each. The meals on your calendar use them up in order, the soonest first, so the days the Pantry runs short can glow orange (Kitchen Settings). A food at or below its Low At turns red and goes on the Lists page's Shopping list.",
+    recipes: "Your recipes and the foods each one takes. Tap one to open it, or its + to put it on a day as a meal. One the Pantry doesn't have enough for now can glow orange (Kitchen Settings).",
+    foods: "Every food you've used, with the unit you used last and its other names, so \"eggs\" and \"egg\" count as the same food in the Pantry and your recipes."
+  };
+  function addCardHelp() {
+    for (const card of CARDS) {
+      const head = document.querySelector(`#${card}Card > .kitchenCardHead`);
+      if (!head || head.querySelector(".sectionHelpButton")) continue;
+      const name = document.getElementById(`${card}Heading`).textContent;
+      const note = el("p", "sectionHelp kitchenCardHelp", CARD_HELP[card]);
+      note.id = `${card}CardHelp`;
+      note.hidden = true;
+      const button = el("button", "fieldHelpButton sectionHelpButton", "?");
+      button.type = "button";
+      button.title = `What ${name} is for`;
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-controls", note.id);
+      button.setAttribute("aria-expanded", "false");
+      button.addEventListener("click", () => {
+        note.hidden = !note.hidden;
+        button.setAttribute("aria-expanded", String(!note.hidden));
+      });
+      head.append(button);
+      head.after(note);
+    }
+  }
+
   // Draw the page: each card's heading with its count, and the open ones' contents
   function renderRecipesPage() {
     drawn = true;
+    addCardHelp();
     const kitchen = Kitchen.data();
     const open = openCards();
     const counts = {

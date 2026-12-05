@@ -773,7 +773,7 @@ function settlePage() {
 }
 
 /* GROUP: Sliding in to a #spot */
-// A page opened at a #spot (a link to a card, like the Kitchen tab's to Settings' Kitchen card) is scrolled there before it
+// A page opened at a #spot (a link to a card, like the Kitchen tab's to Settings' Kitchen Settings card) is scrolled there before it
 // slides in, so it slides in right to it. It waits a moment for the spot to be drawn and showing (a budget page's cards
 // come after its budget: at most SPOT_WAIT_MS; a card drawn later still comes into view once the page settles), opens
 // the folds around it, and measures its place without the slide's offset (offsetTop doesn't count transforms), less its

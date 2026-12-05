@@ -2600,6 +2600,51 @@ button.dropdownBox:focus-visible {
   box-shadow: var(--GLASS_SHADOW);
 }
 
+/* CARD WAVES: soft waves like the Lowest card's along the bottom of every card on the plain glass (a card with a
+   background of its own, like a red one below $0, keeps it), in the theme's own glow and chosen colors (Boot.js
+   setCardWaves). Cards take turns among four shapes: the Lowest card's, a swell, ripples, and a sweep into the bottom
+   right corner (the info cards beside the tabs, and Bob's card, have the sweep); a phone's narrow cards take the ripples
+   and the sweep, lower. */
+.budgetCard,
+.infoCard {
+  --CARD_WAVE: var(--CARD_WAVE_1);
+}
+
+.budgetCard:nth-child(4n+2) {
+  --CARD_WAVE: var(--CARD_WAVE_2);
+  --CARD_WAVE_SIZE: 100% 26%;
+}
+
+.budgetCard:nth-child(4n+3),
+.infoCard.bobCard {
+  --CARD_WAVE: var(--CARD_WAVE_4);
+  --CARD_WAVE_AT: right bottom;
+  --CARD_WAVE_SIZE: min(55%, 280px) 75%;
+}
+
+.budgetCard:nth-child(4n) {
+  --CARD_WAVE: var(--CARD_WAVE_3);
+  --CARD_WAVE_SIZE: 100% 24%;
+}
+
+.controlsCard[data-page-info] {
+  background: var(--CARD_WAVE_4) right bottom / min(45%, 260px) 80% no-repeat, var(--GLASS);
+}
+
+@media (max-width: 600px) {
+  .budgetCard:nth-child(odd) {
+    --CARD_WAVE: var(--CARD_WAVE_3);
+    --CARD_WAVE_AT: bottom;
+    --CARD_WAVE_SIZE: 100% 18%;
+  }
+
+  .budgetCard:nth-child(even) {
+    --CARD_WAVE: var(--CARD_WAVE_4);
+    --CARD_WAVE_AT: right bottom;
+    --CARD_WAVE_SIZE: 70% 45%;
+  }
+}
+
 /* A page's info card (its icon, name, and what it's for: Layout.js TABS): across the top of a Menu page, as wide as the
    cards under it, and beside the tabs on a page that's one of them */
 main > [data-page-info] {
@@ -2738,7 +2783,7 @@ main > [data-page-info] {
 
 .infoCard {
   padding: 0.9em 1em;
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -4845,7 +4890,7 @@ button.fractalColor.noColor {
   text-align: left;
   font-size: var(--UI_TEXT);
   color: var(--BASE_COLOR);
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -9066,9 +9111,22 @@ button.snapshotChoice:focus-visible {
 /* The Kitchen tab's cards: each heading is a button that opens and closes it, with how many it has and an arrow. The
    title looks like every card's (and Bob's cards that fold open), and the buttons under it sit at the left. */
 .kitchenCardHead {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
   margin: 0;
   font-size: 1.3em;
   font-weight: normal;
+}
+
+/* Its ? beside the heading's button (Recipes Page.js addCardHelp), and the note it shows under it */
+.kitchenCardHead > .kitchenToggle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kitchenCardHelp {
+  margin: 0.3em 0.4em 0.6em;
 }
 
 button.kitchenToggle {

@@ -69,7 +69,7 @@ document.addEventListener("reminders:ok", () => {
   if (workspaceLoaded) renderCalendar();
 });
 
-// Settings' Kitchen switches (on this device, or in another tab) change which days glow orange
+// Settings' Kitchen Settings switches (on this device, or in another tab) change which days glow orange
 document.addEventListener("kitchen:settings", () => {
   if (!workspaceLoaded) return;
   renderCalendar();

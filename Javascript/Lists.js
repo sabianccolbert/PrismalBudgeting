@@ -3,7 +3,7 @@
 // so everyone the budget is shared with sees them, and every change is a step for Undo like the kitchen's.
 //   - Groups, each with its lists, each with its items. The Shopping group and its Shopping list are always there.
 //   - The Shopping list also shows, by itself, the Pantry's low foods (at or below their Low At: red) and the foods the
-//     meals on the calendar's five weeks are short of (orange), each switch in Settings' Kitchen card (Kitchen.js
+//     meals on the calendar's five weeks are short of (orange), each switch in Settings' Kitchen Settings card (Kitchen.js
 //     listLow, listMeals). They're worked out from the Kitchen's own figures (Kitchen.isLow, Kitchen.shortFoods), never
 //     kept, so they come off once the Pantry has enough.
 //   - An item has a title, and can have a day, reminders (each some days before its day, sent like an entry's: Process
