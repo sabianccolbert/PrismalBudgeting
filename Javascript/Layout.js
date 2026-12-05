@@ -556,7 +556,7 @@ const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 // signing out slides right, as if the login page sat to the left of the budget (and to the right of the front page,
 // so Sign In there slides left too). Between the budget's four pages, only what's under their tabs slides. The page
 // that opens slides in the same way the last one slid out (Boot.js reads the note transitionTo leaves).
-const MENU_PAGES = ["menu", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "settings"];
+const MENU_PAGES = ["menu", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"];
 const SIDE_PAGES = ["quick", "quickcal", "privacy"];
 const BUDGET_TABS = ["home", "recipes", "lists", "bob"];
 
@@ -1362,12 +1362,13 @@ document.addEventListener("focusin", warmLink);
 // looks the same, whether push notifications were turned off here on purpose (Notifications.js), and what Home's
 // calendar shows here: the budget, the calendar, or both, which Calendar Fractals are checked, whether a zoomed day
 // lists its calendar entries, and the Quick Calendar icons this device made or used (Fractals.js), whether Home's
-// calendar is in List Mode, and which Change Logs rows it has seen (Home's count of other devices' edits, see
+// calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), and which Change Logs
+// rows it has seen (Home's count of other devices' edits, see
 // markLogsSeen in Process Budget.js).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
-  "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name"];
+  "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));

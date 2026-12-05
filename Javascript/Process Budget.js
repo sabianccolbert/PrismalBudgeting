@@ -4986,7 +4986,8 @@ function saveWavelengths(list, undefinedGoal = undefined, undefinedMax = undefin
 // business's categories: Revenue, Expenses, Assets, Asset Purchases, or one of its owners (what they put in and took
 // out), picked in every entry form (like a wavelength, it's the title's, so every entry with it shares it) or on the
 // Business page. Only days before today count (History, and the calendar's days that passed), each year on its own.
-// accountsData.business = { owners: [{ id, name }], titles: { <a title, see titleKey>: a category } }; a category is
+// accountsData.business = { owners: [{ id, name }], titles: { <a title, see titleKey>: a category }, lines (only when
+// there are some): { <a title>: its Schedule C line, see SCHEDULE_C_LINES } }; a category is
 // "revenue", "expenses", "assets", "purchases", "loans", "salesTax", "taxPayments", or "owner:<an owner's id>".
 // Loans (money borrowed and paid back: not revenue or expenses; a loan's interest is an expense of its own), Sales Tax
 // (collected for the state and paid to it: owed, not revenue), and Tax Payments (an owner's estimated taxes paid by the
@@ -5063,7 +5064,73 @@ function normalizeBusiness(stored) {
       if (key && key !== "__proto__" && businessCategoryKnown(category, owners)) titles[key] = category;
     }
   }
-  return owners.length > 0 || Object.keys(titles).length > 0 ? { owners, titles } : null;
+  const lines = {};
+  if (stored.lines && typeof stored.lines === "object" && !Array.isArray(stored.lines)) {
+    for (const [key, line] of Object.entries(stored.lines).slice(0, MAX_BUSINESS_TITLES)) {
+      if (key && key !== "__proto__" && SCHEDULE_C_LINES.some(item => item.id === line)) lines[key] = line;
+    }
+  }
+  if (owners.length === 0 && Object.keys(titles).length === 0 && Object.keys(lines).length === 0) return null;
+  return Object.keys(lines).length > 0 ? { owners, titles, lines } : { owners, titles };
+}
+
+// Schedule C's expense lines (Form 1040 Schedule C, Part II, and Part III's cost of goods sold), one picked for each of
+// the business's expense titles on the Taxes page (Taxes.js), kept per title like a wavelength
+// (accountsData.business.lines: { <title key>: a line's id }), so Bob's filing plan adds the year's costs up by line
+const SCHEDULE_C_LINES = [
+  { id: "8", name: "Advertising" },
+  { id: "9", name: "Car and truck expenses" },
+  { id: "10", name: "Commissions and fees" },
+  { id: "11", name: "Contract labor" },
+  { id: "13", name: "Depreciation and section 179" },
+  { id: "14", name: "Employee benefit programs" },
+  { id: "15", name: "Insurance (other than health)" },
+  { id: "16a", name: "Mortgage interest" },
+  { id: "16b", name: "Other interest" },
+  { id: "17", name: "Legal and professional services" },
+  { id: "18", name: "Office expense" },
+  { id: "19", name: "Pension and profit-sharing plans" },
+  { id: "20a", name: "Rent or lease: vehicles, machinery, equipment" },
+  { id: "20b", name: "Rent or lease: other business property" },
+  { id: "21", name: "Repairs and maintenance" },
+  { id: "22", name: "Supplies" },
+  { id: "23", name: "Taxes and licenses" },
+  { id: "24a", name: "Travel" },
+  { id: "24b", name: "Meals (usually half counts)" },
+  { id: "25", name: "Utilities" },
+  { id: "26", name: "Wages" },
+  { id: "27b", name: "Other expenses" },
+  { id: "cogs", name: "Cost of goods sold (Part III)" },
+  { id: "personal", name: "Not a business expense" }
+];
+
+// An expense title's Schedule C line (its id), or ""
+function businessLineOf(title) {
+  const key = titleKey(String(title ?? ""));
+  const lines = accountsData?.business?.lines;
+  return key && lines && Object.prototype.hasOwnProperty.call(lines, key) ? lines[key] : "";
+}
+
+// An expense title's Schedule C line picked ("" takes it off), as one change (Change Logs say so)
+function saveBusinessLine(title, line) {
+  return runBudgetAction("💼 Schedule C Line", () => {
+    const key = titleKey(String(title ?? ""));
+    if (!key) throw new BudgetInputError("Pick an expense title first.");
+    if (line && !SCHEDULE_C_LINES.some(item => item.id === line)) throw new BudgetInputError("That isn't one of Schedule C's lines.");
+    const business = businessSettings();
+    const lines = business.lines || {};
+    if (!line) delete lines[key];
+    else {
+      if (!Object.prototype.hasOwnProperty.call(lines, key) && Object.keys(lines).length >= MAX_BUSINESS_TITLES) throw new BudgetInputError(`Up to ${MAX_BUSINESS_TITLES} titles can have a Schedule C line.`);
+      lines[key] = line;
+    }
+    if (Object.keys(lines).length > 0) business.lines = lines;
+    else delete business.lines;
+    const name = SCHEDULE_C_LINES.find(item => item.id === line)?.name;
+    formEntryRow[3] = String(title).trim();
+    formEntryRow[4] = line ? `Schedule C: ${line === "cogs" || line === "personal" ? name : `line ${line}, ${name}`}` : "No Schedule C line";
+    return {};
+  });
 }
 
 // Is this one of the business's categories (with these owners)?
@@ -6134,7 +6201,9 @@ function backupPlans(backup) {
       const countTitles = (choice) => mergeKeyed(keyed(mine, ([key]) => key), keyed(theirs, ([key]) => key), choice);
       plan("business", "Business", "titles in a category", mine.length, theirs.length, countTitles(null).clashes, (choice) => {
         const winner = choice === "current" && accountsData.business ? mineBusiness : theirBusiness;
-        const business = normalizeBusiness({ owners: winner.owners, titles: Object.fromEntries(countTitles(choice).items) });
+        const other = winner === mineBusiness ? theirBusiness : mineBusiness;
+        // (Each title's Schedule C line: the winning side's, and the other side's for a title it doesn't have)
+        const business = normalizeBusiness({ owners: winner.owners, titles: Object.fromEntries(countTitles(choice).items), lines: { ...(other.lines || {}), ...(winner.lines || {}) } });
         if (business) accountsData.business = business;
         else delete accountsData.business;
       });
