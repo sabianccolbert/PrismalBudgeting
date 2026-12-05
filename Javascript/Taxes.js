@@ -62,9 +62,10 @@ const Taxes = (() => {
         w2And1099: "February 1, 2027 (January 31 is a Sunday)",
         business: "March 15, 2027",
         extended: "October 15, 2027",
-        estimates2027: ["April 15, 2027", "June 15, 2027", "September 15, 2027", "January 18, 2028"]
+        // Next year's estimated payments (Form 1040-ES)
+        nextEstimates: ["April 15, 2027", "June 15, 2027", "September 15, 2027", "January 18, 2028"]
       },
-      // States whose 2027 deadline isn't April 15
+      // States whose deadline for the year's return isn't the federal one
       stateDeadlines: { HI: "April 20, 2027", DE: "April 30, 2027", IA: "April 30, 2027", VA: "May 3, 2027", LA: "May 17, 2027" }
     }
   };
@@ -227,7 +228,7 @@ const Taxes = (() => {
     { id: "claimed", part: "you", kind: "yesno", ask: "Can someone else (like a parent) claim you as a dependent?", why: "A dependent's standard deduction is smaller, and some credits aren't theirs to claim." },
     { id: "kids", part: "you", kind: "count", most: () => 20, ask: "How many children under 17 at the end of the year lived with you more than half the year, and count as your dependents?", why: "Each can bring the Child Tax Credit." },
     { id: "kidsSsn", part: "you", kind: "yesno", show: () => amount("kids") > 0, ask: "Does each of them have a Social Security number that's valid for work?", why: "The Child Tax Credit needs it; a child without one can bring the smaller credit for other dependents." },
-    { id: "otherDeps", part: "you", kind: "count", most: () => 20, ask: "How many other dependents: a child 17 or older (like a student under 24), or a relative you supported?", why: "Each can bring the $500 credit for other dependents." },
+    { id: "otherDeps", part: "you", kind: "count", most: () => 20, ask: "How many other dependents: a child 17 or older (like a student under 24), or a relative you supported?", why: () => `Each can bring the ${dollars(figures().childCredit.other)} credit for other dependents.` },
     { id: "homeState", part: "you", kind: "state", ask: "Which state did you live in at the end of the year?", why: "Your state's own return, its deadline, and any city or county tax go by where you live." },
     { id: "moved", part: "you", kind: "yesno", ask: "Did you live in another state for part of the year?", why: "Moving means a part-year return in each state." },
     { id: "movedFrom", part: "you", kind: "state", show: () => yes("moved"), ask: "Which state did you live in before?", why: "It gets a part-year return for the time you lived there." },
@@ -241,7 +242,7 @@ const Taxes = (() => {
     { id: "interest", part: "income", kind: "money", show: () => has("forms", "int"), ask: "Interest, all of it together (box 1 of each 1099-INT)", why: "Interest is income." },
     { id: "dividends", part: "income", kind: "money", show: () => has("forms", "div"), ask: "Ordinary dividends, all together (box 1a of each 1099-DIV)", why: "Dividends are income." },
     { id: "qualified", part: "income", kind: "money", show: () => has("forms", "div"), ask: "Of those, qualified dividends (box 1b)", why: "Qualified dividends are taxed at the lower capital gains rates." },
-    { id: "gains", part: "income", kind: "money", signed: true, show: () => has("forms", "b"), ask: "Your gain on what you sold, all together (a loss: start it with a minus)", why: "A gain is income; up to $3,000 of a loss comes off other income." },
+    { id: "gains", part: "income", kind: "money", signed: true, show: () => has("forms", "b"), ask: "Your gain on what you sold, all together (a loss: start it with a minus)", why: () => `A gain is income; up to ${dollars(figures().capitalLoss)} of a loss comes off other income.` },
     { id: "retirement", part: "income", kind: "money", show: () => has("forms", "r"), ask: "The taxable amount paid out (box 2a of each 1099-R)", why: "Most retirement payouts are income; a Roth's or a rollover may not be." },
     { id: "benefits", part: "income", kind: "money", show: () => has("forms", "ssa"), ask: "Social Security benefits (box 5 of your SSA-1099)", why: "Up to 85% of them can be taxed, depending on your other income." },
     { id: "unemployment", part: "income", kind: "money", show: () => has("forms", "g"), ask: "Unemployment pay (box 1 of your 1099-G)", why: "Unemployment pay is income." },
@@ -252,7 +253,7 @@ const Taxes = (() => {
     { id: "noFormWork", part: "income", kind: "money", show: () => yes("noForm"), ask: "Money for work you did for yourself (babysitting, gig apps, side jobs, cash tips from it) with no form", why: "It's self-employment income: Schedule C, and self-employment tax once it's $400 or more after costs." },
     { id: "noFormOther", part: "income", kind: "money", show: () => yes("noForm"), ask: "Other income with no form (gambling or prizes, bartering, selling things for profit, crypto, rent, a hobby)", why: "It goes on Schedule 1, or Schedule D for things sold, or Schedule E for rent." },
     { id: "scan", part: "income", kind: "scan", show: () => !(typeof businessOn === "function" && businessOn()) && possibleIncome().length > 0, ask: "Are any of these income?", why: "These are this year's gains in your budget that aren't paychecks or transfers. Mark each so nothing's missed or counted twice." },
-    { id: "tips", part: "income", kind: "money", show: () => !w2Code("TP"), ask: "Tips you got at work that aren't on a W-2 (0 if none)", why: () => `Tips are income. The new deduction takes off up to ${dollars(figures().tips.most)} of them for jobs where people customarily tip.` },
+    { id: "tips", part: "income", kind: "money", ask: "Tips you got at work that aren't on a W-2 (0 if none)", why: () => `Tips are income. The new deduction takes off up to ${dollars(figures().tips.most)} of them for jobs where people customarily tip.` },
     { id: "tipJob", part: "income", kind: "yesno", show: () => amount("tips") > 0 || w2Code("TP") > 0, ask: "Is your job one where people customarily tip (on the IRS's list)?", why: "Only those tips can be deducted." },
     { id: "overtime", part: "income", kind: "money", show: () => !w2Code("TT"), ask: "The extra half of time-and-a-half overtime pay you got (0 if none)", why: () => `The new deduction takes off up to ${dollars(figures().overtime.most)} of it (${dollars(figures().overtime.mostMfj)} together).` },
     // Working for yourself
@@ -401,10 +402,13 @@ const Taxes = (() => {
   }
   const markedIncome = () => money(possibleIncome().filter(item => A.marks[item.key] === "income").reduce((sum, item) => sum + item.total, 0));
 
-  // Business Mode's year: the Business page's figures (Process Budget.js businessFigures)
+  // Business Mode's year: the Business page's figures (Process Budget.js businessFigures), worked out once (the cards'
+  // list, the estimate, and the plan each ask) and again after the budget changes
+  let businessCache;
   function businessYear() {
     if (!(typeof businessOn === "function" && businessOn())) return null;
-    return businessFigures(new Date(A.year, 0, 1), new Date(A.year, 11, 31));
+    if (!businessCache || businessCache.year !== A.year) businessCache = { year: A.year, figures: businessFigures(new Date(A.year, 0, 1), new Date(A.year, 11, 31)) };
+    return businessCache.figures;
   }
 
   // The business's expense titles this year, each with its total and its Schedule C line: [{ title, key, total, line }]
@@ -470,7 +474,9 @@ const Taxes = (() => {
     const F = figures();
     const status = filingStatus();
     const table = status === "qss" ? "mfj" : status;
-    const joint = table === "mfj";
+    // (A qualifying surviving spouse uses the joint return's brackets and standard deduction, but every other limit is
+    // a single person's: the credits' and deductions' phase-outs, the extra Medicare tax, Social Security's)
+    const joint = status === "mfj";
     const leftOut = [
       "education credits (from a 1098-T), the saver's credit, the premium tax credit (from a 1095-A), and energy credits",
       "the limits on IRA deductions with a plan at work, and on student loan interest at higher incomes",
@@ -497,7 +503,11 @@ const Taxes = (() => {
       const beforeOffice = bizIncome - bizCosts;
       bizCosts = money(bizCosts + Math.min(Math.max(0, beforeOffice), Math.min(amount("office"), F.homeOffice.mostFeet) * F.homeOffice.perFoot));
     }
-    const scheduleC = onSchedC() ? money(bizIncome - bizCosts) : 0;
+    // (Work with no form is a Schedule C of its own when the business itself isn't on one)
+    if (!onSchedC() && amount("noFormWork") > 0) bizIncome = amount("noFormWork");
+    if (business && business.assetsBought > 0) leftOut.push("depreciation (or a section 179 deduction) for what the business bought");
+    const hasScheduleC = onSchedC() || amount("noFormWork") > 0;
+    const scheduleC = hasScheduleC ? money(bizIncome - bizCosts) : 0;
     const share = ["partnership", "scorp"].includes(bizKind()) ? amount("share") : 0;
     const seEarnings = scheduleC + (bizKind() === "partnership" ? share : 0);
     // Self-employment tax (Schedule SE)
@@ -533,8 +543,10 @@ const Taxes = (() => {
     const aged = Math.min(amount("age65"), joint ? 2 : 1);
     const blind = Math.min(amount("blind"), joint ? 2 : 1);
     const unmarried = status === "single" || status === "hoh";
-    let standard = F.standard[table] + (aged + blind) * (unmarried ? F.agedOrBlind.unmarried : F.agedOrBlind.married);
-    if (yes("claimed")) standard = Math.min(standard, Math.max(F.dependentStandard.least, wages + Math.max(0, scheduleC) + F.dependentStandard.earnedPlus));
+    // (Someone claimed as a dependent: the smaller basic amount, then the 65-or-older and blind amounts on top)
+    let basic = F.standard[table];
+    if (yes("claimed")) basic = Math.min(basic, Math.max(F.dependentStandard.least, wages + Math.max(0, scheduleC - halfSe) + F.dependentStandard.earnedPlus));
+    const standard = money(basic + (aged + blind) * (unmarried ? F.agedOrBlind.unmarried : F.agedOrBlind.married));
     const salt = F.salt;
     const saltCap = status === "mfs" ? Math.max(salt.floorMfs, salt.capMfs - salt.cut * Math.max(0, agi - salt.fromMfs)) : Math.max(salt.floor, salt.cap - salt.cut * Math.max(0, agi - salt.from));
     const itemized = money(amount("mortgage") + Math.min(amount("salt"), saltCap) + amount("charity") + Math.max(0, amount("medical") - agi * 0.075));
@@ -544,7 +556,8 @@ const Taxes = (() => {
     // Schedule 1-A (married people file jointly to take these)
     const per1000 = (over, cut) => cut * Math.ceil(Math.max(0, over) / 1000);
     const canSchedule1A = status !== "mfs";
-    const senior = canSchedule1A ? Math.max(0, aged * F.senior.amount - F.senior.cut * Math.max(0, agi - (joint ? F.senior.fromMfj : F.senior.from))) : 0;
+    // (Each person 65 or older has their own amount, each cut by the same share of income past the line)
+    const senior = canSchedule1A ? aged * Math.max(0, F.senior.amount - F.senior.cut * Math.max(0, agi - (joint ? F.senior.fromMfj : F.senior.from))) : 0;
     const tipsAmount = (w2Code("TP") + amount("tips")) * (yes("tipJob") ? 1 : 0);
     const tips = canSchedule1A ? Math.max(0, Math.min(tipsAmount, F.tips.most) - per1000(agi - (joint ? F.tips.fromMfj : F.tips.from), F.tips.cutPer1000)) : 0;
     const overtimeAmount = w2Code("TT") + amount("overtime");
@@ -583,7 +596,9 @@ const Taxes = (() => {
     let careCredit = 0;
     if (yes("childCare")) {
       const cr = F.careCredit;
-      const costs = Math.max(0, Math.min(amount("careCost") - w2Total("box10"), amount("careKids") > 1 ? cr.moreCost : cr.oneCost, earned));
+      // (Dependent care benefits from work, W-2 box 10, come off the most that counts: Form 2441, Part III)
+      const costs = Math.max(0, Math.min(amount("careCost"), (amount("careKids") > 1 ? cr.moreCost : cr.oneCost) - w2Total("box10"), earned));
+      if (joint) leftOut.push("for a married couple, the care credit counts costs only up to the lower earner's pay (the estimate uses yours together)");
       let percent = cr.top - Math.ceil(Math.max(0, agi - cr.firstFrom) / cr.firstStep);
       percent = Math.max(cr.middle, percent);
       const secondFrom = joint ? cr.secondFromMfj : cr.secondFrom;
@@ -635,8 +650,8 @@ const Taxes = (() => {
     }
     const lines = [
       ["Filing status", STATUS_NAMES[status]],
-      ["Wages (your W-2s' box 1)", wages],
-      ...(onSchedC() ? [["Business profit (Schedule C)", scheduleC]] : []),
+      [amount("tips") ? "Wages (your W-2s' box 1, and tips not on one)" : "Wages (your W-2s' box 1)", wages],
+      ...(hasScheduleC ? [["Business profit (Schedule C)", scheduleC]] : []),
       ...(share ? [["Your share of the business (K-1)", share]] : []),
       ...(otherIncome ? [["Other income", otherIncome]] : []),
       ...(benefitsTaxed ? [["Social Security benefits that are taxed", benefitsTaxed]] : []),
@@ -675,6 +690,7 @@ const Taxes = (() => {
     const forms = FORMS.filter(([key]) => has("forms", key)).map(([, words]) => words.split(" (")[0]);
     const business = businessYear();
     const kind = bizKind();
+    const paysEstimates = selfEmployed() && kind !== "ccorp";
     // Before the plan: someone this page doesn't fit
     if (v().resident === "no") {
       steps.push({ title: "This page doesn't fit your year", when: "", items: ["Someone who wasn't a U.S. citizen or resident all year files Form 1040-NR (or a dual-status return), with rules this page doesn't cover. Start with IRS Publication 519, or a tax professional who works with nonresidents."], links: [LINKS.pub519] });
@@ -682,26 +698,27 @@ const Taxes = (() => {
     }
     // 1. Now
     const now = ["Get an Identity Protection PIN from the IRS: it keeps anyone else from filing in your name.", "Make (or sign in to) your IRS online account: its wage and income transcript lists the W-2s and 1099s sent in for you (it fills in during the spring), so nothing's missed."];
-    const gather = [...w2s().map((w2, n) => `Your W-2 from ${w2.employer || `job ${n + 1}`}`), ...forms];
-    if (amount("noFormWork") + amount("noFormOther") + markedIncome() > 0) gather.push("Your own records of income with no form (deposits, app histories, a notebook)");
-    if (onSchedC()) gather.push("The business's records: what it took in and every cost, with receipts" + (amount("miles") ? ", and your mileage log" : ""));
-    if (yes("childCare")) gather.push("Each care provider's name, address, and taxpayer ID (Form 2441 asks)");
-    if (amount("carLoan")) gather.push("The car's VIN and the loan's interest statement");
-    if (yes("itemize")) gather.push("Receipts for what you'll itemize: property tax bills, charity receipts, medical bills");
+    const gather = [...w2s().map((w2, n) => `your W-2 from ${w2.employer || `job ${n + 1}`}`), ...forms];
+    if (amount("noFormWork") + amount("noFormOther") + markedIncome() > 0) gather.push("your own records of income with no form (deposits, app histories, a notebook)");
+    if (onSchedC()) gather.push("the business's records: what it took in and every cost, with receipts" + (amount("miles") ? ", and your mileage log" : ""));
+    if (yes("childCare")) gather.push("each care provider's name, address, and taxpayer ID (Form 2441 asks)");
+    if (amount("carLoan")) gather.push("the car's VIN and the loan's interest statement");
+    if (yes("itemize")) gather.push("receipts for what you'll itemize: property tax bills, charity receipts, medical bills");
     now.push(`Gather: ${gather.join("; ") || "your W-2s and any 1099s"}.`);
-    if (selfEmployed() && amount("estimates") > 0) now.push(`The last estimated payment for the year is due ${D.estimate4} (Form 1040-ES).`);
+    if (paysEstimates && amount("estimates") > 0) now.push(`The last estimated payment for the year is due ${D.estimate4} (Form 1040-ES).`);
     steps.push({ title: "Get ready", when: "Now", items: now, links: [LINKS.ipPin, LINKS.account] });
     // 2. Employers' forms
     const employer = [];
-    if (yes("contractors")) employer.push(`Send a 1099-NEC to each person (not a corporation) the business paid $2,000 or more, and file it with the IRS, by ${D.w2And1099}. Get each one's W-9 first.`);
+    if (yes("contractors")) employer.push(`Send a 1099-NEC to each person (not a corporation) the business paid ${dollars(F.contractor1099)} or more, and file it with the IRS, by ${D.w2And1099}. Get each one's W-9 first.`);
     if (v().householdControl === "me" && amount("householdMost") >= F.household.ficaFrom && !yes("householdException")) {
       employer.push(`You're a household employer: get an EIN (Form SS-4, not your Social Security number), give each household employee a W-2, and send Copy A with a W-3 to the Social Security Administration, by ${D.w2And1099}.`);
       employer.push("Register with your state for unemployment insurance (most states want it, even ones without an income tax), and ask it about new-hire reporting.");
     } else if (v().householdControl === "me" && yes("householdQuarter")) {
-      employer.push("You paid enough in a quarter for federal unemployment tax (Schedule H), even though no one reached the Social Security threshold: check your state's unemployment rules too.");
+      employer.push("You paid enough in a quarter for federal unemployment tax (Schedule H), even though no one reached the Social Security threshold: Schedule H needs an EIN (Form SS-4, not your Social Security number), and check your state's unemployment rules too.");
     }
     if (yes("employees")) employer.push(`The business's employees get W-2s by ${D.w2And1099}; a payroll service files the rest (Forms 941 and 940, and your state's).`);
-    if (employer.length) steps.push({ title: "Forms you owe others", when: D.w2And1099, items: employer, links: [LINKS.nec, LINKS.ein, LINKS.pub926] });
+    const household = v().householdControl === "me" && (amount("householdMost") >= F.household.ficaFrom || yes("householdQuarter"));
+    if (employer.length) steps.push({ title: "Forms you owe others", when: D.w2And1099, items: employer, links: [...(yes("contractors") ? [LINKS.nec] : []), ...(household || yes("employees") ? [LINKS.ein] : []), ...(household ? [LINKS.pub926] : [])] });
     // 3. A business return
     if (kind === "partnership" || kind === "scorp") {
       const formName = kind === "partnership" ? "Form 1065" : "Form 1120-S";
@@ -711,7 +728,7 @@ const Taxes = (() => {
         "A business return is worth a tax professional's help, especially the first year."
       ], links: [kind === "partnership" ? LINKS.f1065 : LINKS.f1120s] });
     }
-    if (kind === "ccorp") steps.push({ title: "The corporation's own return", when: F.filedBy, items: ["A corporation files Form 1120 itself, by April 15. What it paid you is on your W-2, and its dividends on a 1099-DIV. A tax professional should do this one."], links: [LINKS.forms] });
+    if (kind === "ccorp") steps.push({ title: "The corporation's own return", when: F.filedBy, items: [`A corporation (with a calendar tax year) files Form 1120 itself, by ${F.filedBy}. What it paid you is on your W-2, and its dividends on a 1099-DIV. A tax professional should do this one.`], links: [LINKS.forms] });
     // 4. The federal return
     const federal = [`File as: ${STATUS_NAMES[status]}. (The line numbers below are the 2025 Form 1040's: check them against the year's form when it's out.)`];
     if (w2s().length) for (const [n, w2] of w2s().entries()) federal.push(`W-2 from ${w2.employer || `job ${n + 1}`}: box 1, ${formatMoney(w2.box1)}, goes on Form 1040 line 1a; box 2, ${formatMoney(w2.box2)}, on line 25a.`);
@@ -728,11 +745,16 @@ const Taxes = (() => {
       const businessItems = [`Schedule C: ${formatMoney(business ? business.revenue + amount("noFormWork") : amount("bizIncome") + amount("noFormWork"))} taken in (line 1)${lines ? `; its costs by line: ${lines.lines.map(line => `line ${line.id === "cogs" ? "4 (cost of goods sold)" : line.id}, ${line.name}: ${formatMoney(line.total)}`).join("; ") || "pick each title's line on this page"}` : `, ${formatMoney(amount("bizExpenses"))} in costs`}.`];
       if (lines && lines.unpicked) businessItems.push(`${formatMoney(lines.unpicked)} of costs have no Schedule C line picked yet (the estimate counts them as costs).`);
       if (lines && lines.personal) businessItems.push(`${formatMoney(lines.personal)} you marked as not business expenses is left out.`);
-      if (amount("miles")) businessItems.push(`Car: ${amount("miles")} business miles at 72.5 cents is ${formatMoney(amount("miles") * F.mileage)} (line 9; Part IV asks about the car).`);
-      if (amount("office")) businessItems.push(`Home office, the simple way: ${Math.min(amount("office"), F.homeOffice.mostFeet)} square feet at $5 (line 30).`);
+      if (amount("miles")) businessItems.push(`Car: ${amount("miles")} business miles at ${Math.round(F.mileage * 1000) / 10} cents is ${formatMoney(amount("miles") * F.mileage)} (line 9; Part IV asks about the car).`);
+      if (amount("office")) businessItems.push(`Home office, the simple way: ${Math.min(amount("office"), F.homeOffice.mostFeet)} square feet at ${dollars(F.homeOffice.perFoot)} (line 30).`);
       businessItems.push("Then Schedule SE for self-employment tax, and Form 8995 for the qualified business income deduction.");
       federal.push(...businessItems);
+    } else if (amount("noFormWork") > 0) {
+      federal.push(`Work you did for yourself with no form, ${formatMoney(amount("noFormWork"))}: a Schedule C of its own (apart from the business's return), then Schedule SE for self-employment tax.`);
     }
+    if ((kind === "partnership" || kind === "scorp") && amount("share")) federal.push(`Your K-1's share of the business, ${formatMoney(amount("share"))}: Schedule E, Part II${kind === "partnership" ? ", with Schedule SE for self-employment tax as an active partner" : " (an S corporation's share has no self-employment tax)"}, and Form 8995 for the qualified business income deduction.`);
+    if (amount("formWithheld")) federal.push(`Federal tax taken out on your 1099s and other forms, ${formatMoney(amount("formWithheld"))}: line 25b.`);
+    if (amount("estimates") + amount("lastRefund")) federal.push(`Estimated payments, and last year's refund put toward this year, ${formatMoney(amount("estimates") + amount("lastRefund"))}: line 26.`);
     if (estimate.householdTax) federal.push(`Schedule H: household employment taxes, about ${formatMoney(estimate.householdTax)} by the estimate, added to your return's tax.`);
     if (estimate.itemizing) federal.push(`Itemize on Schedule A (${formatMoney(estimate.itemized)}, more than the ${formatMoney(estimate.standard)} standard deduction).`);
     else federal.push(`Take the standard deduction: ${formatMoney(estimate.standard)}.`);
@@ -767,7 +789,7 @@ const Taxes = (() => {
     if (how === "help" || agi <= F.vitaAgi) filing.push(`VITA sites help for free with income of about ${formatMoney(F.vitaAgi)} or less; TCE sites help people 60 and older.`);
     if (how === "paper") filing.push("Paper returns take weeks longer, and refunds longer still: e-filing is faster.");
     const pro = [kind === "partnership" || kind === "scorp" || kind === "ccorp" ? "a business return" : "", has("forms", "k1") ? "K-1s" : "", yes("moved") || yes("workState") ? "more than one state" : "", estimate.householdTax ? "your first year as a household employer" : "", has("forms", "b") ? "investments or crypto sold" : ""].filter(Boolean);
-    if (pro.length) filing.push(`A tax professional is worth it for ${pro.join(", ")}.`);
+    if (pro.length) filing.push(`A tax professional is worth it for ${pro.length > 1 ? `${pro.slice(0, -1).join(", ")} and ${pro.at(-1)}` : pro[0]}.`);
     filing.push("IRS Direct File isn't available anymore.");
     steps.push({ title: "Filing it", when: F.filedBy, items: filing, links: [LINKS.freeFile, LINKS.fillable, LINKS.vita] });
     // 7. Paying, or the refund, and next year
@@ -778,7 +800,7 @@ const Taxes = (() => {
     } else {
       after.push("Refunds come faster with e-filing and direct deposit (your bank's numbers go into your filing software, never here). Where's My Refund? tracks it.");
     }
-    if (selfEmployed() || estimate.householdTax || estimate.result < -1000) after.push(`Pay next year's tax as you go: estimated payments by ${D.estimates2027.join(", ")}, or more withheld at work (a new W-4).`);
+    if (paysEstimates || estimate.householdTax || estimate.result < -1000) after.push(`Pay next year's tax as you go: estimated payments by ${D.nextEstimates.join(", ")}, or more withheld at work (a new W-4).`);
     after.push("Keep a copy of your return and its records for at least three years.");
     steps.push({ title: "After you file", when: "", items: after, links: [estimate.result < 0 ? LINKS.pay : LINKS.refund, ...(estimate.result < 0 ? [LINKS.plans, LINKS.extension] : []), LINKS.estimated] });
     // What Bob isn't sure about
@@ -843,7 +865,7 @@ const Taxes = (() => {
     card.append(bobPicture(), heading,
       el("p", "", `I'll ask about your ${A.year} one question at a time, then give you a step-by-step plan for filing your taxes yourself, with an estimate of your refund or what you'd owe.`),
       disclaimer(),
-      el("p", "panelHint", "Your answers stay in this browser on this device, for your account. They're never sent to Prismal Planning's server."));
+      el("p", "panelHint", `Your answers stay in this browser on this device, for your account. They're never sent to Prismal Planning's server${typeof businessOn === "function" && businessOn() ? " (except the Schedule C line picked for each business expense title, which is kept with the budget)" : ""}.`));
     const buttons = [{ label: started ? "Keep Going" : "Start", kind: "primary", onClick: () => {
       showing = "card";
       if (!A.at || !cards().some(item => item.key === A.at)) A.at = cards()[0].key;
@@ -860,7 +882,8 @@ const Taxes = (() => {
     opener.type = "file";
     opener.accept = ".json,application/json";
     opener.hidden = true;
-    opener.addEventListener("change", () => openAnswers(opener.files[0]));
+    // (Emptied after each pick, so the same file can be picked again)
+    opener.addEventListener("change", () => { const file = opener.files[0]; opener.value = ""; openAnswers(file); });
     files.append(filesHeading, el("p", "panelHint", "Save My Answers downloads them as a file, to open here later or on another device. Delete My Answers takes them off this device (do it when you're done on a computer others use)."), opener,
       BudgetUI.buttonRow([
         { label: "Save My Answers", onClick: saveAnswersFile },
@@ -1066,6 +1089,7 @@ const Taxes = (() => {
   // Each expense title's Schedule C line, saved as it's picked (every entry with that title goes with it)
   function linesControl() {
     const box = el("div", "taxesLines");
+    box.append(el("p", "panelHint", "Each line you pick is kept with the budget (not just in this browser), like the business's other settings, so anyone the budget is shared with sees it."));
     const options = [{ value: "", label: "Pick a line" }, ...SCHEDULE_C_LINES.map(line => ({ value: line.id, label: line.id === "cogs" || line.id === "personal" ? line.name : `Line ${line.id}: ${line.name}` }))];
     for (const item of expenseTitles()) {
       const row = el("div", "taxesScanRow");
@@ -1096,6 +1120,7 @@ const Taxes = (() => {
       status.setAttribute("role", "status");
       opener.addEventListener("change", async () => {
         const file = opener.files[0];
+        opener.value = "";
         if (!file) return;
         status.textContent = "Reading your W-2 on this device...";
         const read = await readW2Pdf(file).catch(() => null);
@@ -1208,7 +1233,7 @@ const Taxes = (() => {
       card.id = `taxesStep${n + 1}`;
       const title = el("h3", "", `${n + 1}. ${step.title}`);
       card.append(title);
-      if (step.when) card.append(el("p", "taxesWhen", `By ${step.when}`));
+      if (step.when) card.append(el("p", "taxesWhen", whenWords(step.when)));
       const list = el("ul", "taxesItems");
       for (const words of step.items) list.append(BudgetUI.noTranslate(el("li", "", words)));
       card.append(list);
@@ -1270,6 +1295,9 @@ const Taxes = (() => {
     return card;
   }
 
+  // When a step is due, as the plan says it: "Now", or "By April 15, 2027"
+  const whenWords = (when) => (dayOf(when) ? `By ${when}` : when);
+
   // The plan as text, for Save My Plan
   function planText(estimate, steps) {
     const out = [`Your ${A.year} Filing Plan, from Bob (Prismal Planning)`, "", DISCLAIMER, "", "ESTIMATE ONLY: NOT YOUR REAL TAX", ESTIMATE_WORDS];
@@ -1277,7 +1305,7 @@ const Taxes = (() => {
     for (const [words, figure] of estimate.lines) out.push(`  ${words}: ${typeof figure === "number" ? formatMoney(figure) : figure}`);
     out.push(`It leaves out: ${estimate.leftOut.join("; ")}.`, "");
     steps.forEach((step, n) => {
-      out.push(`${n + 1}. ${step.title}${step.when ? ` (by ${step.when})` : ""}`);
+      out.push(`${n + 1}. ${step.title}${step.when ? `: ${dayOf(step.when) ? `by ${step.when}` : step.when}` : ""}`);
       for (const words of step.items) out.push(`   - ${words}`);
       for (const [words, address] of step.links) out.push(`   ${words}: ${address}`);
       out.push("");
@@ -1291,12 +1319,12 @@ const Taxes = (() => {
     const F = figures();
     const D = F.dates;
     const dated = [[D.w2And1099, "Tax forms due to workers (W-2s, 1099-NECs)", yes("contractors") || v().householdControl === "me" || yes("employees")],
-      [D.estimate4, "Last estimated tax payment for the year", selfEmployed()],
+      [D.estimate4, "Last estimated tax payment for the year", selfEmployed() && bizKind() !== "ccorp"],
       [D.business, "Business tax return due (Form 1065 or 1120-S)", ["partnership", "scorp"].includes(bizKind())],
       [F.filedBy, "Federal tax return due (Form 1040)", true],
       [F.stateDeadlines[v().homeState] || F.filedBy, "State tax return due", !!v().homeState],
       [D.extended, "Extended tax return due (if you filed Form 4868)", false],
-      ...D.estimates2027.map(date => [date, "Estimated tax payment due", selfEmployed()])].filter(([, , wanted]) => wanted);
+      ...D.nextEstimates.map(date => [date, "Estimated tax payment due", selfEmployed() && bizKind() !== "ccorp"])].filter(([, , wanted]) => wanted);
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
     const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prismal Planning//Taxes//EN"];
     dated.forEach(([words, title], n) => {
@@ -1346,6 +1374,7 @@ const Taxes = (() => {
       if (parsed?.kind !== "Prismal Planning tax answers") throw new Error("not answers");
       A = normalizeAnswers(parsed);
       incomeCache = null;
+      businessCache = null;
       save();
       BudgetUI.showToast("Your saved answers are open.");
       draw();
@@ -1362,7 +1391,8 @@ const Taxes = (() => {
   // A W-2 PDF's boxes, read on this device with pdf.js (vendor/pdfjs, Apache-2.0, loaded only when a file is picked), as
   // normalizeW2 keeps them, with read listing the boxes found so each is checked before it's used. Each box is the
   // amount printed nearest under (or just right of) its label, from the first copy on the page (a payroll site's PDF
-  // often has two to four). The Social Security number is never looked at. Resolves null when nothing can be read
+  // often has two to four). The Social Security number is never used or kept (pdf.js reads all the page's text, and only
+  // labels and amounts are looked for). Resolves null when nothing can be read
   // (a scan or photo has no text).
   const PDFJS = "/vendor/pdfjs/pdf.min.js";
   const PDFJS_WORKER = "/vendor/pdfjs/pdf.worker.min.js";
@@ -1501,7 +1531,7 @@ const Taxes = (() => {
   });
   // (Business Mode's figures, and the gains in the budget, are read again after a change; the card showing is left as
   // it is, so nothing typed is lost)
-  document.addEventListener("budget:updated", () => { incomeCache = null; });
+  document.addEventListener("budget:updated", () => { incomeCache = null; businessCache = null; });
 
-  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf };
+  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf };
 })();
