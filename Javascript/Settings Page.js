@@ -95,6 +95,7 @@ window.workspaceReady.then(async (loaded) => {
   if (accountLoaded) {
     account = accountResult.data;
     adoptDeviceTheme(account.themes);
+    wireTabs(account.tabs);
     if (passkeyResult.ok && passkeyResult.data) passkeyInfo = passkeyResult.data;
     else passkeyLoadStatus = passkeyResult.status;
     if (emailsResult.ok && emailsResult.data) otherEmails = emailsResult.data.emails;
@@ -696,6 +697,53 @@ function sendThemeToIcons() {
   const theme = Themes.saved();
   const custom = theme === "custom" ? Themes.custom() : null;
   budgetApi("/api/account/icon-theme", { theme: custom ? { theme, custom } : { theme }, ...icons });
+}
+
+// Front Page Tabs: Home, then a box for each of the three tabs beside it (any of the Menu's pages: Layout.js PageTabs).
+// Picking a page that's in another box swaps the two. Each change is kept with the account at once (POST
+// /api/account/tabs) and shows on this page right away; Back To Kitchen, Lists, And Bob puts the site's own back.
+function wireTabs(kept) {
+  const holder = document.getElementById("tabChoices");
+  const reset = document.getElementById("tabsReset");
+  if (!holder || !window.PageTabs) return;
+  window.PageTabs.take(kept);
+  const save = async (tabs) => {
+    holder.querySelectorAll("select").forEach(box => { box.disabled = true; });
+    const result = await budgetApi("/api/account/tabs", { tabs });
+    holder.querySelectorAll("select").forEach(box => { box.disabled = false; });
+    if (!result.ok || !result.data) {
+      BudgetUI.showToast(result.data?.error || "Couldn't change your tabs. Please check your connection and try again.", true);
+      draw();
+      return;
+    }
+    window.PageTabs.take(result.data.tabs);
+    draw();
+    BudgetUI.showToast("Your tabs are changed, on every device.");
+  };
+  const draw = () => {
+    const picked = window.PageTabs.picked();
+    const home = BudgetUI.element("p", "tabChoiceHome");
+    home.append(BudgetUI.element("span", "fieldLabel", "Tab 1"), BudgetUI.element("span", "tabChoiceFixed", "Home"));
+    holder.replaceChildren(home, ...picked.map((page, at) => {
+      const label = BudgetUI.element("label", "settingsField");
+      label.append(BudgetUI.element("span", "fieldLabel", `Tab ${at + 2}`));
+      const box = BudgetUI.element("select", "selectInput");
+      for (const choice of window.PageTabs.choices) box.append(new Option(window.PageTabs.info[choice].name, choice));
+      box.value = page;
+      box.addEventListener("change", () => {
+        const tabs = [...picked];
+        const other = tabs.indexOf(box.value);
+        if (other !== -1) tabs[other] = tabs[at];
+        tabs[at] = box.value;
+        save(tabs);
+      });
+      label.append(box);
+      return label;
+    }));
+    if (reset) reset.disabled = JSON.stringify(picked) === JSON.stringify(window.PageTabs.defaults);
+  };
+  reset?.addEventListener("click", () => save(null));
+  draw();
 }
 
 // A new id for a Custom theme (the API's pattern: 8 to 16 lowercase letters and digits)

@@ -352,6 +352,8 @@ async function useLoadedBudget(data, requestedAt) {
   if (SNAPSHOT_KEY) {
     window.snapshotLook = data.look || null; // (The icon's own look, for its page: Quick Icon.js)
     if ("theme" in data) window.Themes?.fromIcon(data.theme); // (The theme its browser last sent it: Boot.js)
+  } else if ("tabs" in data) {
+    window.PageTabs?.take(data.tabs); // (The account's tabs: Layout.js TABS)
   }
   const storedAccounts = readLoadedTables(data);
   openedBudget(data.budget);

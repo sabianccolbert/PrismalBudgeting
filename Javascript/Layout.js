@@ -573,9 +573,10 @@ const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 // signing out slides right, as if the login page sat to the left of the budget (and to the right of the front page,
 // so Sign In there slides left too). Between the budget's four pages, only what's under their tabs slides. The page
 // that opens slides in the same way the last one slid out (Boot.js reads the note transitionTo leaves).
-const MENU_PAGES = ["menu", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"];
+// (The tabs are Home and the account's three: Boot.js TAB_PAGES, and TABS below; the Menu's pages are the rest)
+const BUDGET_TABS = Array.isArray(window.TAB_PAGES) ? [...window.TAB_PAGES] : ["home", "recipes", "lists", "bob"];
+const MENU_PAGES = ["menu", ...(window.TAB_CHOICES || ["recipes", "lists", "bob", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"]).filter(PAGE => !BUDGET_TABS.includes(PAGE))];
 const SIDE_PAGES = ["quick", "quickcal", "privacy"];
-const BUDGET_TABS = ["home", "recipes", "lists", "bob"];
 
 // The way from page FROM to page TO: "left", "right", "up", "down", "tab", or null (anything else: the page slides
 // down and out, and the next one up into view)
@@ -2298,3 +2299,178 @@ function placeBackEntry() {
 placeBackEntry();
 window.addEventListener("pageshow", (EVENT) => { if (EVENT.persisted) placeBackEntry(); });
 /* #endregion BACK */
+
+/*======================================================================
+ * #region TABS (Home and the three pages the account picked, at the top of each of them)
+ *====================================================================*/
+// Home is always the first tab; the other three are the account's pick in Settings (Front Page Tabs, kept with the
+// account: the API's themes.js), Kitchen, Lists, and Bob to start. A page that's a tab has the tabs at its top, with its
+// info card (its icon, name, and what it's for) squeezed in beside them, and Snapshot and Menu in its header. Any other
+// page is one of the Menu's, with its info card across the top and Back and Home in its header, and the Menu lists it.
+// The pages are written the way they start (Kitchen, Lists, and Bob as tabs), and arrangeTabs moves things around for
+// the account's pick, before the page shows. Each page's info card is in its markup (data-page-info) or made here from
+// PAGE_INFO. This device keeps a copy of the pick (Boot.js TABS_KEY), so the next page knows it before it loads; the
+// budget's load brings the account's (PageTabs.take).
+const PAGE_INFO = {
+  home: { name: "Home", href: "/", icon: "/Resources/Icons/Home.webp" },
+  recipes: { name: "Kitchen", href: "/menu/recipes.html", icon: "/Resources/Icons/Recipes.svg", about: "Your Pantry, your recipes, and the foods you use" },
+  lists: { name: "Lists", href: "/menu/lists.html", icon: "/Resources/Icons/Lists.svg", about: "Shopping and anything else to keep track of, in groups" },
+  bob: { name: "Bob", href: "/menu/bob.html", icon: "/Resources/Bob.webp", picture: true, about: "What to keep in mind, worked out from your budget" },
+  recurring: { name: "Recurring Entries", short: "Recurring", href: "/menu/recurring.html", icon: "/Resources/Icons/Recurring.webp", about: "Everything that repeats: your paychecks and bills, your calendar entries, and your meals" },
+  accounts: { name: "Equity", href: "/menu/accounts.html", icon: "/Resources/Icons/Accounts.webp", about: "Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months" },
+  spreadsheets: { name: "Budgets, Calendars & Spreadsheets", short: "Budgets", href: "/menu/spreadsheets.html", icon: "/Resources/Icons/Calendar.webp", about: "Your budgets and calendar fractals, and connecting a spreadsheet's bills or the calendar your shifts are on" },
+  calculator: { name: "Paycheck Calculator", short: "Paycheck", href: "/menu/calculator.html", icon: "/Resources/Icons/Wallet.webp", about: "Take-home pay from your hours and taxes" },
+  payments: { name: "Accrual Calculator", short: "Accrual", href: "/menu/payments.html", icon: "/Resources/Icons/Accounts.webp", about: "When a loan or card is paid off, or savings reach a goal, and what paying extra does" },
+  logs: { name: "Change Logs", short: "Logs", href: "/menu/logs.html", icon: "/Resources/Icons/Undo.webp", about: "Every change to your budget" },
+  business: { name: "Business", href: "/menu/business.html", icon: "/Resources/Icons/Wallet.webp", about: "Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year" },
+  taxes: { name: "Taxes", href: "/menu/taxes.html", icon: "/Resources/Bob.webp", picture: true, about: "Bob's questions about your year, then a step-by-step plan for filing your taxes" },
+  settings: { name: "Settings", href: "/settings.html", icon: "/Resources/Icons/Settings.webp", about: "Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account" }
+};
+const TAB_CHOICES = Array.isArray(window.TAB_CHOICES) ? window.TAB_CHOICES : Object.keys(PAGE_INFO).filter(PAGE => PAGE !== "home");
+const DEFAULT_TABS = Array.isArray(window.DEFAULT_TABS) ? window.DEFAULT_TABS : ["recipes", "lists", "bob"];
+
+// An element with its class and words
+function tabsElement(TAG, CLASS, TEXT = "") {
+  const EL = document.createElement(TAG);
+  if (CLASS) EL.className = CLASS;
+  if (TEXT) EL.textContent = TEXT;
+  return EL;
+}
+
+// A picture of the site's, at its fingerprinted address
+function tabsImage(PATH, CLASS) {
+  const IMG = tabsElement("img", CLASS);
+  IMG.src = window.assetUrl ? window.assetUrl(PATH) : PATH;
+  IMG.alt = "";
+  return IMG;
+}
+
+// The tabs, with this page's showing
+function drawTabs(NAV) {
+  NAV.className = "pageTabs";
+  NAV.setAttribute("aria-label", "Budget pages");
+  NAV.replaceChildren(...BUDGET_TABS.map((PAGE) => {
+    const INFO = PAGE_INFO[PAGE];
+    const TAB = tabsElement("a", "pageTab");
+    TAB.href = INFO.href;
+    if (PAGE === window.PAGE) TAB.setAttribute("aria-current", "page");
+    TAB.append(tabsImage(INFO.icon, `tabIcon${INFO.picture ? " tabPicture" : ""}`), tabsElement("span", "", INFO.short || INFO.name));
+    return TAB;
+  }));
+}
+
+// A page's info card, made from PAGE_INFO (for a page whose markup has none)
+function makeInfoCard(PAGE) {
+  const INFO = PAGE_INFO[PAGE];
+  const CARD = tabsElement("div", "controlsCard pageControls pageInfo");
+  CARD.dataset.pageInfo = "";
+  const HEADER = tabsElement("div", "cardHeader");
+  const ICON = tabsElement("span", `cardIcon${INFO.picture ? " pictureIcon" : ""}`);
+  ICON.append(tabsImage(INFO.icon, ""));
+  const HEADING = tabsElement("div", "cardHeading");
+  HEADING.append(tabsElement("h2", "cardTitle", INFO.name), tabsElement("p", "cardSubtitle", INFO.about));
+  HEADER.append(ICON, HEADING);
+  CARD.append(HEADER);
+  return CARD;
+}
+
+// The header's buttons: Snapshot and Menu on a tab, Back (#menuBack) and Home on the Menu's pages, then Logout
+function setHeaderButtons(AS_TAB) {
+  const NAV = document.querySelector("header .navButtons");
+  const LOGOUT = NAV && NAV.querySelector(".logoutButton");
+  if (!NAV || !LOGOUT || (AS_TAB ? !NAV.querySelector("#menuBack") : !!NAV.querySelector("#menuBack"))) return;
+  const BUTTON = ([HREF, ICON, LABEL, ID]) => {
+    const LINK = tabsElement("a", "navButton");
+    LINK.href = HREF;
+    if (ID) LINK.id = ID;
+    LINK.append(tabsImage(ICON, "navIcon"), tabsElement("span", "", LABEL));
+    return LINK;
+  };
+  const BUTTONS = AS_TAB
+    ? [["/snapshot.html", "/Resources/Icons/Snapshot.svg", "Snapshot"], ["/menu/", "/Resources/Icons/Menu.webp", "Menu"]]
+    : [["/menu/", "/Resources/Icons/BackNav.webp", "Back", "menuBack"], ["/", "/Resources/Icons/HomeNav.webp", "Home"]];
+  NAV.replaceChildren(...BUTTONS.map(BUTTON), LOGOUT);
+  NAV.setAttribute("aria-label", AS_TAB ? "Snapshot, menu, and logout" : "Pages");
+}
+
+// The Menu: a link for each page that isn't a tab (the ones its markup leaves out, like Kitchen, made from PAGE_INFO),
+// and none for the tabs
+function arrangeMenuLinks() {
+  const LINKS = document.querySelector(".menuLinks");
+  if (!LINKS) return;
+  const SETTINGS = LINKS.querySelector('a.menuLink[href="/settings.html"]');
+  for (const PAGE of TAB_CHOICES) {
+    const INFO = PAGE_INFO[PAGE];
+    let LINK = LINKS.querySelector(`a.menuLink[href="${INFO.href}"]`);
+    if (!LINK && !BUDGET_TABS.includes(PAGE)) {
+      LINK = tabsElement("a", "menuLink");
+      LINK.href = INFO.href;
+      LINK.dataset.tabPage = PAGE;
+      LINK.append(tabsElement("span", "menuLinkName", INFO.name), tabsElement("span", "menuLinkAbout", INFO.about));
+      LINKS.insertBefore(LINK, SETTINGS);
+    }
+    if (!LINK) continue;
+    // (Business keeps its own hiding while Business Mode is off: Budgets.js)
+    if (BUDGET_TABS.includes(PAGE)) LINK.dataset.isTab = "";
+    else delete LINK.dataset.isTab;
+  }
+}
+
+// This page laid out for the tabs (see above)
+function arrangeTabs() {
+  arrangeMenuLinks();
+  const PAGE = window.PAGE;
+  const MAIN = document.querySelector("#transitionContainer main") || document.querySelector("main");
+  if (!MAIN || !PAGE_INFO[PAGE] || window.PUBLIC_PAGE) return;
+  // (Home is always a tab, with its own buttons beside them)
+  if (PAGE === "home") {
+    const HOME_TABS = MAIN.querySelector(":scope > .pageTop > .pageTabs");
+    if (HOME_TABS) drawTabs(HOME_TABS);
+    return;
+  }
+  const IS_TAB = BUDGET_TABS.includes(PAGE);
+  let TOP = MAIN.querySelector(":scope > .pageTop");
+  let INFO = MAIN.querySelector("[data-page-info]");
+  if (!INFO) {
+    INFO = makeInfoCard(PAGE);
+    MAIN.prepend(INFO);
+  }
+  if (IS_TAB) {
+    if (!TOP) {
+      TOP = tabsElement("div", "pageTop");
+      MAIN.prepend(TOP);
+    }
+    const NAV = TOP.querySelector(":scope > .pageTabs") || tabsElement("nav");
+    drawTabs(NAV);
+    TOP.prepend(NAV);
+    if (INFO.parentElement !== TOP) TOP.append(INFO);
+  } else if (TOP) {
+    TOP.before(INFO);
+    TOP.remove();
+  }
+  document.documentElement.classList.toggle("isTabPage", IS_TAB);
+  setHeaderButtons(IS_TAB);
+}
+onDOMReady(arrangeTabs);
+
+window.PageTabs = {
+  info: PAGE_INFO,
+  choices: TAB_CHOICES,
+  defaults: DEFAULT_TABS,
+  // The three after Home
+  picked: () => BUDGET_TABS.slice(1),
+  // The account's pick (null for the site's own), from the budget's load or Settings: this device keeps it, and this page
+  // is laid out again when it's changed
+  take(LIST) {
+    const TABS = Array.isArray(LIST) && LIST.length === 3 && LIST.every(PAGE => TAB_CHOICES.includes(PAGE)) && new Set(LIST).size === 3 ? LIST : DEFAULT_TABS;
+    try {
+      if (TABS === DEFAULT_TABS) localStorage.removeItem(window.TABS_KEY || "prismal_tabs");
+      else localStorage.setItem(window.TABS_KEY || "prismal_tabs", JSON.stringify(TABS));
+    } catch {}
+    if (JSON.stringify(TABS) === JSON.stringify(BUDGET_TABS.slice(1))) return;
+    BUDGET_TABS.splice(1, BUDGET_TABS.length - 1, ...TABS);
+    MENU_PAGES.splice(0, MENU_PAGES.length, "menu", ...TAB_CHOICES.filter(PAGE => !BUDGET_TABS.includes(PAGE)));
+    onDOMReady(arrangeTabs);
+  }
+};
+/* #endregion TABS */

@@ -41,20 +41,20 @@
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "cfb09aec53",
-    "/Javascript/Layout.js": "1bf4a2c668",
+    "/Javascript/Layout.js": "265359272b",
     "/Javascript/Limits.js": "d5961300b9",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Lists.js": "589e1b1cfe",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "32a07d5422",
+    "/Javascript/Process Budget.js": "24e211889e",
     "/Javascript/Quick Calendar.js": "b763feb73a",
     "/Javascript/Quick Entry.js": "adaead3e54",
     "/Javascript/Quick Icon.js": "3b1c7a22ba",
     "/Javascript/Recipes Page.js": "d2af1278a9",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "9650bb58e0",
+    "/Javascript/Settings Page.js": "9d8da97c53",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "8ec7610ddc",
     "/Javascript/Sounds.js": "21207f2cfd",
@@ -63,6 +63,25 @@
     "/Javascript/Sprites.js": "c6c86160d9",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
     "/Javascript/Taxes.js": "821377af95",
+    "/Resources/Bob.webp": "63c7f6554d",
+    "/Resources/Icons/Accounts.webp": "ced77c103a",
+    "/Resources/Icons/BackNav.webp": "5fc649006a",
+    "/Resources/Icons/Calendar.webp": "d6ac912434",
+    "/Resources/Icons/Home.webp": "995586f434",
+    "/Resources/Icons/HomeNav.webp": "8adf7194df",
+    "/Resources/Icons/Lists.svg": "d351162b6f",
+    "/Resources/Icons/Logout.webp": "38a63f5bfb",
+    "/Resources/Icons/Menu.webp": "d60f1cd0ff",
+    "/Resources/Icons/NewEntryRing.webp": "9c8bd5e752",
+    "/Resources/Icons/QuickEntry.webp": "a219571ba6",
+    "/Resources/Icons/Recipes.svg": "5583bfc710",
+    "/Resources/Icons/Recurring.webp": "6724e4afad",
+    "/Resources/Icons/Redo.webp": "7f58fc6f43",
+    "/Resources/Icons/Search.webp": "46152f5765",
+    "/Resources/Icons/Settings.webp": "edc4359acb",
+    "/Resources/Icons/Snapshot.svg": "fe2019cd62",
+    "/Resources/Icons/Undo.webp": "e50d463c17",
+    "/Resources/Icons/Wallet.webp": "41dca9f9c0",
     "/Resources/Sounds/Ambient1.mp3": "06aafa32d7",
     "/Resources/Sounds/Ambient2.mp3": "aab38039a1",
     "/Resources/Sounds/Ambient3.mp3": "4b81f3efe0",
@@ -747,7 +766,22 @@
   // in. Layout.js takes the class off once it's in. Anything else (Back, Forward, a reload, or a link from somewhere
   // else) slides it up into view.
   const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop", tab: "tabSlide" };
-  const TAB_PAGES = ["home", "recipes", "lists", "bob"];
+  // The tabs: Home, then the three pages the account picked in Settings (Layout.js TABS keeps this device's copy of them
+  // in TABS_KEY, so a page knows them before it shows), or Kitchen, Lists, and Bob. TAB_CHOICES: the pages that can be
+  // one (the Menu's pages; the API's themes.js has the same list).
+  const TAB_CHOICES = ["recipes", "lists", "bob", "recurring", "accounts", "calculator", "payments", "logs", "spreadsheets", "business", "taxes", "settings"];
+  const DEFAULT_TABS = ["recipes", "lists", "bob"];
+  const TABS_KEY = "prismal_tabs";
+  const keptTabs = (() => {
+    try {
+      const kept = JSON.parse(storage.getItem(TABS_KEY) || "null");
+      return Array.isArray(kept) && kept.length === 3 && kept.every(page => TAB_CHOICES.includes(page)) && new Set(kept).size === 3 ? kept : DEFAULT_TABS;
+    } catch (e) {
+      return DEFAULT_TABS;
+    }
+  })();
+  const TAB_PAGES = ["home", ...keptTabs];
+  Object.assign(window, { TAB_PAGES, TAB_CHOICES, DEFAULT_TABS, TABS_KEY });
   let slide = null;
   try {
     slide = JSON.parse(sessionStorage.getItem("prismal_slide") || "null");
