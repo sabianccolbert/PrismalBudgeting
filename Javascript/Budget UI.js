@@ -114,6 +114,8 @@ const BudgetUI = (() => {
       (document.getElementById("panelSlot") || document.querySelector("main") || document.body).appendChild(panel);
     } else {
       onScreen(panel);
+      // (Back closes it, when it's the one on top: Layout.js BACK)
+      window.BackLayers?.opened(panel, () => { if (currentPanel && currentPanel.panel === panel) closePanel(); });
       if (size === "small") {
         positionNear(panel, origin);
         if (typeof ResizeObserver === "function") {
@@ -2157,6 +2159,7 @@ const BudgetUI = (() => {
       if (!picked && anchor.isConnected) anchor.focus({ preventScroll: true });
     }
     shownMenu = { el: menu, anchor, close };
+    window.BackLayers?.opened(menu, () => close(false)); // (Back closes it: Layout.js BACK)
     // (A frame later: the press that opened it isn't a tap outside it)
     requestAnimationFrame(() => {
       if (shownMenu?.el !== menu) return;

@@ -181,6 +181,7 @@ function wireSearch() {
       scope.follow(); // (What it looks through starts as the calendar shows)
       box.hidden = false;
       window.FloatingWindows?.zoomOpen(box, openButton);
+      window.BackLayers?.opened(box, () => setOpen(false)); // (Back closes it: Layout.js BACK)
       if (window.matchMedia("(pointer: fine)").matches) box.querySelector(".termInput")?.focus({ preventScroll: true });
       return;
     }
