@@ -1403,6 +1403,24 @@ const Calendars = (() => {
     return row[1] + (amount - row[0]) * row[2] / 100;
   }
 
+  // A state's tax on a year's income the way its withholding works it out (see STATE_TABLES), for the Taxes page's rough
+  // estimate: { tax, how ("rules", "table", "share", "none") } or null for a state it doesn't know. married: filing
+  // jointly; dependents: how many; federalYear: the year's federal tax (some states take it off).
+  function yearStateTax(code, yearPay, married, dependents, federalYear, year) {
+    const table = STATE_TABLES[code];
+    if (!table) return null;
+    const pay = Math.max(0, yearPay);
+    if (table.none) return { tax: 0, how: "none" };
+    if (table.rules) return { tax: roundCents(stateTaxFromRules(table.rules, pay, married ? 1 : 0, dependents, federalYear)), how: "rules" };
+    if (table.years) {
+      const yearTable = tableYear(table.years, year);
+      const rows = yearTable[married ? "married" : "single"] || yearTable.single;
+      return { tax: roundCents(bracketTax(rows, Math.max(0, pay - dependents * (yearTable.allowance || 0)))), how: "table" };
+    }
+    if (table.elected) return { tax: roundCents(pay * table.elected.start / 100), how: "share" };
+    return null;
+  }
+
   // A paycheck's taxes and deductions from its gross pay and its parts: { medical, retirement, fica, federal, state (with
   // its city or county tax), post, reimbursed, takeHome, ficaWages (the pay FICA counted, for the year's total) }.
   // yearWages: the pay FICA counted on the paychecks before it in its year (Social Security stops at its wage base, and
@@ -1758,6 +1776,7 @@ const Calendars = (() => {
     CRYSTAL_KEYS,
     STATE_TABLES,
     FEDERAL_TABLES,
+    yearStateTax,
     payDaysOf,
     periodsPerYear,
     MAX_PAYDAYS,

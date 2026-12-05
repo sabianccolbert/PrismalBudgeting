@@ -33,7 +33,7 @@
     "/Javascript/Budgets.js": "5c83c4ed05",
     "/Javascript/Calendar Page.js": "4f7576915f",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
-    "/Javascript/Calendars.js": "15b458fed5",
+    "/Javascript/Calendars.js": "c1d2e79628",
     "/Javascript/Dates.js": "e2f027d7b8",
     "/Javascript/Debug.js": "8ebdd719db",
     "/Javascript/Fractals.js": "da9fdcd7fb",
@@ -41,14 +41,14 @@
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "cfb09aec53",
-    "/Javascript/Layout.js": "5dbaf3f60a",
+    "/Javascript/Layout.js": "eb0b589d09",
     "/Javascript/Limits.js": "d63050bd21",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Lists.js": "589e1b1cfe",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "1e1cefbeac",
+    "/Javascript/Process Budget.js": "ad1d6af3c5",
     "/Javascript/Quick Calendar.js": "241668b39f",
     "/Javascript/Quick Entry.js": "4995a71a36",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
@@ -62,6 +62,7 @@
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "c6c86160d9",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
+    "/Javascript/Taxes.js": "c4c40db497",
     "/Resources/Sounds/Ambient1.mp3": "06aafa32d7",
     "/Resources/Sounds/Ambient2.mp3": "aab38039a1",
     "/Resources/Sounds/Ambient3.mp3": "4b81f3efe0",
@@ -126,6 +127,7 @@
     if (p === "/menu/payments") return "payments";
     if (p === "/menu/logs") return "logs";
     if (p === "/menu/business") return "business";
+    if (p === "/menu/taxes") return "taxes";
     if (p === "/menu/bob") return "bob";
 
     return "generic";
@@ -708,7 +710,7 @@
 
   // Quick Budget and Quick Calendar borrow the budget helpers and forms without loading a budget (see Quick Entry.js
   // and Quick Calendar.js)
-  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "bob", "settings", "snapshot", "quick", "quickcal"];
+  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal"];
 
   // The script that draws each budget page (the menu data pages share Budget Pages.js)
   const PAGE_SCRIPTS = {
@@ -720,7 +722,8 @@
     quick: "/Javascript/Quick Entry.js",
     quickcal: "/Javascript/Quick Calendar.js",
     recipes: "/Javascript/Recipes Page.js",
-    lists: "/Javascript/Lists.js"
+    lists: "/Javascript/Lists.js",
+    taxes: "/Javascript/Taxes.js"
   };
 
   // Add a script at the end of the page, at its fingerprinted address (they run in the order they're added)
@@ -739,7 +742,8 @@
     const isPublic = frontPage || PUBLIC_PAGES.includes(page) || keyed;
     // Quick Budget's, Quick Calendar's, and Snapshot icons' links carry their keys, so those pages never load analytics
     const keyPage = page === "quick" || page === "quickcal" || keyed;
-    const scripts = GLOBAL_SCRIPTS.filter(src => !keyPage || !src.endsWith("/Analytics.js"));
+    // (Nor does the Taxes page, so nothing about anyone's taxes is ever in an analytics event)
+    const scripts = GLOBAL_SCRIPTS.filter(src => !(keyPage || page === "taxes") || !src.endsWith("/Analytics.js"));
 
     // Passkeys (Face ID, Touch ID, Windows Hello): signing in on the login page, managing them in Settings
     if (page === "login" || page === "settings") {
@@ -773,7 +777,8 @@
       if (!keyPage) scripts.push("/Javascript/Spreadsheets.js");
       // Connected calendars' reading and pay, on the pages that keep them up to date, and the Quick Calendar page, which reads
       // its budget's linked Calendar Fractals with it
-      if (page === "home" || page === "spreadsheets" || page === "quickcal") scripts.push("/Javascript/Calendars.js");
+      // (The Taxes page uses its state tax tables for an estimate)
+      if (page === "home" || page === "spreadsheets" || page === "quickcal" || page === "taxes") scripts.push("/Javascript/Calendars.js");
       // Search (Home's): before the page script, which opens it
       if (page === "home") scripts.push("/Javascript/Budget Search.js");
       // On standby: Home's Upload The Old Spreadsheet button (Sheet Upload.js, in Business Mode), which brings a budget
