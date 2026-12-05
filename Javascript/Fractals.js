@@ -1455,11 +1455,12 @@ window.Fractals = (() => {
       // (A repeating meal's days of their own, as a repeating entry's: Dates.js Repeats)
       const own = meal.repeat && meal.own ? Object.fromEntries(Object.entries(meal.own).map(([day, kept]) => {
         if (kept.deleted || kept.moved) return [day, kept];
-        const view = window.Kitchen.mealView(window.Kitchen.ownMeal(meal, day));
-        return [day, { title: view.title, allDay: true, start: kept.start, end: kept.start, startTime: null, endTime: null, location: null, travel: 0, notes: view.notes }];
+        const dayMeal = window.Kitchen.ownMeal(meal, day);
+        const view = window.Kitchen.mealView(dayMeal);
+        return [day, { title: window.Kitchen.mealTitle(dayMeal, view), allDay: true, start: kept.start, end: kept.start, startTime: null, endTime: null, location: null, travel: 0, notes: view.notes }];
       })) : null;
       const event = {
-        id: `meal:${meal.id}`, fractal: MEALS_ID, title: shown.title, allDay: true, start: meal.start, end: meal.start, startTime: null,
+        id: `meal:${meal.id}`, fractal: MEALS_ID, title: window.Kitchen.mealTitle(meal, shown), allDay: true, start: meal.start, end: meal.start, startTime: null,
         endTime: null, travel: 0, location: null, notes: shown.notes, repeat: meal.repeat || null, until: meal.until || null,
         skip: meal.skip || [], ...(meal.repeat && meal.from ? { from: meal.from } : {}), ...(own ? { own } : {}),
         meal: meal.id, owned: true, ...(window.Kitchen.isWaiting(meal) ? { waiting: true } : {})
@@ -2463,6 +2464,7 @@ window.Fractals = (() => {
 
     return {
       els: [titleField.el, fractalField.el, allDay.el, starts.el, ends.el, travel.el, location.el, repeats.el, repeatBox, ...(share ? [share.el] : []), alerts.el],
+      endsEl: ends.el,
       repeatEls: [repeats.el, repeatBox], // (Repeat, and its Frequency and End repeat)
       noteEl: notes.el,
       titleInput: titleField.input,
@@ -2578,10 +2580,12 @@ window.Fractals = (() => {
   }
 
   // New Entry as a calendar entry (date: the day it starts; title: what was typed in the other kind's form; repeat: it
-  // starts with Repeat on, from the Recurring page; draft: an entry as a form had it, to start from, Add To Recurring's).
-  // Its other buttons go to those forms. Off the Recurring page (and the Quick Calendar page, which has none), it has no
-  // Repeat: Add To Recurring takes what's typed to a new entry there instead, ready to save.
-  function openNewEvent(origin, { date = today, title = "", repeat = false, shard = null, draft = null } = {}) {
+  // starts with Repeat on, from the Recurring page; draft: an entry as a form had it, to start from, Add To Recurring's;
+  // days: More Start Days the other kind's form had). Its other buttons go to those forms. Off the Recurring page (and the
+  // Quick Calendar page, which has none), it has no Repeat: Add To Recurring takes what's typed to a new entry there
+  // instead, ready to save. With the calendar on the page, More Start Days adds it on other days too, each as long as it
+  // is (its start and end moved by the same days), all in one step for Undo.
+  function openNewEvent(origin, { date = today, title = "", repeat = false, shard = null, draft = null, days = [] } = {}) {
     const toRecurring = !repeat && !store.quick && window.PAGE !== "recurring";
     BudgetUI.openPanel({
       origin,
@@ -2593,13 +2597,19 @@ window.Fractals = (() => {
           ? eventFields({ event: { ...draft, owned: true, repeat: draft.repeat || { count: 1, unit: "weeks" } }, day: draft.start })
           : eventFields({ day: formatToYMD(date), title, repeat, noRepeat: toRecurring });
         if (shard) fields.fill(shard);
+        const more = draft ? null : BudgetUI.moreDaysField({ first: () => fields.typed().date || date });
+        if (more) for (const day of days) more.days.set(day.getTime(), day);
+        if (more) more.changed();
+        const els = [...fields.els];
+        if (more) els.splice(els.indexOf(fields.endsEl) + 1, 0, more.el);
         const switchable = !store.quick || window.KitchenUI;
         const kinds = switchable && window.PAGE !== "recurring" ? [kindSwitch("calendar", (kind) => {
           const typed = fields.typed();
-          if (kind === "budget") BudgetUI.openNewEntry(origin, { date: typed.date || date, kind: "budget" });
-          if (kind === "meal") window.KitchenUI.openNewMeal(origin, { date: typed.date || date, title: typed.title });
+          const moreDays = more ? more.value() : [];
+          if (kind === "budget") BudgetUI.openNewEntry(origin, { date: typed.date || date, kind: "budget", days: moreDays });
+          if (kind === "meal") window.KitchenUI.openNewMeal(origin, { date: typed.date || date, title: typed.title, days: moreDays });
         })] : [];
-        form.append(...kinds, BudgetUI.presetButton("Shards", (button) => pickShard(button, fields)), ...fields.els, BudgetUI.buttonRow([
+        form.append(...kinds, BudgetUI.presetButton("Shards", (button) => pickShard(button, fields)), ...els, BudgetUI.buttonRow([
           { label: "Add Entry", kind: "primary", type: "submit" },
           ...(toRecurring ? [{ label: "Add To Recurring", onClick: () => {
             const { event, fractal, error } = fields.read();
@@ -2614,12 +2624,30 @@ window.Fractals = (() => {
           panel.setError("");
           const { event, fractal, error } = fields.read();
           if (error) return panel.setError(error);
+          const moreDays = more ? more.value() : [];
+          if (moreDays.length > 0 && event.repeat) return panel.setError("A repeating entry can't go on more start days. Turn Repeat off, or take the days off.");
           panel.setBusy(true);
-          const result = await undoable(`added ${event.title} on ${showDay(dayOf(event.start))} to your calendar`, () => saveEvent(null, fractal, event, fields.pendingShares()));
+          const label = moreDays.length > 0 ? `added ${event.title} on ${moreDays.length + 1} days to your calendar` : `added ${event.title} on ${showDay(dayOf(event.start))} to your calendar`;
+          const result = await undoable(label, async () => {
+            const first = await saveEvent(null, fractal, event, fields.pendingShares());
+            if (!first.ok) return first;
+            // (Each other day: the same entry, as long as it is, from that day. One that can't be saved stops the rest, and
+            // the ones added stay, in the same step for Undo)
+            let added = 1;
+            for (const day of moreDays) {
+              const start = formatToYMD(day);
+              const made = await saveEvent(null, fractal, { ...event, start, end: plusDays(start, daysBetween(event.start, event.end)) }, fields.pendingShares());
+              if (!made.ok) return { ...first, problem: `Added ${event.title} on ${added} of the ${moreDays.length + 1} days, then: ${made.message}` };
+              added++;
+            }
+            return first;
+          });
           panel.setBusy(false);
           if (!result.ok) return panel.setError(result.message);
           panel.close();
-          toast(store.quick ? `Added ${event.title}. It joins your calendar the next time Prismal Planning opens.` : `Added ${event.title} to your calendar.`);
+          const on = moreDays.length > 0 ? ` on ${moreDays.length + 1} days` : "";
+          if (result.problem) toast(result.problem, true);
+          else toast(store.quick ? `Added ${event.title}${on}. ${on ? "They join" : "It joins"} your calendar the next time Prismal Planning opens.` : `Added ${event.title}${on} to your calendar.`);
         });
       }
     });

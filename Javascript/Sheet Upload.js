@@ -1,5 +1,7 @@
-// Sheet Upload: a one-time button on Home that brings a budget kept in the old Google Sheets budget (downloaded as .xlsx)
-// into the open budget. It's meant to be used once and then taken out: this file, and its line in Boot.js.
+// Sheet Upload: a button on Home (in Business Mode) that brings a budget kept in the old Google Sheets budget (downloaded
+// as .xlsx) into the open budget. On standby: it did its job, and its line in Boot.js is commented out, so no page loads
+// it and the button isn't there. Leave this file in case it's needed again; putting that line back brings the button
+// back.
 //   - readXlsx reads the file on this device (nothing is sent anywhere but the budget's own save).
 //   - translate turns its tabs into what Settings' Upload A Backup reads (Process Budget.js readBackup's shape): History's
 //     weeks and the Budget tab's calendar (every entry line), Recurring, Future Dates, and the Tracker's own rows. Each

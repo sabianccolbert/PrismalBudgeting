@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.03.2026.A";
+  const SITE_VERSION = "12.04.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,35 +27,35 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "4a3563aeb4",
-    "/Javascript/Budget Pages.js": "33953b65f3",
+    "/Javascript/Budget Pages.js": "8e5f7a389f",
     "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "722d67fc89",
+    "/Javascript/Budget UI.js": "e4fcf30f82",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "689b3d65ac",
+    "/Javascript/Calendar Page.js": "4f7576915f",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "15b458fed5",
-    "/Javascript/Dates.js": "d106347978",
+    "/Javascript/Dates.js": "e2f027d7b8",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "720267a7a1",
+    "/Javascript/Fractals.js": "da9fdcd7fb",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
-    "/Javascript/Kitchen UI.js": "8b45bb9357",
-    "/Javascript/Kitchen.js": "daee769fea",
-    "/Javascript/Layout.js": "f13d5347fc",
-    "/Javascript/Limits.js": "7ba9d62bc9",
+    "/Javascript/Kitchen UI.js": "f69756b172",
+    "/Javascript/Kitchen.js": "cfb09aec53",
+    "/Javascript/Layout.js": "5dbaf3f60a",
+    "/Javascript/Limits.js": "2fba3e0aa2",
     "/Javascript/Line Graph.js": "a6cb081e64",
-    "/Javascript/Lists.js": "2b0946b7de",
+    "/Javascript/Lists.js": "589e1b1cfe",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "ead668f6c4",
-    "/Javascript/Quick Calendar.js": "5e31a1560e",
-    "/Javascript/Quick Entry.js": "45b5fa3d45",
+    "/Javascript/Process Budget.js": "0d6d12d287",
+    "/Javascript/Quick Calendar.js": "241668b39f",
+    "/Javascript/Quick Entry.js": "4995a71a36",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
     "/Javascript/Recipes Page.js": "d2af1278a9",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "e052f12762",
-    "/Javascript/Sheet Upload.js": "669083d507",
+    "/Javascript/Settings Page.js": "80d6d38bdc",
+    "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "4b75fcc779",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",
@@ -776,8 +776,10 @@
       if (page === "home" || page === "spreadsheets" || page === "quickcal") scripts.push("/Javascript/Calendars.js");
       // Search (Home's): before the page script, which opens it
       if (page === "home") scripts.push("/Javascript/Budget Search.js");
-      // The one-time Upload The Old Spreadsheet button (take it out, with its file, once it's been used)
-      if (page === "home") scripts.push("/Javascript/Sheet Upload.js");
+      // On standby: Home's Upload The Old Spreadsheet button (Sheet Upload.js, in Business Mode), which brings a budget
+      // kept in the older Google Sheets version (downloaded as .xlsx) into the open budget. It did that job and is put
+      // away, not deleted: leave it here in case it's needed again, and bring the button back by putting this line back.
+      // if (page === "home") scripts.push("/Javascript/Sheet Upload.js");
       // The Holidays fractal's days, where linked fractals show (before Fractals.js, which shows them)
       if (page === "home" || page === "spreadsheets" || page === "quickcal") scripts.push("/Javascript/Holidays.js");
       // The calendar (Calendar Fractals and their entries): Home shows it, the Budgets, Calendars & Spreadsheets page

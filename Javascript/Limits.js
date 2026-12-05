@@ -19,6 +19,10 @@ const LIMITS = Object.freeze({
   note: 20000,              // Characters in one note
   percent: 1000,            // A % amount's percent
   reminderDays: 365,        // Days before its day an entry's reminder can come
+  entryReminders: 10,       // Reminders on one entry (a budget entry, a recurring entry, a list item)
+  mealAmount: 100,          // A meal's Amount: how many times its foods it makes, at most
+  startDays: 62,            // Days New Entry's More Start Days can add one entry on at once (its own day among them)
+  deviceName: 30,           // Characters in a device's name (Settings' Device Name, Change Logs' Added By)
   dayReminders: 20,         // Entries' reminders on one day
   placeholderDays: 365,     // Days before or after their day a recurring entry's placeholders can go
   frequencyCount: 999,      // Every 999 days, weeks, or months at most
@@ -162,6 +166,7 @@ const Limits = (() => {
     fractalPeople: { what: "people", where: "this fractal's sharing" },
     eventPeople: { what: "people", where: "this entry's sharing" },
     alerts: { what: "alerts", where: "this entry" },
+    entryReminders: { what: "reminders", where: "this entry" },
     goals: { what: "goals", where: "Bob's Goals" },
     wavelengths: { what: "wavelengths", where: "Wavelength Planning" },
     purposes: { what: "titles with a wavelength", where: "Wavelength Planning" },
