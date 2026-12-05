@@ -141,6 +141,8 @@ const LIMITS = Object.freeze({
   passkeys: 20,
   passkeyName: 40,
   sessions: 20,
+  customThemes: 20,         // Custom themes kept with an account (the API keeps the same)
+  themeName: 40,
   imageFile: 15728640,      // The biggest image an icon reads (15 MB: it's cut down to the icon's size)
   emoji: 16,                // An icon's emoji, as typed (one emoji can take several characters)
   iconCopyChars: 1500000,   // What icons' pages keep of what they last showed, all together, on the device (one past it keeps none)

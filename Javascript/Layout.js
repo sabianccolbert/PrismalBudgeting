@@ -462,6 +462,22 @@ document.addEventListener("click", (EVENT) => {
 window.addEventListener("pageshow", (EVENT) => {
   if (EVENT.persisted && !new URLSearchParams(location.search).has("setup")) document.querySelectorAll(".setupCard").forEach(closeSetupCard);
 });
+// A phone's home screen shortcut can open its page in the browser tab it was added from (Android's Chrome brings that
+// same tab back, the card still showing, and not as an app, so the page can't tell it's on the home screen). Leaving
+// the page and coming back to it once its card shows means the steps were followed, so the card closes then. (A menu or
+// a sheet over the page while adding, like Chrome's Add to Home screen or Safari's Share, doesn't leave it.)
+let SETUP_LEFT = false;
+document.addEventListener("visibilitychange", () => {
+  const SHOWING = [...document.querySelectorAll(".setupCard")].filter(CARD => !CARD.hidden);
+  if (document.visibilityState === "hidden") SETUP_LEFT = SHOWING.length > 0;
+  else if (SETUP_LEFT) {
+    SETUP_LEFT = false;
+    SHOWING.forEach(closeSetupCard);
+  }
+});
+window.matchMedia?.("(display-mode: standalone)").addEventListener?.("change", (EVENT) => {
+  if (EVENT.matches) document.querySelectorAll(".setupCard").forEach(closeSetupCard);
+});
 
 /* GROUP: DOM helpers */
 // Get the transition wrapper element.
@@ -1368,7 +1384,8 @@ document.addEventListener("focusin", warmLink);
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
-  "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes"];
+  "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
+  "prismal_browser", "prismal_icon_theme"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));

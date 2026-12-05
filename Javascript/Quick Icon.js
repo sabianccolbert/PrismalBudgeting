@@ -1,6 +1,7 @@
 // Quick Icon: how each home screen icon looks (Quick Budget, Quick Calendar, and Snapshot's no-login icon). Each icon keeps
 // its own look with its key on the server (the API's icons.js): { colors (a theme's name, or "custom" for this device's
-// Custom theme), icon (one of ICONS), emoji, picture (the finished icon as a PNG's data address, "" for the site's own) }.
+// Custom theme), icon (one of ICONS), emoji, picture (the finished icon as a PNG's data address, or a JPEG's for an
+// uploaded image, "" for the site's own) }.
 // The Customize window (openEditor) picks it: first when an icon is made (Home's Quick Budget and Quick Calendar buttons,
 // Snapshot's Add To Home Screen), then from the Customize button at the bottom of the icon's own page. That page puts the
 // picture in its icon links (apply), so a phone saves it when the page is added to its home screen; an icon that's already
@@ -8,8 +9,11 @@
 
 (function () {
   const SIZE = 180; // Pixels on a side: what a phone's home screen asks for
-  const ICONS = ["prismal", "minimal", "calendar", "blank", "emoji", "image"];
-  const ICON_LABELS = { prismal: "Prismal", minimal: "Minimal", calendar: "Calendar", blank: "Blank", emoji: "Emoji", image: "Image" };
+  const ICONS = ["prismal", "minimal", "calendar", "snapshot", "blank", "emoji", "image"];
+  const ICON_LABELS = { prismal: "Prismal", minimal: "Minimal", calendar: "Calendar", snapshot: "Snapshot", blank: "Blank", emoji: "Emoji", image: "Image" };
+  // A picture uploaded for an icon is kept as a JPEG this good (0 to 1): at an icon's size it looks the same as a PNG, at a
+  // small share of the data the icon's key keeps and each page sends
+  const IMAGE_QUALITY = 0.8;
   // Each kind of icon: its name and the icon it starts with
   const KINDS = {
     quick: { name: "Quick Budget", icon: "prismal" },
@@ -169,6 +173,33 @@
     }
   }
 
+  // Snapshot's four cards, the way Minimal draws the prism: each card's outline in the theme's words color, one filled in
+  // its glow, and a line going up across another in the chosen color
+  function paintSnapshot(c, colors) {
+    const at = (share) => SIZE * share;
+    const cards = [[0.17, 0.17, 0.3, 0.38], [0.53, 0.17, 0.3, 0.24], [0.17, 0.61, 0.3, 0.22], [0.53, 0.47, 0.3, 0.36]];
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    cards.forEach(([x, y, width, height], index) => {
+      roundedRect(c, at(x), at(y), at(width), at(height), at(0.05));
+      if (index === 1) {
+        c.fillStyle = colors.glow;
+        c.fill();
+      }
+      c.strokeStyle = colors.words;
+      c.lineWidth = at(0.035);
+      c.stroke();
+    });
+    c.strokeStyle = colors.chosen;
+    c.lineWidth = at(0.035);
+    c.beginPath();
+    c.moveTo(at(0.59), at(0.75));
+    c.lineTo(at(0.65), at(0.66));
+    c.lineTo(at(0.71), at(0.7));
+    c.lineTo(at(0.77), at(0.57));
+    c.stroke();
+  }
+
   // An emoji, big, in the middle (drawn with the device's own emoji)
   function paintEmoji(c, emoji) {
     c.font = `${SIZE * 0.62}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
@@ -177,7 +208,8 @@
     c.fillText(emoji, SIZE / 2, SIZE * 0.54);
   }
 
-  // The finished icon for a look, as a PNG's data address ("" when it's the site's own: Prismal's colors and icon). An
+  // The finished icon for a look, as a PNG's data address (a JPEG's for an uploaded image; "" when it's the site's own:
+  // Prismal's colors and icon). An
   // image is drawn from image (an upload just read) or, when the look already has one, its own picture.
   async function draw(look, image = "") {
     if (look.colors === "prismal" && look.icon === "prismal") return "";
@@ -190,12 +222,17 @@
     if (look.icon === "prismal") await paintPrism(c, look, colors);
     if (look.icon === "minimal") paintMinimal(c, colors);
     if (look.icon === "calendar") paintCalendar(c, colors);
+    if (look.icon === "snapshot") paintSnapshot(c, colors);
     if (look.icon === "emoji" && look.emoji) paintEmoji(c, look.emoji);
-    if (look.icon === "image" && image) c.drawImage(await loadImage(image), 0, 0, SIZE, SIZE);
+    if (look.icon === "image" && image) {
+      c.drawImage(await loadImage(image), 0, 0, SIZE, SIZE);
+      return canvas.toDataURL("image/jpeg", IMAGE_QUALITY);
+    }
     return canvas.toDataURL("image/png");
   }
 
-  // An image file picked to upload, cut to a square from its middle, as a PNG's data address
+  // An image file picked to upload, cut to a square from its middle at the icon's size, as a JPEG's data address (see
+  // IMAGE_QUALITY)
   function readImage(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -206,8 +243,11 @@
           const side = Math.min(image.naturalWidth, image.naturalHeight);
           const canvas = document.createElement("canvas");
           canvas.width = canvas.height = SIZE;
-          canvas.getContext("2d").drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, SIZE, SIZE);
-          resolve(canvas.toDataURL("image/png"));
+          const c = canvas.getContext("2d");
+          c.fillStyle = "#ffffff"; // (A JPEG has no see-through parts: a see-through picture shows on white)
+          c.fillRect(0, 0, SIZE, SIZE);
+          c.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, SIZE, SIZE);
+          resolve(canvas.toDataURL("image/jpeg", IMAGE_QUALITY));
         } catch (error) {
           reject(error);
         }
@@ -224,7 +264,7 @@
   function apply(picture) {
     document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(link => link.remove());
     const links = picture
-      ? [{ rel: "apple-touch-icon", sizes: "180x180", href: picture }, { rel: "icon", type: "image/png", href: picture }]
+      ? [{ rel: "apple-touch-icon", sizes: "180x180", href: picture }, { rel: "icon", type: picture.startsWith("data:image/jpeg") ? "image/jpeg" : "image/png", href: picture }]
       : SITE_LINKS;
     links.forEach((given) => {
       const link = document.createElement("link");
