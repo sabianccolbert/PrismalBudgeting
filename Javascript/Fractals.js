@@ -25,6 +25,9 @@ window.Fractals = (() => {
   const MAX_ALERTS = LIMITS.alerts;
   const DAY_MINUTES = 1440;
   const HOUR_EM = 2.2;         // How tall an hour is beside a zoomed day's times
+  // A length that many hours down a zoomed day's times, at the hour's height now (Process Budget.js squeezes its grid's
+  // --hourScale while two fingers pinch the day, so all 24 hours fit)
+  const hoursDown = (hours) => `calc(${+(hours * HOUR_EM).toFixed(4)}em * var(--hourScale, 1))`;
   const MIN_BLOCK_MINUTES = 30; // The shortest a block is drawn (so its title fits)
   const SHORT_BLOCK_MINUTES = 60; // A block shorter than this has a line for its title and no more (no time under it)
   const SIDE_BY_SIDE = 3;      // Blocks that overlap share the day's width up to this many across...
@@ -820,12 +823,12 @@ window.Fractals = (() => {
     const { blocks } = layOut(parts);
     const scroller = el("div", "dayTimesScroll");
     const grid = el("div", "dayTimesGrid");
-    grid.style.height = `${24 * HOUR_EM}em`;
+    grid.style.height = hoursDown(24);
     const hours = el("div", "dayHours");
     for (let hour = 0; hour <= 24; hour++) {
       const label = el("span", "dayHour");
       label.append(el("span", "", twelveHour() ? `${((hour + 11) % 12) + 1} ${hour % 24 < 12 ? "AM" : "PM"}` : `${String(hour).padStart(2, "0")}:00`));
-      label.style.top = `${hour * HOUR_EM}em`;
+      label.style.top = hoursDown(hour);
       hours.append(label);
     }
     const area = el("div", "dayBlocks");
@@ -839,8 +842,8 @@ window.Fractals = (() => {
       const color = colorOf(block.part.event.fractal);
       if (block.from < block.start) {
         const travel = el("div", "timeTravel");
-        travel.style.top = `${(block.from / 60) * HOUR_EM}em`;
-        travel.style.height = `${((block.start - block.from) / 60) * HOUR_EM}em`;
+        travel.style.top = hoursDown(block.from / 60);
+        travel.style.height = hoursDown((block.start - block.from) / 60);
         travel.style.left = left;
         travel.style.width = width;
         travel.style.background = seeThrough(color, 0.35);
@@ -852,8 +855,8 @@ window.Fractals = (() => {
       // (A little of the day shows through; solid while it reaches over other blocks, so its words read as they're colored)
       node.style.background = node.dataset.fill = seeThrough(color, 0.86);
       node.dataset.solid = seeThrough(color, 1);
-      node.style.top = `${(block.start / 60) * HOUR_EM}em`;
-      node.style.height = `${((block.end - block.start) / 60) * HOUR_EM}em`;
+      node.style.top = hoursDown(block.start / 60);
+      node.style.height = hoursDown((block.end - block.start) / 60);
       node.style.left = node.dataset.left = left;
       node.style.width = node.dataset.width = width;
       if (block.depth > 0) {
@@ -874,7 +877,7 @@ window.Fractals = (() => {
     if (now !== null) {
       const line = nowLine(now);
       line.classList.remove("fractalPart");
-      line.style.top = `${(now / 60) * HOUR_EM}em`;
+      line.style.top = hoursDown(now / 60);
       area.append(line);
     }
     grid.append(hours, area);
@@ -3013,18 +3016,19 @@ window.Fractals = (() => {
   // #region ONE ENTRY AFTER ANOTHER (a window's ‹ and ›, and swiping it)
   // =====================================================================
 
-  // An entry's window gets ‹ and › beside its ×, and a sideways swipe on it does the same: onStep(-1) for the entry
-  // before, onStep(1) for the next. Typing in a box, or sliding inside something that scrolls sideways, isn't a swipe.
+  // An entry's window gets ‹ and › beside its × (in its corner, so they follow down it too), and a sideways swipe on it
+  // does the same: onStep(-1) for the entry before, onStep(1) for the next. Typing in a box, or sliding inside something
+  // that scrolls sideways, isn't a swipe.
   function addSteps(panelApi, onStep) {
-    const header = panelApi.panel.querySelector(".panelHeader");
-    if (!header || header.querySelector(".panelStep")) return;
-    const close = header.querySelector(".panelClose");
+    const corner = panelApi.panel.querySelector(".panelCorner");
+    if (!corner || corner.querySelector(".panelStep")) return;
+    const close = corner.querySelector(".panelClose");
     for (const [step, mark, label] of [[-1, "‹", "The entry before"], [1, "›", "The next entry"]]) {
       const stepButton = el("button", "panelClose panelStep", mark);
       stepButton.type = "button";
       stepButton.setAttribute("aria-label", label);
       stepButton.addEventListener("click", () => onStep(step));
-      header.insertBefore(stepButton, close);
+      corner.insertBefore(stepButton, close);
     }
     let from = null;
     panelApi.panel.addEventListener("touchstart", (event) => {
@@ -3049,8 +3053,19 @@ window.Fractals = (() => {
   const HOURS_MOST_DAYS = LIMITS.hoursDays; // The most days the hours are added up over
 
   // Every fractal with its color, how many entries it has, its hours between the two days over the list (this week to
-  // start), and Edit. container: the card's list; it's drawn again whenever the calendar changes.
+  // start), Export, Upload, and Per Budget. The card's Edit (Done while it's on) shows each one's Default, Edit, and ≡ to
+  // move it, which stay put away until then. container: the card's list; it's drawn again whenever the calendar changes.
   function renderManager(container) {
+    let managing = false;
+    const editRow = el("div", "panelButtons fractalManageRow");
+    const editToggle = button("Edit", "", () => {
+      managing = !managing;
+      editToggle.textContent = managing ? "Done" : "Edit";
+      editToggle.setAttribute("aria-pressed", String(managing));
+      draw();
+    }, "Edit your Calendar Fractals: which one is the default, each one's own Edit, and their order");
+    editToggle.setAttribute("aria-pressed", "false");
+    editRow.append(editToggle);
     // The two days the hours are added up between (both included)
     const weekStart = addDays(today, -today.getDay());
     const fromBox = BudgetUI.dateField({ label: "Hours from", date: weekStart, hint: " " });
@@ -3075,7 +3090,7 @@ window.Fractals = (() => {
         container.replaceChildren(el("p", "panelHint", "Couldn't load your calendar. Please refresh to try again."));
         return;
       }
-      if (range.parentElement !== container) container.replaceChildren(range, rangeNote);
+      if (range.parentElement !== container) container.replaceChildren(editRow, range, rangeNote);
       const picked = days();
       const hours = picked ? hoursBetween(picked.from, picked.to) : new Map();
       rangeNote.textContent = picked
@@ -3110,8 +3125,8 @@ window.Fractals = (() => {
           toast(`New calendar entries start in ${fractal.name} now.`);
         }, isDefault ? `${fractal.name} is the default: new entries start in it` : `Make ${fractal.name} the default, where new entries start`);
         defaultButton.setAttribute("aria-pressed", String(isDefault));
-        buttons.append(defaultButton, button("Edit", "", (event) => openFractal(event.currentTarget, fractal), `Edit ${fractal.name}`),
-          button("Export", "", (event) => openExport(event.currentTarget, fractal), `Export ${fractal.name} as a file`),
+        if (managing) buttons.append(defaultButton, button("Edit", "", (event) => openFractal(event.currentTarget, fractal), `Edit ${fractal.name}`));
+        buttons.append(button("Export", "", (event) => openExport(event.currentTarget, fractal), `Export ${fractal.name} as a file`),
           button("Upload", "", (event) => openUpload(event.currentTarget, fractal), `Upload a calendar file to ${fractal.name}`));
         // Per Budget: the budget's, or the account's own
         const perBudget = perBudgetSwitch(!!fractal.perBudget);
@@ -3137,7 +3152,7 @@ window.Fractals = (() => {
         name.append(swatch(fractal.color), fractal.name);
         about.append(name, el("span", "budgetDetail", "Every year's holidays, all day (they can't be changed)"));
         const buttons = el("div", "budgetInvitationButtons");
-        buttons.append(button("Edit", "", (event) => openHolidays(event.currentTarget, fractal), "Edit Holidays"));
+        if (managing) buttons.append(button("Edit", "", (event) => openHolidays(event.currentTarget, fractal), "Edit Holidays"));
         item.append(about, buttons);
         return item;
       };
@@ -3150,7 +3165,7 @@ window.Fractals = (() => {
         const count = window.Kitchen.data().meals.length;
         about.append(name, el("span", "budgetDetail", `${count} meal ${count === 1 ? "entry" : "entries"} (from the Kitchen tab and New Entry's Meal)`));
         const buttons = el("div", "budgetInvitationButtons");
-        buttons.append(button("Edit", "", (event) => openMealsFractal(event.currentTarget, fractal), "Edit Meals"));
+        if (managing) buttons.append(button("Edit", "", (event) => openMealsFractal(event.currentTarget, fractal), "Edit Meals"));
         item.append(about, buttons);
         return item;
       };
@@ -3164,7 +3179,7 @@ window.Fractals = (() => {
         const trouble = linkedProblem(fractal);
         about.append(name, hoursOf(fractal.id), BudgetUI.noTranslate(el("span", "budgetDetail", `Linked: ${linkedFrom(fractal).replace(/^The connected calendar /, "")}${trouble ? ` · ${trouble}` : ""}`)));
         const buttons = el("div", "budgetInvitationButtons");
-        buttons.append(button("Edit", "", (event) => openLinkedFractal(event.currentTarget, fractal), `Edit ${fractal.name}`));
+        if (managing) buttons.append(button("Edit", "", (event) => openLinkedFractal(event.currentTarget, fractal), `Edit ${fractal.name}`));
         item.append(about, buttons);
         return item;
       };
@@ -3177,7 +3192,7 @@ window.Fractals = (() => {
         const handle = el("span", "prismHandle fractalHandle", "≡");
         handle.title = "Hold and drag to move, or use the up and down arrow keys";
         handle.setAttribute("aria-label", `Move ${fractal.name}`);
-        if (ordered.length > 1) {
+        if (managing && ordered.length > 1) {
           handle.addEventListener("pointerdown", (event) => dragToOrder(event, item, save));
           BudgetUI.keyMoves(handle, at, ordered.length, (to) => {
             const ids = ordered.map(other => String(other.id));

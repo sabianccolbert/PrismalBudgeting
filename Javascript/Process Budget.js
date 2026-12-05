@@ -5472,6 +5472,15 @@ function lineHasNote(date, line) {
   return !read.blank && !read.system && read.title !== "" && entryNote(date, read.title, read.sprite) !== "";
 }
 
+// Does a line's entry glow its day for reminders that haven't had their OK yet? (Its line shows in italics until OK is
+// tapped, and again from its next reminder: Budget UI.js renderEntryLine, REMINDER OKS below)
+function lineAwaitsOk(date, line) {
+  const read = readLine(line);
+  if (read.blank || read.system || read.title === "") return false;
+  const glow = reminderGlow(date, read.title, read.sprite);
+  return !!glow && !glow.ok;
+}
+
 // Within a change: a note, or none for a blank one
 function putNote(part, key, text) {
   const note = String(text ?? "");
@@ -8087,11 +8096,14 @@ function lowestBetween(from, to) {
   if (lowestBetweenKept.has(key)) return lowestBetweenKept.get(key);
   const projection = projectionReaching(to < today ? today : to, LOWEST_BETWEEN_EXTRA);
   const index = name ? projection.summaries.find(summary => summary.name === name)?.index : undefined;
+  // (A day that passed with nothing kept for it, before the budget's History starts, has no amount, for In Bank or an
+  // Equity account alike: the Lowest card shows "---" for it, not the account's earliest balance)
   const balanceOn = (day) => {
+    const shown = day < today ? budgetDayAt(day) : null;
+    if (day < today && (!shown || shown.kind === "blank")) return null;
     if (index !== undefined) return projection.accountOn(index, day);
     if (day >= today) return projection.inBankOn(day);
-    const shown = budgetDayAt(day);
-    return shown ? readInBank(shown.text) : null;
+    return readInBank(shown.text);
   };
   let lowest = null;
   for (let day = from; day <= to; day = addDays(day, 1)) {
@@ -10229,15 +10241,22 @@ const DAY_SETTLE_MS = 220;
 let daySwipe = null; // { cell, x, y, atLeft, atRight, dragging, base, offset } for the finger on a zoomed day
 
 // PINCHING THE ZOOMED DAY: two fingers on a phone's zoomed day (or beside it: its layout covers the screen) that start
-// by coming together shrink it with them, moving and turning it too, the way a day that isn't zoomed follows them, and
-// the page behind brightens as it shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size (a pinch so small
-// it could be fingers resting on it) and it grows back. Smaller than that, the page brightens more, and letting go
-// closes the day (it shrinks on back into its spot). Fingers that start by moving apart zoom the page instead (the
-// browser's own zoom), and so does any pinch on a page that's zoomed in.
+// by coming together first squeeze its hours (the calendar entries' times, Fractals.js timesBlock), so more of the day
+// fits on the screen, the hour under the fingers staying under them: once they're DAY_SQUEEZE_PINCH as far apart as they
+// started, all 24 hours fit. Letting go, the hours grow back to their size. Pinching on past that shrinks the whole day
+// with them, moving and turning it too, the way a day that isn't zoomed follows them, and the page behind brightens as it
+// shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size (a pinch so small it could be fingers resting on
+// it) and it grows back. Smaller than that, the page brightens more, and letting go closes the day (it shrinks on back
+// into its spot). A day whose hours fit already (or that has none) skips the squeeze. Fingers that start by moving apart
+// zoom the page instead (the browser's own zoom), and so does any pinch on a page that's zoomed in.
 const DAY_PINCH_CLOSE = 0.85;
 const DAY_PINCH_STRETCH = 0.3; // Moving apart again after coming together, the day grows only this share as much
 const DAY_PINCH_SETTLE_MS = 260;
-let dayPinch = null; // { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until the fingers first move), scale }
+const DAY_SQUEEZE_PINCH = 0.6; // How far apart the fingers are (of where they started) once all 24 hours fit
+const DAY_SQUEEZE_ROOM_PX = 48; // Room left above and below the whole day's hours once they fit
+// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until the fingers first move), scale, squeeze (see
+// startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
+let dayPinch = null;
 
 const wiredTables = new WeakSet();
 
@@ -10405,7 +10424,50 @@ function noteDayPinch(e) {
   const t2 = e.touches[1];
   if (t1.target.closest?.('td') !== cell || t2.target.closest?.('td') !== cell) return;
   const center = getCenter(t1, t2);
-  dayPinch = { cell, ids: [t1.identifier, t2.identifier], dist: Math.max(getDistance(t1, t2), 1), angle: getAngle(t1, t2), x: center.x, y: center.y, cx: 0, cy: 0, base: '', shrinking: null, scale: 1 };
+  dayPinch = { cell, ids: [t1.identifier, t2.identifier], dist: Math.max(getDistance(t1, t2), 1), angle: getAngle(t1, t2), x: center.x, y: center.y, cx: 0, cy: 0, base: '', shrinking: null, scale: 1, squeeze: null, from: null };
+}
+
+// The squeeze a pinch starts with: the day's times (each grid's --hourScale), how much of their height fits on the screen
+// (fit, the share they're squeezed to by DAY_SQUEEZE_PINCH), and the share of the way down them the fingers started (at
+// is the screen's y there), which stays under the fingers. null when there are no times, or they fit already.
+function startSqueeze(pinch) {
+  const grids = [...pinch.cell.querySelectorAll('.dayTimesGrid')].filter(grid => grid.getClientRects().length > 0);
+  if (grids.length === 0) return null;
+  const box = grids[0].getBoundingClientRect();
+  const screen = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const fit = Math.max(0.1, (screen - DAY_SQUEEZE_ROOM_PX * 2) / Math.max(box.height, 1));
+  if (fit >= 1) return null;
+  return { grids, fit, height: box.height, at: pinch.y, share: Math.min(1, Math.max(0, (pinch.y - box.top) / Math.max(box.height, 1))), now: 1 };
+}
+
+// The day's hours at SIZE of their own height (1: as they are), the page scrolled so the hour the fingers started on stays
+// under them (as far as the page can scroll)
+function squeezeHours(squeeze, size) {
+  if (size === squeeze.now || (size < 1 && Math.abs(size - squeeze.now) < 0.002)) return; // (Full size always lands)
+  squeeze.now = size;
+  for (const grid of squeeze.grids) {
+    if (size >= 1) grid.style.removeProperty('--hourScale');
+    else grid.style.setProperty('--hourScale', String(size));
+  }
+  const top = squeeze.grids[0].getBoundingClientRect().top;
+  const wanted = squeeze.at - squeeze.share * squeeze.height * size;
+  if (Math.abs(top - wanted) >= 1) window.scrollBy(0, top - wanted);
+}
+
+// Let go while the hours are squeezed: they grow back to their size over DAY_PINCH_SETTLE_MS (each frame of the growing
+// is the animation itself), or at once with less motion
+function unsqueezeHours(squeeze) {
+  const from = squeeze.now;
+  if (from >= 1) return;
+  if (reducedMotion()) return squeezeHours(squeeze, 1);
+  const start = performance.now();
+  const grow = (now) => {
+    const done = Math.min(1, (now - start) / DAY_PINCH_SETTLE_MS);
+    const eased = 1 - (1 - done) ** 3;
+    squeezeHours(squeeze, from + (1 - from) * eased);
+    if (done < 1 && squeeze.grids[0].isConnected) requestAnimationFrame(grow);
+  };
+  requestAnimationFrame(grow);
 }
 
 // The zoomed day's transform while it's pinched: moved (x, y), turned, and scaled around where the fingers started
@@ -10432,13 +10494,28 @@ function followDayPinch(e) {
   }
   if (e.cancelable) e.preventDefault();
   if (!t1 || !t2 || pinch.cell !== activeEditCell) return true; // (Nothing to follow until it ends)
-  let scale = Math.max(getDistance(t1, t2) / pinch.dist, 0.05);
-  if (scale > 1) scale = 1 + (scale - 1) * DAY_PINCH_STRETCH;
-  pinch.scale = scale;
-  // (Turned the short way, so growing back turns it back the short way too)
-  const turn = ((getAngle(t1, t2) - pinch.angle + 540) % 360) - 180;
+  const apart = Math.max(getDistance(t1, t2) / pinch.dist, 0.05);
   const center = getCenter(t1, t2);
-  pinch.cell.style.transform = pinchedDay(pinch, center.x - pinch.x, center.y - pinch.y, turn, scale);
+  // First the hours squeeze, all the way by DAY_SQUEEZE_PINCH; the day itself shrinks only past that
+  let scale = apart;
+  if (pinch.squeeze) {
+    squeezeHours(pinch.squeeze, 1 - Math.min(1, Math.max(0, (1 - apart) / (1 - DAY_SQUEEZE_PINCH))) * (1 - pinch.squeeze.fit));
+    scale = Math.min(1, apart / DAY_SQUEEZE_PINCH);
+  } else if (scale > 1) {
+    scale = 1 + (scale - 1) * DAY_PINCH_STRETCH;
+  }
+  pinch.scale = scale;
+  if (pinch.squeeze && scale >= 1) {
+    pinch.from = null;
+    pinch.cell.style.transform = pinch.base;
+    if (zoomBackdrop) zoomBackdrop.style.removeProperty('opacity');
+    return true;
+  }
+  // (Moved and turned from where the fingers were once it started to shrink. Turned the short way, so growing back turns
+  // it back the short way too.)
+  if (!pinch.from) pinch.from = pinch.squeeze ? { x: center.x, y: center.y, angle: getAngle(t1, t2) } : { x: pinch.x, y: pinch.y, angle: pinch.angle };
+  const turn = ((getAngle(t1, t2) - pinch.from.angle + 540) % 360) - 180;
+  pinch.cell.style.transform = pinchedDay(pinch, center.x - pinch.from.x, center.y - pinch.from.y, turn, scale);
   if (zoomBackdrop) zoomBackdrop.style.opacity = String(pinchedBackdrop(scale));
   return true;
 }
@@ -10455,6 +10532,7 @@ function startDayPinch(pinch) {
   const box = cell.getBoundingClientRect();
   pinch.cx = pinch.x - box.left;
   pinch.cy = pinch.y - box.top;
+  pinch.squeeze = startSqueeze(pinch);
   cell.style.willChange = 'transform';
 }
 
@@ -10470,11 +10548,16 @@ function finishDayPinch(e, cancelled = false) {
   cell.style.removeProperty('will-change');
   const dim = zoomBackdrop ? zoomBackdrop.style.opacity : '';
   if (zoomBackdrop) zoomBackdrop.style.removeProperty('opacity');
-  if (cell !== activeEditCell) return; // (Closed some other way meanwhile)
+  if (cell !== activeEditCell) {
+    if (pinch.squeeze) squeezeHours(pinch.squeeze, 1);
+    return; // (Closed some other way meanwhile)
+  }
   if (!cancelled && pinch.scale < DAY_PINCH_CLOSE) {
+    if (pinch.squeeze) squeezeHours(pinch.squeeze, 1);
     closeZoomedDay();
     return;
   }
+  if (pinch.squeeze) unsqueezeHours(pinch.squeeze);
   const pinched = cell.style.transform;
   cell.style.transform = pinch.base;
   if (!cell.animate || reducedMotion()) return;

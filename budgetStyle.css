@@ -1177,6 +1177,12 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   text-underline-offset: 0.12em;
 }
 
+/* An entry whose reminders glow its day yellow, until its window's OK (and again from its next reminder): in italics,
+   so which one on a glowing day is asking is easy to see (Budget UI.js renderEntryLine) */
+.lineEntry.awaitsOk {
+  font-style: italic;
+}
+
 /* Calendar days: today glows (a blue-violet radial gradient from its center, a bright edge, and a glow around it),
    and a day below $0 turns red (today glows red then). Not a phone's zoomed day: its content is as big as the screen
    and draws the day itself (::before, above). */
@@ -1464,6 +1470,16 @@ body.tapAdding .calendarList .listDay {
 
 .panelClose:hover {
   box-shadow: none;
+}
+
+/* A window's ×, in its top right corner (Budget UI.js openPanel): it stays there while a long window scrolls with the
+   page, like Help's (.helpClose). The header beside it makes room for it. */
+.panelCorner {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  float: right;
+  margin: 0.55em 0.55em 0 0.3em;
 }
 
 .panelBody {
@@ -3402,6 +3418,16 @@ html.watchView .quickBalanceAmount {
   margin: 0 0 0.7em;
 }
 
+/* Add All, at the top over the list (shown when more than one is waiting) */
+.quickWaiting .waitingAllRow {
+  justify-content: flex-start;
+  margin: 0 0 0.7em;
+}
+
+.quickWaiting .waitingAllRow:has(> [hidden]:only-child) {
+  display: none;
+}
+
 .waitingItem .waitingAdd,
 .quickWaiting .waitingItem .waitingDelete {
   flex: 0 0 auto;
@@ -4126,34 +4152,14 @@ button.listDayAdd:focus-visible {
   width: max-content;
 }
 
+/* The hours have no background of their own: the day shows behind them in whatever color it is (today's glow, red below
+   $0, yellow for reminders, orange when the Pantry runs short). The blocks beside them share the day's width, so none
+   ever scrolls under them. */
 .dayHours {
-  position: sticky;
-  left: 0;
+  position: relative;
   z-index: 3;
   flex: 0 0 auto;
   width: 2.8em;
-  background: var(--DAY_SOLID);
-}
-
-/* The hours turn the day's colors with it: today's glow, red below $0, orange when the Pantry runs short */
-.elastic-table td.isToday .dayHours {
-  background: linear-gradient(rgba(var(--GLOW_RGB), 0.3), rgba(var(--GLOW_RGB), 0.3)), var(--DAY_SOLID);
-}
-
-.elastic-table td.isNegative .dayHours {
-  background: var(--NEGATIVE_DAY_SOLID);
-}
-
-.elastic-table td.isToday.isNegative .dayHours {
-  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
-}
-
-.elastic-table td.isMealShort .dayHours {
-  background: var(--MEAL_DAY_SOLID);
-}
-
-.elastic-table td.isNegative.isMealShort .dayHours {
-  background: var(--RED_ORANGE_DAY_SOLID);
 }
 
 /* (Each label sits at its hour in the day's own text size, the same as the blocks, with smaller words inside it) */
@@ -4174,7 +4180,7 @@ button.listDayAdd:focus-visible {
 .dayBlocks {
   position: relative;
   flex: 1 1 auto;
-  background: repeating-linear-gradient(to bottom, rgba(var(--TINT_RGB), 0.16) 0, rgba(var(--TINT_RGB), 0.16) 1px, transparent 1px, transparent 2.2em);
+  background: repeating-linear-gradient(to bottom, rgba(var(--TINT_RGB), 0.16) 0, rgba(var(--TINT_RGB), 0.16) 1px, transparent 1px, transparent calc(2.2em * var(--hourScale, 1)));
   border-bottom: 1px solid rgba(var(--TINT_RGB), 0.16);
 }
 
@@ -4570,7 +4576,7 @@ button.fractalColor.noColor {
 }
 
 /* The ‹ and › beside an entry window's ×: the entry before, and the next */
-.panelHeader .panelStep {
+.panelCorner .panelStep {
   margin-right: 0.15em;
 }
 
@@ -8958,8 +8964,7 @@ button.snapshotChoice:focus-visible {
 }
 
 .elastic-table td.isReminded:not(.isNegative):not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded:not(.isNegative):not(.isMealShort) .cell-content::before,
-.elastic-table td.isReminded:not(.isNegative):not(.isMealShort) .dayHours {
+.elastic-table td.is-editing.is-fullZoom.isReminded:not(.isNegative):not(.isMealShort) .cell-content::before {
   background: var(--REMIND_DAY_SOLID);
 }
 
@@ -8979,20 +8984,17 @@ button.snapshotChoice:focus-visible {
 }
 
 .elastic-table td.isReminded.isMealShort:not(.isNegative):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isMealShort:not(.isNegative) .cell-content::before,
-.elastic-table td.isReminded.isMealShort:not(.isNegative) .dayHours {
+.elastic-table td.is-editing.is-fullZoom.isReminded.isMealShort:not(.isNegative) .cell-content::before {
   background: var(--YELLOW_ORANGE_DAY_SOLID);
 }
 
 .elastic-table td.isReminded.isNegative:not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative:not(.isMealShort) .cell-content::before,
-.elastic-table td.isReminded.isNegative:not(.isMealShort) .dayHours {
+.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative:not(.isMealShort) .cell-content::before {
   background: var(--YELLOW_RED_DAY_SOLID);
 }
 
 .elastic-table td.isReminded.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative.isMealShort .cell-content::before,
-.elastic-table td.isReminded.isNegative.isMealShort .dayHours {
+.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative.isMealShort .cell-content::before {
   background: var(--THREE_DAY_SOLID);
 }
 
@@ -9523,6 +9525,19 @@ button.foodRemove {
 
 .foldToggle[aria-expanded="true"] .foldChevron {
   transform: rotate(90deg);
+}
+
+/* A card being held for its Share window (Layout.js CARDS): its words aren't selected, and the browser's own menu (an
+   iPhone's callout, a link's preview) stays away. Bob's card on Home is all one link, which a hold shares. */
+.isHolding,
+.isHolding * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bobLink {
+  -webkit-touch-callout: none;
 }
 
 /* A card, or a group of cards, that folds (Layout.js CARDS, data-fold): its heading's words are the button, and only

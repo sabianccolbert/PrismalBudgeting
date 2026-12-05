@@ -58,10 +58,12 @@ const BudgetUI = (() => {
     const header = element("header", "panelHeader");
     header.setAttribute("role", "none");
     header.appendChild(element("h2", "", title));
+    // (The × sits in the window's top right corner, and follows down a long one as the page scrolls, like Help's)
+    const corner = element("div", "panelCorner");
     const closeButton = element("button", "panelClose", "×");
     closeButton.type = "button";
     closeButton.setAttribute("aria-label", "Close");
-    if (closable) header.appendChild(closeButton);
+    corner.appendChild(closeButton);
 
     const form = element("form", "panelBody");
     form.noValidate = true;
@@ -70,6 +72,7 @@ const BudgetUI = (() => {
     error.hidden = true;
     error.setAttribute("role", "alert");
 
+    if (closable) panel.append(corner);
     panel.append(header, form);
     const api = {
       panel,
@@ -3056,7 +3059,8 @@ const BudgetUI = (() => {
   // One line of a day cell: the date (as people read it: the caller passes it shown), a system line (In
   // Bank, Costs, Gains, in the day's own light grey), or an entry. Entries with a cost show red, a gain green, and $0.00 a
   // darker grey, and placeholders yellow whatever their amount (without their ⏳, which is only how they're stored).
-  // Given its day, an entry with a note is underlined. A browser translating the page leaves entries, amounts, and
+  // Given its day, an entry with a note is underlined, and one whose reminders glow its day until their OK is in italics
+  // (lineAwaitsOk). A browser translating the page leaves entries, amounts, and
   // dates as they are (they're the person's own words and numbers); only the budget's own words, like In Bank, get
   // translated.
   function renderEntryLine(line, lineIndex, date = null) {
@@ -3087,6 +3091,7 @@ const BudgetUI = (() => {
     if (gone) el.classList.add("isGone");
     if (isPlaceholder(parts[0])) el.classList.add("isPlaceholder");
     if (date && lineHasNote(date, line)) el.classList.add("hasNote");
+    if (date && typeof lineAwaitsOk === "function" && lineAwaitsOk(date, line)) el.classList.add("awaitsOk");
     return el;
   }
 

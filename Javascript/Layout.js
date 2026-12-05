@@ -1790,21 +1790,31 @@ function injectGlobalFooter() {
 //   - its heading (an h2 or h3 child, or a .sectionTitle), which names it in the Share window (data-card-name names it
 //     instead, for a card whose heading isn't its name).
 // data-fold on a card (or on a group of cards, like Settings' three) makes it fold open and shut by its heading, shut to
-// start; this tab remembers which are open on each page. Tap and hold the card itself (its edges and the space between
-// what's on it, never its words or buttons), or right-click it, for its Share window: its name, its page, its link, Copy,
-// and Share. A link to a card (or to anything in one) opens it, and the groups around it, and scrolls to it once it's on
-// the page, even when the page draws it later. Cards in windows, Help, and the icon pages (their links carry a key) have
-// no Share.
+// start; this tab remembers which are open on each page. Tap and hold anywhere on the card (its words too, but not
+// what has a tap or hold of its own: OWN_PRESS), or right-click it, for its Share window: its name, its page, its link,
+// Copy, and Share. While it's held, the browser doesn't select its words or show its own menu, and the tap that ends a
+// hold that opened Share does nothing else (it would zoom a calendar day). Home's info cards (Lowest and Bob, .infoCard
+// with an id) share the same way; Bob's card is all one link, marked data-hold-shares so a hold on it shares the card. A
+// link to a card (or to anything in one) opens it, and the groups around it, and scrolls to it once it's on the page,
+// even when the page draws it later. Cards in windows, Help, and the icon pages (their links carry a key) have no Share.
 const CARD_HOLD_MS = 550;        // How long a hold on a card takes to open Share
 const CARD_HOLD_SLOP = 10;       // A hold that moves more than this many pixels is a scroll
 const FOLDS_OPEN_KEY = "prismal_folds_open"; // This tab's open folds: { "/page.html": [ids] }
 
-// The card a tap or click is on, when it's on the card itself (not on anything on it), and the card can be shared
+// What has a tap or a hold of its own on a card (a hold there is its own, never the card's Share): buttons, boxes,
+// links, and an entry's line or block (their quick menu), and anything dragged
+const OWN_PRESS = "a:not([data-hold-shares]), button, input, select, textarea, label, summary, [contenteditable], [role='button'], [role='radio'], [role='checkbox'], [role='switch'], [role='slider'], [role='tab'], [role='option'], [role='menuitem'], .lineEntry, .fractalEvent, .timeBlock, .accountEntryButton, .prismHandle, [draggable='true']";
+
+// The card a hold or right-click on TARGET is for, when it can be shared and TARGET has no tap or hold of its own
 function shareableCard(TARGET) {
-  if (!(TARGET instanceof Element) || !TARGET.classList.contains("budgetCard") || !TARGET.id) return null;
-  if (TARGET.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
+  if (!(TARGET instanceof Element)) return null;
+  const CARD = TARGET.closest(".budgetCard, .infoCard");
+  if (!CARD || !CARD.id) return null;
+  const OWN = TARGET.closest(OWN_PRESS);
+  if (OWN && CARD.contains(OWN)) return null;
+  if (CARD.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
   if (window.PAGE === "quick" || window.PAGE === "quickcal" || new URLSearchParams(location.search).has("key")) return null;
-  return TARGET;
+  return CARD;
 }
 
 // A card's name: its data-card-name, or its heading's words (without a fold's ›)
@@ -1871,27 +1881,49 @@ function openCardShare(CARD, ORIGIN = CARD) {
   });
 }
 
-// Right-click on a card (and a long press on Android, which the browser sends the same way)
+// A hold's Share opening: the words it selected let go, and the tap that ends the hold is swallowed (CARD_HOLD_CLICK)
+let CARD_HOLD_CLICK = 0;
+function shareHeldCard(CARD) {
+  window.getSelection?.()?.removeAllRanges();
+  CARD_HOLD_CLICK = Date.now() + 900;
+  openCardShare(CARD);
+}
+document.addEventListener("click", (EVENT) => {
+  if (Date.now() > CARD_HOLD_CLICK) return;
+  CARD_HOLD_CLICK = 0;
+  EVENT.preventDefault();
+  EVENT.stopImmediatePropagation();
+}, true);
+
+// Right-click on a card (and a long press on Android, which the browser sends the same way). One something on the card
+// took for its own (an entry's quick menu) is left alone.
 document.addEventListener("contextmenu", (EVENT) => {
+  if (EVENT.defaultPrevented) return;
   const CARD = shareableCard(EVENT.target);
   if (!CARD) return;
   EVENT.preventDefault();
-  openCardShare(CARD);
+  if (EVENT.button === 2) openCardShare(CARD);
+  else shareHeldCard(CARD);
 });
 
-// A touch held on a card (iPhones send no right-click for one)
-let CARD_HOLD = null; // { id, x, y, timer }
+// A touch held on a card (iPhones send no right-click for one). While it's held, the card's words can't be selected and
+// the browser's own menu doesn't open (.isHolding).
+let CARD_HOLD = null; // { id, x, y, timer, card }
 // A hold that ends (let go, moved, or scrolled) opens nothing
 function endCardHold() {
-  if (CARD_HOLD) clearTimeout(CARD_HOLD.timer);
+  if (CARD_HOLD) {
+    clearTimeout(CARD_HOLD.timer);
+    CARD_HOLD.card.classList.remove("isHolding");
+  }
   CARD_HOLD = null;
 }
 document.addEventListener("pointerdown", (EVENT) => {
   endCardHold();
-  if (EVENT.pointerType === "mouse") return;
+  if (EVENT.pointerType === "mouse" || !EVENT.isPrimary) return;
   const CARD = shareableCard(EVENT.target);
   if (!CARD) return;
-  CARD_HOLD = { id: EVENT.pointerId, x: EVENT.clientX, y: EVENT.clientY, timer: setTimeout(() => { endCardHold(); openCardShare(CARD); }, CARD_HOLD_MS) };
+  CARD.classList.add("isHolding");
+  CARD_HOLD = { id: EVENT.pointerId, x: EVENT.clientX, y: EVENT.clientY, card: CARD, timer: setTimeout(() => { endCardHold(); shareHeldCard(CARD); }, CARD_HOLD_MS) };
 }, { passive: true });
 document.addEventListener("pointermove", (EVENT) => {
   if (CARD_HOLD && EVENT.pointerId === CARD_HOLD.id && Math.hypot(EVENT.clientX - CARD_HOLD.x, EVENT.clientY - CARD_HOLD.y) > CARD_HOLD_SLOP) endCardHold();
