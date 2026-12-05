@@ -2600,6 +2600,36 @@ button.dropdownBox:focus-visible {
   box-shadow: var(--GLASS_SHADOW);
 }
 
+/* A page's info card (its icon, name, and what it's for: Layout.js TABS): across the top of a Menu page, as wide as the
+   cards under it, and beside the tabs on a page that's one of them */
+main > [data-page-info] {
+  width: var(--PAGE_WIDTH);
+  margin: 0 auto clamp(10px, 2.2vmin, 22px);
+}
+
+/* The Menu doesn't list a page that's one of the tabs */
+.menuLinks .menuLink[data-is-tab] {
+  display: none;
+}
+
+/* Settings' Front Page Tabs: Home (always the first), then a box for each of the other three */
+.tabChoices {
+  display: grid;
+  gap: 0.6em;
+  margin: 0.4em 0 0.6em;
+}
+
+.tabChoiceHome {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.tabChoiceFixed {
+  padding: 0.45em 0.2em;
+  color: var(--TEXT_BRIGHT);
+}
+
 /* Recurring Entries, History, and Equity: the page's icon and title over its buttons, beside the tabs */
 .controlsCard.pageControls {
   flex-direction: column;

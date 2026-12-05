@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=fc79287613">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=b47a30da19">
+    <link rel="stylesheet" href="/budgetStyle.css?v=51228d6bca">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -76,6 +76,7 @@
             <li><a href="#soundHeading">Sounds</a></li>
             <li><a href="#motionHeading">Reduced Motion</a></li>
             <li><a href="#deviceNameHeading">Device Name</a></li>
+            <li><a href="#tabsHeading">Front Page Tabs</a></li>
             <li><a href="#emailHeading">Email</a></li>
             <li><a href="#ageHeading">Birth Date</a></li>
             <li><a href="#passwordHeading">Password</a></li>
@@ -247,6 +248,16 @@
                 <h3 id="confirmYouHeading">Confirm It's You</h3>
                 <p id="confirmYouStatus"></p>
                 <div id="confirmYouButtons" class="panelButtons"></div>
+              </section>
+
+              <!-- The three tabs after Home, kept with the account (Settings Page.js wireTabs, Layout.js TABS) -->
+              <section id="tabsView" class="budgetCard settingsCard" data-fold aria-labelledby="tabsHeading">
+                <h3 id="tabsHeading">Front Page Tabs</h3>
+                <p>The tabs at the top of Home. Home is always the first; pick the three beside it. A page you take off the tabs goes back to the Menu, and one you put on them leaves it. They're kept with your account, so every device shows the same ones.</p>
+                <div id="tabChoices" class="tabChoices"></div>
+                <div class="panelButtons">
+                  <button id="tabsReset" type="button" class="budgetButton">Back To Kitchen, Lists, And Bob</button>
+                </div>
               </section>
 
               <section id="email" class="budgetCard settingsCard" data-fold aria-labelledby="emailHeading">
