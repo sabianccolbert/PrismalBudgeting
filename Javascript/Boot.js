@@ -62,7 +62,7 @@
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "c6c86160d9",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
-    "/Javascript/Taxes.js": "c4c40db497",
+    "/Javascript/Taxes.js": "d7b70072cc",
     "/Resources/Sounds/Ambient1.mp3": "06aafa32d7",
     "/Resources/Sounds/Ambient2.mp3": "aab38039a1",
     "/Resources/Sounds/Ambient3.mp3": "4b81f3efe0",
