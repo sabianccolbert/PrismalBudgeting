@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.04.2026.A";
+  const SITE_VERSION = "12.05.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,9 +27,9 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "4a3563aeb4",
-    "/Javascript/Budget Pages.js": "8e5f7a389f",
+    "/Javascript/Budget Pages.js": "df7be58ad1",
     "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "e4fcf30f82",
+    "/Javascript/Budget UI.js": "6d0efadbb9",
     "/Javascript/Budgets.js": "5c83c4ed05",
     "/Javascript/Calendar Page.js": "4f7576915f",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
@@ -42,13 +42,13 @@
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "cfb09aec53",
     "/Javascript/Layout.js": "5dbaf3f60a",
-    "/Javascript/Limits.js": "2fba3e0aa2",
+    "/Javascript/Limits.js": "d63050bd21",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Lists.js": "589e1b1cfe",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "0d6d12d287",
+    "/Javascript/Process Budget.js": "1e1cefbeac",
     "/Javascript/Quick Calendar.js": "241668b39f",
     "/Javascript/Quick Entry.js": "4995a71a36",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
