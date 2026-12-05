@@ -1920,10 +1920,11 @@ button.pickDay[aria-expanded="true"] {
 
 .pickerFoot button {
   margin: 0;
-  padding: 0.4em 1.1em;
+  padding: 0.4em 0.9em;
   font-size: 0.95em;
 }
 
-.pickerFoot button:first-child:not(:last-child) {
+/* Today and Clear at the left, Close at the right */
+.pickerFoot .pickerClear {
   margin-right: auto;
 }

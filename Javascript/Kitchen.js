@@ -86,12 +86,29 @@ window.Kitchen = (() => {
     return [...data().recipes].sort((a, b) => TITLE_ORDER.compare(a.title, b.title));
   }
 
-  // What a meal shows: its own title, foods, and notes, or (while it follows one) its recipe's as the recipe is now.
-  // { title, foods, notes, recipe (the recipe it follows, or null) }
+  // What a meal shows: its own title, foods, and notes, or (while it follows one) its recipe's as the recipe is now, and
+  // its Amount (its own, even while it follows a recipe). { title, foods, notes, recipe (the recipe it follows, or
+  // null), amount }
   function mealView(meal) {
     const recipe = meal.recipe ? recipeById(meal.recipe) : null;
     const from = recipe || meal;
-    return { title: from.title || "Meal", foods: from.foods || [], notes: from.notes || "", recipe };
+    return { title: from.title || "Meal", foods: from.foods || [], notes: from.notes || "", recipe, amount: mealAmount(meal) };
+  }
+
+  // A meal's Amount: how many times its foods (its recipe's) it makes, like 3 for three servings in one meal (1 unless
+  // it's kept with another)
+  const mealAmount = (meal) => (typeof meal.amount === "number" && meal.amount > 0 && meal.amount <= LIMITS.mealAmount ? meal.amount : 1);
+
+  // The foods a meal uses from the Pantry: each food's amount times the meal's Amount (a food without an amount, as it is)
+  function mealFoods(meal, foods = mealView(meal).foods) {
+    const times = mealAmount(meal);
+    return times === 1 ? foods : foods.map(food => (typeof food[1] === "number" ? [food[0], Math.round(food[1] * times * 1000) / 1000, food[2]] : food));
+  }
+
+  // A meal's title as the calendar shows it: with its Amount after it, like "Pancakes ×3", when it isn't 1 (view: its
+  // mealView, when the caller has it already)
+  function mealTitle(meal, view = mealView(meal)) {
+    return view.amount === 1 ? view.title : `${view.title} ×${view.amount}`;
   }
 
   // A meal's days, the way Dates.js's Repeats reads them: a repeating one's from day, and its days of their own (own:
@@ -106,7 +123,7 @@ window.Kitchen = (() => {
   // day, with ownDay (the day it would have landed)
   function ownMeal(meal, day) {
     const kept = meal.own[day];
-    const shown = { id: meal.id, start: kept.start, repeat: meal.repeat, ownDay: day, ...(meal.waiting ? { waiting: meal.waiting } : {}) };
+    const shown = { id: meal.id, start: kept.start, repeat: meal.repeat, ownDay: day, ...(meal.waiting ? { waiting: meal.waiting } : {}), ...(typeof kept.amount === "number" ? { amount: kept.amount } : {}) };
     if (kept.recipe && recipeById(kept.recipe)) shown.recipe = kept.recipe;
     else Object.assign(shown, { title: kept.title || "Meal", foods: kept.foods || [], notes: kept.notes || "" });
     return shown;
@@ -283,7 +300,7 @@ window.Kitchen = (() => {
     // (Each recipe found by its id once, not by looking through the recipes for every meal's day)
     const recipes = new Map();
     for (const recipe of data().recipes) if (!recipes.has(recipe.id)) recipes.set(recipe.id, recipe);
-    const foodsOf = (meal) => ((meal.recipe && recipes.get(meal.recipe)) || meal).foods || [];
+    const foodsOf = (meal) => mealFoods(meal, ((meal.recipe && recipes.get(meal.recipe)) || meal).foods || []);
     for (const { meal, day } of mealsBetween(kept ? Repeats.plusDays(kept.through, 1) : start, end)) {
       for (const food of foodsOf(meal)) {
         if (take(stock, food)) continue;
@@ -573,7 +590,8 @@ window.Kitchen = (() => {
   /* ---------- Meals ---------- */
 
   // A meal as it's kept, from what a form has: fields { title, foods, notes, recipe (the recipe it was filled in from, or
-  // null), start (YYYY-MM-DD), repeat ({ count, unit } or null), until (YYYY-MM-DD or null) }. It follows the recipe
+  // null), start (YYYY-MM-DD), repeat ({ count, unit } or null), until (YYYY-MM-DD or null), amount (its Amount: a number
+  // more than 0 up to LIMITS.mealAmount, to the hundredth; 1, or left out, keeps none) }. It follows the recipe
   // while its title, foods, and notes are the recipe's; changed at all, they're its own from then on. keep: { id, skip,
   // own, from, waiting } to keep. A repeating one lands from its from day (kept), or a new one from its own first day, even
   // one in the past: its days that passed become meals of their own (settleMeals), like a repeating calendar entry's.
@@ -586,6 +604,9 @@ window.Kitchen = (() => {
     const foods = foodRows(fields.foods);
     const notes = String(fields.notes ?? "").slice(0, MAX_KITCHEN_NOTES);
     const meal = { id: keep.id || newKitchenId(), start };
+    const amount = fields.amount === undefined || fields.amount === null || fields.amount === "" ? 1 : Math.round(Number(fields.amount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > LIMITS.mealAmount) throw new BudgetInputError(`Its Amount is how many times its foods it makes: a number more than 0, up to ${LIMITS.mealAmount}.`);
+    if (amount !== 1) meal.amount = amount;
     if (fields.repeat) {
       meal.repeat = kitchenRepeat(fields.repeat);
       if (!meal.repeat) throw new BudgetInputError(`Pick how often it repeats: every 1 to ${LIMITS.frequencyCount} days, weeks, or months.`);
@@ -611,7 +632,7 @@ window.Kitchen = (() => {
 
   // A day changed by itself, as a repeating meal keeps it: its day, and what the form has (the recipe it follows, or its own
   // title, foods, and notes)
-  const ownFrom = (made) => ({ start: made.start, ...(made.recipe ? { recipe: made.recipe } : { title: made.title, foods: made.foods, notes: made.notes }) });
+  const ownFrom = (made) => ({ start: made.start, ...(made.recipe ? { recipe: made.recipe } : { title: made.title, foods: made.foods, notes: made.notes }), ...(made.amount ? { amount: made.amount } : {}) });
 
   // A repeating meal's days of their own, moved by as many days as the whole meal (Every time, a new first day)
   const shiftOwn = (own, moved) => (own ? Object.fromEntries(Object.entries(own).map(([day, kept]) => [Repeats.plusDays(day, moved), kept])) : null);
@@ -630,7 +651,7 @@ window.Kitchen = (() => {
     const added = [];
     const past = (meal, day) => {
       const shown = mealView(meal);
-      return { id: newKitchenId(), start: day, title: shown.title, foods: shown.foods, notes: shown.notes };
+      return { id: newKitchenId(), start: day, title: shown.title, foods: shown.foods, notes: shown.notes, ...(shown.amount !== 1 ? { amount: shown.amount } : {}) };
     };
     let changed = false;
     for (const meal of [...kitchenData.meals]) {
@@ -690,14 +711,18 @@ window.Kitchen = (() => {
   // in it as the form has it (own), the rest of its days as they are. For every time, the form shows the tapped day: the
   // days it moved by move the whole meal, and its days of their own stay as they are. The days that passed are meals of
   // their own first (settleMeals), so a change never reaches them.
+  // A new meal (no id) can go on more days at once too: fields.days, its other days (YYYY-MM-DD, New Entry's More Start
+  // Days), each the same meal on that day, all in the same change
   function saveMeal(fields, { id = null, day = null, scope = "all", ownDay = null } = {}) {
     const title = kitchenText(fields.title, MAX_TITLE);
     const on = kitchenDay(fields.start) ? showDate(createSafeMidnight(fields.start, true)) : "";
-    return run("🍽️ Meal Entries", `${id ? "changed" : "added"} ${title}${on ? ` on ${on}` : ""}`, () => {
+    const more = !id && Array.isArray(fields.days) ? fields.days.filter(kitchenDay) : [];
+    return run("🍽️ Meal Entries", `${id ? "changed" : "added"} ${title}${more.length > 0 ? ` on ${more.length + 1} days` : on ? ` on ${on}` : ""}`, () => {
       settleMeals();
       const meals = kitchenData.meals;
       if (!id) {
         meals.push(mealFrom(fields));
+        for (const start of more) meals.push(mealFrom({ ...fields, start }));
       } else {
         const at = meals.findIndex(meal => meal.id === id);
         if (at === -1) throw new BudgetInputError("That meal isn't there anymore.");
@@ -721,7 +746,8 @@ window.Kitchen = (() => {
       learnFoods(foodRows(fields.foods));
       fits();
       formEntryRow[3] = `${id ? "Changed" : "Added"}: ${title}`;
-      formEntryRow[4] = on ? `${fields.repeat ? "From" : "On"}: ${on}` : "";
+      const days = [on, ...more.map(start => showDate(createSafeMidnight(start, true)))].filter(Boolean);
+      formEntryRow[4] = days.length > 0 ? `${fields.repeat ? "From" : "On"}: ${days.slice(0, 7).join(", ")}${days.length > 7 ? ` and ${days.length - 7} more` : ""}` : "";
       formEntryRow[5] = fields.repeat ? `Repeats: ${repeatWords(fields.repeat)}` : "";
       return {};
     });
@@ -810,7 +836,7 @@ window.Kitchen = (() => {
       const due = dueMeals();
       if (due.length === 0) throw new BudgetInputError("");
       const stock = stockToUse(stockOf(kitchenData.pantry));
-      for (const { meal } of due) for (const food of mealView(meal).foods) take(stock, food);
+      for (const { meal } of due) for (const food of mealFoods(meal)) take(stock, food);
       for (const lots of stock.all().values()) {
         for (const lot of lots) {
           if (lot.amount === null) continue;
@@ -846,6 +872,9 @@ window.Kitchen = (() => {
     recipeById,
     recipesInOrder,
     mealView,
+    mealAmount,
+    mealFoods,
+    mealTitle,
     mealDays,
     mealsBetween,
     nameKey,

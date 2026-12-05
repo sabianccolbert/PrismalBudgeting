@@ -5,9 +5,9 @@
     <!-- First, before anything loads: no request from this page says its address, which carries the key -->
     <meta name="referrer" content="no-referrer">
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=9883460024">
+    <link rel="stylesheet" href="/stylesheet.css?v=fc79287613">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=3e3b8ea5ca">
+    <link rel="stylesheet" href="/budgetStyle.css?v=9d0496ed20">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Quick Calendar</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
@@ -125,8 +125,15 @@
               <select id="calendarMonth" class="selectInput calendarMonth" aria-label="Month"></select>
               <button id="calendarNext" class="budgetButton calendarStep" type="button" aria-label="The next month">›</button>
               <select id="calendarYear" class="selectInput calendarYear" aria-label="Year"></select>
+              <label class="checkboxField listModeSwitch">
+                <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
+                <span>List Mode</span>
+              </label>
             </div>
           </div>
+          <!-- List Mode: the five weeks as one list that scrolls, in place of the table (Quick Calendar.js), kept on this
+               device for each icon -->
+          <div id="calendarList" class="calendarList" hidden></div>
           <table class="elastic-table">
             <thead>
               <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
@@ -193,7 +200,9 @@
           <ul>
             <li><strong>Calendar Fractals</strong> (above the calendar) lists your calendars, the ones your budget links from elsewhere (like one someone shares with you), and Holidays: check the ones to show.</li>
             <li><strong>Today</strong>, the month's ‹ and ›, and the month and year lists move the calendar, which shows five weeks. Days that passed are duller.</li>
+            <li><strong>List Mode</strong> shows the five weeks as one list, each day with its entries and a + for a new one. This device remembers it for this icon.</li>
             <li><strong>Tap a day</strong> to zoom in on it: its entries show beside the hours, or as a list with its List switch on. Swipe it left or right for the next day or the day before.</li>
+            <li><strong>More Start Days</strong> (in New Entry) puts an entry or a meal on other days too: tap <strong>Tap To Add</strong>, tap each day on the calendar, then <strong>Done</strong>. A calendar entry keeps its length on each.</li>
             <li><strong>New Entry</strong> (or a zoomed day's +) adds an entry: its title, Calendar Fractal, when it starts and ends (or All day), travel time, where it is, whether it repeats, alerts (before or after it starts, each one an alarm if you like), and a note. Its <strong>Meal</strong> button adds a meal instead, to the Meals fractal of the budget this icon was made in: its title, day, foods, and a note, whether it repeats, and Recipes (a window of that budget's recipes to fill it in from).</li>
             <li><strong>Waiting entries</strong> (with a dashed edge) are the ones this icon added that haven't joined your calendar yet. They join the next time Prismal Planning opens on the device that made this icon (a meal, once its budget is open there; on any other device, they wait on Home to be added). Until then, tap one here to change it or delete it.</li>
             <li>Entries already on your calendar can be looked at here, and changed after signing in.</li>

@@ -278,8 +278,11 @@ window.KitchenUI = (() => {
   // repeating meal's change or Delete is for the day tapped, and Go To Recurring opens it on the Recurring Entries page,
   // where it changes every time; a new one has no Repeat there, and Add To Recurring takes it to that page instead. A meal
   // filled in from a recipe follows it (it changes when the recipe does) until its title, foods, or notes
-  // are changed here; then they're its own. Only the title has to be filled in.
-  function openMeal(origin, { meal = null, day = null, date = today, recipe = null, repeat = false, title = "", kinds = false, ownDay = null, draft = null } = {}) {
+  // are changed here; then they're its own. Only the title has to be filled in. Its Amount (1 to start) is how many times
+  // its foods it makes: three servings in one meal is 3, and the Pantry uses its foods three times. A new one, with the
+  // calendar on the page, has More Start Days (days: the other kind's form's): the same meal on other days too, in one
+  // change.
+  function openMeal(origin, { meal = null, day = null, date = today, recipe = null, repeat = false, title = "", kinds = false, ownDay = null, draft = null, days = [] } = {}) {
     if (draft) {
       repeat = true;
       title = draft.title || "";
@@ -311,6 +314,21 @@ window.KitchenUI = (() => {
         const start = meal ? (day || meal.start) : formatToYMD(date);
         const titleField = BudgetUI.textField({ label: "Title", value: view ? view.title : recipe ? recipe.title : title, placeholder: "Like Breakfast or Chili", maxLength: MAX_TITLE });
         const dayField = BudgetUI.dateField({ label: "Day", date: createSafeMidnight(start, true) });
+        const more = meal || draft ? null : BudgetUI.moreDaysField({ first: () => dayField.value() || date });
+        if (more) for (const one of days) more.days.set(one.getTime(), one);
+        if (more) more.changed();
+        const startAmount = draft && typeof draft.amount === "number" ? draft.amount : view ? view.amount : 1;
+        const amountField = BudgetUI.textField({ label: "Amount", value: String(startAmount), placeholder: "1", hint: "How many times its foods it makes, like 3 for three servings. The Pantry uses its foods that many times." });
+        amountField.input.inputMode = "decimal";
+        amountField.input.maxLength = String(LIMITS.mealAmount).length + 3; // (Its most, to the hundredth: "100.00")
+        amountField.el.classList.add("mealAmount");
+        // (Blank is 1; NaN when it isn't a number more than 0 up to the most)
+        const readAmount = () => {
+          const text = amountField.value().replace(",", ".");
+          const number = text === "" ? 1 : Number(text);
+          return Number.isFinite(number) && number > 0 && number <= LIMITS.mealAmount ? Math.round(number * 100) / 100 : NaN;
+        };
+        const amountProblem = `Its Amount is how many times its foods it makes: a number more than 0, up to ${LIMITS.mealAmount}.`;
         const repeatParts = repeatFields(meal, repeat);
         if (toRecurring) for (const part of repeatParts.els) part.hidden = true;
         const foods = foodRowsField({ rows: draft ? draft.foods : view ? view.foods : recipe ? recipe.foods : [] });
@@ -355,9 +373,9 @@ window.KitchenUI = (() => {
         recurringNote.hidden = !(toRecurring && meal);
 
         const kindPicker = kinds && window.Fractals ? [window.Fractals.kindSwitch("meal", (picked) => {
-          const typed = { date: dayField.value() || date, title: titleField.value() };
-          if (picked === "budget") BudgetUI.openNewEntry(origin, { date: typed.date, kind: "budget" });
-          if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: typed.date, title: typed.title });
+          const typed = { date: dayField.value() || date, title: titleField.value(), days: more ? more.value() : [] };
+          if (picked === "budget") BudgetUI.openNewEntry(origin, { date: typed.date, kind: "budget", days: typed.days });
+          if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: typed.date, title: typed.title, days: typed.days });
         })] : [];
         const buttons = [{ label: meal ? "Save" : "Add Meal", kind: "primary", type: "submit" }];
         if (toRecurring && meal) buttons.push({ label: "Go To Recurring", onClick: () => { panel.close(); BudgetUI.goToRecurring({ kind: "meal", id: meal.id }); } });
@@ -365,12 +383,14 @@ window.KitchenUI = (() => {
           if (!titleField.value()) return panel.setError("Give the meal a title.");
           const picked = dayField.value();
           if (!picked) return panel.setError(picked === undefined ? "That day isn't a date. Type one, or pick one." : "Pick the day it's on.");
+          const amount = readAmount();
+          if (Number.isNaN(amount)) return panel.setError(amountProblem);
           panel.close();
-          BudgetUI.goToRecurring({ kind: "meal", draft: { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked) } });
+          BudgetUI.goToRecurring({ kind: "meal", draft: { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), amount } });
         } });
         if (meal) buttons.push({ label: "Delete", kind: "danger", onClick: () => removeMeal(panel, meal, view, day, oneDay, ownDay) });
         buttons.push({ label: "Cancel", onClick: () => panel.close() });
-        form.append(...kindPicker, pickField, titleField.el, dayField.el, ...repeatParts.els, foods.el, recurringNote, BudgetUI.buttonRow(buttons), notes.el);
+        form.append(...kindPicker, pickField, titleField.el, dayField.el, ...(more ? [more.el] : []), ...repeatParts.els, amountField.el, foods.el, recurringNote, BudgetUI.buttonRow(buttons), notes.el);
 
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
@@ -380,15 +400,40 @@ window.KitchenUI = (() => {
           if (!picked) return panel.setError(picked === undefined ? "That day isn't a date. Type one, or pick one." : "Pick the day it's on.");
           const repeatRead = repeatParts.read();
           if (repeatRead.error) return panel.setError(repeatRead.error);
-          const fields = { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), repeat: repeatRead.repeat, until: repeatRead.until };
+          const amount = readAmount();
+          if (Number.isNaN(amount)) return panel.setError(amountProblem);
+          const fields = { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), repeat: repeatRead.repeat, until: repeatRead.until, amount };
           const options = { id: meal ? meal.id : null, day, scope: oneDay ? "one" : "all", ownDay };
+          const moreDays = more ? more.value().map(formatToYMD) : [];
+          if (moreDays.length > 0 && fields.repeat) return panel.setError("A repeating meal can't go on more start days. Turn Repeat off, or take the days off.");
           panel.setBusy(true);
-          const result = store ? await store.save(fields, options, meal) : await Kitchen.saveMeal(fields, options);
+          let result;
+          let problem = "";
+          if (store) {
+            // (The Quick Calendar page: each day's meal waits on its own. One that can't be saved stops the rest, and the
+            // ones added stay, like a calendar entry's days)
+            result = await store.save(fields, options, meal);
+            let added = 1;
+            for (const start of moreDays) {
+              if (!result.ok) break;
+              const made = await store.save({ ...fields, start }, options, null);
+              if (!made.ok) {
+                problem = `Added ${fields.title} on ${added} of the ${moreDays.length + 1} days, then: ${made.message || "Couldn't save it. Please try again."}`;
+                break;
+              }
+              added++;
+            }
+          } else {
+            result = await Kitchen.saveMeal({ ...fields, days: moreDays }, options);
+          }
           panel.setBusy(false);
           if (!result.ok) return panel.setError(result.message || "Couldn't save it. Please try again.");
           panel.close();
           BudgetUI.warnIfUnsaved(result);
-          toast(result.toast || (meal ? `Saved ${fields.title}.` : `Added ${fields.title} to your calendar.`));
+          const on = moreDays.length > 0 ? ` on ${moreDays.length + 1} days` : "";
+          if (problem) toast(problem, true);
+          else if (store && on) toast(`Added ${fields.title}${on}. They join your calendar the next time Prismal Planning opens.`);
+          else toast(result.toast || (meal ? `Saved ${fields.title}.` : `Added ${fields.title} to your calendar${on}.`));
         });
       }
     });
@@ -413,15 +458,15 @@ window.KitchenUI = (() => {
   // A meal that only shows here (the Quick Calendar page's, once it's on the calendar): what it has, and Close
   function lockedMeal(form, panel, meal, view, day) {
     const when = day ? showDate(createSafeMidnight(day, true)) : showDate(createSafeMidnight(meal.start, true));
-    const lines = [when, meal.repeat ? Kitchen.repeatWords(meal.repeat) : "", ...view.foods.map(foodWords)];
+    const lines = [when, meal.repeat ? Kitchen.repeatWords(meal.repeat) : "", view.amount !== 1 ? `Amount: ${view.amount}` : "", ...view.foods.map(foodWords)];
     for (const line of lines.filter(Boolean)) form.append(own(el("p", "panelText", line)));
     if (view.notes) form.append(own(el("p", "panelText eventNotes", view.notes)));
     form.append(el("p", "panelHint", "Sign in to Prismal Planning to change it."), BudgetUI.buttonRow([{ label: "Close", onClick: () => panel.close() }]));
   }
 
   // New Entry as a meal (Home's and the Quick Calendar page's, with its three buttons across the top)
-  function openNewMeal(origin, { date = today, title = "" } = {}) {
-    return openMeal(origin, { date, title, kinds: !!window.Fractals });
+  function openNewMeal(origin, { date = today, title = "", days = [] } = {}) {
+    return openMeal(origin, { date, title, days, kinds: !!window.Fractals });
   }
 
   // A recipe's + on the Kitchen tab: once, or repeating (also on the Recurring page's Recurring Meal Entries), then the

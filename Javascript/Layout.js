@@ -533,9 +533,11 @@ function cardFollowSeconds() {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--CARD_FOLLOW")) || 0;
 }
 
-// The first part of the page that slides between the budget's four pages (stylesheet.css section 10)
+// The first part of the page that slides between the budget's four pages (stylesheet.css section 10), of the ones
+// showing: a hidden one (like Home's front page, for anyone signed in) never slides, so the page would leave at once
 function firstSlidingPart() {
-  return document.querySelector("#transitionContainer > main > :not(.pageTop), #transitionContainer .pageTop > :not(.pageTabs)");
+  return [...document.querySelectorAll("#transitionContainer > main > :not(.pageTop), #transitionContainer .pageTop > :not(.pageTabs)")]
+    .find(PART => PART.getClientRects().length > 0) || null;
 }
 
 // How far into its time a slide out has the page out of sight: with the CSS's ease-in-out, it has gone 95% of the way
@@ -1365,7 +1367,7 @@ document.addEventListener("focusin", warmLink);
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
-  "prismal_kitchen"];
+  "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));
@@ -1514,6 +1516,30 @@ const DEVICES = [
   ["computer", "A computer"]
 ];
 const DEVICE_KEY = "prismal_device";
+
+// This device's name, which Change Logs keep with each change made here (their Added By): the one typed in Settings'
+// Device Name, or the kind of device this is (like iPhone or Windows) until one is
+const DEVICE_NAME_KEY = "prismal_device_name";
+const DEVICE_NAME_MAX = LIMITS.deviceName;
+
+// The kind of device this is, from its browser's name for it (Settings' Device Name box shows it when it's blank)
+function guessDeviceName() {
+  const AGENT = navigator.userAgent || "";
+  if (/iPhone/.test(AGENT)) return "iPhone";
+  if (/iPad/.test(AGENT) || (/Macintosh/.test(AGENT) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/Android/.test(AGENT)) return /Mobile/.test(AGENT) ? "Android phone" : "Android tablet";
+  if (/Macintosh/.test(AGENT)) return "Mac";
+  if (/Windows/.test(AGENT)) return "Windows";
+  if (/CrOS/.test(AGENT)) return "Chromebook";
+  if (/Linux/.test(AGENT)) return "Linux";
+  return "A device";
+}
+
+// The name changes made here are kept with: the one typed in Settings, or the kind of device
+function thisDeviceName() {
+  const KEPT = String(readStored(DEVICE_NAME_KEY) || "").replace(/\s+/g, " ").trim().slice(0, DEVICE_NAME_MAX);
+  return KEPT || guessDeviceName();
+}
 
 // The kind of device this looks like (Chrome on Android hides the phone's model from its name, so that's asked for
 // separately, see guessDeviceModel)

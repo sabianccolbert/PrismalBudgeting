@@ -309,7 +309,8 @@ function namedDate(text) {
 // its number (today glowing, the picked day in red), under the month and the year. Each of those is a box to type in,
 // with a list that drops down under it while it's being typed in (or tapped), which scrolls on its own, and ‹ and ›, on
 // either side of the month, step a month. Picking a month or a year shows it, and the calendar stays open. Tapping a day writes it into the date
-// box in this device's date format and closes the calendar; so do Today, a tap outside it, Close, and Escape. It
+// box in this device's date format and closes the calendar; so do Today, Clear (which empties the box), a tap outside it,
+// Close, and Escape. It
 // starts on the date typed in the box (or this month), and lives in the screen layer (Layout.js), so it stays in view
 // however the page is zoomed or scrolled.
 
@@ -592,6 +593,10 @@ const DatePicker = (() => {
       todayButton.addEventListener("click", () => choose(now));
       foot.append(todayButton);
     }
+    const clearButton = make("button", "budgetButton pickerClear", "Clear");
+    clearButton.type = "button";
+    clearButton.addEventListener("click", () => choose(null));
+    foot.append(clearButton);
     const closeButton = make("button", "budgetButton", "Close");
     closeButton.type = "button";
     closeButton.addEventListener("click", () => close());
@@ -649,9 +654,9 @@ const DatePicker = (() => {
 
   // A day was picked: into the date box, in this device's date format (an "input" and a "change" go with it, like typing)
   function choose(date) {
-    if (!shown || !(date instanceof Date)) return;
+    if (!shown || !(date === null || date instanceof Date)) return;
     const { input } = shown;
-    const text = showDate(date);
+    const text = date ? showDate(date) : "";
     close();
     if (input.value === text) return;
     input.value = text;

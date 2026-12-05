@@ -2,9 +2,9 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=9883460024">
+    <link rel="stylesheet" href="/stylesheet.css?v=fc79287613">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=3e3b8ea5ca">
+    <link rel="stylesheet" href="/budgetStyle.css?v=9d0496ed20">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Lists</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -62,9 +62,8 @@
         </nav>
       </header>
       <main>
-        <!-- The budget's four pages, as tabs (the one showing glows), beside this page's title: Groups (which group shows),
-             New Item, Edit Lists, and Edit Groups, then Undo and Redo (Home's: the same steps, Budget UI.js). Lists.js
-             draws it. -->
+        <!-- The budget's four pages, as tabs (the one showing glows), beside this page's title, with Undo and Redo (Home's:
+             the same steps, Budget UI.js) and + (New Item, in any group's list: Lists.js) -->
         <div class="pageTop">
           <nav class="pageTabs" aria-label="Budget pages">
             <a class="pageTab" href="/"><img class="tabIcon" src="/Resources/Icons/Home.webp?v=995586f434" alt=""><span>Home</span></a>
@@ -80,17 +79,19 @@
                 <p id="pageSubtitle" class="cardSubtitle">Shopping and anything else to keep track of, in groups</p>
               </div>
             </div>
-            <div id="listsTools" class="listsTools"></div>
-            <div class="tableToolbar recipesUndo">
+            <div class="tableToolbar recipesUndo listsToolbar">
               <button id="undoButton" class="budgetButton homeUndo" type="button" disabled aria-label="Undo"><span class="buttonIcon iconUndo" aria-hidden="true"></span>Undo</button>
               <button id="redoButton" class="budgetButton homeRedo" type="button" disabled aria-label="Redo"><span class="buttonIcon iconRedo" aria-hidden="true"></span>Redo</button>
+              <button id="newItemButton" class="newEntryButton listsNewItem" type="button" aria-label="New Item" title="New Item" disabled><span class="newEntryPrism" aria-hidden="true"><span class="newEntryRing"></span><span class="newEntryPlus">+</span></span></button>
             </div>
           </div>
         </div>
         <div id="panelSlot"></div>
         <p id="dataStatus" class="dataStatus">Loading...</p>
 
-        <!-- A card for each list in the group showing -->
+        <!-- Groups (which group shows, kept for this tab), Edit Lists, and Edit Groups (Lists.js draws it), then a card for
+             each list in the group showing -->
+        <section id="listsTools" class="budgetCard listsTools" data-card-name="Groups" hidden></section>
         <div id="listsView" class="listsCards"></div>
 
         <div class="panelButtons kitchenSettingsLink">
@@ -105,7 +106,7 @@
 
           <h4>Groups And Lists</h4>
           <ul>
-            <li><strong>Groups</strong>, at the top, picks which group shows. Each of its lists is a card under it.</li>
+            <li><strong>Groups</strong>, the first card, picks which group shows. Each of its lists is a card under it.</li>
             <li><strong>Edit Lists</strong> shuts the group's lists down to their names, each with ↑ and ↓ to move it, Rename, and Delete, and + List adds one. Tap Done when you're finished.</li>
             <li><strong>Edit Groups</strong> does the same for the groups, in a window, with New Group.</li>
             <li>The <strong>Shopping</strong> group, and its Shopping list, are always there: they can be renamed and moved, but not deleted.</li>
@@ -113,7 +114,7 @@
 
           <h4>Items</h4>
           <ul>
-            <li>Type in the box at the bottom of a list and tap Add (or press Enter) to put something on it. <strong>New Item</strong> adds one to any list in any group.</li>
+            <li>Type in the box at the bottom of a list and tap Add (or press Enter) to put something on it. <strong>+</strong> (New Item, at the top) adds one to any list in any group.</li>
             <li>Tap an item to change it: its title, the list it's on, a <strong>Day</strong> it's for, <strong>Repeat</strong> (it comes back every so often), and <strong>Remind me</strong> (a notification that many days before its day, like an entry's: tapping it opens this page at its list).</li>
             <li>Check one off and it goes (Undo brings it back). One that repeats comes back on its next day instead, and waits until then. The Recurring Entries page (in the Menu) lists the ones that repeat.</li>
           </ul>

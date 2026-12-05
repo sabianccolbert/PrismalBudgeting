@@ -2,9 +2,9 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=9883460024">
+    <link rel="stylesheet" href="/stylesheet.css?v=fc79287613">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=3e3b8ea5ca">
+    <link rel="stylesheet" href="/budgetStyle.css?v=9d0496ed20">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -75,6 +75,7 @@
             <li><a href="#languageHeading">Language And Dates</a></li>
             <li><a href="#soundHeading">Sounds</a></li>
             <li><a href="#motionHeading">Reduced Motion</a></li>
+            <li><a href="#deviceNameHeading">Device Name</a></li>
             <li><a href="#emailHeading">Email</a></li>
             <li><a href="#ageHeading">Birth Date</a></li>
             <li><a href="#passwordHeading">Password</a></li>
@@ -223,6 +224,18 @@
                   <span>Turn off other animations</span>
                 </label>
                 <p id="motionNote" class="panelHint"></p>
+              </section>
+
+              <!-- This device's name, kept with each change made here (Change Logs' Added By: Layout.js thisDeviceName,
+                   Settings Page.js) -->
+              <section id="deviceNameView" class="budgetCard settingsCard" data-fold aria-labelledby="deviceNameHeading">
+                <h3 id="deviceNameHeading">Device Name</h3>
+                <p>Change Logs show it beside each change made on this device (their Added By), so you can tell your devices apart. A change someone you share a budget with makes shows their username instead.</p>
+                <label class="settingsField">
+                  <span class="fieldLabel">This device's name</span>
+                  <input id="deviceName" type="text" class="textInput" autocomplete="off" spellcheck="false">
+                </label>
+                <p class="panelHint">Left blank, it's the kind of device this is. Changes made before keep the name they had.</p>
               </section>
             </div>
 
@@ -400,6 +413,27 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261204">
+                  <h4 id="update20261204">12.04.2026.A</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>New Entry's More Start Days: tap Tap To Add, then tap days on the calendar, to put the same entry, meal, or calendar entry (with a shard, say) on all of them at once. A calendar entry keeps its length on each day, and one Undo takes them all back.</li>
+                    <li>An entry can have several reminders, like a week before and the day before (Remind me, then + Add Reminder), and so can a recurring entry and a Lists item.</li>
+                    <li>A day glowing yellow for a reminder can be turned off: tap the entry (or its notification) and tap OK. It glows again when its next reminder comes, or tap R to bring it back now.</li>
+                    <li>Change Logs have an Added By column: the device a change was made on (name each device in Settings' new Device Name card), or who made it in a shared budget.</li>
+                    <li>A meal has an Amount: 3 makes three servings, and the Pantry uses its foods three times. The calendar and the Recurring page show it as ×3.</li>
+                    <li>Quick Calendar has List Mode, remembered for each icon.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>The Lists page: + for New Item beside Undo and Redo, and Groups is the first card, so the tabs fit on a phone.</li>
+                    <li>Every date picker has Clear beside Today.</li>
+                    <li>Remind me shows on every budget entry, greyed out until a day after today is picked, and a new reminder starts blank (its own day).</li>
+                    <li>Change Logs scroll sideways on a phone, so the details have more room.</li>
+                    <li>A section's fold arrow stays clear of its heading (like on Equity).</li>
+                    <li>Home slides out properly when you tap another tab.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261203">
                   <h4 id="update20261203">12.03.2026.A</h4>
                   <p class="updatesKind">Bigger changes</p>
