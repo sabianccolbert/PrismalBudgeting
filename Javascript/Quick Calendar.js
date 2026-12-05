@@ -316,8 +316,18 @@
 
   // Coming back to the page shows what changed on the calendar meanwhile (and which waiting entries joined it), and reads
   // the linked calendars again when it's been 15 minutes
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && window.Fractals.data()) window.Fractals.load(true).then(() => window.Fractals.readLinked());
+  // Looked at again (a home screen app back from the background), the calendar is checked again, with no login: its top
+  // card says "Loading..." only when the answer takes longer than ICON_COPY_WAIT_MS, and "Viewing offline, may be out of
+  // date" when none comes (followAnswer then asks again)
+  let rechecking = false;
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !window.Fractals.data() || showingCopy || rechecking) return;
+    rechecking = true;
+    const slow = setTimeout(() => showCopy("loading"), ICON_COPY_WAIT_MS);
+    const result = await ask("check");
+    clearTimeout(slow);
+    rechecking = false;
+    followAnswer(Promise.resolve(result));
   });
 
   // Start: the key checks out (its calendar shows), or the page says why not
@@ -344,12 +354,13 @@
         : "Couldn't reach the server. Check your connection, then open this page again.";
       return;
     }
+    if ("theme" in result.data) window.Themes?.fromIcon(result.data.theme); // (The theme its browser last sent it: Boot.js)
     startShowing(result.data, result.data.look);
   })();
 
   // The server's answer after the page showed what it had last (asked: on its way, or null to ask again): the calendar as
-  // it is now, or "No Internet" until the device is back online, the page is looked at again, or ICON_COPY_RETRY_MS has
-  // passed. A key that stopped working says so, as it would have at the start.
+  // it is now, or "Viewing offline, may be out of date" until the device is back online, the page is looked at again, or
+  // ICON_COPY_RETRY_MS has passed. A key that stopped working says so, as it would have at the start.
   function followAnswer(asked) {
     const again = () => {
       window.removeEventListener("online", again);
@@ -369,6 +380,7 @@
     if (!asked) return wait();
     asked.then((result) => {
       if (result.ok && result.data && Array.isArray(result.data.fractals)) {
+        if ("theme" in result.data) window.Themes?.fromIcon(result.data.theme);
         window.Fractals.took(result.data);
         window.Fractals.readLinked();
         showCopy("fresh");

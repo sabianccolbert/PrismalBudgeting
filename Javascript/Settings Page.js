@@ -68,6 +68,8 @@ const PUSH_BLOCKED_TEXT = "Notifications are blocked for this site. Allow them i
 // Budgets.js's list ({ current, budgets, invitations }), once it's in (see loadBudgets). Up here, before loadBudgets runs
 // below: Firefox refused to set it from there while its declaration further down hadn't been reached yet.
 let budgetList = null;
+// The account's Custom themes ([{ id, name, base, colors..., choices... }]), null until it loads (THEMES, below)
+let accountThemes = null;
 
 wireDateFormat(); // This device's choices, so they work before (and without) the server
 wireDeviceName();
@@ -92,6 +94,7 @@ window.workspaceReady.then(async (loaded) => {
   const accountLoaded = accountResult.ok && !!accountResult.data;
   if (accountLoaded) {
     account = accountResult.data;
+    adoptDeviceTheme(account.themes);
     if (passkeyResult.ok && passkeyResult.data) passkeyInfo = passkeyResult.data;
     else passkeyLoadStatus = passkeyResult.status;
     if (emailsResult.ok && emailsResult.data) otherEmails = emailsResult.data.emails;
@@ -581,8 +584,11 @@ function wireMotion() {
 // =====================================================================
 // #region THEME (this browser)
 // =====================================================================
-// A button for each theme (its swatch, its name, and a few words), and Custom at the end, which opens a window to make
-// one's own (openCustomTheme). Picking one shows it right away and keeps it in this browser (Boot.js Themes).
+// A button for each theme (its swatch, its name, and a few words), then each Custom theme kept with the account (made on
+// any of its devices), and New Custom Theme at the end, which opens a window to make one (openCustomTheme). Picking one
+// shows it right away and keeps it in this browser (Boot.js Themes): each device keeps its own choice, and the account
+// only keeps the Custom themes' list (POST /api/account/themes). A Custom theme this browser made before the list was
+// kept with the account joins it once the account loads (adoptDeviceTheme). (accountThemes: at the top.)
 
 function wireThemes() {
   const holder = document.getElementById("themeChoices");
@@ -590,39 +596,69 @@ function wireThemes() {
     document.getElementById("themeView")?.setAttribute("hidden", "");
     return;
   }
-  holder.replaceChildren(...THEME_INFO.map(theme => {
-    const button = BudgetUI.element("button", "budgetButton choice themeChoice");
-    button.type = "button";
-    button.setAttribute("role", "radio");
-    button.dataset.theme = theme.key;
+  drawThemeChoices();
+}
+
+// The Custom themes to offer: the account's, and this browser's own when the account doesn't have it (offline, or not
+// loaded yet)
+function customThemeList() {
+  const list = Array.isArray(accountThemes) ? [...accountThemes] : [];
+  const own = Themes.custom();
+  if (own && !list.some(theme => own.id && theme.id === own.id)) list.push({ ...own, name: own.name || "My Theme" });
+  return list;
+}
+
+function drawThemeChoices() {
+  const holder = document.getElementById("themeChoices");
+  if (!holder) return;
+  const button = (key, name, about, onClick) => {
+    const choice = BudgetUI.element("button", "budgetButton choice themeChoice");
+    choice.type = "button";
+    choice.setAttribute("role", "radio");
+    choice.dataset.theme = key;
     const swatch = BudgetUI.element("span", "themeSwatch");
-    swatch.dataset.swatch = theme.key;
-    button.append(swatch, BudgetUI.element("span", "choiceName", theme.name), BudgetUI.element("span", "choiceDetail", theme.about));
-    // (A Custom theme this device keeps comes back with a tap, like the others; tapped while it's on, it opens to change)
-    button.addEventListener("click", () => {
-      if (theme.key !== "custom" || (Themes.custom() && Themes.saved() !== "custom")) pickTheme(theme);
-      else openCustomTheme(button);
+    swatch.dataset.swatch = key;
+    choice.append(swatch, BudgetUI.element("span", "choiceName", name), BudgetUI.element("span", "choiceDetail", about));
+    choice.addEventListener("click", () => onClick(choice));
+    return choice;
+  };
+  const builtIn = THEME_INFO.filter(theme => theme.key !== "custom").map(theme => button(theme.key, theme.name, theme.about, () => pickTheme(theme)));
+  // (A Custom theme tapped while it's on opens to change it)
+  const customs = customThemeList().map((theme) => {
+    const choice = button("custom", theme.name, "Your own", (tapped) => {
+      if (customIsOn(theme)) openCustomTheme(tapped, theme);
+      else pickCustomTheme(theme);
     });
-    return button;
-  }));
+    choice.dataset.customId = theme.id || "";
+    choice.querySelector(".themeSwatch").style.background = `linear-gradient(135deg, ${theme.background} 0%, ${theme.cards} 40%, ${theme.glow} 75%, ${theme.chosen} 100%)`;
+    return choice;
+  });
+  const make = button("new", "New Custom Theme", "Make your own", (tapped) => openCustomTheme(tapped, null));
+  make.removeAttribute("role");
+  make.classList.add("newThemeChoice");
+  holder.replaceChildren(...builtIn, ...customs, make);
   renderThemes();
 }
 
-// Which one is picked, and Custom's swatch in its own colors once there is one
+// Is this Custom theme the one this browser shows?
+function customIsOn(theme) {
+  if (Themes.saved() !== "custom") return false;
+  const own = Themes.custom();
+  return !!own && (own.id || "") === (theme.id || "");
+}
+
+// Which one is picked
 function renderThemes() {
   const saved = Themes.saved();
-  const custom = Themes.custom();
-  document.querySelectorAll("#themeChoices .themeChoice").forEach((button) => {
-    button.setAttribute("aria-checked", String(button.dataset.theme === saved));
-    if (button.dataset.theme !== "custom") return;
-    const swatch = button.querySelector(".themeSwatch");
-    swatch.style.background = custom
-      ? `linear-gradient(135deg, ${custom.background} 0%, ${custom.cards} 40%, ${custom.glow} 75%, ${custom.chosen} 100%)`
-      : "";
+  document.querySelectorAll("#themeChoices .themeChoice[role='radio']").forEach((choice) => {
+    const on = choice.dataset.theme === "custom"
+      ? customIsOn({ id: choice.dataset.customId })
+      : choice.dataset.theme === saved;
+    choice.setAttribute("aria-checked", String(on));
   });
 }
 
-// A theme's button tapped: it shows right away, and this browser keeps it (Custom's says how to change it)
+// A theme's button tapped: it shows right away, this browser keeps it, and the icons this device made follow it
 function pickTheme(theme) {
   const before = Themes.saved();
   if (!Themes.set(theme.key)) {
@@ -630,34 +666,116 @@ function pickTheme(theme) {
     return;
   }
   renderThemes();
-  if (theme.key !== before) showThemeNotice();
-  if (theme.key === "custom") BudgetUI.showToast("Your Custom theme is back on. Tap Custom again to change it.");
+  if (theme.key !== before) themeChanged();
 }
 
-// After a theme changes: a theme is kept by each browser (and each app on a home screen, which keeps its own storage),
-// so the card says where else to pick it (settings.html #themeNotice)
-function showThemeNotice() {
+// A Custom theme's button tapped while another is on
+function pickCustomTheme(theme) {
+  if (!Themes.saveCustom(theme)) {
+    BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
+    return;
+  }
+  renderThemes();
+  themeChanged();
+  BudgetUI.showToast(`${theme.name} is on, in this browser. Tap it again to change it.`);
+}
+
+// After this browser's theme changes: the card says where else to pick it (settings.html #themeNotice), and the home
+// screen icons this device made get it, for a phone whose icon apps keep their own storage (Boot.js iconPageLook)
+function themeChanged() {
   const notice = document.getElementById("themeNotice");
   if (notice) notice.hidden = false;
+  sendThemeToIcons();
 }
 
-// The Custom window: a theme to start from, five colors (the page behind the cards, the cards, the words, the glow, and
-// what's chosen), and corners, font, stars, and icons (each the starting theme's own, or another). It all shows behind
-// the window as it changes (Themes.preview); Save keeps it on this device, and Cancel (or ×) puts back the theme that was
-// on. Starting from another theme fills in its colors. (Its colors and choices: CUSTOM_COLORS and CUSTOM_PARTS, at the
-// top.)
-function openCustomTheme(origin) {
+// This browser's theme, sent to the icons it made or used (Process Budget.js ownIconIds), when it has any
+function sendThemeToIcons() {
+  if (typeof ownIconIds !== "function") return;
+  const icons = ownIconIds();
+  if (icons.quick.length + icons.quickcal.length + icons.snapshot.length === 0) return;
+  const theme = Themes.saved();
+  const custom = theme === "custom" ? Themes.custom() : null;
+  budgetApi("/api/account/icon-theme", { theme: custom ? { theme, custom } : { theme }, ...icons });
+}
+
+// A new id for a Custom theme (the API's pattern: 8 to 16 lowercase letters and digits)
+function newThemeId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, byte => byte.toString(36).padStart(2, "0")).join("").slice(0, 12);
+}
+
+// The account's Custom themes saved as LIST (resolves true once they are). Offline, or refused, the toast says so.
+async function saveAccountThemes(list) {
+  const result = await budgetApi("/api/account/themes", { themes: list.map(({ id, name, base, background, cards, words, glow, chosen, corners, font, stars, icons }) => ({ id, name, base, background, cards, words, glow, chosen, corners, font, stars, icons })) });
+  if (!result.ok || !result.data || !Array.isArray(result.data.themes)) {
+    BudgetUI.showToast(result.data?.error || "Couldn't save your Custom themes to your account. They're still on in this browser.", true);
+    return false;
+  }
+  accountThemes = result.data.themes;
+  return true;
+}
+
+// Once the account loads: its Custom themes show. This browser's own joins them when it has no id yet (made here before
+// the account kept them, or while it couldn't be reached); one with an id the account doesn't have anymore was deleted
+// on another device, so it goes here too (Prismal's look comes back if it was on); and one changed on another device is
+// brought up to date here.
+async function adoptDeviceTheme(list) {
+  accountThemes = Array.isArray(list) ? list : [];
+  const own = Themes.custom();
+  const on = Themes.saved() === "custom";
+  if (own && !own.id) {
+    const theme = { ...own, id: newThemeId(), name: own.name || "My Theme" };
+    if (accountThemes.length < LIMITS.customThemes && await saveAccountThemes([...accountThemes, theme])) {
+      if (on) Themes.saveCustom(theme);
+      else Themes.keepCustom(theme);
+    }
+  } else if (own) {
+    const kept = accountThemes.find(theme => theme.id === own.id);
+    if (!kept) {
+      Themes.forgetCustom();
+      if (on) {
+        Themes.set("prismal");
+        sendThemeToIcons();
+      }
+    } else if (JSON.stringify(Themes.tidyCustom(kept)) !== JSON.stringify(own)) {
+      if (on) {
+        Themes.saveCustom(kept);
+        sendThemeToIcons();
+      } else {
+        Themes.keepCustom(kept);
+      }
+    }
+  }
+  drawThemeChoices();
+}
+
+// The Custom window: its name, a theme to start from, five colors (the page behind the cards, the cards, the words, the
+// glow, and what's chosen), and corners, font, stars, and icons (each the starting theme's own, or another). It all
+// shows behind the window as it changes (Themes.preview); Save keeps it with the account (so every device can pick it)
+// and shows it in this browser, and Cancel (or ×) puts back the theme that was on. Starting from another theme fills in
+// its colors. editing: the Custom theme being changed (Delete Theme takes it off the account), or null for a new one.
+// (Its colors and choices: CUSTOM_COLORS and CUSTOM_PARTS, at the top.)
+function openCustomTheme(origin, editing) {
   const saved = Themes.saved();
-  let draft = Themes.custom() || Themes.tidyCustom({ base: saved === "custom" ? "prismal" : saved });
+  const starting = editing || (saved === "custom" ? Themes.custom() : null);
+  let draft = starting ? Themes.tidyCustom(starting) : Themes.tidyCustom({ base: saved === "custom" ? "prismal" : saved });
+  if (!editing) {
+    delete draft.id;
+    delete draft.name;
+  }
   let kept = false;
   BudgetUI.openPanel({
     origin,
-    title: "Custom Theme",
+    title: editing ? "Change Custom Theme" : "New Custom Theme",
     build(form, panel) {
-      form.append(BudgetUI.element("p", "panelHint", "Start from any theme, then make it your own. It shows behind this window as you change it, and Save keeps it in this browser."));
+      form.append(BudgetUI.element("p", "panelHint", "Start from any theme, then make it your own. It shows behind this window as you change it. Save keeps it with your account, so any of your devices can pick it, and puts it on in this browser."));
+
+      const others = customThemeList().filter(theme => !editing || theme.id !== editing.id).length;
+      const name = BudgetUI.textField({ label: "Name", value: editing ? editing.name : `My Theme${others > 0 ? ` ${others + 1}` : ""}`, maxLength: LIMITS.themeName });
+      form.append(name.el);
 
       const base = BudgetUI.segmented(THEME_INFO.filter(theme => theme.key !== "custom").map(theme => ({ key: theme.key, label: theme.name })), draft.base, (key) => {
-        draft = Themes.tidyCustom({ base: key });
+        draft = { ...Themes.tidyCustom({ base: key }), ...(draft.id ? { id: draft.id } : {}) };
         fill();
         Themes.preview(draft);
       });
@@ -698,7 +816,7 @@ function openCustomTheme(origin) {
       form.append(BudgetUI.field("Colors", colors, { hint: "Glow is today, the page that's showing, and recommended buttons. Chosen is what's picked, like Cost or Gain." }));
 
       const choices = CUSTOM_PARTS.map(({ part, label, options }) => {
-        const group = BudgetUI.segmented(options.map(([key, name]) => ({ key, label: name })), draft[part], (key) => {
+        const group = BudgetUI.segmented(options.map(([key, choiceName]) => ({ key, label: choiceName })), draft[part], (key) => {
           draft[part] = key;
           Themes.preview(draft);
         });
@@ -714,25 +832,71 @@ function openCustomTheme(origin) {
       }
       fill();
 
+      const buttons = BudgetUI.element("div", "panelButtons");
+      if (editing) {
+        const remove = BudgetUI.element("button", "budgetButton danger", "Delete Theme");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(`Delete ${editing.name}? Every device using it goes back to Prismal's look the next time Settings opens there.`)) return;
+          panel.setBusy(true);
+          const list = (accountThemes || []).filter(theme => theme.id !== editing.id);
+          if (Array.isArray(accountThemes) && !await saveAccountThemes(list)) {
+            panel.setBusy(false);
+            return;
+          }
+          kept = true;
+          const wasOn = customIsOn(editing);
+          if ((Themes.custom()?.id || "") === (editing.id || "")) Themes.forgetCustom();
+          if (wasOn) Themes.set("prismal");
+          else Themes.endPreview();
+          drawThemeChoices();
+          themeChanged();
+          panel.close();
+          BudgetUI.showToast(`Deleted ${editing.name}.`);
+        });
+        buttons.append(remove);
+      }
       const cancel = BudgetUI.element("button", "budgetButton", "Cancel");
       cancel.type = "button";
       cancel.addEventListener("click", () => panel.close());
       const save = BudgetUI.element("button", "budgetButton primary", "Save Theme");
       save.type = "submit";
-      const buttons = BudgetUI.element("div", "panelButtons");
       buttons.append(cancel, save);
       form.append(buttons);
-      form.addEventListener("submit", (event) => {
+      form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!Themes.saveCustom(draft)) {
+        panel.setError("");
+        const named = name.value();
+        if (!named) {
+          panel.setError("Give the theme a name.");
+          return;
+        }
+        // (Without the account's list, or when it can't be saved, a new one stays this browser's, with no id: it joins the
+        // account the next time Settings can reach it, adoptDeviceTheme)
+        const theme = { ...Themes.tidyCustom(draft), name: named };
+        delete theme.id;
+        if (editing?.id) theme.id = editing.id;
+        let withAccount = false;
+        if (Array.isArray(accountThemes)) {
+          if (!editing && accountThemes.length >= LIMITS.customThemes) {
+            panel.setError(`Your account keeps up to ${LIMITS.customThemes} Custom themes. Delete one to make another.`);
+            return;
+          }
+          const made = editing?.id ? theme : { ...theme, id: newThemeId() };
+          panel.setBusy(true);
+          withAccount = await saveAccountThemes(editing?.id ? accountThemes.map(item => (item.id === made.id ? made : item)) : [...accountThemes, made]);
+          panel.setBusy(false);
+          if (withAccount) theme.id = made.id;
+        }
+        if (!Themes.saveCustom(theme)) {
           panel.setError("This browser isn't keeping site data, so the theme can't be saved.");
           return;
         }
         kept = true;
-        renderThemes();
-        showThemeNotice();
+        drawThemeChoices();
+        themeChanged();
         panel.close();
-        BudgetUI.showToast("Your Custom theme is on, in this browser.");
+        BudgetUI.showToast(withAccount ? `${theme.name} is on, in this browser, and kept with your account.` : `${theme.name} is on, in this browser.`);
       });
 
       // Closed without Save (Cancel, ×, Escape, or leaving the page): the theme that was on comes back
