@@ -4525,6 +4525,16 @@ button.fractalColor.noColor {
   margin: 0.25em 0 0;
 }
 
+/* Business Mode: "No money went through the business's account" under the refraction types (Budget UI.js
+   refractionField), shown while Asset, Contribution, or Distribution is picked */
+.businessNoMoney {
+  margin-top: 0.5em;
+}
+
+.businessNoMoney .panelHint {
+  margin: 0.25em 0 0;
+}
+
 /* Its day's glow: OK highlighted in the reminder yellow while the day glows, R once it's stopped */
 .reminderOkRow {
   display: flex;
@@ -6898,10 +6908,9 @@ html.lessMotion .foldChevron {
 }
 
 /* The Business page (Budget Pages.js renderBusinessPage): the year and its figures, a card for each category that opens its
-   entries, the titles, and the owners */
+   entries, and the owners */
 .businessTop,
 .businessParts,
-.businessTitles,
 .businessOwners {
   text-align: left;
 }
@@ -6926,25 +6935,10 @@ html.lessMotion .foldChevron {
   margin-top: 0.6em;
 }
 
-.businessTitleList .budgetItem {
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.businessTitleList select {
-  margin-left: auto;
-  max-width: 100%;
-}
-
-.businessAddTitle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1em;
-}
-
-.businessAddTitle .panelField {
-  flex: 1 1 12em;
-  min-width: 0;
+.businessOwnerList {
+  margin: 0.4em 0 0;
+  padding-left: 1.2em;
+  overflow-wrap: anywhere;
 }
 
 .businessOwnerRows {
