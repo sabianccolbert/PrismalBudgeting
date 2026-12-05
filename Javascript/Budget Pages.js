@@ -2469,6 +2469,7 @@ function setPageSearchOpen(open, immediately = false) {
     search.box.hidden = false;
     renderPageSearch();
     window.FloatingWindows?.zoomOpen(search.box, button);
+    window.BackLayers?.opened(search.box, () => setPageSearchOpen(false)); // (Back closes it: Layout.js BACK)
     search.input.focus({ preventScroll: true });
     return;
   }

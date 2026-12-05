@@ -317,6 +317,7 @@ function closeFloatingWindows() {
 window.addEventListener("pagehide", () => {
   clearPendingTransitionTimers();
   freezeAndSaveStarfield();
+  window.BackLayers?.leaving();
   closeFloatingWindows();
 });
 
@@ -983,8 +984,8 @@ function bringPageBack() {
 
 /* GROUP: Transition navigation entry point */
 // Animate slide-out, then navigate once the page is out of sight.
-// ADDRESS may be a real href or the special keyword "back". WAY: which way the page slides (slideWay works it out when
-// it's left out). Between the budget's four pages ("tab"), only the page under the header and the tabs slides out,
+// ADDRESS may be a real href, the special keyword "back", or HISTORY_BACK (the browser's own back, to the page before
+// this one in the tab: BACK). WAY: which way the page slides (slideWay works it out when it's left out). Between the budget's four pages ("tab"), only the page under the header and the tabs slides out,
 // while the glow on the tab that's showing slides over to the next page's tab. The next page slides in the same way:
 // this tab's session storage keeps a note for it (Boot.js).
 function transitionTo(ADDRESS, useReplace = false, WAY) {
@@ -995,9 +996,12 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   if (ADDRESS === "back") {
     ADDRESS = readStored("homepageBackUrl") || "/";
   }
+  // (The browser's own back: the page it goes to is the one that opened this one, as far as the page can tell)
+  const IN_HISTORY = ADDRESS === HISTORY_BACK;
+  const REFERRED = IN_HISTORY && getReferrerInfo().IS_INTERNAL_REFERRER ? document.referrer : "";
 
   /* GROUP: Which way, and the note for the next page */
-  const TO = pageOf(ADDRESS);
+  const TO = IN_HISTORY ? (REFERRED ? pageOf(REFERRED) : null) : pageOf(ADDRESS);
   if (WAY === undefined) WAY = slideWay(window.PAGE, TO);
   const CONTAINER = getTransitionContainer();
   const TAB = WAY === "tab" ? tabFor(TO) : null;
@@ -1010,12 +1014,15 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   if (TO) leaveNote(TO, WAY);
 
   /* GROUP: Floating windows close before the page slides out */
+  // (Their entries in the tab's history aren't taken off as they close: the next page takes the top one's place, BACK)
+  if (window.BackLayers?.leaving() && !IN_HISTORY) useReplace = true;
   closeFloatingWindows();
 
   // (A page that slid out stays marked as leaving until it's gone: it opens the next page before its slide has quite
   // ended, and that end mustn't give it back its scrolling. Brought back by Back or Forward, section 4 unmarks it.)
   const LEAVE = () => {
-    if (useReplace) window.location.replace(ADDRESS);
+    if (IN_HISTORY) history.back();
+    else if (useReplace) window.location.replace(ADDRESS);
     else window.location.href = ADDRESS;
   };
 
@@ -1041,7 +1048,7 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
 
   clearPendingTransitionTimers();
   IS_TRANSITION_ACTIVE = true;
-  if (TO) prefetchPage(ADDRESS, TO);
+  if (TO && !IN_HISTORY) prefetchPage(ADDRESS, TO);
 
   /* GROUP: Slide distance computation (supports different scroll owners) */
   const CONTAINER_SCROLL = CONTAINER.scrollTop || 0;
@@ -1671,6 +1678,7 @@ function openHelp(HELP) {
   HELP.helpButton.setAttribute("aria-expanded", "true");
   HELP.querySelector(".helpClose").focus({ preventScroll: true });
   window.FloatingWindows.zoomOpen(HELP, HELP.helpButton);
+  window.BackLayers.opened(HELP, () => closeHelp()); // (Back closes it: BACK)
 }
 
 // IMMEDIATE: no zoom back into the button (leaving the page)
@@ -2134,3 +2142,159 @@ document.addEventListener("keydown", (EVENT) => {
   NEXT.click();
 }, false);
 /* #endregion ACCESSIBILITY */
+
+/*======================================================================
+ * #region BACK (the browser's back: Android's back gesture or button, an iPhone's swipe in from the edge)
+ *====================================================================*/
+// Back does what the page itself would:
+//   1. With a floating window open (a window, Help, Search, Share, an entry's quick menu), it closes the top one. Each
+//      adds an entry of its own to the tab's history as it opens (BackLayers.opened), which Back takes off; one closed
+//      another way (its ×, Escape, a tap outside it) takes its own entry off (BACK_IGNORE: that's only bookkeeping).
+//   2. Otherwise, on a page with a way back of its own (backTarget: a Menu page's Back, Quick Budget's Back, and in a
+//      home screen icon's app, the icon's page it opened on), the page slides out: to the page before it in this tab,
+//      when there's one of the site's (the browser's own back, once the slide is done), or else to its way back, in
+//      place of this page. That takes an entry too (the guard), added with the first tap or key on the page, since
+//      browsers skip entries a page adds without one.
+// Each entry is marked with how deep it is (history.state: the guard or the first window 1, the next 2, and so on), so
+// the page knows where it is when Back or Forward shows it again. Leaving the page while windows are open, the next page
+// takes the top one's entry (transitionTo), and a page shown again on an entry deeper than what it has open goes back
+// to the one it needs.
+const HISTORY_BACK = "history:back";
+const BACK_KEY = "prismalBack";
+const BACK_LAYERS = []; // The open windows with entries, bottom to top: { el, close, observer }
+let BACK_DEPTH = 0;     // How deep the entry showing is (0: the page's own)
+let BACK_GUARD = false; // Whether the first entry is the guard (not a window's)
+let BACK_IGNORE = 0;    // Moves the page made itself, whose popstate is only bookkeeping
+let BACK_OWED = 0;      // Entries of closed windows still to take off (together, once this task is done)
+
+// How deep an entry is (its history.state)
+const depthOf = (STATE) => (STATE && STATE[BACK_KEY] ? Number(STATE.depth) || 0 : 0);
+
+// Where this page goes back to when the tab has no page of the site's before it (null: nowhere of its own)
+function backTarget() {
+  if (window.PAGE === "login" || window.FRONT_PAGE || window.PUBLIC_PAGE && !ICON_PAGE) return null;
+  const QUICK_BACK = document.getElementById("quickBack");
+  if (QUICK_BACK && !QUICK_BACK.hidden && QUICK_BACK.getAttribute("href")) return QUICK_BACK.getAttribute("href");
+  if (ICON_PAGE) return null; // (An icon's page is where its app starts)
+  const OWN_BACK = ["menuBack", "homeBack", "normalBack"].map(ID => document.getElementById(ID)).find(LINK => LINK && !LINK.hidden && LINK.getAttribute("href"));
+  if (OWN_BACK) return OWN_BACK.getAttribute("href");
+  const APP = RUNNING_AS_APP ? readSession(QUICK_APP_KEY) : null;
+  return APP || null;
+}
+
+// Is there one of the site's pages before this one in the tab? (The Navigation API knows; without it, the page that
+// opened this one being the site's, with an entry behind, is as close as it gets)
+function siteEntryBehind() {
+  const NAV = window.navigation;
+  if (NAV && NAV.currentEntry && typeof NAV.canGoBack === "boolean") return NAV.canGoBack;
+  return history.length > 1 && getReferrerInfo().IS_INTERNAL_REFERRER;
+}
+
+// A new entry, one deeper
+function pushBackEntry() {
+  try {
+    history.pushState({ [BACK_KEY]: true, depth: BACK_DEPTH + 1 }, "", location.href);
+    BACK_DEPTH++;
+  } catch {}
+}
+
+// The page's own way back (Back went past every window and the guard). An icon's page with its Back showing goes where
+// that does (the page the app came back from), whatever the tab has before it.
+function goBackFromPage() {
+  if (IS_TRANSITION_ACTIVE) return;
+  const TARGET = backTarget();
+  if (ICON_PAGE && TARGET) transitionTo(TARGET, true);
+  else if (siteEntryBehind()) transitionTo(HISTORY_BACK);
+  else if (TARGET) transitionTo(TARGET, true);
+}
+
+// Closed windows' entries come off, all at once
+function settleBackEntries() {
+  if (BACK_OWED <= 0) return;
+  const STEPS = Math.min(BACK_OWED, BACK_DEPTH - (BACK_GUARD ? 1 : 0) - BACK_LAYERS.length);
+  BACK_OWED = 0;
+  if (STEPS <= 0) return;
+  BACK_IGNORE++;
+  history.go(-STEPS);
+}
+
+// A window that's gone (closed, hidden, or taken off the page)
+const layerGone = (EL) => !EL.isConnected || EL.hidden || EL.classList.contains("isClosing");
+
+// A window closed another way: its entry comes off (with any other window closed in the same moment)
+function layerClosed(LAYER) {
+  LAYER.observer.disconnect();
+  const AT = BACK_LAYERS.indexOf(LAYER);
+  if (AT === -1) return;
+  BACK_LAYERS.splice(AT, 1);
+  BACK_OWED++;
+  queueMicrotask(settleBackEntries);
+}
+
+window.BackLayers = {
+  // EL (a floating window) just opened: Back closes it with CLOSE()
+  opened(EL, CLOSE) {
+    if (!EL || BACK_LAYERS.some(LAYER => LAYER.el === EL)) return;
+    const LAYER = { el: EL, close: CLOSE };
+    LAYER.observer = new MutationObserver(() => { if (layerGone(EL)) layerClosed(LAYER); });
+    LAYER.observer.observe(EL, { attributes: true, attributeFilter: ["class", "hidden"] });
+    if (EL.parentNode) LAYER.observer.observe(EL.parentNode, { childList: true });
+    BACK_LAYERS.push(LAYER);
+    pushBackEntry();
+  },
+  // The page is being left: its windows' entries stay (the next page takes the top one's place). Says whether a window
+  // had an entry.
+  leaving() {
+    const HAD = BACK_LAYERS.length > 0;
+    BACK_LAYERS.splice(0).forEach(LAYER => LAYER.observer.disconnect());
+    BACK_OWED = 0;
+    return HAD;
+  }
+};
+
+window.addEventListener("popstate", (EVENT) => {
+  const DEPTH = depthOf(EVENT.state);
+  const STEPS = BACK_DEPTH - DEPTH;
+  BACK_DEPTH = DEPTH;
+  if (BACK_GUARD && DEPTH === 0) BACK_GUARD = false;
+  if (BACK_IGNORE > 0) {
+    BACK_IGNORE--;
+    return;
+  }
+  // (Forward, or a link to a spot on the page, is the browser's own)
+  for (let STEP = 0; STEP < STEPS; STEP++) {
+    const TOP = BACK_LAYERS.pop();
+    if (TOP) {
+      TOP.observer.disconnect();
+      try { TOP.close(); } catch (ERROR) { console.warn("Couldn't close a window for Back:", ERROR); }
+      continue;
+    }
+    goBackFromPage();
+    break;
+  }
+});
+
+// The guard, with the first tap or key on a page that has a way back of its own (or whose tab has a page of the site's
+// before it, so Back slides)
+function addBackGuard() {
+  if (BACK_GUARD || BACK_DEPTH !== 0 || BACK_LAYERS.length > 0 || IS_TRANSITION_ACTIVE) return;
+  if (!backTarget() && !(siteEntryBehind() && document.getElementById("menuBack"))) return;
+  BACK_GUARD = true;
+  pushBackEntry();
+}
+for (const TYPE of ["pointerup", "keydown"]) document.addEventListener(TYPE, addBackGuard, { capture: true, passive: true });
+
+// Shown (loaded, or brought back by Back or Forward): where the entry showing is, and an entry deeper than the page has
+// open (its windows closed as the page was left) goes back to the one it needs
+function placeBackEntry() {
+  BACK_DEPTH = depthOf(history.state);
+  BACK_GUARD = BACK_DEPTH >= 1 && !!(backTarget() || document.getElementById("menuBack"));
+  const NEEDED = BACK_GUARD ? 1 : 0;
+  if (BACK_DEPTH > NEEDED) {
+    BACK_IGNORE++;
+    history.go(NEEDED - BACK_DEPTH);
+  }
+}
+placeBackEntry();
+window.addEventListener("pageshow", (EVENT) => { if (EVENT.persisted) placeBackEntry(); });
+/* #endregion BACK */
