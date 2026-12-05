@@ -120,6 +120,10 @@ const LIMITS = Object.freeze({
   sharedFractals: 20,       // Fractals shared with one account
   hoursDays: 366,           // The most days a fractal's hours are added up over
 
+  // The Taxes page (kept only in the browser: the API never sees these)
+  w2s: 10,                  // W-2s one year's answers keep
+  w2FileBytes: 10485760,    // The biggest W-2 PDF the page reads (10 MB)
+
   // Budgets and sharing (the API keeps the same)
   ownBudgets: 10,
   budgetPeople: 10,

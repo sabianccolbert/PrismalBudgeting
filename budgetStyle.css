@@ -9837,3 +9837,139 @@ html.lightCards {
 .listGroupName {
   color: var(--TEXT_BRIGHT);
 }
+
+/* The Taxes page (Taxes.js): Bob's question cards, one at a time, then the plan's cards. Its disclaimer and the estimate
+   stand apart with the warning orange's edge, and the estimate's own words say it's one. */
+.taxesCard {
+  text-align: left;
+}
+
+.taxesBob {
+  float: right;
+  width: 3.2em;
+  height: 3.2em;
+  margin: 0 0 0.4em 0.8em;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--BOX_FILL);
+  border: 2px solid var(--PANEL_BORDER);
+  box-shadow: 0 0 10px rgba(var(--GLOW_RGB), 0.35);
+}
+
+.taxesDisclaimer,
+.taxesEstimateWords {
+  display: flow-root;
+  margin: 0.6em 0;
+  padding: 0.5em 0.8em;
+  border-left: 4px solid #ff6a1a;
+  background: var(--BOX_FILL);
+  color: var(--TEXT_BRIGHT);
+  font-size: 0.9em;
+}
+
+.taxesProgress {
+  display: block;
+  width: 100%;
+  height: 0.5em;
+  margin: 0.3em 0;
+  accent-color: rgb(var(--GLOW_RGB));
+}
+
+.taxesWhere {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--TEXT_DIM);
+}
+
+.taxesAsk {
+  margin: 0.4em 0 0.6em;
+  font-size: 1.15em;
+  line-height: 1.35;
+}
+
+.taxesChoices.isTall {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.taxesChoices.isTall .budgetButton {
+  text-align: left;
+  white-space: normal;
+}
+
+.taxesNumber {
+  max-width: 14em;
+}
+
+.taxesMulti,
+.taxesScan,
+.taxesLines,
+.taxesW2,
+.taxesCodes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.taxesScanRow,
+.taxesCodeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2em 1em;
+}
+
+.taxesScanTitle {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.taxesScanRow .panelField,
+.taxesCodeRow .panelField {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.taxesWhy {
+  margin: 0.6em 0;
+}
+
+.taxesWhy summary {
+  cursor: pointer;
+  color: var(--TEXT_BRIGHT);
+}
+
+.taxesToCheck {
+  padding-left: 0.6em;
+  border-left: 3px solid #ff6a1a;
+}
+
+.taxesRead {
+  color: var(--TEXT_BRIGHT);
+}
+
+.taxesWhen {
+  margin: 0.2em 0 0.4em;
+  color: var(--TEXT_DIM);
+}
+
+.taxesItems li {
+  margin: 0.35em 0;
+  overflow-wrap: anywhere;
+}
+
+.taxesLinks {
+  overflow-wrap: anywhere;
+}
+
+.taxesEstimate {
+  border-color: #ff6a1a;
+  box-shadow: var(--GLASS_SHADOW), 0 0 16px rgba(255, 106, 26, 0.35);
+}
+
+.taxesEstimateResult {
+  margin: 0.4em 0;
+  font-size: 1.2em;
+  color: var(--TEXT_BRIGHT);
+}
