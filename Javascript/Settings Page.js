@@ -277,6 +277,11 @@ const REMINDER_KINDS = [
 ];
 // The kitchen's two, which Settings' Kitchen card shows too (the same switches: either one changes both)
 const KITCHEN_KINDS = ["meals", "expired"];
+// The Kitchen Settings card's ? for each of its reminders
+const KITCHEN_REMINDER_HELP = {
+  meals: [["When: ", "on a day whose meals the Pantry won't have enough for, worked out the same way as the days that glow orange."], ["Whose: ", "your account's, the same switch as the Reminders card's, so it comes on every device you get reminders on."]],
+  expired: [["When: ", "on the day a food in the Pantry expires (its expiration day, in the Pantry)."], ["Only this: ", "expiration days are only for this reminder. Nothing else goes by them."]]
+};
 function renderReminderCard() {
   showReminderChoices();
   const box = document.getElementById("reminderKinds");
@@ -364,8 +369,8 @@ const RECIPE_SWITCHES = [
     ] }
 ];
 
-// Settings' Kitchen card: its switches (this device's own, drawn once and then kept matching the Kitchen's settings)
-// and its two reminders (the account's, the same switches as the Reminders card's)
+// Settings' Kitchen Settings card: its switches (this device's own, drawn once and then kept matching the Kitchen's
+// settings) and its two reminders (the account's, the same switches as the Reminders card's), each with its ?
 function renderRecipesCard() {
   const switches = document.getElementById("recipesSwitches");
   if (!switches || !window.Kitchen) return;
@@ -398,7 +403,12 @@ function renderRecipesCard() {
   reminders.hidden = false;
   if (!reminders.dataset.drawn) {
     reminders.dataset.drawn = "1";
-    for (const key of KITCHEN_KINDS) reminders.append(reminderKindSwitch(REMINDER_KINDS.find(kind => kind.key === key)));
+    for (const key of KITCHEN_KINDS) {
+      const row = reminderKindSwitch(REMINDER_KINDS.find(kind => kind.key === key));
+      reminders.append(row);
+      const toggle = row.querySelector("label");
+      if (toggle && KITCHEN_REMINDER_HELP[key]) BudgetUI.addSwitchHelp(toggle, `How "${toggle.textContent.trim()}" works`, BudgetUI.helpList(KITCHEN_REMINDER_HELP[key]));
+    }
   } else {
     for (const input of reminders.querySelectorAll("input")) input.checked = (reminderSettings.kinds || []).includes(input.dataset.kind);
   }

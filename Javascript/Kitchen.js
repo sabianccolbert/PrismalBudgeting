@@ -6,7 +6,7 @@
 //     count (blank, each, dozen); any other unit only with itself (unitOf)
 //   - The Pantry against the meals: the meals from today on (after the last day that already came out of it) use it up in
 //     order, and a day whose meals it doesn't have enough for is short (walk), which glows orange on Home while this
-//     device's switch is on (Settings' Kitchen card)
+//     device's switch is on (Settings' Kitchen Settings card)
 //   - A meal's day: with Use Meals From The Pantry on (this device), its foods come out of the Pantry (useMeals)
 //   - Every change runs like any change to the budget (runBudgetAction), and Home's Undo (and the Kitchen tab's, the same
 //     steps) can take it back
@@ -349,7 +349,7 @@ window.Kitchen = (() => {
   // =====================================================================
   // #region THIS DEVICE'S SETTINGS
   // =====================================================================
-  // Settings' Kitchen card (each on to start, until it's turned off on the device): glowDays (Home's days the Pantry is
+  // Settings' Kitchen Settings card (each on to start, until it's turned off on the device): glowDays (Home's days the Pantry is
   // short on glow orange, while Meals shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab),
   // glowPantry (the Pantry's foods the calendar's meals run short of glow), useMeals (a meal's foods come out of the
   // Pantry on its day, from useSince: the day it was turned on, or first read on), and the Lists page's Shopping list
