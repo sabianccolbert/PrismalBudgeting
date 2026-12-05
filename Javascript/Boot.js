@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.05.2026.A";
+  const SITE_VERSION = "12.05.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -42,7 +42,7 @@
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "cfb09aec53",
     "/Javascript/Layout.js": "eb0b589d09",
-    "/Javascript/Limits.js": "d63050bd21",
+    "/Javascript/Limits.js": "799a693d70",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Lists.js": "589e1b1cfe",
     "/Javascript/Login.js": "5f38ff6b3a",
@@ -62,7 +62,7 @@
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "c6c86160d9",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
-    "/Javascript/Taxes.js": "d7b70072cc",
+    "/Javascript/Taxes.js": "821377af95",
     "/Resources/Sounds/Ambient1.mp3": "06aafa32d7",
     "/Resources/Sounds/Ambient2.mp3": "aab38039a1",
     "/Resources/Sounds/Ambient3.mp3": "4b81f3efe0",

@@ -115,7 +115,7 @@ const Taxes = (() => {
   // Layout.js DEVICE_SETTINGS). answers: { version, year, values: { <question id>: its answer }, notSure: [ids], w2s: [a
   // W-2's boxes], marks: { <title key>: what a gain is }, at (the question showing), done (the plan's been seen) }.
   const STORE_KEY = "prismal_taxes";
-  const MAX_W2S = 10;
+  const MAX_W2S = LIMITS.w2s;
   const blank = () => ({ version: 1, year: PLAN_YEAR, values: {}, notSure: [], w2s: [], marks: {}, at: null, done: false });
   const account = () => String(localStorage.getItem("prismal_username") || "").toLowerCase();
   let A = blank();
@@ -1396,7 +1396,7 @@ const Taxes = (() => {
   // (a scan or photo has no text).
   const PDFJS = "/vendor/pdfjs/pdf.min.js";
   const PDFJS_WORKER = "/vendor/pdfjs/pdf.worker.min.js";
-  const MAX_PDF_BYTES = 10 * 1024 * 1024;
+  const MAX_PDF_BYTES = LIMITS.w2FileBytes;
   const W2_LABELS = [
     ["box1", /wages,?\s*tips,?\s*other/i],
     ["box2", /federal income tax withheld/i],
