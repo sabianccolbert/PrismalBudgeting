@@ -4544,9 +4544,9 @@ button.fractalColor.noColor {
 
 .budgetButton.reminderOk.isGlowing {
   color: #1a1400; /* (The reminder yellow with dark words, in every theme) */
-  background: rgb(255, 214, 64);
+  background: var(--REMIND_OK_FILL);
   border-color: rgb(255, 236, 150);
-  box-shadow: 0 0 12px rgba(255, 214, 64, 0.55);
+  box-shadow: 0 0 12px var(--REMIND_DAY_GLOW);
 }
 
 .shareRow {
@@ -8916,12 +8916,14 @@ button.snapshotChoice:focus-visible {
   box-shadow: inset 3px 0 0 var(--NEGATIVE_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
 }
 
-/* A day with an entry whose reminder comes today (Calendar Page.js, remindedToday) glows yellow: a yellow edge and glow
-   on any day, and a yellow fill on one that isn't red or orange already (light cards' versions are at the end) */
+/* A day with an entry that has reminders glows yellow (Calendar Page.js, remindedToday: from when they're set until its
+   day passes, unless the entry's OK stopped it): a yellow edge and glow on any day, and a yellow fill on one that isn't
+   red or orange already (light cards' versions are at the end). The entry's OK button is the same yellow, solid. */
 :root {
   --REMIND_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.5) 0%, rgba(200, 170, 0, 0) 55%);
   --REMIND_DAY_EDGE: rgba(255, 220, 60, 0.95);
   --REMIND_DAY_GLOW: rgba(255, 220, 60, 0.55);
+  --REMIND_OK_FILL: rgb(255, 220, 60);
 }
 
 .elastic-table td.isReminded:not(.is-fullZoom) .cell-content {

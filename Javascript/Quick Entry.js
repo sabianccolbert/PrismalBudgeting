@@ -260,7 +260,8 @@ async function addQuickEntry(panel, fields) {
 // was picked), percent for a % amount (see PERCENT_MARK in Process Budget.js), whose amount is
 // what it comes to with the account's balance today; the budget works it out again for its day, purpose: its title's
 // wavelength, when one was picked (see WAVELENGTH PLANNING), which the budget gives the title as it's added, note:
-// its note, when it has one (see ENTRY NOTES), and remind: its reminders, how many days before its day for each (see ENTRY REMINDERS) }
+// its note, when it has one (see ENTRY NOTES), and remind: its reminders, how many days before its day for each (see
+// ENTRY REMINDERS) }
 function toQueued(entry) {
   const hasPercent = typeof entry.percent === "number";
   const account = quickAccounts.find(known => cleanString(known.name) === cleanString(splitAccount(entry.title).account));

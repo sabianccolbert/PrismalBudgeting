@@ -1086,8 +1086,8 @@ const entryAmountWords = (entry) => (typeof entry.percent === "number" ? showPer
 
 // Change, move, or delete a calendar entry (or one in Upcoming; History's go through changeHistoryEntry). change: { title,
 // sprite, date, action, amount, moveDate, renameTo (a new title of its own, see renameEntry), purpose (its title's, see
-// addCalendarEntry), note (its own, see ENTRY NOTES; left out, it keeps the one it has), reminder (its reminders' days before
-// its day, or null for none, see ENTRY REMINDERS; left out, it keeps the one it has) }. Can be undone.
+// addCalendarEntry), note (its own, see ENTRY NOTES; left out, it keeps the one it has), reminder (its reminders' days
+// before its day, or null for none, see ENTRY REMINDERS; left out, it keeps the one it has) }. Can be undone.
 function changeCalendarEntry(change) {
   return runBudgetAction("", () => keepEntryDetails(entryChange(change), change), { label: describeEntryChange(change), dates: [change.date, change.moveDate].filter(Boolean) });
 }
@@ -5679,9 +5679,10 @@ function addEntryReminder(date, title, sprite, days, skipBad = false) {
   logReminderChange(before, noteText("reminders", key));
 }
 
-// The entries with reminders that are still to come, as they are: Map(key -> { date, title (as the entry has it),
-// days (a list, most first) }). A day from today on is looked at as the budget has it (the calendar's, then after it, Upcoming's and what lands
-// there by itself, see dayAfterCalendar), and a reminder whose entry isn't on its day (anymore) is left out.
+// The entries with reminders that are still to come, as they are: Map(key -> { date, title (as the entry has it), days
+// (a list, most first) }). A day from today on is looked at as the budget has it (the calendar's, then after it,
+// Upcoming's and what lands there by itself, see dayAfterCalendar), and a reminder whose entry isn't on its day
+// (anymore) is left out.
 function remindedEntries() {
   const found = new Map();
   const keys = Object.entries(notesData?.reminders || {}).filter(([key]) => key.slice(0, 10) >= formatToYMD(today));
@@ -5751,20 +5752,46 @@ function remindedTodayAll() {
 // An entry with reminders glows its day yellow from the start, so they're seen. Its window's OK stops the glow until its
 // next reminder comes (that day it glows again), and R (OK's place once tapped) starts it again now. Kept in this browser
 // only, for each budget (REMINDERS_OK_KEY: { <budget id>: { <entry key, like its note's>: "YYYY-MM-DD", the day OK was
-// tapped } }), and each goes once its entry's day has passed.
+// tapped } }), and each goes once its entry's day has passed (the first time they're read after it, any budget's).
 const REMINDERS_OK_KEY = "prismal_reminders_ok";
 const reminderOkBudget = () => (budgetInfo && budgetInfo.id ? String(budgetInfo.id) : "own");
 
-// This budget's OKs: { key: day }
-function reminderOks() {
-  try {
-    const all = JSON.parse(localStorage.getItem(REMINDERS_OK_KEY) || "{}");
-    const mine = all && typeof all === "object" ? all[reminderOkBudget()] : null;
-    return mine && typeof mine === "object" && !Array.isArray(mine) ? mine : {};
-  } catch (e) {
-    return {};
+// Every budget's OKs kept in this browser: { <budget id>: { key: day } }, without the ones whose entry's day has passed
+// (they stop nothing anymore), which go from storage as they're found
+function allReminderOks() {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(REMINDERS_OK_KEY) || "{}"); } catch (e) {}
+  if (!all || typeof all !== "object" || Array.isArray(all)) all = {};
+  const todayText = formatToYMD(today);
+  let dropped = false;
+  for (const [budget, oks] of Object.entries(all)) {
+    if (!oks || typeof oks !== "object" || Array.isArray(oks)) {
+      delete all[budget];
+      dropped = true;
+      continue;
+    }
+    for (const key of Object.keys(oks)) {
+      if (key.slice(0, 10) < todayText) {
+        delete oks[key];
+        dropped = true;
+      }
+    }
+    if (Object.keys(oks).length === 0) delete all[budget];
   }
+  if (dropped) keepReminderOks(all);
+  return all;
 }
+
+// Every budget's OKs into storage (taken out once there are none)
+function keepReminderOks(all) {
+  try {
+    if (Object.keys(all).length > 0) localStorage.setItem(REMINDERS_OK_KEY, JSON.stringify(all));
+    else localStorage.removeItem(REMINDERS_OK_KEY);
+  } catch (e) {}
+}
+
+// This budget's OKs: { key: day }
+const reminderOks = () => allReminderOks()[reminderOkBudget()] || {};
 
 // Does an OK tapped on okDay (YYYY-MM-DD, or nothing) still stop an entry's glow (item: { date, list })? Until a reminder
 // comes after the day it was tapped.
@@ -5790,19 +5817,13 @@ function reminderGlow(date, title, sprite) {
 // again (reminders:ok).
 function setReminderOk(date, title, sprite, on) {
   const key = entryNoteKey(date, title, sprite);
-  const todayText = formatToYMD(today);
-  try {
-    const all = JSON.parse(localStorage.getItem(REMINDERS_OK_KEY) || "{}");
-    const store = all && typeof all === "object" && !Array.isArray(all) ? all : {};
-    const mine = reminderOks();
-    // (Ones whose day has passed go)
-    for (const kept of Object.keys(mine)) if (kept.slice(0, 10) < todayText) delete mine[kept];
-    if (on) mine[key] = todayText;
-    else delete mine[key];
-    if (Object.keys(mine).length > 0) store[reminderOkBudget()] = mine;
-    else delete store[reminderOkBudget()];
-    localStorage.setItem(REMINDERS_OK_KEY, JSON.stringify(store));
-  } catch (e) {}
+  const all = allReminderOks();
+  const mine = all[reminderOkBudget()] || {};
+  if (on) mine[key] = formatToYMD(today);
+  else delete mine[key];
+  if (Object.keys(mine).length > 0) all[reminderOkBudget()] = mine;
+  else delete all[reminderOkBudget()];
+  keepReminderOks(all);
   remindedTodayKept = null;
   document.dispatchEvent(new CustomEvent("reminders:ok"));
 }
@@ -8785,9 +8806,10 @@ function buildReminderPlan() {
 const MAX_DAY_REMINDERS = LIMITS.dayReminders; // Entries' reminders on one day (the API keeps that many)
 
 // The days recurring entries with reminders of their own (notesData.recurringReminders) land on, for each reminder that
-// comes from today through lastDay: [{ date, title, days (that reminder's) }]. A day is looked at as the budget has it (a day it was changed on
-// keeps it, under its own amount; one it was deleted from, or $0.00 on, doesn't), and a day whose entry has a reminder
-// of its own (own: remindedEntries) is left to that one. recurringRows, futureByDate, and sheetDays: buildReminderPlan's.
+// comes from today through lastDay: [{ date, title, days (that reminder's) }]. A day is looked at as the budget has it
+// (a day it was changed on keeps it, under its own amount; one it was deleted from, or $0.00 on, doesn't), and a day
+// whose entry has reminders of its own (own: remindedEntries) is left to those. recurringRows, futureByDate, and
+// sheetDays: buildReminderPlan's.
 // landing: the days they land on from today through lastDay instead, once each, whenever their reminders come (Home's
 // yellow days): [{ date, title, key (its day's, like an entry's own), list (its reminders' days) }].
 function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetDays, { landing = false } = {}) {

@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.03.2026.A";
+  const SITE_VERSION = "12.04.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,30 +27,30 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "4a3563aeb4",
-    "/Javascript/Budget Pages.js": "e300a08a46",
+    "/Javascript/Budget Pages.js": "8e5f7a389f",
     "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "f227ad56e8",
+    "/Javascript/Budget UI.js": "e4fcf30f82",
     "/Javascript/Budgets.js": "5c83c4ed05",
     "/Javascript/Calendar Page.js": "4f7576915f",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "15b458fed5",
     "/Javascript/Dates.js": "e2f027d7b8",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "f82d26d749",
+    "/Javascript/Fractals.js": "da9fdcd7fb",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
-    "/Javascript/Kitchen UI.js": "ec12ee307e",
-    "/Javascript/Kitchen.js": "c2d4dbd843",
+    "/Javascript/Kitchen UI.js": "f69756b172",
+    "/Javascript/Kitchen.js": "cfb09aec53",
     "/Javascript/Layout.js": "5dbaf3f60a",
-    "/Javascript/Limits.js": "d296b29072",
+    "/Javascript/Limits.js": "2fba3e0aa2",
     "/Javascript/Line Graph.js": "a6cb081e64",
-    "/Javascript/Lists.js": "f2ee24cedb",
+    "/Javascript/Lists.js": "589e1b1cfe",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "3ed8c2615a",
-    "/Javascript/Quick Calendar.js": "27d0282853",
-    "/Javascript/Quick Entry.js": "417cc68ffc",
+    "/Javascript/Process Budget.js": "0d6d12d287",
+    "/Javascript/Quick Calendar.js": "241668b39f",
+    "/Javascript/Quick Entry.js": "4995a71a36",
     "/Javascript/Quick Icon.js": "bd8ba88f58",
     "/Javascript/Recipes Page.js": "d2af1278a9",
     "/Javascript/Session.js": "2ba7a04b3e",

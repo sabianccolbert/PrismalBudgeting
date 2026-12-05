@@ -209,6 +209,7 @@
   const listOn = () => listIcons().includes(iconMark);
   let listScrollTo = "today"; // Once the list is drawn: "today" scrolls to today (or the top), null leaves it where it was
 
+  // List Mode's switch (kept for this icon) and the list's taps: a day for Tap To Add while it's on, a day's +, an entry
   function wireListMode() {
     const toggle = document.getElementById("listModeSwitch");
     const list = document.getElementById("calendarList");

@@ -1259,8 +1259,8 @@ const BudgetUI = (() => {
   // LIMITS.entryReminders), like a calendar entry's alerts. Each comes at the reminder time, as a push notification or on
   // the calendar link, while entries' reminders are on in Settings. They're for a day after today: setDate(date) greys the
   // switch out for any other, with offNote under it (date: a Date, or null for none picked). days: the reminders to start
-  // with (a number, a list, or null for none). value(): the days (a list, most first, each once), null while it's off, hidden, or has none, NaN when
-  // any one can't be read.
+  // with (a number, a list, or null for none). value(): the days (a list, most first, each once), null while it's off,
+  // hidden, or has none, NaN when any one can't be read.
   const REMINDER_HINT = "Notifications at your reminder time, that many days before its day (0 or blank: on its day). Settings has the reminders' switches and time.";
   function reminderField({ days = null, offNote = "Change date to use reminders" } = {}) {
     const start = days === null || days === undefined ? [] : Array.isArray(days) ? days : [days];
@@ -1946,7 +1946,7 @@ const BudgetUI = (() => {
     quickMenu(target, [
       { label: "Edit", onClick: () => openEntryOptions(target, line, date, { lineIndex, inHistory, stacked }) },
       { label: "Move", onClick: () => openMoveTo(target, {
-        hint: `${shownLine(line)} moves from ${showDay(date)} to the day you pick, with its note and reminder, adding into an entry with the same title and type already there.`,
+        hint: `${shownLine(line)} moves from ${showDay(date)} to the day you pick, with its note and reminders, adding into an entry with the same title and type already there.`,
         past: date < today,
         move: (to) => (to.getTime() === date.getTime() ? Promise.resolve({ ok: true }) : changeEntry({ title, sprite: refraction, date, action: "set", amount: "", moveDate: to }))
       }) },
@@ -2904,14 +2904,18 @@ const BudgetUI = (() => {
 
   // Outline the days Tap To Add has added (the calendar calls this each time it's drawn): the table's days and List Mode's
   function markTapAdded() {
-    const added = tapAdd ? tapAdd.field.days : null;
+    // (Off: only what's still outlined is looked at, since every draw of the calendar asks)
+    if (!tapAdd) {
+      document.querySelectorAll(".isTapAdded").forEach(el => el.classList.remove("isTapAdded"));
+      return;
+    }
+    const added = tapAdd.field.days;
     document.querySelectorAll(".elastic-table td").forEach((td) => {
-      const time = added && typeof dayTime === "function" ? dayTime(td) : null;
+      const time = typeof dayTime === "function" ? dayTime(td) : null;
       td.classList.toggle("isTapAdded", time !== null && added.has(time));
     });
     document.querySelectorAll(".calendarList .listDay").forEach((section) => {
-      const time = added ? createSafeMidnight(section.dataset.date, true).getTime() : null;
-      section.classList.toggle("isTapAdded", time !== null && added.has(time));
+      section.classList.toggle("isTapAdded", added.has(createSafeMidnight(section.dataset.date, true).getTime()));
     });
   }
 

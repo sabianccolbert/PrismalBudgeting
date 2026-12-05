@@ -1455,11 +1455,12 @@ window.Fractals = (() => {
       // (A repeating meal's days of their own, as a repeating entry's: Dates.js Repeats)
       const own = meal.repeat && meal.own ? Object.fromEntries(Object.entries(meal.own).map(([day, kept]) => {
         if (kept.deleted || kept.moved) return [day, kept];
-        const view = window.Kitchen.mealView(window.Kitchen.ownMeal(meal, day));
-        return [day, { title: window.Kitchen.mealTitle(window.Kitchen.ownMeal(meal, day)), allDay: true, start: kept.start, end: kept.start, startTime: null, endTime: null, location: null, travel: 0, notes: view.notes }];
+        const dayMeal = window.Kitchen.ownMeal(meal, day);
+        const view = window.Kitchen.mealView(dayMeal);
+        return [day, { title: window.Kitchen.mealTitle(dayMeal, view), allDay: true, start: kept.start, end: kept.start, startTime: null, endTime: null, location: null, travel: 0, notes: view.notes }];
       })) : null;
       const event = {
-        id: `meal:${meal.id}`, fractal: MEALS_ID, title: window.Kitchen.mealTitle(meal), allDay: true, start: meal.start, end: meal.start, startTime: null,
+        id: `meal:${meal.id}`, fractal: MEALS_ID, title: window.Kitchen.mealTitle(meal, shown), allDay: true, start: meal.start, end: meal.start, startTime: null,
         endTime: null, travel: 0, location: null, notes: shown.notes, repeat: meal.repeat || null, until: meal.until || null,
         skip: meal.skip || [], ...(meal.repeat && meal.from ? { from: meal.from } : {}), ...(own ? { own } : {}),
         meal: meal.id, owned: true, ...(window.Kitchen.isWaiting(meal) ? { waiting: true } : {})
