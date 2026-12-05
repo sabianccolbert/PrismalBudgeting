@@ -2500,7 +2500,11 @@ function makePageSearch() {
     setPageSearchOpen(false);
     document.getElementById("pageSearchButton")?.focus({ preventScroll: true });
   });
-  header.append(title, close);
+  header.append(title);
+  // (Its × in the corner, following down the box as the page scrolls, like every window's: Budget UI.js openPanel)
+  const corner = BudgetUI.element("div", "panelCorner");
+  corner.append(close);
+  box.append(corner);
 
   const input = BudgetUI.element("input", "pageSearchInput");
   input.type = "text";
