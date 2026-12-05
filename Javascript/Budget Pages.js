@@ -184,7 +184,8 @@ function renderRecurringRepeats() {
     return;
   }
   const rows = meals.map(({ meal, view }) => {
-    const title = noTranslate(clippedCell(view.title, "titleCell"));
+    // (With its Amount after it, like the calendar's "Pancakes ×3")
+    const title = noTranslate(clippedCell(window.Kitchen.mealTitle(meal), "titleCell"));
     if (view.recipe) title.append(BudgetUI.element("span", "mealFollowsMark", " (recipe)"));
     return { open: meal, cells: [title, cell(every(meal.repeat), "frequencyCell"), noTranslate(cell(day(meal.start), "dateCell")), noTranslate(cell(day(meal.until), "dateCell"))] };
   });
@@ -623,9 +624,22 @@ function logDetails(row) {
 function logAddedBy(row) {
   const who = String(row[9] ?? "").trim();
   const device = String(row[10] ?? "").trim();
-  const mine = !who || who.toLowerCase() === signedInName().toLowerCase();
-  if (mine) return device || (who && budgetIsShared() ? who : "");
+  const seen = logAddedByContext();
+  const mine = !who || who.toLowerCase() === seen.me;
+  if (mine) return device || (who && seen.shared ? who : "");
   return who;
+}
+
+let addedByKept = null; // (logAddedByContext's, until the work at hand is done)
+
+// This account's username (lower case) and whether the budget is shared, for logAddedBy: read once for all the rows drawn
+// or searched at a time (a full Change Logs' Search asks about every row with each key typed), then again the next time
+function logAddedByContext() {
+  if (!addedByKept) {
+    addedByKept = { me: signedInName().toLowerCase(), shared: budgetIsShared() };
+    queueMicrotask(() => { addedByKept = null; });
+  }
+  return addedByKept;
 }
 
 // One Change Logs row (the page's table, and its Search results), with Undo at its right while its change can be taken

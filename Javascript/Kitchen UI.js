@@ -320,7 +320,7 @@ window.KitchenUI = (() => {
         const startAmount = draft && typeof draft.amount === "number" ? draft.amount : view ? view.amount : 1;
         const amountField = BudgetUI.textField({ label: "Amount", value: String(startAmount), placeholder: "1", hint: "How many times its foods it makes, like 3 for three servings. The Pantry uses its foods that many times." });
         amountField.input.inputMode = "decimal";
-        amountField.input.maxLength = 6;
+        amountField.input.maxLength = String(LIMITS.mealAmount).length + 3; // (Its most, to the hundredth: "100.00")
         amountField.el.classList.add("mealAmount");
         // (Blank is 1; NaN when it isn't a number more than 0 up to the most)
         const readAmount = () => {
@@ -408,12 +408,20 @@ window.KitchenUI = (() => {
           if (moreDays.length > 0 && fields.repeat) return panel.setError("A repeating meal can't go on more start days. Turn Repeat off, or take the days off.");
           panel.setBusy(true);
           let result;
+          let problem = "";
           if (store) {
-            // (The Quick Calendar page: each day's meal waits on its own)
+            // (The Quick Calendar page: each day's meal waits on its own. One that can't be saved stops the rest, and the
+            // ones added stay, like a calendar entry's days)
             result = await store.save(fields, options, meal);
+            let added = 1;
             for (const start of moreDays) {
               if (!result.ok) break;
-              result = await store.save({ ...fields, start }, options, null);
+              const made = await store.save({ ...fields, start }, options, null);
+              if (!made.ok) {
+                problem = `Added ${fields.title} on ${added} of the ${moreDays.length + 1} days, then: ${made.message || "Couldn't save it. Please try again."}`;
+                break;
+              }
+              added++;
             }
           } else {
             result = await Kitchen.saveMeal({ ...fields, days: moreDays }, options);
@@ -422,7 +430,10 @@ window.KitchenUI = (() => {
           if (!result.ok) return panel.setError(result.message || "Couldn't save it. Please try again.");
           panel.close();
           BudgetUI.warnIfUnsaved(result);
-          toast(result.toast || (meal ? `Saved ${fields.title}.` : `Added ${fields.title} to your calendar${moreDays.length > 0 ? ` on ${moreDays.length + 1} days` : ""}.`));
+          const on = moreDays.length > 0 ? ` on ${moreDays.length + 1} days` : "";
+          if (problem) toast(problem, true);
+          else if (store && on) toast(`Added ${fields.title}${on}. They join your calendar the next time Prismal Planning opens.`);
+          else toast(result.toast || (meal ? `Saved ${fields.title}.` : `Added ${fields.title} to your calendar${on}.`));
         });
       }
     });

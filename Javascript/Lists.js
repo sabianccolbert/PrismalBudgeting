@@ -7,8 +7,8 @@
 //     listLow, listMeals). They're worked out from the Kitchen's own figures (Kitchen.isLow, Kitchen.shortFoods), never
 //     kept, so they come off once the Pantry has enough.
 //   - An item has a title, and can have a day, reminders (each some days before its day, sent like an entry's: Process
-//     Budget.js listReminders), and a repeat: checked off, an item goes (Undo brings it back), and one that repeats comes back on its
-//     next day instead.
+//     Budget.js listReminders), and a repeat: checked off, an item goes (Undo brings it back), and one that repeats
+//     comes back on its next day instead.
 //   - The page's top card: Undo, Redo, and + (New Item: a list in any group). Under it, the Groups card: Groups (which
 //     group shows, kept for this tab), Edit Lists (the group's lists shut, each with its order and Delete), and Edit
 //     Groups (a window doing the same for groups).
@@ -69,8 +69,8 @@ window.Lists = (() => {
     return name;
   }
 
-  // An item's fields as a form gives them: { title, day (YYYY-MM-DD or ""), reminder (a list of days, or null), repeat ({ count,
-  // unit }, or null) }, checked like a stored one
+  // An item's fields as a form gives them: { title, day (YYYY-MM-DD or ""), reminder (a list of days, or null), repeat
+  // ({ count, unit }, or null) }, checked like a stored one
   function itemFrom(fields, id) {
     const [item] = normalizeListItems([{ ...fields, id }]);
     if (!item) throw new BudgetInputError("Give the item a title.");

@@ -105,9 +105,9 @@ window.Kitchen = (() => {
     return times === 1 ? foods : foods.map(food => (typeof food[1] === "number" ? [food[0], Math.round(food[1] * times * 1000) / 1000, food[2]] : food));
   }
 
-  // A meal's title as the calendar shows it: with its Amount after it, like "Pancakes ×3", when it isn't 1
-  function mealTitle(meal) {
-    const view = mealView(meal);
+  // A meal's title as the calendar shows it: with its Amount after it, like "Pancakes ×3", when it isn't 1 (view: its
+  // mealView, when the caller has it already)
+  function mealTitle(meal, view = mealView(meal)) {
     return view.amount === 1 ? view.title : `${view.title} ×${view.amount}`;
   }
 
