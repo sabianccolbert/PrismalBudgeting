@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" class="noJs">
+  <head>
+    <script src="/Javascript/Boot.js"></script>
+    <link rel="stylesheet" href="/stylesheet.css?v=fc79287613">
+    <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/budgetStyle.css?v=3abecf0023">
+    <link rel="stylesheet" href="/themes.css?v=99a757e39a">
+    <title>Prismal Planning - Taxes</title>
+    <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta charset="UTF-8">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Prismal Taxes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Open Graph / Social Media Preview Cards -->
+    <meta property="og:title" content="Prismal Planning - Taxes">
+    <meta property="og:description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta property="og:image" content="https://prismalplanning.org/Favicon/og-image.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://prismalplanning.org">
+    <!-- Modern Favicons -->
+    <link rel="icon" type="image/png" href="/Favicon/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/Favicon/favicon.svg" />
+    <link rel="shortcut icon" href="/Favicon/favicon.ico" />
+
+    <!-- Apple Touch Icon (iOS Home Screen) -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
+
+
+    <!-- Web App Manifest (Android Home Screen / PWA) -->
+    <link rel="manifest" href="/Favicon/site.webmanifest" />
+  </head>
+  <body>
+    <canvas id="constellations"></canvas>
+    <div id="transitionContainer">
+      <header>
+        <div class="brand">
+          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
+          <div class="brandText stacked">
+            <h1>Taxes</h1>
+            <h2 translate="no">Prismal Planning</h2>
+          </div>
+        </div>
+        <nav class="navButtons" aria-label="Pages">
+          <a id="menuBack" class="navButton" href="/menu/">
+            <img class="navIcon" src="/Resources/Icons/BackNav.webp?v=5fc649006a" alt="">
+            <span>Back</span>
+          </a>
+          <a class="navButton" href="/">
+            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <span>Home</span>
+          </a>
+          <a id="logoutButton" class="navButton logoutButton" href="logout">
+            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
+            <span>Logout</span>
+          </a>
+        </nav>
+      </header>
+      <main>
+        <!-- The Taxes page (Taxes.js): Bob's questions, one card at a time, then a step-by-step plan for filing, with an
+             estimate that says it's one. Answers stay on this device. -->
+        <p id="dataStatus" class="dataStatus">Loading...</p>
+        <div id="dataView"></div>
+
+        <!-- Help: opens this page's help, floating over the page (Layout.js) -->
+        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
+          <h3 id="helpTitle">Taxes Help</h3>
+          <p><strong>Bob and Prismal Planning are not tax or legal experts, and may make mistakes.</strong> This page is general information to help you get organized, not tax, accounting, or legal advice. Check everything against the IRS's and your state's instructions, or with a tax professional, before you file.</p>
+
+          <h4>What It Does</h4>
+          <ul>
+            <li>Bob asks about your year one question at a time: you and your family, where you lived and worked, the money that came in (your W-2s, other tax forms, and income with no form), work for yourself or a business, anyone you paid to work in your home (like a babysitter), deductions and credits, and how you'll file.</li>
+            <li>Every question has <strong>Not sure</strong>, and <strong>Why Bob asks</strong> says what it's for. <strong>Back</strong> goes to the last one, and you can change any answer later.</li>
+            <li>Then he gives <strong>Your Filing Plan</strong>: what to gather, which forms to fill in and in what order, where each number you gave goes, every deadline, ways to file for free, and when a professional is worth it. Each step links to the IRS's or your state's own page.</li>
+            <li>It never files or signs anything for you.</li>
+          </ul>
+
+          <h4>Your W-2</h4>
+          <ul>
+            <li><strong>Upload Your W-2</strong> reads a W-2 saved as a PDF from your employer's payroll site, on this device (the file is never sent anywhere or kept). Bob fills in its boxes, then you go over each one with him and fix anything he read wrong.</li>
+            <li>A photo or a scan can't be read yet: type its boxes in instead.</li>
+            <li>Bob never keeps a Social Security number, and never asks for bank account numbers or an IP PIN.</li>
+          </ul>
+
+          <h4>The Estimate</h4>
+          <ul>
+            <li>The plan has an <strong>estimate</strong> of your federal refund or what you'd owe (and a rough one for your state), worked out from your answers and the year's tax tables.</li>
+            <li>It's only an estimate: it leaves things out (it says which), and your real return decides what you owe. Never use it in place of your return.</li>
+          </ul>
+
+          <h4>Business Mode</h4>
+          <ul>
+            <li>In a budget with Business Mode on, Bob starts from the Business page's figures for the year, asks what kind of business it is, and lets you pick a Schedule C line for each expense title (every entry with that title shares it).</li>
+          </ul>
+
+          <h4>Where Your Answers Are Kept</h4>
+          <ul>
+            <li>Only in this browser on this device, for your account, through signing out. They're never sent to Prismal Planning's server.</li>
+            <li><strong>Save My Answers</strong> downloads them as a file, and <strong>Open Saved Answers</strong> brings that file back here or on another device. <strong>Delete My Answers</strong> takes them off this device (do it when you're done on a computer others use).</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
