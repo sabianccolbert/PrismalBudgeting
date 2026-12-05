@@ -1,4 +1,4 @@
-// Budget Pages: the menu data pages (Recurring, Equity, Paycheck Calculator, Accrual Calculator, Change Logs).
+// Budget Pages: the menu data pages (Recurring, Equity, Paycheck Calculator, Accrual Calculator, Change Logs, Business).
 // Recurring: New Entry, tap a row to change it, and an Edit mode with section buttons between rows, delete
 // checkboxes, and a move bar to drag rows. Equity: tap an account to change it, and an Edit mode to add, delete,
 // and drag accounts. Change Logs: a Search that looks through its own rows (Home's Search is in Budget Search.js).
@@ -1029,10 +1029,10 @@ function paycheckYearCard(paycheck) {
 let businessYear = null; // The Business page's year, while it's open
 const openBusinessParts = new Set(); // The categories whose entries are open
 
-// Business (Business Mode, see Business Mode in Process Budget.js): a year's Revenue, Expenses, Profit, Asset Purchases,
-// Assets, and each owner's money in and out, from the days before today, each a card that opens its entries (newest
-// first); then the titles in each category (each one's can change, and a title can be put in one); then the owners. With
-// Business Mode off for the budget, it says where its owner turns it on. The year picked stays while the page is open.
+// Business (Business Mode, see Business Mode in Process Budget.js): a year's Revenue, Expenses, Profit, Assets, and each
+// owner's money in and out (and an older category's while a title is kept in it), from the days before today, each a
+// card that opens its entries (newest first); then the Taxes card; then the owners. With Business Mode off for the
+// budget, it says where its owner turns it on. The year picked stays while the page is open.
 function renderBusinessPage(view) {
   view.replaceChildren();
   if (!businessOn()) {
@@ -1048,7 +1048,7 @@ function renderBusinessPage(view) {
     renderBusinessPage(view);
   });
   const figures = businessFigures(new Date(year, 0, 1), new Date(year, 11, 31));
-  const categories = businessCategories();
+  const categories = businessCategories().filter(category => businessCategoryInUse(category.id));
   const top = BudgetUI.element("section", "budgetCard businessTop");
   top.id = "businessYearCard";
   top.dataset.cardName = `The Business In ${year}`;
@@ -1086,7 +1086,8 @@ function renderBusinessPage(view) {
     const body = BudgetUI.element("div", "businessEntries");
     body.hidden = !open;
     if (entries.length === 0) {
-      body.append(BudgetUI.element("p", "panelHint", "Nothing yet this year. Put titles in this category below, or under Business in an entry's window."));
+      const counts = { revenue: " Every Regular or Hidden gain counts here.", expenses: " Every Regular or Hidden cost counts here.", assets: " Asset entries count here." };
+      body.append(BudgetUI.element("p", "panelHint", `Nothing yet this year.${owner ? " Their Contributions and Distributions count here." : counts[category.id] || ""}`));
     } else {
       const table = createDataTable(["Day", "Title", "Amount"]);
       for (const entry of entries) {
@@ -1106,15 +1107,22 @@ function renderBusinessPage(view) {
     list.append(card);
   }
   view.append(businessTaxesCard(year, figures), list);
-  view.append(businessTitlesCard(), businessOwnersCard());
+  view.append(businessOwnersCard());
+}
+
+// Whether the Business page shows a category: every one but an older one (BUSINESS_CATEGORIES' older) that no title is
+// kept in
+function businessCategoryInUse(id) {
+  if (!BUSINESS_CATEGORIES.some(category => category.id === id && category.older)) return true;
+  return Object.values(accountsData?.business?.titles || {}).includes(id);
 }
 
 // The Business page's Taxes card: the year's figures someone doing the business's taxes asks for, from its entries (the
-// days before today), with Download For An Accountant (a .csv of the year's entries in a category, then the totals).
-// Loans, Sales Tax, and Tax Payments never count in profit; the balances (what's owed, the assets' value, each owner's
-// capital) are through the year's end, from the budget's first day. Tax Payments are the owners' own taxes, so they come
-// out of the owners' capital in equal shares, like the profit (one owner's alone is a Distribution in their name: Home's
-// Help With Business Entries). They're estimates from the entries, and the card says so.
+// days before today), with Download For An Accountant (a .csv of the year's entries that count, each with the part it
+// counts in, then the totals). The older categories (Loans, Sales Tax, Tax Payments) have rows only while a title is kept
+// in one, and never count in profit; the balances (what's owed, the assets' value, each owner's capital) are through the
+// year's end, from the budget's first day. Tax Payments are the owners' own taxes, so they come out of the owners'
+// capital in equal shares, like the profit. They're estimates from the entries, and the card says so.
 function businessTaxesCard(year, figures) {
   const card = BudgetUI.element("section", "budgetCard businessTaxes");
   card.id = "businessTaxesCard";
@@ -1132,20 +1140,25 @@ function businessTaxesCard(year, figures) {
     ["Net profit (or loss)", figures.profit],
     ["Paid for assets this year (for depreciation, or a Section 179 deduction)", -figures.assetsBought],
     ["The assets' value at the year's end", since.assetValue],
-    ["Loans: borrowed this year", total("loans").gains],
-    ["Loans: paid back this year (principal)", total("loans").costs],
-    ["Loans: still owed at the year's end", -since.totals.loans.net],
-    ["Sales tax: collected this year", total("salesTax").gains],
-    ["Sales tax: paid to the state this year", total("salesTax").costs],
-    ["Sales tax: still owed at the year's end", -since.totals.salesTax.net],
-    ["Owners' estimated taxes paid by the business", total("taxPayments").costs],
+    ...(businessCategoryInUse("loans") ? [
+      ["Loans: borrowed this year", total("loans").gains],
+      ["Loans: paid back this year (principal)", total("loans").costs],
+      ["Loans: still owed at the year's end", -since.totals.loans.net]
+    ] : []),
+    ...(businessCategoryInUse("salesTax") ? [
+      ["Sales tax: collected this year", total("salesTax").gains],
+      ["Sales tax: paid to the state this year", total("salesTax").costs],
+      ["Sales tax: still owed at the year's end", -since.totals.salesTax.net]
+    ] : []),
+    ...(businessCategoryInUse("taxPayments") ? [["Owners' estimated taxes paid by the business", total("taxPayments").costs]] : []),
     ...owners.flatMap(owner => [
       [`${owner.name}: put in this year (contributions)`, total(owner.id).gains],
       [`${owner.name}: taken out this year (distributions)`, total(owner.id).costs],
       [`${owner.name}: capital at the year's end`, Math.round(((since.totals[owner.id]?.net ?? 0) + (since.profit + since.totals.taxPayments.net) / owners.length) * 100) / 100]
     ])
   ];
-  const table = createDataTable(["", "Amount"]);
+  // (Its first column's heading is for screen readers: the rows' own words say what each is)
+  const table = createDataTable([{ label: "Figure", unseen: true }, "Amount"]);
   table.classList.add("businessTaxTable");
   for (const [label, amount] of rows) {
     const tr = document.createElement("tr");
@@ -1154,9 +1167,9 @@ function businessTaxesCard(year, figures) {
   }
   card.append(
     heading,
-    BudgetUI.element("p", "panelHint", `${year === today.getFullYear() ? "So far this year" : `All of ${year}`}, from the entries whose titles are in a category. These are estimates from your entries, not tax or legal advice: give them, and the download, to whoever does the business's taxes.`),
+    BudgetUI.element("p", "panelHint", `${year === today.getFullYear() ? "So far this year" : `All of ${year}`}, from the business's entries. These are estimates from your entries, not tax or legal advice: give them, and the download, to whoever does the business's taxes.`),
     wrapScroll(table),
-    BudgetUI.element("p", "panelHint", "An owner's capital is what they put in, less what they took out, with an equal share of the profit (or loss), less an equal share of the owners' taxes the business paid (Tax Payments), since the budget's first day. If the owners split it another way, their accountant works it out from the download. A loan's interest is an expense: give it a title of its own in Expenses. Home's Help With Business Entries says how to enter each kind."),
+    BudgetUI.element("p", "panelHint", `An owner's capital is what they put in, less what they took out, with an equal share of the profit (or loss)${businessCategoryInUse("taxPayments") ? ", less an equal share of the owners' taxes the business paid (Tax Payments)" : ""}, since the budget's first day. If the owners split it another way, their accountant works it out from the download. Home's Help With Business Entries says how to enter each kind.`),
     BudgetUI.buttonRow([{ label: "Download For An Accountant", kind: "primary", onClick: () => {
       saveTextFile(`business-${year}.csv`, businessCsv(year, figures, rows), "text/csv");
       BudgetUI.showToast(`Saved business-${year}.csv.`);
@@ -1208,74 +1221,44 @@ function saveTextFile(name, contents, type) {
 }
 
 
-// The titles in each category, each with a list to move it to another (or None), and a box to put a title in one
-function businessTitlesCard() {
-  const card = BudgetUI.element("section", "budgetCard businessTitles");
-  card.id = "businessTitlesCard";
-  card.setAttribute("aria-labelledby", "businessTitlesHeading");
-  const heading = BudgetUI.element("h3", "", "Titles");
-  heading.id = "businessTitlesHeading";
-  card.append(heading, BudgetUI.element("p", "panelHint", "Each title's category. Every entry with the title counts in it, whatever its type."));
-  const options = [{ value: "none", label: "None" }, ...businessCategories().map(category => ({ value: category.id, label: category.name }))];
-  const titles = Object.entries(accountsData?.business?.titles || {}).sort((a, b) => a[0].localeCompare(b[0]));
-  // (Each shows the way its entries spell it: its category is kept by the title's key, without capitals or punctuation)
-  const typed = new Map();
-  if (titles.length > 0) {
-    eachEntryLine((text, line) => {
-      const key = titleKey(line.title);
-      if (key && !typed.has(key)) typed.set(key, splitAccount(line.title).title || splitAccount(line.title).account);
-    });
-  }
-  if (titles.length === 0) card.append(BudgetUI.element("p", "panelHint", "No titles in a category yet."));
-  const listEl = BudgetUI.element("ul", "budgetList businessTitleList");
-  for (const [key, category] of titles) {
-    const item = BudgetUI.element("li", "budgetItem");
-    const shown = typed.get(key) || capitalize(key);
-    const name = noTranslate(BudgetUI.element("span", "budgetName", shown));
-    const pick = BudgetUI.element("select", "selectInput");
-    pick.append(...options.map(option => new Option(option.label, option.value)));
-    pick.value = category;
-    pick.setAttribute("aria-label", `${shown}: its category`);
-    noTranslate(pick);
-    pick.addEventListener("change", async () => {
-      pick.disabled = true;
-      const result = await saveBusinessTitle(key, pick.value);
-      if (!result.ok) BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
-      else BudgetUI.warnIfUnsaved(result);
-    });
-    item.append(name, pick);
-    listEl.append(item);
-  }
-  card.append(listEl);
-  // Put a title in one
-  const title = BudgetUI.textField({ label: "A title", placeholder: "Sales, Supplies, Draw...", maxLength: MAX_TITLE });
-  const pick = BudgetUI.selectField({ label: "Its category", options: options.filter(option => option.value !== "none"), value: "revenue" });
-  noTranslate(pick.input);
-  const add = BudgetUI.buttonRow([{ label: "Put It In", kind: "primary", onClick: async (event) => {
-    if (!title.value()) return BudgetUI.showToast("Type the title.", true);
-    event.currentTarget.disabled = true;
-    const result = await saveBusinessTitle(title.value(), pick.value());
-    if (!result.ok) BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
-    else BudgetUI.warnIfUnsaved(result);
-  } }]);
-  const row = BudgetUI.element("div", "businessAddTitle");
-  row.append(title.el, pick.el);
-  card.append(row, add);
-  return card;
-}
+let businessOwnersDraft = null; // The owners as Edit Owners has them while it's open ([{ id, name }]), or null
 
-// The business's owners: each one's name (it can change), × to take one out, Add An Owner, and Save Owners
+// The business's owners: their names, and Edit Owners, which opens a box for each name (it can change), × to take one
+// out, Add An Owner, Save Owners, and Cancel. What's typed is kept while the page is drawn again.
 function businessOwnersCard() {
+  const owners = accountsData?.business?.owners || [];
   const card = BudgetUI.element("section", "budgetCard businessOwners");
   card.id = "businessOwnersCard";
   card.setAttribute("aria-labelledby", "businessOwnersHeading");
   const heading = BudgetUI.element("h3", "", "Owners");
   heading.id = "businessOwnersHeading";
-  card.append(heading, BudgetUI.element("p", "panelHint", `Each owner is a category of their own: what they put in and took out. Up to ${MAX_OWNERS}.`));
+  card.append(heading, BudgetUI.element("p", "panelHint", `Each owner's Contributions and Distributions: what they put in and took out. Up to ${MAX_OWNERS}. Renaming one keeps theirs.`));
+  // (The card drawn again in place, with the focus on what's picked in it, so the focus isn't lost)
+  const redraw = (focus) => {
+    const next = businessOwnersCard();
+    document.getElementById("businessOwnersCard")?.replaceWith(next);
+    focus(next)?.focus({ preventScroll: true });
+  };
+  const firstButton = (from) => from.querySelector(".panelButtons button");
+  const draft = businessOwnersDraft;
+  if (!draft) {
+    if (owners.length === 0) card.append(BudgetUI.element("p", "panelHint", "No owners yet."));
+    else {
+      const list = BudgetUI.element("ul", "businessOwnerList");
+      for (const owner of owners) list.append(noTranslate(BudgetUI.element("li", "", owner.name)));
+      card.append(list);
+    }
+    card.append(BudgetUI.buttonRow([{ label: "Edit Owners", onClick: () => {
+      businessOwnersDraft = owners.length > 0 ? owners.map(owner => ({ id: owner.id, name: owner.name })) : [{ id: "", name: "" }];
+      redraw(next => next.querySelector(".businessOwnerRow input"));
+    } }]));
+    return card;
+  }
+
+  card.classList.add("isEditing");
   const rows = BudgetUI.element("div", "businessOwnerRows");
   const addRow = (owner) => {
     const row = BudgetUI.element("div", "businessOwnerRow");
-    row.dataset.id = owner.id || "";
     const box = BudgetUI.element("input", "textInput");
     box.type = "text";
     box.value = owner.name;
@@ -1285,29 +1268,67 @@ function businessOwnersCard() {
     noTranslate(box);
     const remove = BudgetUI.element("button", "panelClose termRemove", "×");
     remove.type = "button";
-    remove.setAttribute("aria-label", `Take out ${owner.name || "this owner"}`);
-    remove.addEventListener("click", () => row.remove());
+    const nameRemove = () => remove.setAttribute("aria-label", `Take out ${owner.name.trim() || "this owner"}`);
+    nameRemove();
+    box.addEventListener("input", () => {
+      owner.name = box.value;
+      nameRemove();
+    });
+    // (The focus goes to the next name, or the one before, or Add An Owner)
+    remove.addEventListener("click", () => {
+      const nextFocus = (row.nextElementSibling || row.previousElementSibling)?.querySelector("input") || firstButton(card);
+      draft.splice(draft.indexOf(owner), 1);
+      row.remove();
+      nextFocus?.focus({ preventScroll: true });
+    });
     row.append(box, remove);
     rows.append(row);
     return box;
   };
-  for (const owner of accountsData?.business?.owners || []) addRow(owner);
+  for (const owner of draft) addRow(owner);
   card.append(rows, BudgetUI.buttonRow([
     { label: "Add An Owner", onClick: () => {
-      if (rows.childElementCount >= MAX_OWNERS) return BudgetUI.showToast(`A business can have up to ${MAX_OWNERS} owners here.`, true);
-      addRow({ id: "", name: "" }).focus();
+      if (draft.length >= MAX_OWNERS) return BudgetUI.showToast(`A business can have up to ${MAX_OWNERS} owners here.`, true);
+      const owner = { id: "", name: "" };
+      draft.push(owner);
+      addRow(owner).focus();
     } },
     { label: "Save Owners", kind: "primary", onClick: async (event) => {
-      const list = [...rows.children].map(row => ({ id: row.dataset.id || null, name: row.querySelector("input").value })).filter(owner => owner.name.trim() || owner.id);
+      const list = draft.map(owner => ({ id: owner.id || null, name: owner.name })).filter(owner => owner.name.trim() || owner.id);
       const leaving = (accountsData?.business?.owners || []).filter(owner => !list.some(kept => kept.id === owner.id));
-      if (leaving.length > 0 && !window.confirm(`Take out ${leaving.map(owner => owner.name).join(", ")}? Their titles leave every category.`)) return;
-      event.currentTarget.disabled = true;
+      // (An owner who still has Contributions or Distributions can't be taken out, which the save says, so that isn't asked)
+      const titles = businessOwnerTitles(leaving.map(owner => owner.id));
+      const refused = leaving.some(owner => titles[owner.id].used.length > 0);
+      if (leaving.length > 0 && !refused && !window.confirm(`Take out ${leaving.map(owner => owner.name).join(", ")}?`)) return;
+      const button = event.currentTarget;
+      button.disabled = true;
+      // (A save that works draws the page again, with the names as they're saved, before the server has it: Edit Owners
+      // takes the focus then, unless it went somewhere else. On the page, or on what holds the card, as a tap leaves it in
+      // Safari, it's lost)
+      businessOwnersDraft = null;
+      const focusEdit = () => {
+        const shown = document.querySelector("#businessOwnersCard:not(.isEditing)");
+        const at = document.activeElement;
+        if (shown && (!at || at.contains(shown))) firstButton(shown)?.focus({ preventScroll: true });
+      };
+      document.addEventListener("budget:updated", focusEdit, { once: true });
       const result = await saveBusinessOwners(list);
-      if (!result.ok) BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
-      else {
+      document.removeEventListener("budget:updated", focusEdit);
+      if (result.ok) {
         BudgetUI.warnIfUnsaved(result);
         BudgetUI.showToast("The owners are saved.");
+        focusEdit();
+        return;
       }
+      businessOwnersDraft = draft;
+      BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
+      // (One that failed after the page was drawn again shows what was typed again)
+      if (card.isConnected) button.disabled = false;
+      else redraw(next => next.querySelector(".businessOwnerRow input") || firstButton(next));
+    } },
+    { label: "Cancel", onClick: () => {
+      businessOwnersDraft = null;
+      redraw(firstButton);
     } }
   ]));
   return card;
@@ -3070,7 +3091,7 @@ function openRecurringPanel(origin, index, fill = null) {
       // (Add To Recurring's: the Business category New Entry had, and so its type, Asset, Contribution, or Distribution)
       if (!existing && fill?.business) business.set(fill.business);
       const startType = existing ? businessTypeOf(existing[5], String(existing[0]), parseAmount(existing[1])) : fill?.business && businessOn() ? businessTypeIn(fill.business, fill.sprite, fill.amount) : null;
-      BudgetUI.linkBusinessType({ refraction, business, amount, start: startType });
+      BudgetUI.linkBusinessType({ refraction, business, amount, start: startType, follow: !existing });
       const followTitle = () => {
         purpose.follow(withAccount(title.value(), account.value(), account.from()));
         business.follow(withAccount(title.value(), account.value(), account.from()));
@@ -3126,6 +3147,7 @@ function openRecurringPanel(origin, index, fill = null) {
         if (Number.isNaN(fields.reminder)) return fail(`Enter how many days before each day it lands on to be reminded: a whole number from 0 to ${MAX_REMINDER_DAYS}.`);
         fields.purpose = purpose.value();
         fields.purposePerTitle = purpose.perTitle();
+        if (business.problem()) return fail(business.problem());
         fields.business = business.value();
         if (note.value() !== currentNote) fields.note = note.value();
         return fields;

@@ -171,7 +171,7 @@ const Limits = (() => {
     wavelengths: { what: "wavelengths", where: "Wavelength Planning" },
     purposes: { what: "titles with a wavelength", where: "Wavelength Planning" },
     businessOwners: { what: "owners", where: "Business" },
-    businessTitles: { what: "titles with an owner", where: "Business" },
+    businessTitles: { what: "Asset, Contribution, and Distribution titles", where: "Business" },
     snapshotCards: { what: "cards", where: "your Snapshot page" },
     compactCards: { what: "cards", where: "this Compacted card" },
     prisms: { what: "prisms", where: "Quick Budget" },

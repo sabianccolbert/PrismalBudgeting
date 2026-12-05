@@ -4991,29 +4991,36 @@ function saveWavelengths(list, undefinedGoal = undefined, undefinedMax = undefin
 // Loans (money borrowed and paid back: not revenue or expenses; a loan's interest is an expense of its own), Sales Tax
 // (collected for the state and paid to it: owed, not revenue), and Tax Payments (an owner's estimated taxes paid by the
 // business) are kept apart for the Taxes card, so they never count in profit.
+// An entry's type decides most of it (businessFigures): a Regular or Hidden gain is revenue and a cost an expense, a
+// Transfer counts nowhere, and Business Mode's types put their title in Assets or an owner's. A title kept in any other
+// category (older: Asset Purchases, Loans, Sales Tax, Tax Payments; or Revenue or Expenses by name) still counts there,
+// whatever its type, so a budget's figures never change by themselves; no form puts a title in one, and the Business
+// page shows an older one only while it holds something.
 const BUSINESS_CATEGORIES = [
   { id: "revenue", name: "Revenue" },
   { id: "expenses", name: "Expenses" },
-  { id: "purchases", name: "Asset Purchases" },
+  { id: "purchases", name: "Asset Purchases", older: true },
   { id: "assets", name: "Assets" },
-  { id: "loans", name: "Loans" },
-  { id: "salesTax", name: "Sales Tax" },
-  { id: "taxPayments", name: "Tax Payments" }
+  { id: "loans", name: "Loans", older: true },
+  { id: "salesTax", name: "Sales Tax", older: true },
+  { id: "taxPayments", name: "Tax Payments", older: true }
 ];
 
-// Business Mode's own refraction types, picked beside Regular, Hidden, and Transfer in the forms with a Business choice.
-// Each is a Transfer for the budget (it changes In Bank, and it's never a cost or gain), and puts its title in a category:
-// Asset (something the business owns, bought or sold with its money: the Assets category, whose value goes up by what's
-// paid), Contribution (an owner putting money in: their category, a gain), and Distribution (an owner taking money out:
-// their category, a cost). icon: how its entries show on days in place of ⭕️ (only while Business Mode is on).
+// Business Mode's own refraction types, picked beside Regular, Hidden, and Transfer in the forms that make or change an
+// entry. Each is a Transfer for the budget (it changes In Bank, and it's never a cost or gain), or with its form's "No
+// money went through the business's account" switch on, a Hidden entry (In Bank stays the same), and puts its title in
+// a category: Asset (something the business owns, bought or sold with its money, or given to it, or written off: the
+// Assets category), Contribution (an owner putting money or something they own in: their category, a gain), and
+// Distribution (an owner taking money or the business's revenue out: their category, a cost). icon: how its entries show
+// on days in place of ⭕️ (only while Business Mode is on; a Hidden one keeps its ✖️).
 const BUSINESS_TYPES = [
   { key: "asset", name: "Asset", icon: "🏷️", category: "assets" },
   { key: "contribution", name: "Contribution", icon: "📥", category: "owner", sign: 1 },
   { key: "distribution", name: "Distribution", icon: "📤", category: "owner", sign: -1 }
 ];
 
-// Which of Business Mode's types an entry is (its sprite, title, and amount), or null: a Transfer whose title is in
-// Assets, or in an owner's category (a gain is a Contribution, a cost a Distribution)
+// Which of Business Mode's types an entry is (its sprite, title, and amount), or null: a Transfer or Hidden entry whose
+// title is in Assets, or in an owner's category (a gain is a Contribution, a cost a Distribution)
 function businessTypeOf(sprite, title, amount) {
   if (!businessOn()) return null;
   return businessTypeIn(businessOf(title), sprite, amount);
@@ -5021,7 +5028,7 @@ function businessTypeOf(sprite, title, amount) {
 
 // The same for a category picked in a form, before its title is kept in it (Add To Recurring's)
 function businessTypeIn(category, sprite, amount) {
-  if (getSpecialType(String(sprite || "")) !== "⭕️") return null;
+  if (!["⭕️", "✖️"].includes(getSpecialType(String(sprite || "")))) return null;
   if (category === "assets") return "asset";
   if (String(category || "").startsWith("owner:")) return amount > 0 ? "contribution" : amount < 0 ? "distribution" : null;
   return null;
@@ -5103,7 +5110,9 @@ function noteEntryBusiness(title, category) {
   formEntryRow[3] = `${formEntryRow[3]} (Business: ${businessCategoryName(category)})`.trim();
 }
 
-// The Business page: a title's category (or "none"), by itself
+// A title's category (or "none"), by itself, as one change (Change Logs say so). No page offers it: the forms put a title
+// in Assets or an owner's with Business Mode's types (noteEntryBusiness), and the older categories (BUSINESS_CATEGORIES)
+// come from a budget kept from before, a backup, or this
 function saveBusinessTitle(title, category) {
   return runBudgetAction("💼 Business", () => {
     const clean = String(title ?? "").replace(/\s+/g, " ").trim();
@@ -5114,8 +5123,35 @@ function saveBusinessTitle(title, category) {
   });
 }
 
+// A title's newest entry (on a day, in History, or in Upcoming): { sign (1 or -1), hidden }, or null for none. New Entry
+// follows it when an owner's title is typed (Budget UI.js linkBusinessType), so their money goes the same way again: a
+// Contribution or a Distribution, Hidden for one made with "No money went through the business's account"
+function businessTitleNewest(title) {
+  const key = titleKey(String(title ?? ""));
+  if (!key) return null;
+  let newest = null;
+  eachEntryLine((text, line, date) => {
+    if (line.titleClean !== key || !(line.amount > 0 || line.amount < 0)) return;
+    if (!newest || date >= newest.date) newest = { date, sign: line.amount > 0 ? 1 : -1, hidden: getSpecialType(line.sprite) === "✖️" };
+  });
+  return newest && { sign: newest.sign, hidden: newest.hidden };
+}
+
+// Each owner's titles (their Contributions and Distributions, by title key), by whether an entry still has one (on a day,
+// in History or Upcoming, or a recurring entry): { <owner id>: { used: [keys], unused: [keys] } }
+function businessOwnerTitles(ids) {
+  if (ids.length === 0) return {};
+  const kept = accountsData?.business?.titles || {};
+  const used = new Set(recurringData.slice(2).map(row => titleKey(String(row[0] ?? ""))));
+  eachEntryLine((text, line) => used.add(titleKey(line.title)));
+  return Object.fromEntries(ids.map(id => {
+    const keys = Object.keys(kept).filter(key => kept[key] === `owner:${id}`);
+    return [id, { used: keys.filter(key => used.has(key)), unused: keys.filter(key => !used.has(key)) }];
+  }));
+}
+
 // The Business page: the owners as its list leaves them ([{ id (one that's there now, or null for a new one), name }],
-// in order). Titles in an owner who was taken out are in no category after.
+// in order). One taken out can't have titles that still have entries in their category; theirs with none go with them.
 function saveBusinessOwners(list) {
   return runBudgetAction("💼 Business Owners", () => {
     if (!Array.isArray(list) || list.length > MAX_OWNERS) throw new BudgetInputError(`A business can have up to ${MAX_OWNERS} owners here.`);
@@ -5132,7 +5168,15 @@ function saveBusinessOwners(list) {
       return { id, name };
     });
     const gone = business.owners.filter(owner => !owners.some(kept => kept.id === owner.id));
-    for (const [key, category] of Object.entries(business.titles)) if (gone.some(owner => category === `owner:${owner.id}`)) delete business.titles[key];
+    // (An owner whose titles still have entries, their Contributions or Distributions, stays until those are another
+    // owner's: taken out, a Hidden one would count as revenue or an expense, and their capital would go from the books. A
+    // title with no entry left, after a Delete or an Undo, goes with them)
+    const titles = businessOwnerTitles(gone.map(owner => owner.id));
+    for (const owner of gone) {
+      const count = titles[owner.id].used.length;
+      if (count > 0) throw new BudgetInputError(`${owner.name} has ${count === 1 ? "a title" : `${count} titles`} as their Contributions or Distributions. Make those another owner's first (in each entry's window), or rename ${owner.name} instead.`);
+    }
+    for (const owner of gone) for (const key of titles[owner.id].unused) delete business.titles[key];
     business.owners = owners;
     formEntryRow[3] = owners.map(owner => owner.name).join(", ") || "No owners";
     if (gone.length > 0) formEntryRow[4] = `Taken Out: ${gone.map(owner => owner.name).join(", ")}`;
@@ -5162,7 +5206,9 @@ function pastBudgetDays(from, to) {
 
 // What the business's categories came to from one day through another (days before today only): { totals: { <category>:
 // { gains, costs, net } }, entries: { <category>: [{ date, title, amount, sprite }] } (newest first), revenue, expenses (a
-// cost, so below $0), profit (the two together) }. Every entry with a title in a category counts, whatever its type.
+// cost, so below $0), profit (the two together) }. An entry whose title is in a category counts there, whatever its
+// type; any other counts by its type: a Regular or Hidden gain in Revenue and a cost in Expenses, and a Transfer nowhere
+// (money moving between the business's own accounts, a loan, sales tax: see BUSINESS_CATEGORIES).
 function businessFigures(from, to) {
   const totals = {};
   const entries = {};
@@ -5175,9 +5221,13 @@ function businessFigures(from, to) {
       const parts = getParts(line);
       if (parts.length < 3 || systemEmojis.includes(parts[0])) continue;
       const title = parts.slice(2).join(" ");
-      const category = businessOf(title);
-      if (category === "none" || !totals[category]) continue;
       const amount = parseAmount(parts[1]);
+      let category = businessOf(title);
+      if (category === "none") {
+        if (getSpecialType(parts[0]) === "⭕️" || !(amount > 0 || amount < 0)) continue;
+        category = amount > 0 ? "revenue" : "expenses";
+      }
+      if (!totals[category]) continue;
       const total = totals[category];
       if (amount > 0) total.gains = Math.round((total.gains + amount) * 100) / 100;
       else total.costs = Math.round((total.costs + amount) * 100) / 100;
@@ -11822,7 +11872,7 @@ function liveUpdateWaits() {
   const active = document.activeElement;
   // (A box on a page's cards: Bob's, the Snapshot page's, or a menu data page's)
   const typing = !!active?.closest?.("#dataView, #snapshotView") && active.matches("input, textarea, select");
-  return typing || !!document.querySelector(".budgetPanel:not(.isClosing), .dataTable.isEditing, .dataTable.isDragging, form[data-typing], .snapshotGrid.isEditing");
+  return typing || !!document.querySelector(".budgetPanel:not(.isClosing), .dataTable.isEditing, .dataTable.isDragging, form[data-typing], .snapshotGrid.isEditing, .businessOwners.isEditing");
 }
 
 // A newer version of the site went live while this page was open: the page loads again (when nothing here is unsaved,
