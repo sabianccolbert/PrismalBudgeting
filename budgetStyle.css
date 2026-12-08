@@ -2606,7 +2606,8 @@ button.dropdownBox:focus-visible {
    background of its own, like a red one below $0, keeps it), in the theme's own glow and chosen colors (Boot.js
    setCardWaves). Cards take turns among four shapes: the Lowest card's, a swell, ripples, and a sweep into the bottom
    right corner (the info cards beside the tabs, and Bob's card, have the sweep); a phone's narrow cards take the ripples
-   and the sweep, lower. */
+   and the sweep, lower. The sweep stays in the card's lower part and every wave is faint (Boot.js), so the words over
+   them stay readable in every theme (theme-sweep). */
 .budgetCard,
 .infoCard {
   --CARD_WAVE: var(--CARD_WAVE_1);
@@ -2621,7 +2622,7 @@ button.dropdownBox:focus-visible {
 .infoCard.bobCard {
   --CARD_WAVE: var(--CARD_WAVE_4);
   --CARD_WAVE_AT: right bottom;
-  --CARD_WAVE_SIZE: min(55%, 280px) 75%;
+  --CARD_WAVE_SIZE: min(45%, 240px) 50%;
 }
 
 .budgetCard:nth-child(4n) {
@@ -2630,7 +2631,7 @@ button.dropdownBox:focus-visible {
 }
 
 .controlsCard[data-page-info] {
-  background: var(--CARD_WAVE_4) right bottom / min(45%, 260px) 80% no-repeat, var(--GLASS);
+  background: var(--CARD_WAVE_4) right bottom / min(40%, 240px) 60% no-repeat, var(--GLASS);
 }
 
 @media (max-width: 600px) {
@@ -2643,7 +2644,7 @@ button.dropdownBox:focus-visible {
   .budgetCard:nth-child(even) {
     --CARD_WAVE: var(--CARD_WAVE_4);
     --CARD_WAVE_AT: right bottom;
-    --CARD_WAVE_SIZE: 70% 45%;
+    --CARD_WAVE_SIZE: 60% 32%;
   }
 }
 

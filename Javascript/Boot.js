@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.05.2026.B";
+  const SITE_VERSION = "12.08.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -41,7 +41,7 @@
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "61821b0123",
-    "/Javascript/Layout.js": "d96f2a18d6",
+    "/Javascript/Layout.js": "7c3e2fbcbd",
     "/Javascript/Limits.js": "98c527b272",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Lists.js": "d3a6abc8ae",
@@ -618,10 +618,11 @@
     { box: "0 0 400 60", paths: ["M0 40 C 40 26, 90 54, 133 40 S 226 26, 266 40 S 360 54, 400 40 L 400 60 L 0 60 Z", "M0 50 C 50 40, 100 62, 150 50 S 250 38, 300 50 S 370 60, 400 52 L 400 60 L 0 60 Z"] },
     { box: "0 0 200 120", paths: ["M200 0 C 172 58, 112 100, 0 120 L 200 120 Z", "M200 42 C 180 82, 138 110, 56 120 L 200 120 Z"] }
   ];
-  // The four waves on html, in GLOW over CHOSEN (fainter on light cards)
+  // The four waves on html, in GLOW over CHOSEN (fainter on light cards), faint enough that words over them stay
+  // readable (theme-sweep)
   function setCardWaves(root, glow, chosen, light) {
     const fill = (hex, alpha) => `rgba(${rgbText(rgbOf(hex))}, ${alpha})`;
-    const colors = [fill(glow, light ? 0.13 : 0.16), fill(chosen, light ? 0.09 : 0.12)];
+    const colors = [fill(glow, light ? 0.09 : 0.11), fill(chosen, light ? 0.06 : 0.08)];
     CARD_WAVES.forEach((wave, at) => {
       const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${wave.box}' preserveAspectRatio='none'>${wave.paths.map((path, layer) => `<path d='${path}' fill='${colors[layer]}'/>`).join("")}</svg>`;
       root.style.setProperty(`--CARD_WAVE_${at + 1}`, `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`);

@@ -2174,6 +2174,7 @@ let BACK_DEPTH = 0;     // How deep the entry showing is (0: the page's own)
 let BACK_GUARD = false; // Whether the first entry is the guard (not a window's)
 let BACK_IGNORE = 0;    // Moves the page made itself, whose popstate is only bookkeeping
 let BACK_OWED = 0;      // Entries of closed windows still to take off (together, once this task is done)
+let BACK_HREF = location.href; // The address of the entry showing, as it was added or shown (see popstate)
 
 // How deep an entry is (its history.state)
 const depthOf = (STATE) => (STATE && STATE[BACK_KEY] ? Number(STATE.depth) || 0 : 0);
@@ -2203,6 +2204,7 @@ function pushBackEntry() {
   try {
     history.pushState({ [BACK_KEY]: true, depth: BACK_DEPTH + 1 }, "", location.href);
     BACK_DEPTH++;
+    BACK_HREF = location.href;
   } catch {}
 }
 
@@ -2261,6 +2263,15 @@ window.BackLayers = {
 };
 
 window.addEventListener("popstate", (EVENT) => {
+  // A link to a spot on this page that the browser follows itself (the skip link, a #spot outside a fold, one typed in)
+  // adds an entry of the browser's own, with no state, and says so the way it says a step back: it's no step back, so
+  // it's marked as deep as the entry it came from, and nothing closes or leaves
+  if (!(EVENT.state && EVENT.state[BACK_KEY]) && location.href !== BACK_HREF) {
+    try { history.replaceState({ [BACK_KEY]: true, depth: BACK_DEPTH }, "", location.href); } catch {}
+    BACK_HREF = location.href;
+    return;
+  }
+  BACK_HREF = location.href;
   const DEPTH = depthOf(EVENT.state);
   const STEPS = BACK_DEPTH - DEPTH;
   BACK_DEPTH = DEPTH;
@@ -2269,7 +2280,7 @@ window.addEventListener("popstate", (EVENT) => {
     BACK_IGNORE--;
     return;
   }
-  // (Forward, or a link to a spot on the page, is the browser's own)
+  // (Forward is the browser's own)
   for (let STEP = 0; STEP < STEPS; STEP++) {
     const TOP = BACK_LAYERS.pop();
     if (TOP) {
@@ -2295,6 +2306,7 @@ for (const TYPE of ["pointerup", "keydown"]) document.addEventListener(TYPE, add
 // Shown (loaded, or brought back by Back or Forward): where the entry showing is, and an entry deeper than the page has
 // open (its windows closed as the page was left) goes back to the one it needs
 function placeBackEntry() {
+  BACK_HREF = location.href;
   BACK_DEPTH = depthOf(history.state);
   BACK_GUARD = BACK_DEPTH >= 1 && !!(backTarget() || document.getElementById("menuBack"));
   const NEEDED = BACK_GUARD ? 1 : 0;
