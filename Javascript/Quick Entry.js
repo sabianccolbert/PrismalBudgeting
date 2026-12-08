@@ -281,10 +281,10 @@ function moveFormToNewDay() {
   openQuickEntryForm("entry", quickForm.fields.values());
 }
 
+let quickRechecking = false; // (A check is on its way: recheckQuick)
 // Looked at again (a home screen app back from the background), the balances, prisms, and waiting entries are checked
 // again, with no login: the top card says "Loading..." only when the answer takes longer than ICON_COPY_WAIT_MS, and
 // "Viewing offline, may be out of date" when none comes (followCheck then asks again)
-let quickRechecking = false;
 async function recheckQuick() {
   if (!quickKey || !quickLookWired || quickShowingCopy || quickRechecking) return;
   quickRechecking = true;

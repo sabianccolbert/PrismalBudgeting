@@ -104,14 +104,21 @@ const SCREEN_LISTENERS = new Set();
 let SCREEN_FRAME = 0;
 let SCREEN_PINNED = false; // A window is open: the layer stays put on the page
 
-// Put a layer over the visual viewport (fixed, or PAGE: pinned to the page where the screen is)
+// Put a layer over the visual viewport (fixed, or PAGE: pinned to the page where the screen is). Pinned, it's placed
+// with left and top instead of moved, and scaled only when the page is zoomed: Safari places a window's sticky ×
+// (.panelCorner, Help's .helpClose) as if a moved layer were still at the page's top, so the × sat at the window's
+// bottom, or scrolled away with it, instead of following down it.
 function coverScreen(LAYER, PAGE = false) {
   const VIEW = window.visualViewport;
   const X = PAGE ? (VIEW ? VIEW.pageLeft : window.scrollX) : SCREEN.x;
   const Y = PAGE ? (VIEW ? VIEW.pageTop : window.scrollY) : SCREEN.y;
   LAYER.style.width = `${SCREEN.width}px`;
   LAYER.style.height = `${SCREEN.height}px`;
-  LAYER.style.transform = `translate(${X}px, ${Y}px) scale(${1 / SCREEN.scale})`;
+  LAYER.style.left = PAGE ? `${X}px` : "";
+  LAYER.style.top = PAGE ? `${Y}px` : "";
+  LAYER.style.transform = PAGE
+    ? (SCREEN.scale === 1 ? "" : `scale(${1 / SCREEN.scale})`)
+    : `translate(${X}px, ${Y}px) scale(${1 / SCREEN.scale})`;
 }
 
 // Follow the visual viewport (and tell what's in the screen layer that the screen moved, unless it's pinned)
@@ -1890,8 +1897,8 @@ function openCardShare(CARD, ORIGIN = CARD) {
   });
 }
 
+let CARD_HOLD_CLICK = 0; // (Until when the tap that ends a hold that opened Share is swallowed)
 // A hold's Share opening: the words it selected let go, and the tap that ends the hold is swallowed (CARD_HOLD_CLICK)
-let CARD_HOLD_CLICK = 0;
 function shareHeldCard(CARD) {
   window.getSelection?.()?.removeAllRanges();
   CARD_HOLD_CLICK = Date.now() + 900;

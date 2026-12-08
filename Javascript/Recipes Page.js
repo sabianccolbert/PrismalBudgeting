@@ -46,6 +46,7 @@
     recipes: "Your recipes and the foods each one takes. Tap one to open it, or its + to put it on a day as a meal. One the Pantry doesn't have enough for now can glow orange (Kitchen Settings).",
     foods: "Every food you've used, with the unit you used last and its other names, so \"eggs\" and \"egg\" count as the same food in the Pantry and your recipes."
   };
+  // Each card's ? and its note (CARD_HELP), added once beside its heading
   function addCardHelp() {
     for (const card of CARDS) {
       const head = document.querySelector(`#${card}Card > .kitchenCardHead`);
@@ -249,7 +250,7 @@
         const unit = KitchenUI.unitBox(row ? row[2] : "");
         const name = KitchenUI.foodNameBox(row ? row[0] : "", unit, "Food");
         const amount = KitchenUI.amountBox(row ? row[1] : null);
-        const expires = BudgetUI.dateField({ label: "Expires", date: row && row[3] ? createSafeMidnight(row[3], true) : null, optional: true, hint: "Only for its reminder (Settings' Kitchen card). Nothing else goes by it." });
+        const expires = BudgetUI.dateField({ label: "Expires", date: row && row[3] ? createSafeMidnight(row[3], true) : null, optional: true, hint: "Only for its reminder (Settings' Kitchen Settings card). Nothing else goes by it." });
         const buttons = [{ label: row ? "Save" : "Add Food", kind: "primary", type: "submit" }];
         if (row) {
           buttons.push({ label: "Delete", kind: "danger", onClick: () => {

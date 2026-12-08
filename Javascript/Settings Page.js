@@ -275,7 +275,7 @@ const REMINDER_KINDS = [
   { key: "meals", label: "🍽️ Days the Pantry is short", detail: "A day whose meals the Pantry doesn't have enough for (Kitchen)" },
   { key: "expired", label: "🥫 Foods that expire", detail: "A day a food in the Pantry expires (Kitchen)" }
 ];
-// The kitchen's two, which Settings' Kitchen card shows too (the same switches: either one changes both)
+// The kitchen's two, which Settings' Kitchen Settings card shows too (the same switches: either one changes both)
 const KITCHEN_KINDS = ["meals", "expired"];
 // The Kitchen Settings card's ? for each of its reminders
 const KITCHEN_REMINDER_HELP = {
@@ -312,7 +312,7 @@ function showReminderChoices() {
   renderRecipesCard();
 }
 
-// Turn one kind of reminder on or off, from the Reminders card or the Kitchen card (the account's: both cards show it as
+// Turn one kind of reminder on or off, from the Reminders card or the Kitchen Settings card (the account's: both cards show it as
 // it's saved, and go back when it couldn't save)
 async function setReminderKind(key, on) {
   const picked = new Set(reminderSettings.kinds || []);
@@ -332,7 +332,7 @@ async function setReminderKind(key, on) {
   renderReminderCard();
 }
 
-// Settings' Kitchen card: this device's own switches (Kitchen.js settings, each on to start), and the account's two
+// Settings' Kitchen Settings card: this device's own switches (Kitchen.js settings, each on to start), and the account's two
 // kitchen reminders (the Reminders card's own switches for them, shown here too, once they're in)
 const RECIPE_SWITCHES = [
   { key: "glowDays", label: "Glow days the Pantry is short", detail: "On Home, while the calendar shows Meals: a day whose meals the Pantry doesn't have enough for glows orange (red at its top and orange at its bottom when it's below $0 too)",
@@ -619,6 +619,7 @@ function customThemeList() {
   return list;
 }
 
+// The Theme card's buttons: the site's themes, then each Custom theme (customThemeList), then New Custom Theme
 function drawThemeChoices() {
   const holder = document.getElementById("themeChoices");
   if (!holder) return;

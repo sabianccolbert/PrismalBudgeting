@@ -102,7 +102,8 @@ function renderHome() {
 
 let quickWaitingBusy = false; // Add All is adding them, one at a time
 
-// Add All adds each waiting entry in turn, then says how many went in (and the first that couldn't)
+// Add All adds each waiting entry in turn, then says how many went in (and the first that couldn't). One the API held
+// back for its caps against bot accounts stops it there: the rest stay waiting, and the toast says why.
 function wireQuickWaiting() {
   document.getElementById("quickWaitingAll")?.addEventListener("click", async () => {
     if (quickWaitingBusy) return;
@@ -114,6 +115,7 @@ function wireQuickWaiting() {
       const result = await addWaitingQuickEntry(quick.id);
       if (result.ok) added++;
       else if (!firstProblem) firstProblem = `${describeQuickEntry(quick.entry)}: ${result.message}`;
+      if (result.capped) break;
     }
     quickWaitingBusy = false;
     renderQuickWaiting();
@@ -757,20 +759,21 @@ function calendarWaitingNow() {
   return calendar ? calendar.waiting.filter(item => !item.meal || (budgetInfo && item.budget === budgetInfo.id)) : [];
 }
 
-// Add one waiting entry or meal (resolves { ok, message }): a meal goes into the budget's Meals first (Kitchen.js), then
-// leaves the queue; an entry goes on the calendar
+// Add one waiting entry or meal (resolves { ok, message, capped }): a meal goes into the budget's Meals first (Kitchen.js),
+// then leaves the queue; an entry goes on the calendar. capped: the API held it back for its caps against bot accounts.
 async function addCalendarWaiting(waiting) {
   if (waiting.meal) {
     const took = await window.Kitchen.takeWaitingMeals([waiting]);
     if (!took.ok) return { ok: false, message: took.message || "That didn't work. Please try again." };
   }
   const result = await window.Fractals.change("waiting", { id: waiting.id, add: !waiting.meal });
-  if (!result.ok) return { ok: false, message: window.Fractals.problem(result, "That didn't work. Please try again.") };
+  if (!result.ok) return { ok: false, capped: !!(result.data && result.data.capped), message: window.Fractals.problem(result, "That didn't work. Please try again.") };
   if (result.data.error) return { ok: false, message: result.data.error };
   return { ok: true };
 }
 
-// Add All adds each waiting entry and meal in turn, then says how many went in (and the first that couldn't)
+// Add All adds each waiting entry and meal in turn, then says how many went in (and the first that couldn't). One the
+// API held back for its caps against bot accounts stops it there: the rest stay waiting.
 function wireCalendarWaiting() {
   document.getElementById("calendarWaitingAll")?.addEventListener("click", async () => {
     if (calendarWaitingBusy) return;
@@ -782,6 +785,7 @@ function wireCalendarWaiting() {
       const result = await addCalendarWaiting(waiting);
       if (result.ok) added++;
       else if (!firstProblem) firstProblem = `${waiting.meal ? waiting.meal.title : waiting.event.title}: ${result.message}`;
+      if (result.capped) break;
     }
     calendarWaitingBusy = false;
     renderCalendarWaiting();

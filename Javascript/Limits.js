@@ -280,12 +280,12 @@ const Limits = (() => {
     } catch {}
   }
 
+  const CAPPED_TOAST_MS = 30000; // (A held-back request's toast at most this often: watchCaps)
+  let cappedSaidAt = -Infinity;
   // The API's caps against bot accounts (how many requests an account, an icon, or a network sends at once): a request it
   // held back answers 429 with capped and words saying why, and every page says them in a toast, at most once every
   // CAPPED_TOAST_MS (an open page's checks every few seconds would say them again and again). Any request can be held
   // back, so every one to the API is watched here, as it answers, wherever it was sent from.
-  const CAPPED_TOAST_MS = 30000;
-  let cappedSaidAt = -Infinity;
   function watchCaps() {
     if (typeof window === "undefined" || typeof window.fetch !== "function") return;
     const send = window.fetch.bind(window);

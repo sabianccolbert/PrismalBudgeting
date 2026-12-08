@@ -1734,8 +1734,8 @@ async function rememberQuickIcon(key) {
   } catch (e) {}
 }
 
-// The Snapshot icons this device made or used, kept the same way (their ids: the API's, see /api/account/icon-theme)
 const OWN_SNAPSHOT_ICONS_KEY = "prismal_snapshot_icons";
+// The Snapshot icons this device made or used, kept the same way (their ids: the API's, see /api/account/icon-theme)
 async function rememberSnapshotIcon(key) {
   if (!key || !window.crypto || !crypto.subtle) return;
   try {
@@ -1836,11 +1836,13 @@ function describeQuickEntry(entry) {
 // Home's Add: a waiting quick entry goes into the budget, like a New Entry (Undo can take it back). It's picked up first
 // (POST /api/quick/pickup), so its icon can't change it while it's added, and it's added as it is then (its icon may have
 // changed it since Home showed it). Resolves like any change ({ ok, message }); one that can't be added stays waiting
-// (and Delete still takes it off), and the message says why.
+// (and Delete still takes it off), and the message says why (capped: the API held it back for its caps against bot
+// accounts, so the rest would be too, for now).
 async function addWaitingQuickEntry(id) {
   const quick = waitingQuickEntries.find(item => item.id === id);
   if (!quick) return { ok: false, message: "That quick entry isn't waiting anymore." };
   const answer = await budgetApi("/api/quick/pickup", { ids: [id] });
+  if (answer.data && answer.data.capped) return { ok: false, capped: true, message: answer.data.error };
   if (!answer.ok || !answer.data || !Array.isArray(answer.data.entries)) {
     return { ok: false, message: "That quick entry couldn't be added. Please check your connection and try again." };
   }

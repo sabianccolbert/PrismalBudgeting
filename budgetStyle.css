@@ -1388,9 +1388,10 @@ body.tapAdding .calendarList .listDay {
 /* Large panels float over the top of the screen (the page under them doesn't move). They're in the screen layer
    (stylesheet.css), so they're placed on the visible screen, and they're part of the page once they're open: a tall one
    doesn't scroll inside itself, it runs past the screen's bottom, and the page scrolls to the rest of it (boxes in it
-   that scroll, like an account's entries, still do). */
+   that scroll, like an account's entries, still do). Placed in the layer (absolute), so the layer pinned to the page
+   carries them, and their sticky × follows down them in Safari too (Layout.js coverScreen). */
 .budgetPanel.large.floating {
-  position: fixed;
+  position: absolute;
   z-index: 1300;
   top: max(2vh, env(safe-area-inset-top, 0px));
   left: 0;
@@ -1992,9 +1993,10 @@ button.dropdownBox:focus-visible {
 
 /* Search: the Search button above the calendar opens it, floating over the page like a large panel (it
    lives in the screen layer, see wireSearch in Budget Search.js). Its results show under its form (in a box that
-   scrolls); a tall one runs past the screen's bottom, and the page scrolls to the rest. */
+   scrolls); a tall one runs past the screen's bottom, and the page scrolls to the rest (placed in the screen layer, like a
+   large panel). */
 .searchBar {
-  position: fixed;
+  position: absolute;
   z-index: 1300;
   top: max(2vh, env(safe-area-inset-top, 0px));
   left: 0;
@@ -6310,9 +6312,9 @@ footer.hasHelp > hr {
 }
 
 /* Help floats over the page like a large panel: a long one runs past the screen's bottom, and the page scrolls to the
-   rest of it */
+   rest of it (placed in the screen layer, like a large panel) */
 .budgetCard.helpView {
-  position: fixed;
+  position: absolute;
   z-index: 1500;
   top: max(3vh, env(safe-area-inset-top, 0px));
   left: 0;
