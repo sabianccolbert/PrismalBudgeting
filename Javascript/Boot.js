@@ -406,6 +406,7 @@
       return false;
     }
   }
+  // The theme this icon's app was last sent (ICON_THEME_KEY), or null
   function storedIconLook() {
     try {
       return readLook(JSON.parse(storage.getItem(ICON_THEME_KEY) || "null"));
@@ -413,6 +414,7 @@
       return null;
     }
   }
+  // The look an icon's page shows instead of this storage's own theme (see above), or null
   function iconPageLook() {
     if (!ICON_PAGE_KIND || keepsTheme() || sharesBrowser()) return null;
     return storedIconLook() || lookGiven;
@@ -616,6 +618,7 @@
     { box: "0 0 400 60", paths: ["M0 40 C 40 26, 90 54, 133 40 S 226 26, 266 40 S 360 54, 400 40 L 400 60 L 0 60 Z", "M0 50 C 50 40, 100 62, 150 50 S 250 38, 300 50 S 370 60, 400 52 L 400 60 L 0 60 Z"] },
     { box: "0 0 200 120", paths: ["M200 0 C 172 58, 112 100, 0 120 L 200 120 Z", "M200 42 C 180 82, 138 110, 56 120 L 200 120 Z"] }
   ];
+  // The four waves on html, in GLOW over CHOSEN (fainter on light cards)
   function setCardWaves(root, glow, chosen, light) {
     const fill = (hex, alpha) => `rgba(${rgbText(rgbOf(hex))}, ${alpha})`;
     const colors = [fill(glow, light ? 0.13 : 0.16), fill(chosen, light ? 0.09 : 0.12)];
