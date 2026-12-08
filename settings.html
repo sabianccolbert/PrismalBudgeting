@@ -2,9 +2,9 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=fc79287613">
+    <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=3abecf0023">
+    <link rel="stylesheet" href="/budgetStyle.css?v=e7007e2911">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -70,12 +70,13 @@
           <span class="settingsJumpLabel" aria-hidden="true">Go to</span>
           <ul>
             <li><a href="#reminderHeading">Reminders</a></li>
-            <li><a href="#recipesSettingsHeading">Kitchen</a></li>
+            <li><a href="#recipesSettingsHeading">Kitchen Settings</a></li>
             <li><a href="#themeHeading">Theme</a></li>
             <li><a href="#languageHeading">Language And Dates</a></li>
             <li><a href="#soundHeading">Sounds</a></li>
             <li><a href="#motionHeading">Reduced Motion</a></li>
             <li><a href="#deviceNameHeading">Device Name</a></li>
+            <li><a href="#tabsHeading">Front Page Tabs</a></li>
             <li><a href="#emailHeading">Email</a></li>
             <li><a href="#ageHeading">Birth Date</a></li>
             <li><a href="#passwordHeading">Password</a></li>
@@ -137,10 +138,10 @@
                 </section>
               </div>
 
-              <!-- The Kitchen tab's settings: this device's switches (each off to start), and the account's two kitchen reminders
+              <!-- Kitchen Settings, for the Kitchen page: this device's switches (each off to start), and the account's two kitchen reminders
                    (the Reminders card's own switches for them, shown here too: Settings Page.js renderRecipesCard) -->
               <section id="recipesCard" class="budgetCard settingsCard" data-fold aria-labelledby="recipesSettingsHeading">
-                <h3 id="recipesSettingsHeading">Kitchen</h3>
+                <h3 id="recipesSettingsHeading">Kitchen Settings</h3>
                 <p>For the Kitchen tab, the Pantry, the calendar's Meals fractal, and the Lists page's Shopping list. These switches are this device's own, and each is on to start (the reminders under them are off to start).</p>
                 <div id="recipesSwitches" class="reminderKinds" role="group" aria-labelledby="recipesSettingsHeading"></div>
                 <h4 id="recipesRemindersHeading" class="settingsSubheading">Reminders</h4>
@@ -161,18 +162,17 @@
                    Custom's window) -->
               <section id="themeView" class="budgetCard settingsCard" data-fold aria-labelledby="themeHeading">
                 <h3 id="themeHeading">Theme</h3>
-                <p>How Prismal Planning looks in this browser: its colors, corners, background, stars, and icons. Each browser keeps its own, even on the same device or budget.</p>
+                <p>How Prismal Planning looks in this browser: its colors, corners, background, stars, and icons. Each browser keeps its own pick, even on the same device or budget, and your Quick Budget, Quick Calendar, and Snapshot icons made here follow it.</p>
                 <div id="themeChoices" class="choiceList themeChoices" role="radiogroup" aria-labelledby="themeHeading"></div>
                 <!-- Shown once a theme is picked here: everywhere else it has to be picked too (Settings Page.js showThemeNotice) -->
                 <div id="themeNotice" class="themeNotice" role="status" hidden>
-                  <p><strong>Saved in this browser only.</strong> Every other place you use Prismal Planning keeps a theme of its own, so pick this one again in each:</p>
+                  <p><strong>Saved in this browser.</strong> The Quick Budget, Quick Calendar, and Snapshot icons made or opened here follow it (an icon's app picks it up the next time it opens with a connection). Other places you use Prismal Planning keep a theme of their own, so pick it again in each:</p>
                   <ul>
                     <li><strong>Other browsers</strong>, on this device or another (like Chrome as well as Safari).</li>
-                    <li><strong>Quick Budget, Quick Calendar, and Snapshot icons</strong> already on a home screen. Each one is an app of its own, and keeps the theme it was added with: add it again (Home's Quick Budget or Quick Calendar button, or Snapshot's Add To Home Screen) for this one.</li>
                     <li><strong>Prismal Planning added to a home screen</strong> as an app, which keeps its own as well (pick it in Settings there).</li>
                   </ul>
                 </div>
-                <p class="panelHint">Custom makes one of your own, starting from any of the others. This browser keeps it, even when you sign out or pick another theme: tap Custom to bring it back, and tap it again while it's on to change it. The login page and the front page look like Prismal (the login page keeps your theme when Quick Budget's or Quick Calendar's Home opens it).</p>
+                <p class="panelHint">New Custom Theme makes one of your own, starting from any of the others. Your Custom themes are kept with your account, so Settings on any of your devices can pick them, while each device keeps which theme it shows. Tap a Custom theme while it's on to change or delete it. The login page and the front page look like Prismal (the login page keeps your theme when Quick Budget's or Quick Calendar's Home opens it).</p>
               </section>
 
               <section id="languageView" class="budgetCard settingsCard" data-fold aria-labelledby="languageHeading">
@@ -248,6 +248,16 @@
                 <h3 id="confirmYouHeading">Confirm It's You</h3>
                 <p id="confirmYouStatus"></p>
                 <div id="confirmYouButtons" class="panelButtons"></div>
+              </section>
+
+              <!-- The three tabs after Home, kept with the account (Settings Page.js wireTabs, Layout.js TABS) -->
+              <section id="tabsView" class="budgetCard settingsCard" data-fold aria-labelledby="tabsHeading">
+                <h3 id="tabsHeading">Front Page Tabs</h3>
+                <p>The tabs at the top of Home. Home is always the first; pick the three beside it. A page you take off the tabs goes back to the Menu, and one you put on them leaves it. They're kept with your account, so every device shows the same ones.</p>
+                <div id="tabChoices" class="tabChoices"></div>
+                <div class="panelButtons">
+                  <button id="tabsReset" type="button" class="budgetButton">Back To Kitchen, Lists, And Bob</button>
+                </div>
               </section>
 
               <section id="email" class="budgetCard settingsCard" data-fold aria-labelledby="emailHeading">
@@ -413,6 +423,31 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261208">
+                  <h4 id="update20261208">12.08.2026.A</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>Pick your front page tabs in Settings: Home, then any three of the Menu's pages. A page you take off the tabs goes back to the Menu, and every page has a card at its top saying what it's for.</li>
+                    <li>Your phone's back gesture (or back button) works across Prismal Planning: it closes the window on top, and otherwise goes back the way the page's own Back would, like a Menu page back to the Menu, or back to your Quick Budget, Quick Calendar, or Snapshot page.</li>
+                    <li>Custom themes are kept with your account, so any of your devices can pick one, while each device still keeps its own theme. Quick Budget, Quick Calendar, and Snapshot icons follow the theme of the browser that made them.</li>
+                    <li>Snapshot icons keep themselves up to date with no login, and count the entries your Quick Budget icon on the same phone is waiting to add. Icon pages say "Viewing offline, may be out of date" with no connection, and "Loading..." while they bring in what's new.</li>
+                    <li>Pinch a zoomed day to squeeze its hours until all 24 fit, then let go to snap back. Pinching on past that still closes the day.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>An entry whose reminder is waiting for its OK is in italics, until you tap OK.</li>
+                    <li>Tap and hold anywhere on a card (not its buttons) to share it, Bob's card and the Lowest card on Home too.</li>
+                    <li>A window's × stays in its corner as you scroll down a long one.</li>
+                    <li>Quick Calendar entries waiting from another device have Add All at the top, and so do Quick Budget's.</li>
+                    <li>The Calendar Fractals card (Budgets, Calendars &amp; Spreadsheets) has Edit, which shows each fractal's Default, Edit, and the handle to move it.</li>
+                    <li>Lowest shows --- for days before your budget has anything for them, for In Bank and Equity accounts alike.</li>
+                    <li>A Snapshot picture for home screen icons, drawn like the Minimal and Calendar ones, and pictures you upload for icons are saved smaller.</li>
+                    <li>The Kitchen's cards have their own ?, and Settings' Kitchen card is now Kitchen Settings, with a ? for each reminder.</li>
+                    <li>Soft waves like the Lowest card's now run along every card, in your theme's colors.</li>
+                    <li>To protect Prismal Planning from bot accounts, an account, icon, or network sending far more at once than a person would is paused for a moment, with a note saying so, and so is making many new accounts from one network.</li>
+                    <li>A zoomed day's hours show the day's own color behind them, Recurring's first card has no picture, and Android's Snapshot icon page stops asking to be added to the home screen once it's there.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261205b">
                   <h4 id="update20261205b">12.05.2026.B</h4>
                   <p class="updatesKind">Bigger changes</p>

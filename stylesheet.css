@@ -234,10 +234,13 @@ body {
   align-items: stretch;
   min-height: 100vh;
 
-  /* The body doesn't scroll by itself (Boot.js and Layout.js decide who does) */
+  /* The body doesn't scroll by itself (Boot.js and Layout.js decide who does). Clipped, not hidden, so it isn't a box
+     that scrolls: Safari sticks a window's sticky × to the nearest one, and the body never scrolls (an older browser
+     without clip keeps hidden). */
   height: auto;
   width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
   overflow-y: visible;
 
   margin: 0;

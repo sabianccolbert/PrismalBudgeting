@@ -7,7 +7,8 @@
 // Limits.near(kind, count) says so in a toast once something comes to LIMIT_WARN of its limit (or reaches it), once a
 // page for each kind (Limits.said: whether it has). Limits.fromApi(note) shows what the API says about a limit it counts
 // for the account (how many test notifications, emails, or reads are left), from an answer's limitNote, and
-// Limits.fromHeader(response) the same from a file's X-Prismal-Limit header.
+// Limits.fromHeader(response) the same from a file's X-Prismal-Limit header. A request the API held back for its caps
+// against bot accounts gets a toast saying why, on every page (watchCaps).
 
 const LIMITS = Object.freeze({
   // A budget's entries and their parts
@@ -141,6 +142,8 @@ const LIMITS = Object.freeze({
   passkeys: 20,
   passkeyName: 40,
   sessions: 20,
+  customThemes: 20,         // Custom themes kept with an account (the API keeps the same)
+  themeName: 40,
   imageFile: 15728640,      // The biggest image an icon reads (15 MB: it's cut down to the icon's size)
   emoji: 16,                // An icon's emoji, as typed (one emoji can take several characters)
   iconCopyChars: 1500000,   // What icons' pages keep of what they last showed, all together, on the device (one past it keeps none)
@@ -276,6 +279,30 @@ const Limits = (() => {
       if (text) fromApi(JSON.parse(decodeURIComponent(text)));
     } catch {}
   }
+
+  const CAPPED_TOAST_MS = 30000; // (A held-back request's toast at most this often: watchCaps)
+  let cappedSaidAt = -Infinity;
+  // The API's caps against bot accounts (how many requests an account, an icon, or a network sends at once): a request it
+  // held back answers 429 with capped and words saying why, and every page says them in a toast, at most once every
+  // CAPPED_TOAST_MS (an open page's checks every few seconds would say them again and again). Any request can be held
+  // back, so every one to the API is watched here, as it answers, wherever it was sent from.
+  function watchCaps() {
+    if (typeof window === "undefined" || typeof window.fetch !== "function") return;
+    const send = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await send(...args);
+      if (response.status !== 429 || performance.now() - cappedSaidAt < CAPPED_TOAST_MS) return response;
+      const address = String(args[0] && typeof args[0] === "object" && "url" in args[0] ? args[0].url : args[0]);
+      if (!window.API_BASE_URL || !address.startsWith(window.API_BASE_URL)) return response;
+      response.clone().json().then((answer) => {
+        if (!answer || answer.capped !== true || typeof answer.error !== "string") return;
+        cappedSaidAt = performance.now();
+        toast(answer.error, true);
+      }).catch(() => {});
+      return response;
+    };
+  }
+  watchCaps();
 
   const capitalFirst = (text) => (text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
   return Object.freeze({ near, nearNext, said, fromApi, fromHeader });

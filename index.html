@@ -4,9 +4,9 @@
 <html lang="en" class="noJs frontPage">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=fc79287613">
+    <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=3abecf0023">
+    <link rel="stylesheet" href="/budgetStyle.css?v=e7007e2911">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - See Your Bank Balance Years Ahead</title>
     <meta name="description" content="Prismal Planning is a calendar budget that shows what will be in your bank account at the end of every day, years ahead. It fills in your paychecks and bills, and points out low days before they happen.">
@@ -194,10 +194,10 @@
         <section id="quickWaiting" class="budgetCard quickWaiting" aria-labelledby="quickWaitingTitle" hidden>
           <h3 id="quickWaitingTitle">Quick Budget Entries To Add</h3>
           <p class="panelHint">Made with a Quick Budget icon on another device. Add each one to your budget, or delete it.</p>
-          <ul id="quickWaitingList" class="waitingList quickWaitingList"></ul>
-          <div class="panelButtons">
+          <div class="panelButtons waitingAllRow">
             <button id="quickWaitingAll" type="button" class="budgetButton primary" hidden>Add All</button>
           </div>
+          <ul id="quickWaitingList" class="waitingList quickWaitingList"></ul>
         </section>
 
         <!-- Calendar entries from other devices' Quick Calendar icons, waiting for someone to add them or delete them
@@ -205,6 +205,9 @@
         <section id="calendarWaiting" class="budgetCard quickWaiting" aria-labelledby="calendarWaitingTitle" hidden>
           <h3 id="calendarWaitingTitle">Quick Calendar Entries To Add</h3>
           <p class="panelHint">Made with a Quick Calendar icon on another device. Add each one to your calendar, or delete it.</p>
+          <div class="panelButtons waitingAllRow">
+            <button id="calendarWaitingAll" type="button" class="budgetButton primary" hidden>Add All</button>
+          </div>
           <ul id="calendarWaitingList" class="waitingList quickWaitingList"></ul>
         </section>
 
@@ -356,25 +359,25 @@
              showing, with the lowest In Bank in the days after them through Look Ahead's stretch past them and In Bank on
              their last day (named by their dates), and Look Ahead, which picks how far past them that is; then Bob -->
         <section class="infoRow">
-          <div class="infoCard lowestCard">
+          <div id="lowestCard" class="infoCard lowestCard" data-card-name="Lowest">
             <span class="cardIcon walletIcon"><img src="/Resources/Icons/Wallet.webp?v=41dca9f9c0" alt=""></span>
             <div class="lowestMain">
               <span id="lowestLabel" class="infoLabel">Lowest on the calendar</span>
               <select id="lowestAccount" class="selectInput shownAccountPick lowestAccount" aria-label="What Lowest shows" hidden></select>
-              <span id="lowestAmount" class="lowestAmount">--</span>
+              <span id="lowestAmount" class="lowestAmount">---</span>
               <span id="lowestDay" class="infoLabel lowestDay" hidden></span>
             </div>
             <div id="afterCalendar" class="afterCalendar" hidden>
               <span id="afterSpan" class="infoLabel">Further ahead</span>
-              <p class="afterLine"><span id="afterLowestDay">Lowest is on --</span>: <span id="afterLowest" class="afterAmount" translate="no"></span></p>
+              <p class="afterLine"><span id="afterLowestDay">Lowest is on ---</span>: <span id="afterLowest" class="afterAmount" translate="no"></span></p>
               <p class="afterLine"><span id="afterLastDay">On the last day</span>: <span id="afterLastAmount" class="afterAmount" translate="no"></span></p>
               <button id="lookAheadButton" class="lookAheadButton" type="button">Look ahead: <span id="lookAheadWords">2 months</span></button>
             </div>
           </div>
           <!-- Bob's message (Calendar Page.js); the card opens his page. His warnings (and Okay) show under it while he has
                one. -->
-          <div id="bobCard" class="infoCard bobCard">
-            <a class="bobLink" href="/menu/bob.html">
+          <div id="bobCard" class="infoCard bobCard" data-card-name="Bob">
+            <a class="bobLink" href="/menu/bob.html" data-hold-shares>
               <!-- Bob's picture: Resources/Bob.webp, 384x384 (made from the full-size Resources/Bob.jpg) -->
               <img class="bobImage" src="/Resources/Bob.webp?v=63c7f6554d" alt="Bob">
               <span class="bobText">

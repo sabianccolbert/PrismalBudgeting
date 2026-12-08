@@ -120,6 +120,7 @@ async function checkQuickKey() {
 function useCheck(data) {
   // This device's own icon (where the page shares the budget's storage): the budget adds its entries when it opens here
   rememberQuickIcon(quickKey);
+  if ("theme" in data) window.Themes?.fromIcon(data.theme); // (The theme its browser last sent it: Boot.js)
   quickUsername = data.username;
   quickBudget = typeof data.budget === "string" && data.budget ? data.budget : null;
   quickWavelengths = Array.isArray(data.wavelengths) && data.wavelengths.length > 0 ? data.wavelengths : null;
@@ -151,7 +152,8 @@ function showQuickCopy(state) {
 }
 
 // The server's answer after the page showed what it found last (asked: on its way, or null to ask again): the page as it
-// is now, or "No Internet" until the device is back online, the page is looked at again, or ICON_COPY_RETRY_MS has passed
+// is now, or "Viewing offline, may be out of date" until the device is back online, the page is looked at again, or
+// ICON_COPY_RETRY_MS has passed
 function followCheck(asked) {
   const again = () => {
     window.removeEventListener("online", again);
@@ -279,8 +281,24 @@ function moveFormToNewDay() {
   openQuickEntryForm("entry", quickForm.fields.values());
 }
 
+let quickRechecking = false; // (A check is on its way: recheckQuick)
+// Looked at again (a home screen app back from the background), the balances, prisms, and waiting entries are checked
+// again, with no login: the top card says "Loading..." only when the answer takes longer than ICON_COPY_WAIT_MS, and
+// "Viewing offline, may be out of date" when none comes (followCheck then asks again)
+async function recheckQuick() {
+  if (!quickKey || !quickLookWired || quickShowingCopy || quickRechecking) return;
+  quickRechecking = true;
+  const slow = setTimeout(() => showQuickCopy("loading"), ICON_COPY_WAIT_MS);
+  const result = await quickApi("/api/quick/check", { key: quickKey, today: quickToday() });
+  clearTimeout(slow);
+  quickRechecking = false;
+  followCheck(Promise.resolve(result));
+}
+
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") moveFormToNewDay();
+  if (document.visibilityState !== "visible") return;
+  moveFormToNewDay();
+  recheckQuick();
 });
 window.addEventListener("pageshow", moveFormToNewDay);
 window.addEventListener("focus", moveFormToNewDay);

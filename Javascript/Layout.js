@@ -104,14 +104,21 @@ const SCREEN_LISTENERS = new Set();
 let SCREEN_FRAME = 0;
 let SCREEN_PINNED = false; // A window is open: the layer stays put on the page
 
-// Put a layer over the visual viewport (fixed, or PAGE: pinned to the page where the screen is)
+// Put a layer over the visual viewport (fixed, or PAGE: pinned to the page where the screen is). Pinned, it's placed
+// with left and top instead of moved, and scaled only when the page is zoomed: Safari places a window's sticky ×
+// (.panelCorner, Help's .helpClose) as if a moved layer were still at the page's top, so the × sat at the window's
+// bottom, or scrolled away with it, instead of following down it.
 function coverScreen(LAYER, PAGE = false) {
   const VIEW = window.visualViewport;
   const X = PAGE ? (VIEW ? VIEW.pageLeft : window.scrollX) : SCREEN.x;
   const Y = PAGE ? (VIEW ? VIEW.pageTop : window.scrollY) : SCREEN.y;
   LAYER.style.width = `${SCREEN.width}px`;
   LAYER.style.height = `${SCREEN.height}px`;
-  LAYER.style.transform = `translate(${X}px, ${Y}px) scale(${1 / SCREEN.scale})`;
+  LAYER.style.left = PAGE ? `${X}px` : "";
+  LAYER.style.top = PAGE ? `${Y}px` : "";
+  LAYER.style.transform = PAGE
+    ? (SCREEN.scale === 1 ? "" : `scale(${1 / SCREEN.scale})`)
+    : `translate(${X}px, ${Y}px) scale(${1 / SCREEN.scale})`;
 }
 
 // Follow the visual viewport (and tell what's in the screen layer that the screen moved, unless it's pinned)
@@ -317,6 +324,7 @@ function closeFloatingWindows() {
 window.addEventListener("pagehide", () => {
   clearPendingTransitionTimers();
   freezeAndSaveStarfield();
+  window.BackLayers?.leaving();
   closeFloatingWindows();
 });
 
@@ -462,6 +470,22 @@ document.addEventListener("click", (EVENT) => {
 window.addEventListener("pageshow", (EVENT) => {
   if (EVENT.persisted && !new URLSearchParams(location.search).has("setup")) document.querySelectorAll(".setupCard").forEach(closeSetupCard);
 });
+// A phone's home screen shortcut can open its page in the browser tab it was added from (Android's Chrome brings that
+// same tab back, the card still showing, and not as an app, so the page can't tell it's on the home screen). Leaving
+// the page and coming back to it once its card shows means the steps were followed, so the card closes then. (A menu or
+// a sheet over the page while adding, like Chrome's Add to Home screen or Safari's Share, doesn't leave it.)
+let SETUP_LEFT = false;
+document.addEventListener("visibilitychange", () => {
+  const SHOWING = [...document.querySelectorAll(".setupCard")].filter(CARD => !CARD.hidden);
+  if (document.visibilityState === "hidden") SETUP_LEFT = SHOWING.length > 0;
+  else if (SETUP_LEFT) {
+    SETUP_LEFT = false;
+    SHOWING.forEach(closeSetupCard);
+  }
+});
+window.matchMedia?.("(display-mode: standalone)").addEventListener?.("change", (EVENT) => {
+  if (EVENT.matches) document.querySelectorAll(".setupCard").forEach(closeSetupCard);
+});
 
 /* GROUP: DOM helpers */
 // Get the transition wrapper element.
@@ -556,9 +580,10 @@ const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 // signing out slides right, as if the login page sat to the left of the budget (and to the right of the front page,
 // so Sign In there slides left too). Between the budget's four pages, only what's under their tabs slides. The page
 // that opens slides in the same way the last one slid out (Boot.js reads the note transitionTo leaves).
-const MENU_PAGES = ["menu", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"];
+// (The tabs are Home and the account's three: Boot.js TAB_PAGES, and TABS below; the Menu's pages are the rest)
+const BUDGET_TABS = Array.isArray(window.TAB_PAGES) ? [...window.TAB_PAGES] : ["home", "recipes", "lists", "bob"];
+const MENU_PAGES = ["menu", ...(window.TAB_CHOICES || ["recipes", "lists", "bob", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"]).filter(PAGE => !BUDGET_TABS.includes(PAGE))];
 const SIDE_PAGES = ["quick", "quickcal", "privacy"];
-const BUDGET_TABS = ["home", "recipes", "lists", "bob"];
 
 // The way from page FROM to page TO: "left", "right", "up", "down", "tab", or null (anything else: the page slides
 // down and out, and the next one up into view)
@@ -755,7 +780,7 @@ function settlePage() {
 }
 
 /* GROUP: Sliding in to a #spot */
-// A page opened at a #spot (a link to a card, like the Kitchen tab's to Settings' Kitchen card) is scrolled there before it
+// A page opened at a #spot (a link to a card, like the Kitchen tab's to Settings' Kitchen Settings card) is scrolled there before it
 // slides in, so it slides in right to it. It waits a moment for the spot to be drawn and showing (a budget page's cards
 // come after its budget: at most SPOT_WAIT_MS; a card drawn later still comes into view once the page settles), opens
 // the folds around it, and measures its place without the slide's offset (offsetTop doesn't count transforms), less its
@@ -967,8 +992,8 @@ function bringPageBack() {
 
 /* GROUP: Transition navigation entry point */
 // Animate slide-out, then navigate once the page is out of sight.
-// ADDRESS may be a real href or the special keyword "back". WAY: which way the page slides (slideWay works it out when
-// it's left out). Between the budget's four pages ("tab"), only the page under the header and the tabs slides out,
+// ADDRESS may be a real href, the special keyword "back", or HISTORY_BACK (the browser's own back, to the page before
+// this one in the tab: BACK). WAY: which way the page slides (slideWay works it out when it's left out). Between the budget's four pages ("tab"), only the page under the header and the tabs slides out,
 // while the glow on the tab that's showing slides over to the next page's tab. The next page slides in the same way:
 // this tab's session storage keeps a note for it (Boot.js).
 function transitionTo(ADDRESS, useReplace = false, WAY) {
@@ -979,9 +1004,12 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   if (ADDRESS === "back") {
     ADDRESS = readStored("homepageBackUrl") || "/";
   }
+  // (The browser's own back: the page it goes to is the one that opened this one, as far as the page can tell)
+  const IN_HISTORY = ADDRESS === HISTORY_BACK;
+  const REFERRED = IN_HISTORY && getReferrerInfo().IS_INTERNAL_REFERRER ? document.referrer : "";
 
   /* GROUP: Which way, and the note for the next page */
-  const TO = pageOf(ADDRESS);
+  const TO = IN_HISTORY ? (REFERRED ? pageOf(REFERRED) : null) : pageOf(ADDRESS);
   if (WAY === undefined) WAY = slideWay(window.PAGE, TO);
   const CONTAINER = getTransitionContainer();
   const TAB = WAY === "tab" ? tabFor(TO) : null;
@@ -994,12 +1022,15 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   if (TO) leaveNote(TO, WAY);
 
   /* GROUP: Floating windows close before the page slides out */
+  // (Their entries in the tab's history aren't taken off as they close: the next page takes the top one's place, BACK)
+  if (window.BackLayers?.leaving() && !IN_HISTORY) useReplace = true;
   closeFloatingWindows();
 
   // (A page that slid out stays marked as leaving until it's gone: it opens the next page before its slide has quite
   // ended, and that end mustn't give it back its scrolling. Brought back by Back or Forward, section 4 unmarks it.)
   const LEAVE = () => {
-    if (useReplace) window.location.replace(ADDRESS);
+    if (IN_HISTORY) history.back();
+    else if (useReplace) window.location.replace(ADDRESS);
     else window.location.href = ADDRESS;
   };
 
@@ -1025,7 +1056,7 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
 
   clearPendingTransitionTimers();
   IS_TRANSITION_ACTIVE = true;
-  if (TO) prefetchPage(ADDRESS, TO);
+  if (TO && !IN_HISTORY) prefetchPage(ADDRESS, TO);
 
   /* GROUP: Slide distance computation (supports different scroll owners) */
   const CONTAINER_SCROLL = CONTAINER.scrollTop || 0;
@@ -1368,7 +1399,8 @@ document.addEventListener("focusin", warmLink);
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
-  "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes"];
+  "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
+  "prismal_browser", "prismal_icon_theme"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));
@@ -1654,6 +1686,7 @@ function openHelp(HELP) {
   HELP.helpButton.setAttribute("aria-expanded", "true");
   HELP.querySelector(".helpClose").focus({ preventScroll: true });
   window.FloatingWindows.zoomOpen(HELP, HELP.helpButton);
+  window.BackLayers.opened(HELP, () => closeHelp()); // (Back closes it: BACK)
 }
 
 // IMMEDIATE: no zoom back into the button (leaving the page)
@@ -1773,21 +1806,31 @@ function injectGlobalFooter() {
 //   - its heading (an h2 or h3 child, or a .sectionTitle), which names it in the Share window (data-card-name names it
 //     instead, for a card whose heading isn't its name).
 // data-fold on a card (or on a group of cards, like Settings' three) makes it fold open and shut by its heading, shut to
-// start; this tab remembers which are open on each page. Tap and hold the card itself (its edges and the space between
-// what's on it, never its words or buttons), or right-click it, for its Share window: its name, its page, its link, Copy,
-// and Share. A link to a card (or to anything in one) opens it, and the groups around it, and scrolls to it once it's on
-// the page, even when the page draws it later. Cards in windows, Help, and the icon pages (their links carry a key) have
-// no Share.
+// start; this tab remembers which are open on each page. Tap and hold anywhere on the card (its words too, but not
+// what has a tap or hold of its own: OWN_PRESS), or right-click it, for its Share window: its name, its page, its link,
+// Copy, and Share. While it's held, the browser doesn't select its words or show its own menu, and the tap that ends a
+// hold that opened Share does nothing else (it would zoom a calendar day). Home's info cards (Lowest and Bob, .infoCard
+// with an id) share the same way; Bob's card is all one link, marked data-hold-shares so a hold on it shares the card. A
+// link to a card (or to anything in one) opens it, and the groups around it, and scrolls to it once it's on the page,
+// even when the page draws it later. Cards in windows, Help, and the icon pages (their links carry a key) have no Share.
 const CARD_HOLD_MS = 550;        // How long a hold on a card takes to open Share
 const CARD_HOLD_SLOP = 10;       // A hold that moves more than this many pixels is a scroll
 const FOLDS_OPEN_KEY = "prismal_folds_open"; // This tab's open folds: { "/page.html": [ids] }
 
-// The card a tap or click is on, when it's on the card itself (not on anything on it), and the card can be shared
+// What has a tap or a hold of its own on a card (a hold there is its own, never the card's Share): buttons, boxes,
+// links, and an entry's line or block (their quick menu), and anything dragged
+const OWN_PRESS = "a:not([data-hold-shares]), button, input, select, textarea, label, summary, [contenteditable], [role='button'], [role='radio'], [role='checkbox'], [role='switch'], [role='slider'], [role='tab'], [role='option'], [role='menuitem'], .lineEntry, .fractalEvent, .timeBlock, .accountEntryButton, .prismHandle, [draggable='true']";
+
+// The card a hold or right-click on TARGET is for, when it can be shared and TARGET has no tap or hold of its own
 function shareableCard(TARGET) {
-  if (!(TARGET instanceof Element) || !TARGET.classList.contains("budgetCard") || !TARGET.id) return null;
-  if (TARGET.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
+  if (!(TARGET instanceof Element)) return null;
+  const CARD = TARGET.closest(".budgetCard, .infoCard");
+  if (!CARD || !CARD.id) return null;
+  const OWN = TARGET.closest(OWN_PRESS);
+  if (OWN && CARD.contains(OWN)) return null;
+  if (CARD.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
   if (window.PAGE === "quick" || window.PAGE === "quickcal" || new URLSearchParams(location.search).has("key")) return null;
-  return TARGET;
+  return CARD;
 }
 
 // A card's name: its data-card-name, or its heading's words (without a fold's ›)
@@ -1854,27 +1897,49 @@ function openCardShare(CARD, ORIGIN = CARD) {
   });
 }
 
-// Right-click on a card (and a long press on Android, which the browser sends the same way)
+let CARD_HOLD_CLICK = 0; // (Until when the tap that ends a hold that opened Share is swallowed)
+// A hold's Share opening: the words it selected let go, and the tap that ends the hold is swallowed (CARD_HOLD_CLICK)
+function shareHeldCard(CARD) {
+  window.getSelection?.()?.removeAllRanges();
+  CARD_HOLD_CLICK = Date.now() + 900;
+  openCardShare(CARD);
+}
+document.addEventListener("click", (EVENT) => {
+  if (Date.now() > CARD_HOLD_CLICK) return;
+  CARD_HOLD_CLICK = 0;
+  EVENT.preventDefault();
+  EVENT.stopImmediatePropagation();
+}, true);
+
+// Right-click on a card (and a long press on Android, which the browser sends the same way). One something on the card
+// took for its own (an entry's quick menu) is left alone.
 document.addEventListener("contextmenu", (EVENT) => {
+  if (EVENT.defaultPrevented) return;
   const CARD = shareableCard(EVENT.target);
   if (!CARD) return;
   EVENT.preventDefault();
-  openCardShare(CARD);
+  if (EVENT.button === 2) openCardShare(CARD);
+  else shareHeldCard(CARD);
 });
 
-// A touch held on a card (iPhones send no right-click for one)
-let CARD_HOLD = null; // { id, x, y, timer }
+// A touch held on a card (iPhones send no right-click for one). While it's held, the card's words can't be selected and
+// the browser's own menu doesn't open (.isHolding).
+let CARD_HOLD = null; // { id, x, y, timer, card }
 // A hold that ends (let go, moved, or scrolled) opens nothing
 function endCardHold() {
-  if (CARD_HOLD) clearTimeout(CARD_HOLD.timer);
+  if (CARD_HOLD) {
+    clearTimeout(CARD_HOLD.timer);
+    CARD_HOLD.card.classList.remove("isHolding");
+  }
   CARD_HOLD = null;
 }
 document.addEventListener("pointerdown", (EVENT) => {
   endCardHold();
-  if (EVENT.pointerType === "mouse") return;
+  if (EVENT.pointerType === "mouse" || !EVENT.isPrimary) return;
   const CARD = shareableCard(EVENT.target);
   if (!CARD) return;
-  CARD_HOLD = { id: EVENT.pointerId, x: EVENT.clientX, y: EVENT.clientY, timer: setTimeout(() => { endCardHold(); openCardShare(CARD); }, CARD_HOLD_MS) };
+  CARD.classList.add("isHolding");
+  CARD_HOLD = { id: EVENT.pointerId, x: EVENT.clientX, y: EVENT.clientY, card: CARD, timer: setTimeout(() => { endCardHold(); shareHeldCard(CARD); }, CARD_HOLD_MS) };
 }, { passive: true });
 document.addEventListener("pointermove", (EVENT) => {
   if (CARD_HOLD && EVENT.pointerId === CARD_HOLD.id && Math.hypot(EVENT.clientX - CARD_HOLD.x, EVENT.clientY - CARD_HOLD.y) > CARD_HOLD_SLOP) endCardHold();
@@ -2085,3 +2150,346 @@ document.addEventListener("keydown", (EVENT) => {
   NEXT.click();
 }, false);
 /* #endregion ACCESSIBILITY */
+
+/*======================================================================
+ * #region BACK (the browser's back: Android's back gesture or button, an iPhone's swipe in from the edge)
+ *====================================================================*/
+// Back does what the page itself would:
+//   1. With a floating window open (a window, Help, Search, Share, an entry's quick menu), it closes the top one. Each
+//      adds an entry of its own to the tab's history as it opens (BackLayers.opened), which Back takes off; one closed
+//      another way (its ×, Escape, a tap outside it) takes its own entry off (BACK_IGNORE: that's only bookkeeping).
+//   2. Otherwise, on a page with a way back of its own (backTarget: a Menu page's Back, Quick Budget's Back, and in a
+//      home screen icon's app, the icon's page it opened on), the page slides out: to the page before it in this tab,
+//      when there's one of the site's (the browser's own back, once the slide is done), or else to its way back, in
+//      place of this page. That takes an entry too (the guard), added with the first tap or key on the page, since
+//      browsers skip entries a page adds without one.
+// Each entry is marked with how deep it is (history.state: the guard or the first window 1, the next 2, and so on), so
+// the page knows where it is when Back or Forward shows it again. Leaving the page while windows are open, the next page
+// takes the top one's entry (transitionTo), and a page shown again on an entry deeper than what it has open goes back
+// to the one it needs.
+const HISTORY_BACK = "history:back";
+const BACK_KEY = "prismalBack";
+const BACK_LAYERS = []; // The open windows with entries, bottom to top: { el, close, observer }
+let BACK_DEPTH = 0;     // How deep the entry showing is (0: the page's own)
+let BACK_GUARD = false; // Whether the first entry is the guard (not a window's)
+let BACK_IGNORE = 0;    // Moves the page made itself, whose popstate is only bookkeeping
+let BACK_OWED = 0;      // Entries of closed windows still to take off (together, once this task is done)
+let BACK_HREF = location.href; // The address of the entry showing, as it was added or shown (see popstate)
+
+// How deep an entry is (its history.state)
+const depthOf = (STATE) => (STATE && STATE[BACK_KEY] ? Number(STATE.depth) || 0 : 0);
+
+// Where this page goes back to when the tab has no page of the site's before it (null: nowhere of its own)
+function backTarget() {
+  if (window.PAGE === "login" || window.FRONT_PAGE || window.PUBLIC_PAGE && !ICON_PAGE) return null;
+  const QUICK_BACK = document.getElementById("quickBack");
+  if (QUICK_BACK && !QUICK_BACK.hidden && QUICK_BACK.getAttribute("href")) return QUICK_BACK.getAttribute("href");
+  if (ICON_PAGE) return null; // (An icon's page is where its app starts)
+  const OWN_BACK = ["menuBack", "homeBack", "normalBack"].map(ID => document.getElementById(ID)).find(LINK => LINK && !LINK.hidden && LINK.getAttribute("href"));
+  if (OWN_BACK) return OWN_BACK.getAttribute("href");
+  const APP = RUNNING_AS_APP ? readSession(QUICK_APP_KEY) : null;
+  return APP || null;
+}
+
+// Is there one of the site's pages before this one in the tab? (The Navigation API knows; without it, the page that
+// opened this one being the site's, with an entry behind, is as close as it gets)
+function siteEntryBehind() {
+  const NAV = window.navigation;
+  if (NAV && NAV.currentEntry && typeof NAV.canGoBack === "boolean") return NAV.canGoBack;
+  return history.length > 1 && getReferrerInfo().IS_INTERNAL_REFERRER;
+}
+
+// A new entry, one deeper
+function pushBackEntry() {
+  try {
+    history.pushState({ [BACK_KEY]: true, depth: BACK_DEPTH + 1 }, "", location.href);
+    BACK_DEPTH++;
+    BACK_HREF = location.href;
+  } catch {}
+}
+
+// The page's own way back (Back went past every window and the guard). An icon's page with its Back showing goes where
+// that does (the page the app came back from), whatever the tab has before it.
+function goBackFromPage() {
+  if (IS_TRANSITION_ACTIVE) return;
+  const TARGET = backTarget();
+  if (ICON_PAGE && TARGET) transitionTo(TARGET, true);
+  else if (siteEntryBehind()) transitionTo(HISTORY_BACK);
+  else if (TARGET) transitionTo(TARGET, true);
+}
+
+// Closed windows' entries come off, all at once
+function settleBackEntries() {
+  if (BACK_OWED <= 0) return;
+  const STEPS = Math.min(BACK_OWED, BACK_DEPTH - (BACK_GUARD ? 1 : 0) - BACK_LAYERS.length);
+  BACK_OWED = 0;
+  if (STEPS <= 0) return;
+  BACK_IGNORE++;
+  history.go(-STEPS);
+}
+
+// A window that's gone (closed, hidden, or taken off the page)
+const layerGone = (EL) => !EL.isConnected || EL.hidden || EL.classList.contains("isClosing");
+
+// A window closed another way: its entry comes off (with any other window closed in the same moment)
+function layerClosed(LAYER) {
+  LAYER.observer.disconnect();
+  const AT = BACK_LAYERS.indexOf(LAYER);
+  if (AT === -1) return;
+  BACK_LAYERS.splice(AT, 1);
+  BACK_OWED++;
+  queueMicrotask(settleBackEntries);
+}
+
+window.BackLayers = {
+  // EL (a floating window) just opened: Back closes it with CLOSE()
+  opened(EL, CLOSE) {
+    if (!EL || BACK_LAYERS.some(LAYER => LAYER.el === EL)) return;
+    const LAYER = { el: EL, close: CLOSE };
+    LAYER.observer = new MutationObserver(() => { if (layerGone(EL)) layerClosed(LAYER); });
+    LAYER.observer.observe(EL, { attributes: true, attributeFilter: ["class", "hidden"] });
+    if (EL.parentNode) LAYER.observer.observe(EL.parentNode, { childList: true });
+    BACK_LAYERS.push(LAYER);
+    pushBackEntry();
+  },
+  // The page is being left: its windows' entries stay (the next page takes the top one's place). Says whether a window
+  // had an entry.
+  leaving() {
+    const HAD = BACK_LAYERS.length > 0;
+    BACK_LAYERS.splice(0).forEach(LAYER => LAYER.observer.disconnect());
+    BACK_OWED = 0;
+    return HAD;
+  }
+};
+
+window.addEventListener("popstate", (EVENT) => {
+  // A link to a spot on this page that the browser follows itself (the skip link, a #spot outside a fold, one typed in)
+  // adds an entry of the browser's own, with no state, and says so the way it says a step back: it's no step back, so
+  // it's marked as deep as the entry it came from, and nothing closes or leaves
+  if (!(EVENT.state && EVENT.state[BACK_KEY]) && location.href !== BACK_HREF) {
+    try { history.replaceState({ [BACK_KEY]: true, depth: BACK_DEPTH }, "", location.href); } catch {}
+    BACK_HREF = location.href;
+    return;
+  }
+  BACK_HREF = location.href;
+  const DEPTH = depthOf(EVENT.state);
+  const STEPS = BACK_DEPTH - DEPTH;
+  BACK_DEPTH = DEPTH;
+  if (BACK_GUARD && DEPTH === 0) BACK_GUARD = false;
+  if (BACK_IGNORE > 0) {
+    BACK_IGNORE--;
+    return;
+  }
+  // (Forward is the browser's own)
+  for (let STEP = 0; STEP < STEPS; STEP++) {
+    const TOP = BACK_LAYERS.pop();
+    if (TOP) {
+      TOP.observer.disconnect();
+      try { TOP.close(); } catch (ERROR) { console.warn("Couldn't close a window for Back:", ERROR); }
+      continue;
+    }
+    goBackFromPage();
+    break;
+  }
+});
+
+// The guard, with the first tap or key on a page that has a way back of its own (or whose tab has a page of the site's
+// before it, so Back slides)
+function addBackGuard() {
+  if (BACK_GUARD || BACK_DEPTH !== 0 || BACK_LAYERS.length > 0 || IS_TRANSITION_ACTIVE) return;
+  if (!backTarget() && !(siteEntryBehind() && document.getElementById("menuBack"))) return;
+  BACK_GUARD = true;
+  pushBackEntry();
+}
+for (const TYPE of ["pointerup", "keydown"]) document.addEventListener(TYPE, addBackGuard, { capture: true, passive: true });
+
+// Shown (loaded, or brought back by Back or Forward): where the entry showing is, and an entry deeper than the page has
+// open (its windows closed as the page was left) goes back to the one it needs
+function placeBackEntry() {
+  BACK_HREF = location.href;
+  BACK_DEPTH = depthOf(history.state);
+  BACK_GUARD = BACK_DEPTH >= 1 && !!(backTarget() || document.getElementById("menuBack"));
+  const NEEDED = BACK_GUARD ? 1 : 0;
+  if (BACK_DEPTH > NEEDED) {
+    BACK_IGNORE++;
+    history.go(NEEDED - BACK_DEPTH);
+  }
+}
+placeBackEntry();
+window.addEventListener("pageshow", (EVENT) => { if (EVENT.persisted) placeBackEntry(); });
+/* #endregion BACK */
+
+/*======================================================================
+ * #region TABS (Home and the three pages the account picked, at the top of each of them)
+ *====================================================================*/
+// Home is always the first tab; the other three are the account's pick in Settings (Front Page Tabs, kept with the
+// account: the API's themes.js), Kitchen, Lists, and Bob to start. A page that's a tab has the tabs at its top, with its
+// info card (its icon, name, and what it's for) squeezed in beside them, and Snapshot and Menu in its header. Any other
+// page is one of the Menu's, with its info card across the top and Back and Home in its header, and the Menu lists it.
+// The pages are written the way they start (Kitchen, Lists, and Bob as tabs), and arrangeTabs moves things around for
+// the account's pick, before the page shows. Each page's info card is in its markup (data-page-info) or made here from
+// PAGE_INFO. This device keeps a copy of the pick (Boot.js TABS_KEY), so the next page knows it before it loads; the
+// budget's load brings the account's (PageTabs.take).
+const PAGE_INFO = {
+  home: { name: "Home", href: "/", icon: "/Resources/Icons/Home.webp" },
+  recipes: { name: "Kitchen", href: "/menu/recipes.html", icon: "/Resources/Icons/Recipes.svg", about: "Your Pantry, your recipes, and the foods you use" },
+  lists: { name: "Lists", href: "/menu/lists.html", icon: "/Resources/Icons/Lists.svg", about: "Shopping and anything else to keep track of, in groups" },
+  bob: { name: "Bob", href: "/menu/bob.html", icon: "/Resources/Bob.webp", picture: true, about: "What to keep in mind, worked out from your budget" },
+  recurring: { name: "Recurring Entries", short: "Recurring", href: "/menu/recurring.html", icon: "/Resources/Icons/Recurring.webp", about: "Everything that repeats: your paychecks and bills, your calendar entries, and your meals" },
+  accounts: { name: "Equity", href: "/menu/accounts.html", icon: "/Resources/Icons/Accounts.webp", about: "Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months" },
+  spreadsheets: { name: "Budgets, Calendars & Spreadsheets", short: "Budgets", href: "/menu/spreadsheets.html", icon: "/Resources/Icons/Calendar.webp", about: "Your budgets and calendar fractals, and connecting a spreadsheet's bills or the calendar your shifts are on" },
+  calculator: { name: "Paycheck Calculator", short: "Paycheck", href: "/menu/calculator.html", icon: "/Resources/Icons/Wallet.webp", about: "Take-home pay from your hours and taxes" },
+  payments: { name: "Accrual Calculator", short: "Accrual", href: "/menu/payments.html", icon: "/Resources/Icons/Accounts.webp", about: "When a loan or card is paid off, or savings reach a goal, and what paying extra does" },
+  logs: { name: "Change Logs", short: "Logs", href: "/menu/logs.html", icon: "/Resources/Icons/Undo.webp", about: "Every change to your budget" },
+  business: { name: "Business", href: "/menu/business.html", icon: "/Resources/Icons/Wallet.webp", about: "Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year" },
+  taxes: { name: "Taxes", href: "/menu/taxes.html", icon: "/Resources/Bob.webp", picture: true, about: "Bob's questions about your year, then a step-by-step plan for filing your taxes" },
+  settings: { name: "Settings", href: "/settings.html", icon: "/Resources/Icons/Settings.webp", about: "Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account" }
+};
+const TAB_CHOICES = Array.isArray(window.TAB_CHOICES) ? window.TAB_CHOICES : Object.keys(PAGE_INFO).filter(PAGE => PAGE !== "home");
+const DEFAULT_TABS = Array.isArray(window.DEFAULT_TABS) ? window.DEFAULT_TABS : ["recipes", "lists", "bob"];
+
+// An element with its class and words
+function tabsElement(TAG, CLASS, TEXT = "") {
+  const EL = document.createElement(TAG);
+  if (CLASS) EL.className = CLASS;
+  if (TEXT) EL.textContent = TEXT;
+  return EL;
+}
+
+// A picture of the site's, at its fingerprinted address
+function tabsImage(PATH, CLASS) {
+  const IMG = tabsElement("img", CLASS);
+  IMG.src = window.assetUrl ? window.assetUrl(PATH) : PATH;
+  IMG.alt = "";
+  return IMG;
+}
+
+// The tabs, with this page's showing
+function drawTabs(NAV) {
+  NAV.className = "pageTabs";
+  NAV.setAttribute("aria-label", "Budget pages");
+  NAV.replaceChildren(...BUDGET_TABS.map((PAGE) => {
+    const INFO = PAGE_INFO[PAGE];
+    const TAB = tabsElement("a", "pageTab");
+    TAB.href = INFO.href;
+    if (PAGE === window.PAGE) TAB.setAttribute("aria-current", "page");
+    TAB.append(tabsImage(INFO.icon, `tabIcon${INFO.picture ? " tabPicture" : ""}`), tabsElement("span", "", INFO.short || INFO.name));
+    return TAB;
+  }));
+}
+
+// A page's info card, made from PAGE_INFO (for a page whose markup has none)
+function makeInfoCard(PAGE) {
+  const INFO = PAGE_INFO[PAGE];
+  const CARD = tabsElement("div", "controlsCard pageControls pageInfo");
+  CARD.dataset.pageInfo = "";
+  const HEADER = tabsElement("div", "cardHeader");
+  const ICON = tabsElement("span", `cardIcon${INFO.picture ? " pictureIcon" : ""}`);
+  ICON.append(tabsImage(INFO.icon, ""));
+  const HEADING = tabsElement("div", "cardHeading");
+  HEADING.append(tabsElement("h2", "cardTitle", INFO.name), tabsElement("p", "cardSubtitle", INFO.about));
+  HEADER.append(ICON, HEADING);
+  CARD.append(HEADER);
+  return CARD;
+}
+
+// The header's buttons: Snapshot and Menu on a tab, Back (#menuBack) and Home on the Menu's pages, then Logout
+function setHeaderButtons(AS_TAB) {
+  const NAV = document.querySelector("header .navButtons");
+  const LOGOUT = NAV && NAV.querySelector(".logoutButton");
+  if (!NAV || !LOGOUT || (AS_TAB ? !NAV.querySelector("#menuBack") : !!NAV.querySelector("#menuBack"))) return;
+  const BUTTON = ([HREF, ICON, LABEL, ID]) => {
+    const LINK = tabsElement("a", "navButton");
+    LINK.href = HREF;
+    if (ID) LINK.id = ID;
+    LINK.append(tabsImage(ICON, "navIcon"), tabsElement("span", "", LABEL));
+    return LINK;
+  };
+  const BUTTONS = AS_TAB
+    ? [["/snapshot.html", "/Resources/Icons/Snapshot.svg", "Snapshot"], ["/menu/", "/Resources/Icons/Menu.webp", "Menu"]]
+    : [["/menu/", "/Resources/Icons/BackNav.webp", "Back", "menuBack"], ["/", "/Resources/Icons/HomeNav.webp", "Home"]];
+  NAV.replaceChildren(...BUTTONS.map(BUTTON), LOGOUT);
+  NAV.setAttribute("aria-label", AS_TAB ? "Snapshot, menu, and logout" : "Pages");
+}
+
+// The Menu: a link for each page that isn't a tab (the ones its markup leaves out, like Kitchen, made from PAGE_INFO),
+// and none for the tabs
+function arrangeMenuLinks() {
+  const LINKS = document.querySelector(".menuLinks");
+  if (!LINKS) return;
+  const SETTINGS = LINKS.querySelector('a.menuLink[href="/settings.html"]');
+  for (const PAGE of TAB_CHOICES) {
+    const INFO = PAGE_INFO[PAGE];
+    let LINK = LINKS.querySelector(`a.menuLink[href="${INFO.href}"]`);
+    if (!LINK && !BUDGET_TABS.includes(PAGE)) {
+      LINK = tabsElement("a", "menuLink");
+      LINK.href = INFO.href;
+      LINK.dataset.tabPage = PAGE;
+      LINK.append(tabsElement("span", "menuLinkName", INFO.name), tabsElement("span", "menuLinkAbout", INFO.about));
+      LINKS.insertBefore(LINK, SETTINGS);
+    }
+    if (!LINK) continue;
+    // (Business keeps its own hiding while Business Mode is off: Budgets.js)
+    if (BUDGET_TABS.includes(PAGE)) LINK.dataset.isTab = "";
+    else delete LINK.dataset.isTab;
+  }
+}
+
+// This page laid out for the tabs (see above)
+function arrangeTabs() {
+  arrangeMenuLinks();
+  const PAGE = window.PAGE;
+  const MAIN = document.querySelector("#transitionContainer main") || document.querySelector("main");
+  if (!MAIN || !PAGE_INFO[PAGE] || window.PUBLIC_PAGE) return;
+  // (Home is always a tab, with its own buttons beside them)
+  if (PAGE === "home") {
+    const HOME_TABS = MAIN.querySelector(":scope > .pageTop > .pageTabs");
+    if (HOME_TABS) drawTabs(HOME_TABS);
+    return;
+  }
+  const IS_TAB = BUDGET_TABS.includes(PAGE);
+  let TOP = MAIN.querySelector(":scope > .pageTop");
+  let INFO = MAIN.querySelector("[data-page-info]");
+  if (!INFO) {
+    INFO = makeInfoCard(PAGE);
+    MAIN.prepend(INFO);
+  }
+  if (IS_TAB) {
+    if (!TOP) {
+      TOP = tabsElement("div", "pageTop");
+      MAIN.prepend(TOP);
+    }
+    const NAV = TOP.querySelector(":scope > .pageTabs") || tabsElement("nav");
+    drawTabs(NAV);
+    TOP.prepend(NAV);
+    if (INFO.parentElement !== TOP) TOP.append(INFO);
+  } else if (TOP) {
+    TOP.before(INFO);
+    TOP.remove();
+  }
+  document.documentElement.classList.toggle("isTabPage", IS_TAB);
+  setHeaderButtons(IS_TAB);
+}
+onDOMReady(arrangeTabs);
+
+window.PageTabs = {
+  info: PAGE_INFO,
+  choices: TAB_CHOICES,
+  defaults: DEFAULT_TABS,
+  // The three after Home
+  picked: () => BUDGET_TABS.slice(1),
+  // The account's pick (null for the site's own), from the budget's load or Settings: this device keeps it, and this page
+  // is laid out again when it's changed
+  take(LIST) {
+    const TABS = Array.isArray(LIST) && LIST.length === 3 && LIST.every(PAGE => TAB_CHOICES.includes(PAGE)) && new Set(LIST).size === 3 ? LIST : DEFAULT_TABS;
+    try {
+      if (TABS === DEFAULT_TABS) localStorage.removeItem(window.TABS_KEY || "prismal_tabs");
+      else localStorage.setItem(window.TABS_KEY || "prismal_tabs", JSON.stringify(TABS));
+    } catch {}
+    if (JSON.stringify(TABS) === JSON.stringify(BUDGET_TABS.slice(1))) return;
+    BUDGET_TABS.splice(1, BUDGET_TABS.length - 1, ...TABS);
+    MENU_PAGES.splice(0, MENU_PAGES.length, "menu", ...TAB_CHOICES.filter(PAGE => !BUDGET_TABS.includes(PAGE)));
+    onDOMReady(arrangeTabs);
+  }
+};
+/* #endregion TABS */

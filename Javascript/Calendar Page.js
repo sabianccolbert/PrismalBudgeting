@@ -24,6 +24,7 @@ window.workspaceReady.then((loaded) => {
   wireGettingStarted();
   BudgetUI.wireUndoButtons();
   wireQuickWaiting();
+  wireCalendarWaiting();
   wireBobWarnings();
   wireShownAccount();
   openLinkedDay();
@@ -68,7 +69,7 @@ document.addEventListener("reminders:ok", () => {
   if (workspaceLoaded) renderCalendar();
 });
 
-// Settings' Kitchen switches (on this device, or in another tab) change which days glow orange
+// Settings' Kitchen Settings switches (on this device, or in another tab) change which days glow orange
 document.addEventListener("kitchen:settings", () => {
   if (!workspaceLoaded) return;
   renderCalendar();
@@ -101,7 +102,8 @@ function renderHome() {
 
 let quickWaitingBusy = false; // Add All is adding them, one at a time
 
-// Add All adds each waiting entry in turn, then says how many went in (and the first that couldn't)
+// Add All adds each waiting entry in turn, then says how many went in (and the first that couldn't). One the API held
+// back for its caps against bot accounts stops it there: the rest stay waiting, and the toast says why.
 function wireQuickWaiting() {
   document.getElementById("quickWaitingAll")?.addEventListener("click", async () => {
     if (quickWaitingBusy) return;
@@ -113,6 +115,7 @@ function wireQuickWaiting() {
       const result = await addWaitingQuickEntry(quick.id);
       if (result.ok) added++;
       else if (!firstProblem) firstProblem = `${describeQuickEntry(quick.entry)}: ${result.message}`;
+      if (result.capped) break;
     }
     quickWaitingBusy = false;
     renderQuickWaiting();
@@ -745,7 +748,51 @@ function renderCalendarList() {
 // #region QUICK CALENDAR ENTRIES TO ADD (from other devices' Quick Calendar icons)
 // =====================================================================
 // A calendar entry made with a Quick Calendar icon joins the calendar by itself on the device that made the icon. From
-// any other device's icon it waits here, with Add (it goes on the calendar) and Delete (it's gone, never added).
+// any other device's icon it waits here, with Add (it goes on the calendar) and Delete (it's gone, never added), and Add
+// All at the top when more than one is waiting.
+
+let calendarWaitingBusy = false; // Add All is adding them, one at a time
+
+// The open budget's waiting calendar entries and meals (a meal waits for the budget its icon was made in)
+function calendarWaitingNow() {
+  const calendar = window.Fractals.data();
+  return calendar ? calendar.waiting.filter(item => !item.meal || (budgetInfo && item.budget === budgetInfo.id)) : [];
+}
+
+// Add one waiting entry or meal (resolves { ok, message, capped }): a meal goes into the budget's Meals first (Kitchen.js),
+// then leaves the queue; an entry goes on the calendar. capped: the API held it back for its caps against bot accounts.
+async function addCalendarWaiting(waiting) {
+  if (waiting.meal) {
+    const took = await window.Kitchen.takeWaitingMeals([waiting]);
+    if (!took.ok) return { ok: false, message: took.message || "That didn't work. Please try again." };
+  }
+  const result = await window.Fractals.change("waiting", { id: waiting.id, add: !waiting.meal });
+  if (!result.ok) return { ok: false, capped: !!(result.data && result.data.capped), message: window.Fractals.problem(result, "That didn't work. Please try again.") };
+  if (result.data.error) return { ok: false, message: result.data.error };
+  return { ok: true };
+}
+
+// Add All adds each waiting entry and meal in turn, then says how many went in (and the first that couldn't). One the
+// API held back for its caps against bot accounts stops it there: the rest stay waiting.
+function wireCalendarWaiting() {
+  document.getElementById("calendarWaitingAll")?.addEventListener("click", async () => {
+    if (calendarWaitingBusy) return;
+    calendarWaitingBusy = true;
+    renderCalendarWaiting();
+    let added = 0;
+    let firstProblem = null;
+    for (const waiting of calendarWaitingNow()) {
+      const result = await addCalendarWaiting(waiting);
+      if (result.ok) added++;
+      else if (!firstProblem) firstProblem = `${waiting.meal ? waiting.meal.title : waiting.event.title}: ${result.message}`;
+      if (result.capped) break;
+    }
+    calendarWaitingBusy = false;
+    renderCalendarWaiting();
+    if (added > 0) BudgetUI.showToast(`Added ${added} calendar ${added === 1 ? "entry" : "entries"}.`);
+    if (firstProblem) BudgetUI.showToast(`Couldn't add ${firstProblem}`, true);
+  });
+}
 
 // A meal a Quick Calendar icon queued is for the budget the icon was made in: it waits for that budget to open (here, it
 // joins by itself on the device that made the icon: takeOwnWaitingMeals)
@@ -753,10 +800,14 @@ function renderCalendarWaiting() {
   const card = document.getElementById("calendarWaiting");
   const list = document.getElementById("calendarWaitingList");
   if (!card || !list) return;
-  const calendar = window.Fractals.data();
-  const waiting = calendar ? calendar.waiting.filter(item => !item.meal || (budgetInfo && item.budget === budgetInfo.id)) : [];
+  const waiting = calendarWaitingNow();
   card.hidden = waiting.length === 0;
   list.replaceChildren(...waiting.map(calendarWaitingRow));
+  const all = document.getElementById("calendarWaitingAll");
+  if (all) {
+    all.hidden = waiting.length < 2;
+    all.disabled = calendarWaitingBusy;
+  }
   takeOwnWaitingMeals();
 }
 
@@ -785,18 +836,20 @@ function calendarWaitingRow(waiting) {
   const when = waiting.meal ? `Meal, ${waiting.meal.repeat ? "from" : "on"} ${showDate(createSafeMidnight(waiting.meal.start, true))}` : window.Fractals.whenWords(waiting.event);
   text.append(BudgetUI.element("span", "waitingTitle", title), BudgetUI.element("span", "waitingDetails", when));
   const answer = async (add) => {
+    if (calendarWaitingBusy) return;
     if (!add && !window.confirm(`Delete ${title}? It won't be added to your calendar.`)) return;
     row.querySelectorAll("button").forEach(control => { control.disabled = true; });
-    if (waiting.meal && add) {
-      const took = await window.Kitchen.takeWaitingMeals([waiting]);
-      if (!took.ok) {
+    if (add) {
+      const added = await addCalendarWaiting(waiting);
+      if (!added.ok) {
         row.querySelectorAll("button").forEach(control => { control.disabled = false; });
-        return BudgetUI.showToast(took.message || "That didn't work. Please try again.", true);
+        return BudgetUI.showToast(added.message, true);
       }
+    } else {
+      const result = await window.Fractals.change("waiting", { id: waiting.id, add: false });
+      if (!result.ok) return BudgetUI.showToast(window.Fractals.problem(result, "That didn't work. Please try again."), true);
+      if (result.data.error) return BudgetUI.showToast(result.data.error, true);
     }
-    const result = await window.Fractals.change("waiting", { id: waiting.id, add: add && !waiting.meal });
-    if (!result.ok) return BudgetUI.showToast(window.Fractals.problem(result, "That didn't work. Please try again."), true);
-    if (result.data.error) return BudgetUI.showToast(result.data.error, true);
     BudgetUI.showToast(`${add ? "Added" : "Deleted"} ${title}.`);
   };
   const add = BudgetUI.element("button", "budgetButton primary waitingAdd", "Add");
@@ -903,7 +956,8 @@ function renderInfoRow() {
 // after them through Look Ahead's stretch past them (LOWEST'S LOOK AHEAD in Process Budget.js): the day In Bank is lowest
 // in them, how low, and In Bank on their last day, named by their dates ("From 12/28 to 02/28"). With an Equity account
 // picked for In Bank, that account's (SHOWN ACCOUNT). Red below $0, and the whole card turns red when any of its amounts
-// is below $0. Moving the calendar draws it again (moveCalendar).
+// is below $0. A number with nothing to go on (days before the budget's History starts) is "---". Moving the calendar
+// draws it again (moveCalendar).
 function renderLowestCard() {
   const lowest = document.getElementById("lowestAmount");
   const label = document.getElementById("lowestLabel");
@@ -920,7 +974,7 @@ function renderLowestCard() {
   const after = lowestBetween(afterStart, afterEnd);
   const shown = lowestBetween(from, last);
   const lowestAmount = shown.lowest ? shown.lowest.amount : 0;
-  lowest.textContent = shown.lowest ? formatMoney(lowestAmount) : "--";
+  lowest.textContent = shown.lowest ? formatMoney(lowestAmount) : "---";
   lowest.classList.toggle("negative", lowestAmount < 0);
   // (The day it's lowest on, under it)
   const lowestDay = document.getElementById("lowestDay");
@@ -934,10 +988,10 @@ function renderLowestCard() {
   document.getElementById("afterSpan").textContent = `From ${showDay(afterStart)} to ${showDay(afterEnd)}`;
   document.getElementById("afterLastDay").textContent = `On ${showDay(afterEnd)}`;
   document.getElementById("lookAheadWords").textContent = lookAheadWords();
-  document.getElementById("afterLowestDay").textContent = after.lowest ? `Lowest is on ${showDay(after.lowest.date)}` : "Lowest is on --";
+  document.getElementById("afterLowestDay").textContent = after.lowest ? `Lowest is on ${showDay(after.lowest.date)}` : "Lowest is on ---";
   const show = (id, amount) => {
     const el = document.getElementById(id);
-    el.textContent = amount === null || amount === undefined ? "--" : formatMoney(amount);
+    el.textContent = amount === null || amount === undefined ? "---" : formatMoney(amount);
     el.classList.toggle("negative", typeof amount === "number" && amount < 0);
   };
   show("afterLowest", after.lowest ? after.lowest.amount : null);

@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.05.2026.B";
+  const SITE_VERSION = "12.08.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,42 +27,61 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "4a3563aeb4",
-    "/Javascript/Budget Pages.js": "df7be58ad1",
-    "/Javascript/Budget Search.js": "7fd273fe6b",
-    "/Javascript/Budget UI.js": "6d0efadbb9",
+    "/Javascript/Budget Pages.js": "2d827ec7f2",
+    "/Javascript/Budget Search.js": "436d674aa8",
+    "/Javascript/Budget UI.js": "73fb7d2436",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "4f7576915f",
+    "/Javascript/Calendar Page.js": "9707ac7602",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "c1d2e79628",
     "/Javascript/Dates.js": "e2f027d7b8",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "da9fdcd7fb",
+    "/Javascript/Fractals.js": "862d016c2c",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
-    "/Javascript/Kitchen.js": "cfb09aec53",
-    "/Javascript/Layout.js": "eb0b589d09",
-    "/Javascript/Limits.js": "799a693d70",
+    "/Javascript/Kitchen.js": "61821b0123",
+    "/Javascript/Layout.js": "7c3e2fbcbd",
+    "/Javascript/Limits.js": "98c527b272",
     "/Javascript/Line Graph.js": "a6cb081e64",
-    "/Javascript/Lists.js": "589e1b1cfe",
+    "/Javascript/Lists.js": "d3a6abc8ae",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "ad1d6af3c5",
-    "/Javascript/Quick Calendar.js": "241668b39f",
-    "/Javascript/Quick Entry.js": "4995a71a36",
-    "/Javascript/Quick Icon.js": "bd8ba88f58",
-    "/Javascript/Recipes Page.js": "d2af1278a9",
+    "/Javascript/Process Budget.js": "4b7daef279",
+    "/Javascript/Quick Calendar.js": "542528f23c",
+    "/Javascript/Quick Entry.js": "586c298280",
+    "/Javascript/Quick Icon.js": "3b1c7a22ba",
+    "/Javascript/Recipes Page.js": "d9b16e852c",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "80d6d38bdc",
+    "/Javascript/Settings Page.js": "ff47f106cb",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "4b75fcc779",
+    "/Javascript/Snapshot Page.js": "8ec7610ddc",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "c6c86160d9",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
     "/Javascript/Taxes.js": "821377af95",
+    "/Resources/Bob.webp": "63c7f6554d",
+    "/Resources/Icons/Accounts.webp": "ced77c103a",
+    "/Resources/Icons/BackNav.webp": "5fc649006a",
+    "/Resources/Icons/Calendar.webp": "d6ac912434",
+    "/Resources/Icons/Home.webp": "995586f434",
+    "/Resources/Icons/HomeNav.webp": "8adf7194df",
+    "/Resources/Icons/Lists.svg": "d351162b6f",
+    "/Resources/Icons/Logout.webp": "38a63f5bfb",
+    "/Resources/Icons/Menu.webp": "d60f1cd0ff",
+    "/Resources/Icons/NewEntryRing.webp": "9c8bd5e752",
+    "/Resources/Icons/QuickEntry.webp": "a219571ba6",
+    "/Resources/Icons/Recipes.svg": "5583bfc710",
+    "/Resources/Icons/Recurring.webp": "6724e4afad",
+    "/Resources/Icons/Redo.webp": "7f58fc6f43",
+    "/Resources/Icons/Search.webp": "46152f5765",
+    "/Resources/Icons/Settings.webp": "edc4359acb",
+    "/Resources/Icons/Snapshot.svg": "fe2019cd62",
+    "/Resources/Icons/Undo.webp": "e50d463c17",
+    "/Resources/Icons/Wallet.webp": "41dca9f9c0",
     "/Resources/Sounds/Ambient1.mp3": "06aafa32d7",
     "/Resources/Sounds/Ambient2.mp3": "aab38039a1",
     "/Resources/Sounds/Ambient3.mp3": "4b81f3efe0",
@@ -328,8 +347,17 @@
   };
   // Which theme's stars each Stars choice borrows (dots: Professional's on light cards, Dark's on dark ones)
   const CUSTOM_STARS = { stars: "prismal", embers: "spooky", elements: "elements", bubbles: "poison", leaves: "fall", snow: "winter", ornaments: "festive", flowers: "floral", pixels: "digital", hearts: "love", clovers: "clovers", eggs: "playful", gears: "mechanical" };
-  const THEMED = !IS_PUBLIC || PAGE === "quick" || PAGE === "quickcal" || !!SNAPSHOT_KEY;
+  const ICON_PAGE_KIND = PAGE === "quick" || PAGE === "quickcal" || !!SNAPSHOT_KEY;
+  const THEMED = !IS_PUBLIC || ICON_PAGE_KIND;
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+  const THEME_ID = /^[a-z0-9]{8,16}$/;
+  // A browser's storage that a signed-in page has used (an icon's page sharing it follows that browser's theme), and the
+  // theme the browser last sent an icon whose home screen app keeps its own storage (see iconPageLook)
+  const BROWSER_KEY = "prismal_browser";
+  const ICON_THEME_KEY = "prismal_icon_theme";
+  if (isLoggedIn && !IS_PUBLIC) {
+    try { storage.setItem(BROWSER_KEY, "1"); } catch (e) {}
+  }
 
   // The theme this device keeps (Prismal when it has none, or one it doesn't know)
   function savedTheme() {
@@ -367,10 +395,46 @@
     }
   }
 
+  // An icon's page follows the theme of the browser on this device whenever it can: when it shares that browser's storage
+  // (a phone's shortcut, or an app that opens in the browser) or keeps a theme of its own. A home screen app with storage
+  // of its own (an iPhone's) can't read the browser's, so it shows the theme the browser last sent its icon (its check or
+  // load brings it: Themes.fromIcon), or else the look its address was made with. null: follow this storage's own.
+  function sharesBrowser() {
+    try {
+      return storage.getItem(BROWSER_KEY) !== null;
+    } catch (e) {
+      return false;
+    }
+  }
+  // The theme this icon's app was last sent (ICON_THEME_KEY), or null
+  function storedIconLook() {
+    try {
+      return readLook(JSON.parse(storage.getItem(ICON_THEME_KEY) || "null"));
+    } catch (e) {
+      return null;
+    }
+  }
+  // The look an icon's page shows instead of this storage's own theme (see above), or null
+  function iconPageLook() {
+    if (!ICON_PAGE_KIND || keepsTheme() || sharesBrowser()) return null;
+    return storedIconLook() || lookGiven;
+  }
+  // { theme, custom } from what an icon's check sent or this device kept, tidied (null when it isn't a theme)
+  function readLook(given) {
+    if (!given || typeof given !== "object" || !THEMES.includes(given.theme)) return null;
+    return given.theme === "custom" ? { theme: "custom", custom: tidyCustom(given.custom) } : { theme: given.theme };
+  }
+  // The look this page was handed (the login page's, or an icon page's: see above), or null
+  function handedLook() {
+    if (PAGE === "login") return lookGiven;
+    return iconPageLook();
+  }
+
   // The theme this page shows
   function shownTheme() {
     if (PAGE === "login") return lookGiven ? lookGiven.theme : "prismal";
-    if ((PAGE === "quick" || PAGE === "quickcal" || SNAPSHOT_KEY) && lookGiven && !keepsTheme()) return lookGiven.theme;
+    const handed = iconPageLook();
+    if (handed) return handed.theme;
     return THEMED ? savedTheme() : "prismal";
   }
 
@@ -379,6 +443,9 @@
     const given = custom && typeof custom === "object" ? custom : {};
     const base = BASE_THEMES.includes(given.base) ? given.base : "prismal";
     const tidy = { base };
+    // (One kept with the account has its id and name: Settings Page.js)
+    if (typeof given.id === "string" && THEME_ID.test(given.id)) tidy.id = given.id;
+    if (typeof given.name === "string" && given.name.trim()) tidy.name = given.name.trim().slice(0, 40);
     for (const part of Object.keys(THEME_PALETTES.prismal)) {
       tidy[part] = HEX_COLOR.test(given[part]) ? given[part].toLowerCase() : THEME_PALETTES[base][part];
     }
@@ -542,9 +609,29 @@
 
   // Show this page's theme: its data-theme, a Custom theme's tokens and choices, the browser's color around the page,
   // and the starfield's look
+  // The cards' waves (budgetStyle.css CARD WAVES): soft waves like the Lowest card's, in four shapes, each in the theme's
+  // glow over its chosen color, made here so every theme (a Custom one too) colors them itself. On html, as
+  // --CARD_WAVE_1 to --CARD_WAVE_4.
+  const CARD_WAVES = [
+    { box: "0 0 400 60", paths: ["M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z", "M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z"] },
+    { box: "0 0 400 60", paths: ["M0 46 C 120 40, 230 20, 400 6 L 400 60 L 0 60 Z", "M0 54 C 150 50, 270 36, 400 26 L 400 60 L 0 60 Z"] },
+    { box: "0 0 400 60", paths: ["M0 40 C 40 26, 90 54, 133 40 S 226 26, 266 40 S 360 54, 400 40 L 400 60 L 0 60 Z", "M0 50 C 50 40, 100 62, 150 50 S 250 38, 300 50 S 370 60, 400 52 L 400 60 L 0 60 Z"] },
+    { box: "0 0 200 120", paths: ["M200 0 C 172 58, 112 100, 0 120 L 200 120 Z", "M200 42 C 180 82, 138 110, 56 120 L 200 120 Z"] }
+  ];
+  // The four waves on html, in GLOW over CHOSEN (fainter on light cards), faint enough that words over them stay
+  // readable (theme-sweep)
+  function setCardWaves(root, glow, chosen, light) {
+    const fill = (hex, alpha) => `rgba(${rgbText(rgbOf(hex))}, ${alpha})`;
+    const colors = [fill(glow, light ? 0.09 : 0.11), fill(chosen, light ? 0.06 : 0.08)];
+    CARD_WAVES.forEach((wave, at) => {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${wave.box}' preserveAspectRatio='none'>${wave.paths.map((path, layer) => `<path d='${path}' fill='${colors[layer]}'/>`).join("")}</svg>`;
+      root.style.setProperty(`--CARD_WAVE_${at + 1}`, `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`);
+    });
+  }
+
   function applyTheme() {
     const shown = previewing || shownTheme();
-    const custom = typeof shown === "object" ? shown : shown === "custom" ? lookGiven?.custom || savedCustom() || tidyCustom(null) : null;
+    const custom = typeof shown === "object" ? shown : shown === "custom" ? handedLook()?.custom || savedCustom() || tidyCustom(null) : null;
     const base = custom ? custom.base : shown;
     const root = document.documentElement;
     if (base === "prismal") delete root.dataset.theme;
@@ -558,6 +645,8 @@
       root.style.setProperty(name, value);
       CUSTOM_SET.add(name);
     });
+    const palette = custom || THEME_PALETTES[base] || THEME_PALETTES.prismal;
+    setCardWaves(root, palette.glow, palette.chosen, custom ? lightCards(custom) : LIGHT_THEMES.includes(base));
     const choices = { corners: custom ? custom.corners : "theme", icons: custom ? iconsFor(custom) : "theme" };
     for (const [part, choice] of Object.entries(choices)) {
       if (choice !== "theme") root.dataset[part] = choice;
@@ -594,11 +683,22 @@
       const shown = shownTheme();
       if (shown === "prismal") return "";
       if (shown !== "custom") return `look=${shown}`;
-      const custom = lookGiven?.custom || savedCustom();
+      const custom = handedLook()?.custom || savedCustom();
       return custom ? `look=custom&custom=${encodeURIComponent(JSON.stringify(custom))}` : "";
     },
     // The starfield's look on this page (Starfield Setup.js): { name, colors }
     starLook: () => shownLook,
+    // An icon's page: the theme its browser last sent the icon (null for none), which it shows when it can't follow that
+    // browser's own (see iconPageLook), and keeps for the next time it opens
+    fromIcon(given) {
+      if (!ICON_PAGE_KIND || keepsTheme() || sharesBrowser()) return;
+      const look = readLook(given);
+      try {
+        if (look) storage.setItem(ICON_THEME_KEY, JSON.stringify(look));
+        else storage.removeItem(ICON_THEME_KEY);
+      } catch (e) {}
+      applyTheme();
+    },
     // Keeps THEME on this device and shows it (false when this browser won't keep it)
     set(theme) {
       if (!THEMES.includes(theme)) return false;
@@ -611,6 +711,18 @@
       previewing = null;
       applyTheme();
       return true;
+    },
+    // Keeps a Custom theme as this device's without showing it (one changed on another device: Settings Page.js), and
+    // forgets this device's (one deleted on another)
+    keepCustom(custom) {
+      try {
+        storage.setItem(CUSTOM_KEY, JSON.stringify(tidyCustom(custom)));
+      } catch (e) {}
+    },
+    forgetCustom() {
+      try {
+        storage.removeItem(CUSTOM_KEY);
+      } catch (e) {}
     },
     // Keeps a Custom theme on this device, and shows it
     saveCustom(custom) {
@@ -678,7 +790,22 @@
   // in. Layout.js takes the class off once it's in. Anything else (Back, Forward, a reload, or a link from somewhere
   // else) slides it up into view.
   const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop", tab: "tabSlide" };
-  const TAB_PAGES = ["home", "recipes", "lists", "bob"];
+  // The tabs: Home, then the three pages the account picked in Settings (Layout.js TABS keeps this device's copy of them
+  // in TABS_KEY, so a page knows them before it shows), or Kitchen, Lists, and Bob. TAB_CHOICES: the pages that can be
+  // one (the Menu's pages; the API's themes.js has the same list).
+  const TAB_CHOICES = ["recipes", "lists", "bob", "recurring", "accounts", "calculator", "payments", "logs", "spreadsheets", "business", "taxes", "settings"];
+  const DEFAULT_TABS = ["recipes", "lists", "bob"];
+  const TABS_KEY = "prismal_tabs";
+  const keptTabs = (() => {
+    try {
+      const kept = JSON.parse(storage.getItem(TABS_KEY) || "null");
+      return Array.isArray(kept) && kept.length === 3 && kept.every(page => TAB_CHOICES.includes(page)) && new Set(kept).size === 3 ? kept : DEFAULT_TABS;
+    } catch (e) {
+      return DEFAULT_TABS;
+    }
+  })();
+  const TAB_PAGES = ["home", ...keptTabs];
+  Object.assign(window, { TAB_PAGES, TAB_CHOICES, DEFAULT_TABS, TABS_KEY });
   let slide = null;
   try {
     slide = JSON.parse(sessionStorage.getItem("prismal_slide") || "null");

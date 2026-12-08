@@ -58,10 +58,12 @@ const BudgetUI = (() => {
     const header = element("header", "panelHeader");
     header.setAttribute("role", "none");
     header.appendChild(element("h2", "", title));
+    // (The × sits in the window's top right corner, and follows down a long one as the page scrolls, like Help's)
+    const corner = element("div", "panelCorner");
     const closeButton = element("button", "panelClose", "×");
     closeButton.type = "button";
     closeButton.setAttribute("aria-label", "Close");
-    if (closable) header.appendChild(closeButton);
+    corner.appendChild(closeButton);
 
     const form = element("form", "panelBody");
     form.noValidate = true;
@@ -70,6 +72,7 @@ const BudgetUI = (() => {
     error.hidden = true;
     error.setAttribute("role", "alert");
 
+    if (closable) panel.append(corner);
     panel.append(header, form);
     const api = {
       panel,
@@ -111,6 +114,8 @@ const BudgetUI = (() => {
       (document.getElementById("panelSlot") || document.querySelector("main") || document.body).appendChild(panel);
     } else {
       onScreen(panel);
+      // (Back closes it, when it's the one on top: Layout.js BACK)
+      window.BackLayers?.opened(panel, () => { if (currentPanel && currentPanel.panel === panel) closePanel(); });
       if (size === "small") {
         positionNear(panel, origin);
         if (typeof ResizeObserver === "function") {
@@ -2154,6 +2159,7 @@ const BudgetUI = (() => {
       if (!picked && anchor.isConnected) anchor.focus({ preventScroll: true });
     }
     shownMenu = { el: menu, anchor, close };
+    window.BackLayers?.opened(menu, () => close(false)); // (Back closes it: Layout.js BACK)
     // (A frame later: the press that opened it isn't a tap outside it)
     requestAnimationFrame(() => {
       if (shownMenu?.el !== menu) return;
@@ -3056,7 +3062,8 @@ const BudgetUI = (() => {
   // One line of a day cell: the date (as people read it: the caller passes it shown), a system line (In
   // Bank, Costs, Gains, in the day's own light grey), or an entry. Entries with a cost show red, a gain green, and $0.00 a
   // darker grey, and placeholders yellow whatever their amount (without their ⏳, which is only how they're stored).
-  // Given its day, an entry with a note is underlined. A browser translating the page leaves entries, amounts, and
+  // Given its day, an entry with a note is underlined, and one whose reminders glow its day until their OK is in italics
+  // (lineAwaitsOk). A browser translating the page leaves entries, amounts, and
   // dates as they are (they're the person's own words and numbers); only the budget's own words, like In Bank, get
   // translated.
   function renderEntryLine(line, lineIndex, date = null) {
@@ -3087,6 +3094,7 @@ const BudgetUI = (() => {
     if (gone) el.classList.add("isGone");
     if (isPlaceholder(parts[0])) el.classList.add("isPlaceholder");
     if (date && lineHasNote(date, line)) el.classList.add("hasNote");
+    if (date && typeof lineAwaitsOk === "function" && lineAwaitsOk(date, line)) el.classList.add("awaitsOk");
     return el;
   }
 
@@ -3150,11 +3158,16 @@ const BudgetUI = (() => {
   }
 
   // Notes at the bottom of the screen. Two at once stack (newest at the bottom) instead of one covering
-  // the other. A longer note stays longer, so there's time to read it (4.5 to 12 seconds).
+  // the other, and one whose words are showing already isn't shown twice (a request the API held back can be said by
+  // the page that sent it and by Limits.js both). A longer note stays longer, so there's time to read it (4.5 to 12
+  // seconds).
   let toastStack = null;
+  let firstToastWords = null; // (The first note's words, until it's in its stack a frame later)
   function showToast(message, isWarning = false) {
+    const words = String(message);
     // (A live region has to be there before its words are, for a screen reader to say them)
     const firstOne = !toastStack || !toastStack.isConnected;
+    if (!firstOne && (words === firstToastWords || [...toastStack.children].some(shown => !shown.classList.contains("leaving") && shown.textContent === words))) return;
     if (firstOne) {
       toastStack = onScreen(element("div", "toastStack"), true);
       toastStack.setAttribute("role", "status");
@@ -3162,8 +3175,15 @@ const BudgetUI = (() => {
     }
     const stack = toastStack;
     const toast = element("div", `budgetToast${isWarning ? " warning" : ""}`, message);
-    if (firstOne) requestAnimationFrame(() => stack.appendChild(toast));
-    else stack.appendChild(toast);
+    if (firstOne) {
+      firstToastWords = words;
+      requestAnimationFrame(() => {
+        stack.appendChild(toast);
+        firstToastWords = null;
+      });
+    } else {
+      stack.appendChild(toast);
+    }
     // (Long enough to read, then it fades, and goes once its fade says it's done)
     const shownMs = Math.min(12000, Math.max(4500, String(message).length * 60));
     setTimeout(() => {

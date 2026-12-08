@@ -132,6 +132,7 @@
   // shows how to add it to the home screen, and setup=1 comes off the address, so the icon's link is only the page, its
   // key, and this device's theme (a phone's home screen app can keep its own storage, and starts from this link).
   function startKeyed() {
+    rememberSnapshotIcon(window.SNAPSHOT_KEY); // (This device's own: Settings sends it this browser's theme)
     // Home goes on when this browser is signed in, and to the login page when it isn't (keeping this page's theme), worked
     // out as it's tapped, since this page can stay open for days (like Quick Budget's: Quick Entry.js)
     const home = document.querySelector(".navButtons .snapshotHome");

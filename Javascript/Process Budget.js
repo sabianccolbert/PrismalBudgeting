@@ -152,16 +152,15 @@ const GETTING_STARTED_KEY = "prismal_getting_started";
 
 // A Snapshot icon's key (snapshot.html?key=, Boot.js): the page loads the budget the icon was made in with it, and only
 // looks. Nothing it works out (the daily update, the reminders' plan) is saved, and it never asks for anything that needs
-// a login.
+// a login. While it's open it asks whether the budget changed, the way a signed-in page does (liveCheck), so it never
+// needs a login to show what's new.
 const SNAPSHOT_KEY = typeof window.SNAPSHOT_KEY === "string" ? window.SNAPSHOT_KEY : null;
-const SNAPSHOT_RELOAD_MS = 15 * 60 * 1000; // How old an icon's page gets before it loads again (as it's looked at)
-let snapshotLoadedAt = 0;
 
-// The budget from the server: signed in (budgetLoadAddress), or with a Snapshot icon's key
+// The budget from the server: signed in (budgetLoadAddress), or with a Snapshot icon's key (with this device's own Quick
+// Budget icons, whose waiting entries count here: countOwnQuickEntries)
 function fetchBudget() {
   if (SNAPSHOT_KEY) {
-    snapshotLoadedAt = Date.now();
-    return fetch(`${window.API_BASE_URL}/api/snapshotkey/load`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: SNAPSHOT_KEY }) });
+    return fetch(`${window.API_BASE_URL}/api/snapshotkey/load`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: SNAPSHOT_KEY, icons: ownQuickIcons() }) });
   }
   return fetch(budgetLoadAddress(), { headers: { Authorization: `Bearer ${localStorage.getItem("prismal_jwt")}`, "Content-Type": "application/json" } });
 }
@@ -177,10 +176,11 @@ function snapshotKeyGone(response) {
 /* ---------- What an icon's page showed last ---------- */
 // Quick Budget's, Quick Calendar's, and a Snapshot icon's pages keep what they last got from the server on this device
 // (each icon's own, by a hash of its key, and all of them together up to LIMITS.iconCopyChars), so the next time one
-// opens it shows that right away: its top card greyed, saying "Loading..." until the server answers, or "No Internet"
-// while it can't be reached (showIconFreshness), and nothing on it can be changed until then (each page's script holds
-// its forms and buttons back). One that waits ICON_COPY_WAIT_MS for the server shows the copy; a quicker answer shows as always. A key that
-// stops working takes its copy with it. A page's own copy is all it is: nothing is sent anywhere.
+// opens it shows that right away: its top card greyed, saying "Loading..." until the server answers, or "Viewing
+// offline, may be out of date" while it can't be reached (showIconFreshness), and nothing on it can be changed until then
+// (each page's script holds its forms and buttons back). One that waits ICON_COPY_WAIT_MS for the server shows the copy;
+// a quicker answer shows as always. A key that stops working takes its copy with it. A page's own copy is all it is:
+// nothing is sent anywhere.
 const ICON_COPY_KEY = "prismal_icon_copy";
 const ICON_COPY_WAIT_MS = 400;
 const iconCopyName = (kind, key) => `${ICON_COPY_KEY}:${kind}:${shortHash(String(key))}`;
@@ -234,22 +234,24 @@ function showIconFreshness(card, state) {
     note.setAttribute("role", "status");
     card.prepend(note);
   }
-  note.textContent = state === "offline" ? "No Internet" : "Loading...";
+  note.textContent = state === "offline" ? "Viewing offline, may be out of date" : "Loading...";
   card.setAttribute("aria-busy", "true");
 }
 
 // A Snapshot icon's page: "loading", "offline", or "fresh" (see above), and Snapshot Page.js hears when it changes
 let snapshotFreshness = "fresh";
+let snapshotFollowing = false; // (While followSnapshotLoad waits on the server, the live check leaves it be)
 function setSnapshotFreshness(state) {
   snapshotFreshness = state;
   document.dispatchEvent(new CustomEvent("iconpage:freshness", { detail: { state } }));
 }
 
 // The server's answer after a Snapshot icon's page showed what it had last: the budget worked out again from it, and the
-// page drawn again (budget:updated). One that doesn't come says "No Internet", and the page asks again once the device is
-// back online, it's looked at again, or ICON_COPY_RETRY_MS has passed.
+// page drawn again (budget:updated). One that doesn't come says "Viewing offline, may be out of date", and the page
+// asks again once the device is back online, it's looked at again, or ICON_COPY_RETRY_MS has passed.
 const ICON_COPY_RETRY_MS = 30000;
 function followSnapshotLoad(asked) {
+  snapshotFollowing = true;
   asked.then(async (response) => {
     if (response.status === 401 || response.status === 404) return snapshotKeyGone(response);
     if (!response.ok) throw new Error(`Server responded with status: ${response.status}`);
@@ -261,6 +263,7 @@ function followSnapshotLoad(asked) {
     });
     budgetQueue = run.catch(() => {});
     await run;
+    snapshotFollowing = false;
     setSnapshotFreshness("fresh");
   }).catch(() => {
     setSnapshotFreshness("offline");
@@ -346,7 +349,12 @@ async function loadWorkspace() {
 // to date: the daily update, everything worked out again, and what changed saved. true once it's in.
 async function useLoadedBudget(data, requestedAt) {
   isDailyUpdate = true;
-  if (SNAPSHOT_KEY) window.snapshotLook = data.look || null; // (The icon's own look, for its page: Quick Icon.js)
+  if (SNAPSHOT_KEY) {
+    window.snapshotLook = data.look || null; // (The icon's own look, for its page: Quick Icon.js)
+    if ("theme" in data) window.Themes?.fromIcon(data.theme); // (The theme its browser last sent it: Boot.js)
+  } else if ("tabs" in data) {
+    window.PageTabs?.take(data.tabs); // (The account's tabs: Layout.js TABS)
+  }
   const storedAccounts = readLoadedTables(data);
   openedBudget(data.budget);
   workspaceLoaded = true;
@@ -377,6 +385,7 @@ async function useLoadedBudget(data, requestedAt) {
   try {
     beginChangeLog("🕛 Daily Update", requestedAt);
     await performDailyUpdate();
+    countOwnQuickEntries(data.quick_entries);
     // (Repeating meals' days that passed become meals of their own: Kitchen.js settleMeals)
     if (window.Kitchen && !SNAPSHOT_KEY) window.Kitchen.settleMeals();
     stripRecurringEntries();
@@ -1725,6 +1734,31 @@ async function rememberQuickIcon(key) {
   } catch (e) {}
 }
 
+const OWN_SNAPSHOT_ICONS_KEY = "prismal_snapshot_icons";
+// The Snapshot icons this device made or used, kept the same way (their ids: the API's, see /api/account/icon-theme)
+async function rememberSnapshotIcon(key) {
+  if (!key || !window.crypto || !crypto.subtle) return;
+  try {
+    const id = await quickIconId(key);
+    const list = [id, ...ownIconIds().snapshot.filter(known => known !== id)].slice(0, MAX_OWN_ICONS);
+    localStorage.setItem(OWN_SNAPSHOT_ICONS_KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+
+// Every home screen icon this device made or used, by kind ({ quick, quickcal, snapshot }: each a list of ids), for
+// Settings to send this browser's theme to (an icon's home screen app may keep its own storage: Boot.js iconPageLook)
+function ownIconIds() {
+  const read = (key) => {
+    try {
+      const list = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(list) ? list.filter(id => typeof id === "string" && /^[0-9a-f]{16}$/.test(id)) : [];
+    } catch (e) {
+      return [];
+    }
+  };
+  return { quick: ownQuickIcons(), quickcal: read("prismal_quickcal_icons"), snapshot: read(OWN_SNAPSHOT_ICONS_KEY) };
+}
+
 // queue: the waiting entries the budget loaded, from the API. A placeholder whose last day passed before the budget opened
 // goes right away (like one on the calendar would, see quickPlaceholderPassed); this device's own are added now (one that
 // can't be goes, and a note says why); the rest wait on Home.
@@ -1763,6 +1797,21 @@ async function holdQuickEntries(queue) {
   if (messages.length > 0) BudgetUI.showToast(messages.join(" "), failed.length > 0);
 }
 
+// A Snapshot icon's page: the waiting entries of its device's own Quick Budget icons count, the way that device's
+// signed-in pages add them as they load (holdQuickEntries), but only here: it can't save, so they stay waiting for a page
+// that can. One that can't be added, or a placeholder whose day passed, is left out. (Other pages: nothing.)
+function countOwnQuickEntries(queue) {
+  if (!SNAPSHOT_KEY || !Array.isArray(queue)) return;
+  const own = new Set(ownQuickIcons());
+  for (const quick of queue) {
+    if (!quick || !quick.entry || !quick.icon || !own.has(quick.icon)) continue;
+    if (quickPlaceholderPassed(quick.entry, createSafeMidnight(quick.entry.date, true))) continue;
+    try {
+      quickEntry(quick);
+    } catch (e) {}
+  }
+}
+
 // A waiting quick entry that's a placeholder whose last day has passed (its own day, or the one picked for it, until:
 // "YYYY-MM-DD"): it never joins the budget
 function quickPlaceholderPassed(entry, date) {
@@ -1787,11 +1836,13 @@ function describeQuickEntry(entry) {
 // Home's Add: a waiting quick entry goes into the budget, like a New Entry (Undo can take it back). It's picked up first
 // (POST /api/quick/pickup), so its icon can't change it while it's added, and it's added as it is then (its icon may have
 // changed it since Home showed it). Resolves like any change ({ ok, message }); one that can't be added stays waiting
-// (and Delete still takes it off), and the message says why.
+// (and Delete still takes it off), and the message says why (capped: the API held it back for its caps against bot
+// accounts, so the rest would be too, for now).
 async function addWaitingQuickEntry(id) {
   const quick = waitingQuickEntries.find(item => item.id === id);
   if (!quick) return { ok: false, message: "That quick entry isn't waiting anymore." };
   const answer = await budgetApi("/api/quick/pickup", { ids: [id] });
+  if (answer.data && answer.data.capped) return { ok: false, capped: true, message: answer.data.error };
   if (!answer.ok || !answer.data || !Array.isArray(answer.data.entries)) {
     return { ok: false, message: "That quick entry couldn't be added. Please check your connection and try again." };
   }
@@ -5425,6 +5476,15 @@ function lineHasNote(date, line) {
   return !read.blank && !read.system && read.title !== "" && entryNote(date, read.title, read.sprite) !== "";
 }
 
+// Does a line's entry glow its day for reminders that haven't had their OK yet? (Its line shows in italics until OK is
+// tapped, and again from its next reminder: Budget UI.js renderEntryLine, REMINDER OKS below)
+function lineAwaitsOk(date, line) {
+  const read = readLine(line);
+  if (read.blank || read.system || read.title === "") return false;
+  const glow = reminderGlow(date, read.title, read.sprite);
+  return !!glow && !glow.ok;
+}
+
 // Within a change: a note, or none for a blank one
 function putNote(part, key, text) {
   const note = String(text ?? "");
@@ -8040,11 +8100,14 @@ function lowestBetween(from, to) {
   if (lowestBetweenKept.has(key)) return lowestBetweenKept.get(key);
   const projection = projectionReaching(to < today ? today : to, LOWEST_BETWEEN_EXTRA);
   const index = name ? projection.summaries.find(summary => summary.name === name)?.index : undefined;
+  // (A day that passed with nothing kept for it, before the budget's History starts, has no amount, for In Bank or an
+  // Equity account alike: the Lowest card shows "---" for it, not the account's earliest balance)
   const balanceOn = (day) => {
+    const shown = day < today ? budgetDayAt(day) : null;
+    if (day < today && (!shown || shown.kind === "blank")) return null;
     if (index !== undefined) return projection.accountOn(index, day);
     if (day >= today) return projection.inBankOn(day);
-    const shown = budgetDayAt(day);
-    return shown ? readInBank(shown.text) : null;
+    return readInBank(shown.text);
   };
   let lowest = null;
   for (let day = from; day <= to; day = addDays(day, 1)) {
@@ -10182,15 +10245,22 @@ const DAY_SETTLE_MS = 220;
 let daySwipe = null; // { cell, x, y, atLeft, atRight, dragging, base, offset } for the finger on a zoomed day
 
 // PINCHING THE ZOOMED DAY: two fingers on a phone's zoomed day (or beside it: its layout covers the screen) that start
-// by coming together shrink it with them, moving and turning it too, the way a day that isn't zoomed follows them, and
-// the page behind brightens as it shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size (a pinch so small
-// it could be fingers resting on it) and it grows back. Smaller than that, the page brightens more, and letting go
-// closes the day (it shrinks on back into its spot). Fingers that start by moving apart zoom the page instead (the
-// browser's own zoom), and so does any pinch on a page that's zoomed in.
+// by coming together first squeeze its hours (the calendar entries' times, Fractals.js timesBlock), so more of the day
+// fits on the screen, the hour under the fingers staying under them: once they're DAY_SQUEEZE_PINCH as far apart as they
+// started, all 24 hours fit. Letting go, the hours grow back to their size. Pinching on past that shrinks the whole day
+// with them, moving and turning it too, the way a day that isn't zoomed follows them, and the page behind brightens as it
+// shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size (a pinch so small it could be fingers resting on
+// it) and it grows back. Smaller than that, the page brightens more, and letting go closes the day (it shrinks on back
+// into its spot). A day whose hours fit already (or that has none) skips the squeeze. Fingers that start by moving apart
+// zoom the page instead (the browser's own zoom), and so does any pinch on a page that's zoomed in.
 const DAY_PINCH_CLOSE = 0.85;
 const DAY_PINCH_STRETCH = 0.3; // Moving apart again after coming together, the day grows only this share as much
 const DAY_PINCH_SETTLE_MS = 260;
-let dayPinch = null; // { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until the fingers first move), scale }
+const DAY_SQUEEZE_PINCH = 0.6; // How far apart the fingers are (of where they started) once all 24 hours fit
+const DAY_SQUEEZE_ROOM_PX = 48; // Room left above and below the whole day's hours once they fit
+// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until the fingers first move), scale, squeeze (see
+// startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
+let dayPinch = null;
 
 const wiredTables = new WeakSet();
 
@@ -10358,7 +10428,50 @@ function noteDayPinch(e) {
   const t2 = e.touches[1];
   if (t1.target.closest?.('td') !== cell || t2.target.closest?.('td') !== cell) return;
   const center = getCenter(t1, t2);
-  dayPinch = { cell, ids: [t1.identifier, t2.identifier], dist: Math.max(getDistance(t1, t2), 1), angle: getAngle(t1, t2), x: center.x, y: center.y, cx: 0, cy: 0, base: '', shrinking: null, scale: 1 };
+  dayPinch = { cell, ids: [t1.identifier, t2.identifier], dist: Math.max(getDistance(t1, t2), 1), angle: getAngle(t1, t2), x: center.x, y: center.y, cx: 0, cy: 0, base: '', shrinking: null, scale: 1, squeeze: null, from: null };
+}
+
+// The squeeze a pinch starts with: the day's times (each grid's --hourScale), how much of their height fits on the screen
+// (fit, the share they're squeezed to by DAY_SQUEEZE_PINCH), and the share of the way down them the fingers started (at
+// is the screen's y there), which stays under the fingers. null when there are no times, or they fit already.
+function startSqueeze(pinch) {
+  const grids = [...pinch.cell.querySelectorAll('.dayTimesGrid')].filter(grid => grid.getClientRects().length > 0);
+  if (grids.length === 0) return null;
+  const box = grids[0].getBoundingClientRect();
+  const screen = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const fit = Math.max(0.1, (screen - DAY_SQUEEZE_ROOM_PX * 2) / Math.max(box.height, 1));
+  if (fit >= 1) return null;
+  return { grids, fit, height: box.height, at: pinch.y, share: Math.min(1, Math.max(0, (pinch.y - box.top) / Math.max(box.height, 1))), now: 1 };
+}
+
+// The day's hours at SIZE of their own height (1: as they are), the page scrolled so the hour the fingers started on stays
+// under them (as far as the page can scroll)
+function squeezeHours(squeeze, size) {
+  if (size === squeeze.now || (size < 1 && Math.abs(size - squeeze.now) < 0.002)) return; // (Full size always lands)
+  squeeze.now = size;
+  for (const grid of squeeze.grids) {
+    if (size >= 1) grid.style.removeProperty('--hourScale');
+    else grid.style.setProperty('--hourScale', String(size));
+  }
+  const top = squeeze.grids[0].getBoundingClientRect().top;
+  const wanted = squeeze.at - squeeze.share * squeeze.height * size;
+  if (Math.abs(top - wanted) >= 1) window.scrollBy(0, top - wanted);
+}
+
+// Let go while the hours are squeezed: they grow back to their size over DAY_PINCH_SETTLE_MS (each frame of the growing
+// is the animation itself), or at once with less motion
+function unsqueezeHours(squeeze) {
+  const from = squeeze.now;
+  if (from >= 1) return;
+  if (reducedMotion()) return squeezeHours(squeeze, 1);
+  const start = performance.now();
+  const grow = (now) => {
+    const done = Math.min(1, (now - start) / DAY_PINCH_SETTLE_MS);
+    const eased = 1 - (1 - done) ** 3;
+    squeezeHours(squeeze, from + (1 - from) * eased);
+    if (done < 1 && squeeze.grids[0].isConnected) requestAnimationFrame(grow);
+  };
+  requestAnimationFrame(grow);
 }
 
 // The zoomed day's transform while it's pinched: moved (x, y), turned, and scaled around where the fingers started
@@ -10385,13 +10498,28 @@ function followDayPinch(e) {
   }
   if (e.cancelable) e.preventDefault();
   if (!t1 || !t2 || pinch.cell !== activeEditCell) return true; // (Nothing to follow until it ends)
-  let scale = Math.max(getDistance(t1, t2) / pinch.dist, 0.05);
-  if (scale > 1) scale = 1 + (scale - 1) * DAY_PINCH_STRETCH;
-  pinch.scale = scale;
-  // (Turned the short way, so growing back turns it back the short way too)
-  const turn = ((getAngle(t1, t2) - pinch.angle + 540) % 360) - 180;
+  const apart = Math.max(getDistance(t1, t2) / pinch.dist, 0.05);
   const center = getCenter(t1, t2);
-  pinch.cell.style.transform = pinchedDay(pinch, center.x - pinch.x, center.y - pinch.y, turn, scale);
+  // First the hours squeeze, all the way by DAY_SQUEEZE_PINCH; the day itself shrinks only past that
+  let scale = apart;
+  if (pinch.squeeze) {
+    squeezeHours(pinch.squeeze, 1 - Math.min(1, Math.max(0, (1 - apart) / (1 - DAY_SQUEEZE_PINCH))) * (1 - pinch.squeeze.fit));
+    scale = Math.min(1, apart / DAY_SQUEEZE_PINCH);
+  } else if (scale > 1) {
+    scale = 1 + (scale - 1) * DAY_PINCH_STRETCH;
+  }
+  pinch.scale = scale;
+  if (pinch.squeeze && scale >= 1) {
+    pinch.from = null;
+    pinch.cell.style.transform = pinch.base;
+    if (zoomBackdrop) zoomBackdrop.style.removeProperty('opacity');
+    return true;
+  }
+  // (Moved and turned from where the fingers were once it started to shrink. Turned the short way, so growing back turns
+  // it back the short way too.)
+  if (!pinch.from) pinch.from = pinch.squeeze ? { x: center.x, y: center.y, angle: getAngle(t1, t2) } : { x: pinch.x, y: pinch.y, angle: pinch.angle };
+  const turn = ((getAngle(t1, t2) - pinch.from.angle + 540) % 360) - 180;
+  pinch.cell.style.transform = pinchedDay(pinch, center.x - pinch.from.x, center.y - pinch.from.y, turn, scale);
   if (zoomBackdrop) zoomBackdrop.style.opacity = String(pinchedBackdrop(scale));
   return true;
 }
@@ -10408,6 +10536,7 @@ function startDayPinch(pinch) {
   const box = cell.getBoundingClientRect();
   pinch.cx = pinch.x - box.left;
   pinch.cy = pinch.y - box.top;
+  pinch.squeeze = startSqueeze(pinch);
   cell.style.willChange = 'transform';
 }
 
@@ -10423,11 +10552,16 @@ function finishDayPinch(e, cancelled = false) {
   cell.style.removeProperty('will-change');
   const dim = zoomBackdrop ? zoomBackdrop.style.opacity : '';
   if (zoomBackdrop) zoomBackdrop.style.removeProperty('opacity');
-  if (cell !== activeEditCell) return; // (Closed some other way meanwhile)
+  if (cell !== activeEditCell) {
+    if (pinch.squeeze) squeezeHours(pinch.squeeze, 1);
+    return; // (Closed some other way meanwhile)
+  }
   if (!cancelled && pinch.scale < DAY_PINCH_CLOSE) {
+    if (pinch.squeeze) squeezeHours(pinch.squeeze, 1);
     closeZoomedDay();
     return;
   }
+  if (pinch.squeeze) unsqueezeHours(pinch.squeeze);
   const pinched = cell.style.transform;
   cell.style.transform = pinch.base;
   if (!cell.animate || reducedMotion()) return;
@@ -11976,16 +12110,12 @@ async function liveCheck() {
     window.location.reload();
     return;
   }
+  if (SNAPSHOT_KEY && navigator.onLine === false && snapshotFreshness === "fresh") setSnapshotFreshness("offline");
   if (savingNow || hasUnsavedChanges() || liveUpdateWaits() || navigator.onLine === false) return;
   liveChecking = true;
   try {
-    // (A Snapshot icon has no revision to ask about: once it's a while old, the page loads again, daily update and all)
     if (SNAPSHOT_KEY) {
-      if (Date.now() - snapshotLoadedAt > SNAPSHOT_RELOAD_MS) {
-        reloadingBudget = true;
-        workspaceLoaded = false;
-        window.location.reload();
-      }
+      await liveCheckSnapshot();
       return;
     }
     if (Date.now() - versionCheckedAt > VERSION_CHECK_MS) {
@@ -12014,6 +12144,35 @@ async function liveCheck() {
     liveChecking = false;
   }
 }
+
+// A Snapshot icon's page asks with its key whether the budget changed (its revision, or its waiting quick entries), and
+// loads again in place when it did. While that load takes longer than ICON_COPY_WAIT_MS its top card says "Loading...";
+// with no answer at all, "Viewing offline, may be out of date" (showIconFreshness), until a check gets through. (While
+// the page is still following its first load from what it showed last, followSnapshotLoad has it: snapshotFollowing.)
+async function liveCheckSnapshot() {
+  if (snapshotFollowing) return;
+  let answer;
+  try {
+    const response = await fetch(`${window.API_BASE_URL}/api/snapshotkey/revision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: SNAPSHOT_KEY }) });
+    if (response.status === 401 || response.status === 404) return snapshotKeyGone(response);
+    answer = response.ok ? await response.json() : null;
+  } catch (e) {
+    setSnapshotFreshness("offline");
+    return;
+  }
+  if (!answer || !Number.isInteger(answer.revision)) return;
+  const changed = answer.revision !== dataRevision || (typeof answer.quick === "string" && answer.quick !== quickSignature);
+  if (!changed && !liveLoadOwed) {
+    if (snapshotFreshness !== "fresh") setSnapshotFreshness("fresh");
+    return;
+  }
+  const slow = setTimeout(() => setSnapshotFreshness("loading"), ICON_COPY_WAIT_MS);
+  const asked = performance.now();
+  await loadInPlace();
+  clearTimeout(slow);
+  setSnapshotFreshness(loadedInPlaceAt >= asked ? "fresh" : "offline");
+}
+let loadedInPlaceAt = -1; // When loadInPlace last brought the server's budget in (performance.now())
 
 // The budget loads again from the server, in place: its tables, everything worked out again, and the page redrawn
 // (budget:updated). This device's own quick entries are added after it, the same as when the page opened. A budget whose
@@ -12057,6 +12216,7 @@ function loadInPlace() {
     const kept = { revision: dataRevision, quick: quickSignature, unsavable: unsavableTables };
     try {
       readLoadedTables(data);
+      countOwnQuickEntries(data.quick_entries);
       stripRecurringEntries();
       refreshBudgetData();
     } catch (err) {
@@ -12068,9 +12228,10 @@ function loadInPlace() {
     // This page has what the server has (anything worked out differently here is saved with the next change)
     for (const table of Object.values(BUDGET_TABLES)) table.saved();
     liveLoadOwed = false;
+    loadedInPlaceAt = performance.now();
     lastActiveDay = latestActiveDay(lastDailyUpdate, data.quick_entries);
     notifyBudgetChanged();
-    return data.quick_entries;
+    return SNAPSHOT_KEY ? null : data.quick_entries;
   });
   budgetQueue = run.catch(() => {});
   return run.then(async (queue) => {
