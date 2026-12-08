@@ -349,7 +349,8 @@
     }
     if (!result.ok || !result.data || !Array.isArray(result.data.fractals)) {
       if (result.status === 401) forgetIconCopy("quickcal", key);
-      status.textContent = result.status === 401 || result.status === 429
+      // (Held back by the API's caps against bot accounts, its words say why and when to try again: the icon still works)
+      status.textContent = result.data && result.data.capped ? result.data.error : result.status === 401 || result.status === 429
         ? `${window.Fractals.problem(result, "This Quick Calendar link doesn't work anymore.")} Sign in, then use the Quick Calendar button on Home to make a new icon.`
         : "Couldn't reach the server. Check your connection, then open this page again.";
       return;

@@ -3158,11 +3158,16 @@ const BudgetUI = (() => {
   }
 
   // Notes at the bottom of the screen. Two at once stack (newest at the bottom) instead of one covering
-  // the other. A longer note stays longer, so there's time to read it (4.5 to 12 seconds).
+  // the other, and one whose words are showing already isn't shown twice (a request the API held back can be said by
+  // the page that sent it and by Limits.js both). A longer note stays longer, so there's time to read it (4.5 to 12
+  // seconds).
   let toastStack = null;
+  let firstToastWords = null; // (The first note's words, until it's in its stack a frame later)
   function showToast(message, isWarning = false) {
+    const words = String(message);
     // (A live region has to be there before its words are, for a screen reader to say them)
     const firstOne = !toastStack || !toastStack.isConnected;
+    if (!firstOne && (words === firstToastWords || [...toastStack.children].some(shown => !shown.classList.contains("leaving") && shown.textContent === words))) return;
     if (firstOne) {
       toastStack = onScreen(element("div", "toastStack"), true);
       toastStack.setAttribute("role", "status");
@@ -3170,8 +3175,15 @@ const BudgetUI = (() => {
     }
     const stack = toastStack;
     const toast = element("div", `budgetToast${isWarning ? " warning" : ""}`, message);
-    if (firstOne) requestAnimationFrame(() => stack.appendChild(toast));
-    else stack.appendChild(toast);
+    if (firstOne) {
+      firstToastWords = words;
+      requestAnimationFrame(() => {
+        stack.appendChild(toast);
+        firstToastWords = null;
+      });
+    } else {
+      stack.appendChild(toast);
+    }
     // (Long enough to read, then it fades, and goes once its fade says it's done)
     const shownMs = Math.min(12000, Math.max(4500, String(message).length * 60));
     setTimeout(() => {
