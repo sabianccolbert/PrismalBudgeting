@@ -2264,11 +2264,12 @@ function spectrumLineName(pick) {
   return `${pick.name}: ${alias ? aliasPart(alias).name : pick.part}`;
 }
 
-// Every picked line's name, in order, as the graph, its legend, and its list say them. The graph tells its lines apart
-// by name (each one's color and its legend's Separate, Added Up, or Hidden), so two picks that would share one (an Equity
-// account and a tracker row both called "Savings") each say their group too, as the first list does ("Savings
-// (Equity)", "Savings (Tracker)"), and a number tells apart any that still match.
+// (Each kind of line's group, as the first list names them)
 const SPECTRUM_GROUPS = { inBank: "Equity", total: "Equity", account: "Equity", tracker: "Tracker", figure: "Bob's figures", wavelength: "Wavelengths" };
+// Every picked line's name, in order, as the graph, its legend, and its list say them. The graph tells its lines apart
+// by name (each one's color and its legend's Separate, Red, Blue, or Hidden), so two picks that would share one (an
+// Equity account and a tracker row both called "Savings") each say their group too, as the first list does ("Savings
+// (Equity)", "Savings (Tracker)"), and a number tells apart any that still match.
 function spectrumNames(picks) {
   const count = (names, name) => names.filter(other => other === name).length;
   const plain = picks.map(spectrumLineName);

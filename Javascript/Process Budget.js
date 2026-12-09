@@ -2019,7 +2019,10 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
   // (A search that changed nothing but its own table: Home's days, Lowest, and the reminders' plan don't read it, so
   // they aren't drawn or worked out again for one)
   const searched = logType === "🔎 Search" && [...changedTables].every(name => name === "search" || name === "logs");
-  notifyBudgetChanged(changedTables, searched);
+  // (Which of the kitchen's lists changed, as compared for its Undo step and record, so Kitchen.js keeps its walk for a
+  // change to Lists alone; null when they weren't all compared)
+  const kitchenParts = changedTables.has("kitchen") && KITCHEN_LISTS.every(part => compared.has(part)) ? new Set(KITCHEN_LISTS.filter(part => compared.get(part))) : null;
+  notifyBudgetChanged(changedTables, searched, kitchenParts);
   await afterNextPaint();
   // (The window that asked for it closes now, without waiting for the server to have it: BudgetUI.submit)
   if (asker) BudgetUI.changeMade(asker, !!notFound || result.ok === false);
@@ -2032,9 +2035,10 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
 // Tell the page that budget data changed (pages re-render on this). tables: the names of the tables a change changed (a
 // Set, as markChangedTables gives them), for what's kept until one of its own tables changes (Kitchen.js); null when
 // anything may have (a load, another device's change). search: it was a search that changed nothing else, which
-// Home's days don't show (Calendar Page.js).
-function notifyBudgetChanged(tables = null, search = false) {
-  document.dispatchEvent(new CustomEvent("budget:updated", { detail: { tables, search } }));
+// Home's days don't show (Calendar Page.js). kitchenParts: which of the kitchen's lists (KITCHEN_LISTS) it changed, a Set,
+// or null when that isn't known.
+function notifyBudgetChanged(tables = null, search = false, kitchenParts = null) {
+  document.dispatchEvent(new CustomEvent("budget:updated", { detail: { tables, search, kitchenParts } }));
 }
 
 // Resolves once the page has drawn what just changed (right away for a page in the background, which isn't
@@ -11683,12 +11687,13 @@ const RECORD_ROWS = {
 };
 const KITCHEN_LISTS = ["pantry", "foods", "recipes", "meals", "lists"];
 
+// (A whole-number key, which every object puts first, in number order)
+const ARRAY_INDEX_KEY = /^(0|[1-9]\d*)$/;
+const isArrayIndexKey = (key) => ARRAY_INDEX_KEY.test(key) && Number(key) < 4294967295;
 // A value as JSON with each object's keys in order: exactly what JSON.stringify gives with a replacer that copies each
 // object with its keys sorted (the kitchen's row keys were made that way, and Undo steps and Change Logs records keep
 // them), without making the copies. A copy puts its whole-number keys first, in number order, as every object does, then
 // the rest as sorted; an array's holes, and anything JSON leaves out, are null in an array and left out of an object.
-const ARRAY_INDEX_KEY = /^(0|[1-9]\d*)$/;
-const isArrayIndexKey = (key) => ARRAY_INDEX_KEY.test(key) && Number(key) < 4294967295;
 function sortedKeysJson(value) {
   if (value !== null && typeof value === "object" && typeof value.toJSON === "function") value = value.toJSON();
   // (undefined for what JSON leaves out: undefined, a function, a symbol)
