@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.09.2026.A";
+  const SITE_VERSION = "12.09.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -62,7 +62,7 @@
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "443e520ad5",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
-    "/Javascript/Taxes.js": "2479476307",
+    "/Javascript/Taxes.js": "f93e2f7579",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",
