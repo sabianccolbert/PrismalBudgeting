@@ -46,10 +46,13 @@ window.Kitchen = (() => {
 
   // Something in the kitchen (or the day) changed: work it out again the next time it's asked. A budget change that says
   // which of its tables changed (processBudgetAction's) counts only when the kitchen is one of them, so the Pantry's walk
-  // isn't done again for a change elsewhere in the budget.
+  // isn't done again for a change elsewhere in the budget; nor for one to the Lists page's lists alone, which it doesn't
+  // read (kitchenParts says which of the kitchen's lists changed; usedThrough, which it also reads, is checked by index).
   function changed(event) {
-    const tables = event && event.detail && event.detail.tables;
+    const detail = event && event.detail;
+    const tables = detail && detail.tables;
     if (tables && !tables.has("kitchen")) return;
+    if (tables && detail.kitchenParts && [...detail.kitchenParts].every(part => part === "lists")) return;
     version++;
   }
   document.addEventListener("budget:updated", changed);
@@ -58,9 +61,10 @@ window.Kitchen = (() => {
   // the foods' names (name, other names -> the food's key), each name's food (foodKey), the Pantry as amounts (stock), and
   // the Pantry's walk
   function index() {
-    if (kept.version === version && kept.source === data()) return kept;
+    const source = data();
+    if (kept.version === version && kept.source === source && kept.usedThrough === source.usedThrough) return kept;
     const keys = new Map();
-    const foods = data().foods;
+    const foods = source.foods;
     for (const row of foods) {
       const key = nameKey(row[0]);
       if (key && !keys.has(key)) keys.set(key, key);
@@ -71,7 +75,7 @@ window.Kitchen = (() => {
         if (key && !keys.has(key)) keys.set(key, nameKey(row[0]));
       }
     }
-    kept = { version, source: data(), keys, foodKeys: new Map(), stock: null, walk: null };
+    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null };
     return kept;
   }
 

@@ -1975,6 +1975,7 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
   const snapshot = snapshotTables();
   const undoBefore = undo ? captureEntryDays(undo.dates) : null;
   const countsBefore = budgetCounts();
+  const compared = new Map(); // (Its lists' changes, worked out once for its Undo step and its Change Logs record)
   let result = {};
 
   try {
@@ -1986,7 +1987,7 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
     // A change can finish once everything is worked out again (History's changes keep the accounts' balances)
     if (result.afterRefresh) result.afterRefresh();
     delete result.afterRefresh;
-    if (undo) result.newUndoStep = makeUndoStep(undo.label, undoBefore, !!undo.keepBalances, snapshot.kitchen);
+    if (undo) result.newUndoStep = makeUndoStep(undo.label, undoBefore, !!undo.keepBalances, snapshot.kitchen, compared);
   } catch (err) {
     restoreTables(snapshot);
     // A remembered change that can't be undone (or redone) anymore is dropped, so older ones still can be
@@ -2005,7 +2006,7 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
   const changedTables = markChangedTables(snapshot);
   nearBudgetLimits(countsBefore);
   // What it did, for its Change Logs row's Undo (see CHANGE LOG UNDO)
-  const record = notFound || NO_LOG_UNDO.includes(formEntryRow[2]) ? null : changeRecord(snapshot, changedTables, result.undid);
+  const record = notFound || NO_LOG_UNDO.includes(formEntryRow[2]) ? null : changeRecord(snapshot, changedTables, result.undid, compared);
   delete result.undid;
   if (result.newUndoStep) rememberUndoStep(result.newUndoStep);
   if (result.historyStep) moveHistoryStep(result.historyStep.direction);
@@ -2018,7 +2019,10 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
   // (A search that changed nothing but its own table: Home's days, Lowest, and the reminders' plan don't read it, so
   // they aren't drawn or worked out again for one)
   const searched = logType === "🔎 Search" && [...changedTables].every(name => name === "search" || name === "logs");
-  notifyBudgetChanged(changedTables, searched);
+  // (Which of the kitchen's lists changed, as compared for its Undo step and record, so Kitchen.js keeps its walk for a
+  // change to Lists alone; null when they weren't all compared)
+  const kitchenParts = changedTables.has("kitchen") && KITCHEN_LISTS.every(part => compared.has(part)) ? new Set(KITCHEN_LISTS.filter(part => compared.get(part))) : null;
+  notifyBudgetChanged(changedTables, searched, kitchenParts);
   await afterNextPaint();
   // (The window that asked for it closes now, without waiting for the server to have it: BudgetUI.submit)
   if (asker) BudgetUI.changeMade(asker, !!notFound || result.ok === false);
@@ -2031,9 +2035,10 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
 // Tell the page that budget data changed (pages re-render on this). tables: the names of the tables a change changed (a
 // Set, as markChangedTables gives them), for what's kept until one of its own tables changes (Kitchen.js); null when
 // anything may have (a load, another device's change). search: it was a search that changed nothing else, which
-// Home's days don't show (Calendar Page.js).
-function notifyBudgetChanged(tables = null, search = false) {
-  document.dispatchEvent(new CustomEvent("budget:updated", { detail: { tables, search } }));
+// Home's days don't show (Calendar Page.js). kitchenParts: which of the kitchen's lists (KITCHEN_LISTS) it changed, a Set,
+// or null when that isn't known.
+function notifyBudgetChanged(tables = null, search = false, kitchenParts = null) {
+  document.dispatchEvent(new CustomEvent("budget:updated", { detail: { tables, search, kitchenParts } }));
 }
 
 // Resolves once the page has drawn what just changed (right away for a page in the background, which isn't
@@ -9177,9 +9182,17 @@ const SAVE_WAIT_MS = 30000;
 // the server couldn't be reached, or a save got no answer in time: SAVE). A 401 means the session ended on the server,
 // so the page signs out (see signedOutElsewhere); a budget that's gone opens the account's own (see budgetIsGone).
 const KEEPALIVE_BYTES = 60000; // (Bytes: browsers keep at most 64 KB of these going at once)
+// A request still on its way when the page is left is cut off by the browser: no failure anyone needs to hear about. The
+// page is leaving while a link's slide out runs (Layout.js IS_TRANSITION_ACTIVE), and has left once it's been hidden or
+// asked to unload since the request began (pageLeaves counts those).
+let pageLeaves = 0;
+window.addEventListener("pagehide", () => { pageLeaves++; });
+window.addEventListener("beforeunload", () => { pageLeaves++; });
+const pageIsLeaving = () => typeof IS_TRANSITION_ACTIVE !== "undefined" && IS_TRANSITION_ACTIVE;
 async function budgetApi(endpoint, payload, save = false) {
   const token = localStorage.getItem('prismal_jwt');
   if (!token) return { ok: false, status: 401, data: null };
+  const leavesBefore = pageLeaves;
   const body = payload === undefined ? undefined : JSON.stringify(payload);
   const stop = save && body !== undefined && typeof AbortController === "function" ? new AbortController() : null;
   const timer = stop ? setTimeout(() => stop.abort(), SAVE_WAIT_MS + Math.round(body.length / 10)) : null;
@@ -9207,8 +9220,8 @@ async function budgetApi(endpoint, payload, save = false) {
     }
     return { ok: res.ok, status: res.status, data };
   } catch (err) {
-    // (Offline, or cut off by the page being left: the caller says what it means, so it's only a warning here)
-    console.warn(`Failed to reach ${endpoint}:`, err);
+    // (Offline: the caller says what it means, so it's only a warning here; and none for one cut off by leaving)
+    if (pageLeaves === leavesBefore && !pageIsLeaving()) console.warn(`Failed to reach ${endpoint}:`, err);
     return { ok: false, status: 0, data: null };
   } finally {
     if (timer) clearTimeout(timer);
@@ -11526,7 +11539,7 @@ function captureEntryDays(dates) {
 // A change's step: the days whose entries (or notes, see notesChange) it changed, before and after (null when there's
 // nothing to put back). keepBalances: it was made in History, so undoing or redoing it keeps the accounts' balances
 // (changeHistoryEntry). kitchenBefore: the kitchen as it was (its snapshot's text), for the lists the change changed.
-function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null) {
+function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null, compared = null) {
   const after = captureEntryDays(before.days.map(day => createSafeMidnight(day.date)));
   const days = before.days
     .map((day, i) => {
@@ -11539,7 +11552,7 @@ function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null)
   const equity = before.equity !== after.equity ? { before: before.equity, after: after.equity } : null;
   // (The kitchen's lists that changed, each as what it took off and put on: see rowsChange)
   const was = kitchenBefore && kitchenData && JSON.stringify(kitchenData) !== kitchenBefore ? JSON.parse(kitchenBefore) : null;
-  const kitchen = was ? KITCHEN_LISTS.map(part => rowsChange(part, kitchenPartRows(was, part), kitchenPartRows(kitchenData, part))).filter(Boolean) : [];
+  const kitchen = was ? KITCHEN_LISTS.map(part => compareRows(compared, part, kitchenPartRows(was, part), kitchenPartRows(kitchenData, part))).filter(Boolean) : [];
   if (days.length === 0 && !equity && kitchen.length === 0) return null;
   return { label, days, equity, ...(kitchen.length > 0 ? { kitchen } : {}), ...(keepBalances ? { keepBalances } : {}) };
 }
@@ -11663,16 +11676,50 @@ const RECORD_ROWS = {
   // order) is the same row.
   ...Object.fromEntries(["pantry", "foods", "recipes", "meals"].map(part => [part, {
     table: "kitchen", pick: (stored) => stored[part] || [], headerRows: 0, get: () => kitchenData[part], set: (rows) => { kitchenData[part] = rows; },
-    key: (row) => JSON.stringify(row, (name, value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value))
+    key: (row) => sortedKeysJson(row)
   }])),
   // The Lists page's groups, each a row (a change to a list or an item in a group changes its whole row)
   lists: {
     table: "kitchen", pick: (stored) => kitchenPartRows(stored, "lists"), headerRows: 0, get: () => kitchenPartRows(kitchenData, "lists"),
     set: (rows) => { kitchenData.lists = { ...(kitchenData.lists || {}), groups: rows }; },
-    key: (row) => JSON.stringify(row, (name, value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value))
+    key: (row) => sortedKeysJson(row)
   }
 };
 const KITCHEN_LISTS = ["pantry", "foods", "recipes", "meals", "lists"];
+
+// (A whole-number key, which every object puts first, in number order)
+const ARRAY_INDEX_KEY = /^(0|[1-9]\d*)$/;
+const isArrayIndexKey = (key) => ARRAY_INDEX_KEY.test(key) && Number(key) < 4294967295;
+// A value as JSON with each object's keys in order: exactly what JSON.stringify gives with a replacer that copies each
+// object with its keys sorted (the kitchen's row keys were made that way, and Undo steps and Change Logs records keep
+// them), without making the copies. A copy puts its whole-number keys first, in number order, as every object does, then
+// the rest as sorted; an array's holes, and anything JSON leaves out, are null in an array and left out of an object.
+function sortedKeysJson(value) {
+  if (value !== null && typeof value === "object" && typeof value.toJSON === "function") value = value.toJSON();
+  // (undefined for what JSON leaves out: undefined, a function, a symbol)
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    const items = [];
+    for (let i = 0; i < value.length; i++) items.push(sortedKeysJson(value[i]) ?? "null");
+    return `[${items.join(",")}]`;
+  }
+  let keys = Object.keys(value).sort();
+  if (keys.some(isArrayIndexKey)) keys = [...keys.filter(isArrayIndexKey).sort((a, b) => a - b), ...keys.filter(key => !isArrayIndexKey(key))];
+  const parts = [];
+  for (const key of keys) {
+    const item = sortedKeysJson(value[key]);
+    if (item !== undefined) parts.push(`${JSON.stringify(key)}:${item}`);
+  }
+  return `{${parts.join(",")}}`;
+}
+
+// A list's change (rowsChange), worked out once for a change: its Undo step and its Change Logs record both ask, with the
+// same tables before and after (compared: a Map for the one change, or null to work it out each time)
+function compareRows(compared, table, beforeRows, nowRows) {
+  if (!compared) return rowsChange(table, beforeRows, nowRows);
+  if (!compared.has(table)) compared.set(table, rowsChange(table, beforeRows, nowRows));
+  return compared.get(table);
+}
 // A kitchen's part as rows (the Lists page's groups are in lists.groups)
 function kitchenPartRows(kitchen, part) {
   if (!kitchen) return [];
@@ -11722,7 +11769,7 @@ function storedSize(text) {
 // table, removed: [{ at, row }], added: [{ at, row }], order: { before, after } (keys, when only the order changed) }],
 // values: [{ part, before, after }], notes: [{ part, key, before, after }], undid (for an Undo from Change Logs: the
 // id of the record it undid) }
-function changeRecord(snapshot, changedTables, undid = null) {
+function changeRecord(snapshot, changedTables, undid = null, compared = null) {
   const changed = (name) => changedTables.has(name);
   const record = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, days: [], rows: [], values: [], notes: [], ...(undid ? { undid } : {}) };
   // (The tables as they were: only the ones that changed are read again)
@@ -11768,7 +11815,7 @@ function changeRecord(snapshot, changedTables, undid = null) {
   for (const [table, spec] of Object.entries(RECORD_ROWS)) {
     const source = spec.table || table;
     if (!changed(source)) continue;
-    const change = rowsChange(table, spec.pick ? spec.pick(tableBefore(source)) : tableBefore(source), spec.get());
+    const change = compareRows(compared, table, spec.pick ? spec.pick(tableBefore(source)) : tableBefore(source), spec.get());
     if (change) record.rows.push(change);
   }
 

@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.08.2026.B";
+  const SITE_VERSION = "12.09.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,7 +26,7 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "4a3563aeb4",
+    "/Javascript/Bob Page.js": "041b44afe1",
     "/Javascript/Budget Pages.js": "b0c4ee5d06",
     "/Javascript/Budget Search.js": "436d674aa8",
     "/Javascript/Budget UI.js": "5b7234d01b",
@@ -40,15 +40,15 @@
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
-    "/Javascript/Kitchen.js": "61821b0123",
+    "/Javascript/Kitchen.js": "43c4a983f7",
     "/Javascript/Layout.js": "a1409e9a2c",
     "/Javascript/Limits.js": "98c527b272",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Lists.js": "4ca51e5026",
-    "/Javascript/Login.js": "5f38ff6b3a",
+    "/Javascript/Login.js": "837d4ce2d3",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "4d58f5b5dd",
+    "/Javascript/Process Budget.js": "2ffd4c9f4d",
     "/Javascript/Quick Calendar.js": "542528f23c",
     "/Javascript/Quick Entry.js": "586c298280",
     "/Javascript/Quick Icon.js": "3b1c7a22ba",
@@ -60,9 +60,9 @@
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",
     "/Javascript/Spreadsheets.js": "f7b459357f",
-    "/Javascript/Sprites.js": "4664ab56bb",
+    "/Javascript/Sprites.js": "443e520ad5",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
-    "/Javascript/Taxes.js": "e67c1d07dc",
+    "/Javascript/Taxes.js": "217542f83d",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",
@@ -104,7 +104,7 @@
     "/Resources/Sprites/Regular.webp": "660dede305",
     "/Resources/Sprites/Spreadsheet.webp": "dc1ebacc81",
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
-    "/Resources/Sprites/Transfers.webp": "bfc9de1f2f",
+    "/Resources/Sprites/Transfers.webp": "6b8faabb44",
     "/Resources/Star.webp": "f2d3021d0b",
     "/themes.css": "99a757e39a"
   };
@@ -518,17 +518,24 @@
     const pickDark = mix(pick, BLACK, 0.35);
     const cardDeep = mix(card, BLACK, light ? 0.04 : 0.35);
     const button = mix(card, light ? WHITE : BLACK, 0.1);
-    // (A recommended button is mostly its glow, brightest in its middle where its words are: they're white or dark,
-    // whichever is easier to read there)
-    const recommendedMiddle = mix(card, glow, 0.82);
-    const darkWords = contrast(SLATE, recommendedMiddle) > contrast(WHITE, recommendedMiddle);
+    // (A recommended button is its glow over the card, --GLOW_FILL over --RECOMMENDED_FILL: brightest in its middle, under
+    // the glow's halo, and darkest at its ends, where only the fill's 65% is, the right one a little the chosen color.
+    // Its words are black or white, whichever reads better where each is hardest to read: black at the darkest spot,
+    // white at the lightest.)
+    const over = (color, alpha, under) => mix(under, color, alpha);
+    const recommendedSpots = [
+      over(glow, 0.5, over(mix(glow, pick, 0.15), 0.65, card)),
+      over(glow, 0.04, over(glow, 0.65, card)),
+      over(glow, 0.04, over(mix(glow, pick, 0.3), 0.65, card))
+    ].sort((a, b) => luminance(a) - luminance(b));
+    const darkWords = contrast(BLACK, recommendedSpots[0]) > contrast(WHITE, recommendedSpots[recommendedSpots.length - 1]);
     const tokens = {
       "--BASE_COLOR": rgbColor(mix(text, card, 0.12)),
       "--TEXT_BRIGHT": rgbColor(text),
       // (Dim, but still easy to read: a little closer to the words on light cards)
       "--TEXT_DIM": rgbColor(mix(text, card, light ? 0.25 : 0.35)),
       "--TEXT_HOT": rgbColor(light ? mix(text, BLACK, 0.3) : mix(text, WHITE, 0.5)),
-      "--PRIMARY_TEXT": darkWords ? "#0f172a" : "#ffffff",
+      "--PRIMARY_TEXT": darkWords ? "#000000" : "#ffffff",
       "--LINK_LIGHT": rgbColor(pick),
       "--LINK_DARK": rgbColor(pickDark),
       "--GLASS": `linear-gradient(180deg, ${rgba(card, light ? 1 : 0.86)}, ${rgba(cardDeep, light ? 1 : 0.9)})`,
