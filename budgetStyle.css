@@ -8753,6 +8753,12 @@ button.snapshotCompactOpen:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* A List card's checked item, struck through like on the Lists page */
+.snapshotList li.isChecked .snapshotListText {
+  text-decoration: line-through;
+  color: var(--TEXT_DIM);
+}
+
 /* A graph's own title would say the card's again: it's kept for screen readers */
 .snapshotBody .lineGraphTitle {
   position: absolute;
@@ -9879,6 +9885,15 @@ html.lightCards {
 .listItemAbout {
   font-size: 0.82em;
   color: var(--TEXT_DIM);
+}
+
+/* A checked item stays on its list, its title struck through, until Remove takes it off */
+.listItem.isChecked .listItemTitle {
+  color: var(--TEXT_DIM);
+}
+
+.listItem.isChecked .listItemTitle > span:first-child {
+  text-decoration: line-through;
 }
 
 /* The kitchen's: red at its left for a low food, orange for one the meals need more of, like the Pantry's rows */

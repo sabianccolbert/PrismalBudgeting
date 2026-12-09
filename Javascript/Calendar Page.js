@@ -451,7 +451,7 @@ function renderCalendar() {
     String(shownDayText(calendarData[r][c] ?? "", date)).split("\n").forEach((line, l) => {
       if (isLastDay && afterCalendarLine(line)) return; // In the Lowest card instead
       // The first line is the day, shown in this device's date format
-      if (l === 0 || line.trim()) fragment.appendChild(BudgetUI.renderEntryLine(l === 0 ? showDay(date) : line, l, date));
+      if (l === 0 || line.trim()) fragment.appendChild(BudgetUI.renderEntryLine(l === 0 ? showDayInYear(date) : line, l, date));
     });
 
     // Its round + (New Entry on that day) and × (close) show once it's zoomed (handled in Process Budget.js)
@@ -712,7 +712,7 @@ function renderCalendarList() {
     const head = BudgetUI.element("div", "listDayHead");
     const name = BudgetUI.element("h3", "listDayName");
     name.append(BudgetUI.element("span", "listWeekday", FULL_WEEKDAYS[date.getDay()]), " ",
-      BudgetUI.noTranslate(BudgetUI.element("span", "", date.getFullYear() === today.getFullYear() ? showDay(date) : showDate(date))));
+      BudgetUI.noTranslate(BudgetUI.element("span", "", showDayInYear(date))));
     const add = BudgetUI.element("button", "listDayAdd", "+");
     add.type = "button";
     add.setAttribute("aria-label", `New entry on ${FULL_WEEKDAYS[date.getDay()]} ${showDate(date)}`);

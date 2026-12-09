@@ -1568,6 +1568,10 @@ function guessDeviceName() {
   return "A device";
 }
 
+// The names guessDeviceName gives: a change log's device that's one of them wasn't named by anyone (Budget Pages.js
+// logAddedBy shows the account instead, for someone else's change)
+const GUESSED_DEVICE_NAMES = ["iPhone", "iPad", "Android phone", "Android tablet", "Mac", "Windows", "Chromebook", "Linux", "A device"];
+
 // The name changes made here are kept with: the one typed in Settings, or the kind of device
 function thisDeviceName() {
   const KEPT = String(readStored(DEVICE_NAME_KEY) || "").replace(/\s+/g, " ").trim().slice(0, DEVICE_NAME_MAX);
