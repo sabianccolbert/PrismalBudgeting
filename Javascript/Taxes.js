@@ -787,9 +787,10 @@ const Taxes = (() => {
     const aged = Math.min(amount("age65"), joint ? 2 : 1);
     const blind = Math.min(amount("blind"), joint ? 2 : 1);
     const unmarried = status === "single" || status === "hoh";
-    // (Someone claimed as a dependent: the smaller basic amount, then the 65-or-older and blind amounts on top)
+    // (Someone claimed as a dependent: the smaller basic amount, then the 65-or-older and blind amounts on top. Earned
+    // income counts all self-employment, a partnership share's too, less half its tax)
     let basic = F.standard[table];
-    if (yes("claimed")) basic = Math.min(basic, Math.max(F.dependentStandard.least, wages + Math.max(0, scheduleC + farm - halfSe) + F.dependentStandard.earnedPlus));
+    if (yes("claimed")) basic = Math.min(basic, Math.max(F.dependentStandard.least, wages + Math.max(0, seEarnings - halfSe) + F.dependentStandard.earnedPlus));
     const standard = money(basic + (aged + blind) * (unmarried ? F.agedOrBlind.unmarried : F.agedOrBlind.married));
     const salt = F.salt;
     const saltCap = mfs ? Math.max(salt.floorMfs, salt.capMfs - salt.cut * Math.max(0, agi - salt.fromMfs)) : Math.max(salt.floor, salt.cap - salt.cut * Math.max(0, agi - salt.from));
@@ -805,6 +806,8 @@ const Taxes = (() => {
     // take them; car loan interest needs neither)
     const canSchedule1A = !mfs && ssnCount > 0;
     const seniors = canSchedule1A ? Math.min(aged, ssnCount) : 0;
+    // (Each one 65 or older needs their own number: with one of a couple 65 or older and one number, which one isn't asked)
+    if (canSchedule1A && joint && ssnCount === 1 && aged === 1) leftOut.push("whether the one of you 65 or older is the one with a Social Security number valid for work (the estimate takes the senior deduction as if they are)");
     const senior = seniors * Math.max(0, F.senior.amount - F.senior.cut * Math.max(0, agi - (joint ? F.senior.fromMfj : F.senior.from)));
     const tipsAmount = (w2Code("TP") + amount("tips")) * (yes("tipJob") ? 1 : 0);
     const tips = canSchedule1A ? Math.max(0, Math.min(tipsAmount, F.tips.most) - cutPer1000(agi - (joint ? F.tips.fromMfj : F.tips.from), F.tips.cutPer1000, false)) : 0;
@@ -934,9 +937,10 @@ const Taxes = (() => {
         state = { code, name: Calendars.STATE_TABLES[code]?.name || code, tax: worked.tax, withheld, result: money(withheld - worked.tax), none: worked.how === "none" };
       }
     }
-    // Who needs to file: gross income past the standard deduction (a dependent's own rules aside), $400 of
+    // Who needs to file: gross income past the standard deduction (a dependent's smaller one, dependentStandard, is the
+    // IRS's own gross income test for a dependent, and unearned income past its least comes out past it too), $400 of
     // self-employment, or taxes of the return's own (self-employment, household, early payouts, a Marketplace plan)
-    const mustFile = totalIncome + Math.max(0, -gainsCounted) > standard || seBase >= 400 || householdTax > 0 || payoutTax > 0 || has("forms", "marketplace") || yes("claimed");
+    const mustFile = totalIncome + Math.max(0, -gainsCounted) > standard || seBase >= 400 || householdTax > 0 || payoutTax > 0 || has("forms", "marketplace");
     const lines = [
       ["Filing status", STATUS_NAMES[status]],
       [amount("tips") ? "Wages (your W-2s' box 1, and tips not on one)" : "Wages (your W-2s' box 1)", wages],

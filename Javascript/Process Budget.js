@@ -6625,7 +6625,8 @@ function saveHolidays(fields) {
 //   color:   the Meals fractal's color; usedThrough: the last day (YYYY-MM-DD) whose meals came out of the Pantry
 //   lists:   the Lists page's (Lists.js): { groups: [{ id, name, lists: [{ id, name, items: [{ id, title, day (YYYY-MM-DD:
 //            when it's for, or ""), reminder (days before its day, or null), repeat ({ count, unit }: it comes back on the
-//            list that often, its day moving on when it's checked off; or null) }] }] }] }. The Shopping group and its
+//            list that often, its day moving on when it's checked and removed; or null), checked (true once it's checked
+//            off, kept until Remove takes it; left out otherwise) }] }] }] }. The Shopping group and its
 //            Shopping list (LISTS_SHOPPING) are always there, and the Pantry's low foods and the meals' short ones show on
 //            that list too (worked out, never kept).
 const KITCHEN_VERSION = 1;

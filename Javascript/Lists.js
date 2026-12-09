@@ -517,7 +517,7 @@ window.Lists = (() => {
     unit.setAttribute("aria-label", "Days, weeks, or months");
     const row = el("div", "frequencyRow");
     row.append(el("span", "frequencyEvery", "Every"), count, unit);
-    const every = BudgetUI.field("Frequency", row, { hint: "Checked off, it comes back on its next day. Its Day is the first one." });
+    const every = BudgetUI.field("Frequency", row, { hint: "Checked and removed, it comes back on its next day. Its Day is the first one." });
     const show = () => { every.hidden = !toggle.input.checked; };
     toggle.input.addEventListener("change", show);
     show();
