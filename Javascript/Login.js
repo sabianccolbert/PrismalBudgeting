@@ -634,8 +634,9 @@ async function startPasskeyAutofill() {
   try {
     credential = await request;
   } catch (error) {
-    // (A phone can stop it when the page goes to the background: it starts again when the page is back)
-    if (error.name !== 'AbortError') console.warn("Passkey autofill stopped:", error);
+    // (A phone can stop it when the page goes to the background: it starts again when the page is back. A browser
+    // ends one it has no passkey to offer for, or whose time ran out, as NotAllowedError: nothing went wrong either.)
+    if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') console.warn("Passkey autofill stopped:", error);
     if (autofill && autofill.controller === controller) autofill = null;
     return;
   }
@@ -822,14 +823,18 @@ let addReady = null;    // { options, at }: a challenge for making a passkey, fe
 let addPreparing = null;
 
 // Signed in with a password. The switch on means make a passkey for this device now; off goes straight
-// to the budget (nothing about passkeys changes).
-function signedIn(data, password) {
+// to the budget (nothing about passkeys changes). The autofill request still waiting on the username box closes
+// first: a browser takes one passkey request at a time, and a new one while it closes cuts it off as "not allowed".
+// (This isn't a tap, so waiting here costs nothing: Safari refuses this first try either way, and Yes makes it.)
+async function signedIn(data, password) {
   saveSession(data);
   Passkeys.resumeLast(); // (A passkey whose tries by itself were cancelled is tried again next time)
   if (Passkeys.usable && passkeyInput.checked) {
     offerPassword = password;
+    const autofillClosed = stopPasskeyAutofill();
     setMode('offer');
-    addPasskey(true);
+    await autofillClosed;
+    if (mode === 'offer') addPasskey(true);
     return;
   }
   goToBudget();

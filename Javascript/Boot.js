@@ -45,10 +45,10 @@
     "/Javascript/Limits.js": "98c527b272",
     "/Javascript/Line Graph.js": "a6cb081e64",
     "/Javascript/Lists.js": "4ca51e5026",
-    "/Javascript/Login.js": "5f38ff6b3a",
+    "/Javascript/Login.js": "837d4ce2d3",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "d6bd6127bd",
+    "/Javascript/Process Budget.js": "4e126ba234",
     "/Javascript/Quick Calendar.js": "542528f23c",
     "/Javascript/Quick Entry.js": "586c298280",
     "/Javascript/Quick Icon.js": "3b1c7a22ba",
@@ -518,17 +518,24 @@
     const pickDark = mix(pick, BLACK, 0.35);
     const cardDeep = mix(card, BLACK, light ? 0.04 : 0.35);
     const button = mix(card, light ? WHITE : BLACK, 0.1);
-    // (A recommended button is mostly its glow, brightest in its middle where its words are: they're white or dark,
-    // whichever is easier to read there)
-    const recommendedMiddle = mix(card, glow, 0.82);
-    const darkWords = contrast(SLATE, recommendedMiddle) > contrast(WHITE, recommendedMiddle);
+    // (A recommended button is its glow over the card, --GLOW_FILL over --RECOMMENDED_FILL: brightest in its middle, under
+    // the glow's halo, and darkest at its ends, where only the fill's 65% is, the right one a little the chosen color.
+    // Its words are black or white, whichever reads better where each is hardest to read: black at the darkest spot,
+    // white at the lightest.)
+    const over = (color, alpha, under) => mix(under, color, alpha);
+    const recommendedSpots = [
+      over(glow, 0.5, over(mix(glow, pick, 0.15), 0.65, card)),
+      over(glow, 0.04, over(glow, 0.65, card)),
+      over(glow, 0.04, over(mix(glow, pick, 0.3), 0.65, card))
+    ].sort((a, b) => luminance(a) - luminance(b));
+    const darkWords = contrast(BLACK, recommendedSpots[0]) > contrast(WHITE, recommendedSpots[recommendedSpots.length - 1]);
     const tokens = {
       "--BASE_COLOR": rgbColor(mix(text, card, 0.12)),
       "--TEXT_BRIGHT": rgbColor(text),
       // (Dim, but still easy to read: a little closer to the words on light cards)
       "--TEXT_DIM": rgbColor(mix(text, card, light ? 0.25 : 0.35)),
       "--TEXT_HOT": rgbColor(light ? mix(text, BLACK, 0.3) : mix(text, WHITE, 0.5)),
-      "--PRIMARY_TEXT": darkWords ? "#0f172a" : "#ffffff",
+      "--PRIMARY_TEXT": darkWords ? "#000000" : "#ffffff",
       "--LINK_LIGHT": rgbColor(pick),
       "--LINK_DARK": rgbColor(pickDark),
       "--GLASS": `linear-gradient(180deg, ${rgba(card, light ? 1 : 0.86)}, ${rgba(cardDeep, light ? 1 : 0.9)})`,
