@@ -27,28 +27,28 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "4a3563aeb4",
-    "/Javascript/Budget Pages.js": "2d827ec7f2",
+    "/Javascript/Budget Pages.js": "b0c4ee5d06",
     "/Javascript/Budget Search.js": "436d674aa8",
-    "/Javascript/Budget UI.js": "73fb7d2436",
+    "/Javascript/Budget UI.js": "5b7234d01b",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "9707ac7602",
+    "/Javascript/Calendar Page.js": "f561346946",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
     "/Javascript/Calendars.js": "c1d2e79628",
-    "/Javascript/Dates.js": "e2f027d7b8",
+    "/Javascript/Dates.js": "27629606ee",
     "/Javascript/Debug.js": "8ebdd719db",
     "/Javascript/Fractals.js": "862d016c2c",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "61821b0123",
-    "/Javascript/Layout.js": "7c3e2fbcbd",
+    "/Javascript/Layout.js": "a1409e9a2c",
     "/Javascript/Limits.js": "98c527b272",
     "/Javascript/Line Graph.js": "a6cb081e64",
-    "/Javascript/Lists.js": "d3a6abc8ae",
+    "/Javascript/Lists.js": "e8d78e33ac",
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "4b7daef279",
+    "/Javascript/Process Budget.js": "babd3f6a67",
     "/Javascript/Quick Calendar.js": "542528f23c",
     "/Javascript/Quick Entry.js": "586c298280",
     "/Javascript/Quick Icon.js": "3b1c7a22ba",
@@ -56,13 +56,13 @@
     "/Javascript/Session.js": "2ba7a04b3e",
     "/Javascript/Settings Page.js": "ff47f106cb",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "8ec7610ddc",
+    "/Javascript/Snapshot Page.js": "ae338edcec",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",
     "/Javascript/Spreadsheets.js": "f7b459357f",
-    "/Javascript/Sprites.js": "c6c86160d9",
+    "/Javascript/Sprites.js": "4664ab56bb",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
-    "/Javascript/Taxes.js": "821377af95",
+    "/Javascript/Taxes.js": "88a8defc04",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",
@@ -104,6 +104,7 @@
     "/Resources/Sprites/Regular.webp": "660dede305",
     "/Resources/Sprites/Spreadsheet.webp": "dc1ebacc81",
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
+    "/Resources/Sprites/Transfers.webp": "bfc9de1f2f",
     "/Resources/Star.webp": "f2d3021d0b",
     "/themes.css": "99a757e39a"
   };
@@ -824,7 +825,7 @@
   // Starfield Setup goes first, so the stars start right away (Boot.js has already started its worker, see
   // above), and it has to come before Keyboard and Layout, which use window.STARFIELD. Limits next: every limit,
   // which the scripts after it name theirs from. Then Sprites, so the emoji's images (the entry types, and In Bank,
-  // Gains, and Costs) are in before the page slides in. Sounds plays the site's sound effects and music.
+  // Gains, Costs, and Transfers) are in before the page slides in. Sounds plays the site's sound effects and music.
   const GLOBAL_SCRIPTS = [
     "/Javascript/Starfield Setup.js",
     "/Javascript/Limits.js",
@@ -933,6 +934,8 @@
       if (page === "bob" || page === "snapshot" || page === "recipes") scripts.push("/Javascript/Budget Pages.js");
       // The Lists page's windows and its card on Recurring (after Budget Pages.js, which draws the rest of that page)
       if (page === "recurring") scripts.push("/Javascript/Budget Pages.js", "/Javascript/Lists.js");
+      // (Snapshot's List cards show the Shopping list's kitchen foods with it, on a signed-in page: an icon's reads no lists)
+      if (page === "snapshot" && !keyed) scripts.push("/Javascript/Lists.js");
       if (page !== "recurring") scripts.push(PAGE_SCRIPTS[page] || "/Javascript/Budget Pages.js");
       // The Budgets, Calendars & Spreadsheets page's calendars
       if (page === "spreadsheets") scripts.push("/Javascript/Calendars Page.js");

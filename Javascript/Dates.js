@@ -211,6 +211,14 @@ function showDay(date) {
   return format === "dmy" ? `${dd}/${mm}` : `${mm}/${dd}`;
 }
 
+// A calendar day's date as its day shows it: without the year in this year ("10/05"), so the weekday beside it fits, and
+// with it in any other year ("01/04/2027")
+function showDayInYear(date) {
+  if (!(date instanceof Date) || isNaN(date.getTime())) return "";
+  const NOW = typeof today !== "undefined" && today instanceof Date ? today : new Date();
+  return date.getFullYear() === NOW.getFullYear() ? showDay(date) : showDate(date);
+}
+
 // A stored date ("10/05/2026", or "10/05" on a calendar day) as people read it. Anything that isn't a
 // date (like "None") is shown as it is.
 function showStoredDate(text) {

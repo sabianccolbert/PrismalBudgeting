@@ -7,8 +7,10 @@
 //     listLow, listMeals). They're worked out from the Kitchen's own figures (Kitchen.isLow, Kitchen.shortFoods), never
 //     kept, so they come off once the Pantry has enough.
 //   - An item has a title, and can have a day, reminders (each some days before its day, sent like an entry's: Process
-//     Budget.js listReminders), and a repeat: checked off, an item goes (Undo brings it back), and one that repeats
-//     comes back on its next day instead.
+//     Budget.js listReminders), and a repeat. Its box checks it off and stays checked (item.checked, kept with the
+//     budget, so everyone it's shared with sees the same checks; tapped again, it's unchecked). Once anything on a list
+//     is checked, Remove beside its Add takes the checked items off (Undo brings them back), and one that repeats moves
+//     on to its next day, unchecked, instead.
 //   - The page's top card: Undo, Redo, and + (New Item: a list in any group). Under it, the Groups card: Groups (which
 //     group shows, kept for this tab), Edit Lists (the group's lists shut, each with its order and Delete), and Edit
 //     Groups (a window doing the same for groups).
@@ -96,7 +98,8 @@ window.Lists = (() => {
       const from = findList(groupId, listId);
       const at = from.items.findIndex(item => item.id === itemId);
       if (at === -1) throw new BudgetInputError("That item isn't there anymore.");
-      const item = itemFrom(fields, itemId);
+      // (A checked item stays checked when it's changed)
+      const item = itemFrom({ ...fields, checked: from.items[at].checked === true }, itemId);
       const into = to && (to.group !== groupId || to.list !== listId) ? findList(to.group, to.list) : from;
       if (into === from) {
         from.items[at] = item;
@@ -110,23 +113,42 @@ window.Lists = (() => {
     });
   }
 
-  // An item checked off: it goes, or one that repeats moves on to its next day (after today) and waits for it
-  function checkOff(groupId, listId, itemId) {
+  // An item checked off (checked: true), or unchecked (false): it stays on its list either way
+  function setChecked(groupId, listId, itemId, checked) {
     const list = listIn(groupById(groupId), listId);
     const item = list ? list.items.find(entry => entry.id === itemId) : null;
-    return run(`checked off ${item ? item.title : "an item"}`, () => {
-      const from = findList(groupId, listId);
-      const at = from.items.findIndex(entry => entry.id === itemId);
-      if (at === -1) throw new BudgetInputError("That item isn't there anymore.");
-      const now = from.items[at];
-      formEntryRow[3] = `Checked Off: ${now.title}`;
-      if (now.repeat && now.day) {
-        now.day = nextDay(now);
-        formEntryRow[4] = `Next: ${showDate(createSafeMidnight(now.day, true))}`;
-      } else {
-        from.items.splice(at, 1);
-      }
+    return run(`${checked ? "checked off" : "unchecked"} ${item ? item.title : "an item"}`, () => {
+      const now = findList(groupId, listId).items.find(entry => entry.id === itemId);
+      if (!now) throw new BudgetInputError("That item isn't there anymore.");
+      if (checked) now.checked = true;
+      else delete now.checked;
+      formEntryRow[3] = `${checked ? "Checked Off" : "Unchecked"}: ${now.title}`;
+      formEntryRow[4] = `On: ${findList(groupId, listId).name}`;
     });
+  }
+
+  // Remove: a list's checked items come off it, and one that repeats moves on to its next day (after today), unchecked,
+  // and waits for it. { ok, ..., moved: [{ title, day }] } says which came back later.
+  async function removeChecked(groupId, listId) {
+    const moved = [];
+    const result = await run("removed the checked items", () => {
+      const from = findList(groupId, listId);
+      const checked = from.items.filter(item => item.checked);
+      if (checked.length === 0) throw new BudgetInputError("Nothing on this list is checked.");
+      for (const item of checked) {
+        if (item.repeat && item.day) {
+          item.day = nextDay(item);
+          delete item.checked;
+          moved.push({ title: item.title, day: item.day });
+        }
+      }
+      from.items = from.items.filter(item => !item.checked);
+      const titles = checked.slice(0, 5).map(item => item.title).join(", ");
+      formEntryRow[3] = `Removed: ${titles}${checked.length > 5 ? ` and ${checked.length - 5} more` : ""}`;
+      formEntryRow[4] = `From: ${from.name}`;
+      if (moved.length) formEntryRow[5] = `Next: ${moved.map(item => `${item.title} ${showDate(createSafeMidnight(item.day, true))}`).join(", ")}`;
+    });
+    return { ...result, moved };
   }
 
   // A repeating item's next day after today (or after its own day, when that's later)
@@ -341,7 +363,7 @@ window.Lists = (() => {
 
     card.append(el("div", "listBody"));
 
-    // Add one here: a box and Add
+    // Add one here: a box and Add, and Remove beside it once anything on the list is checked (fillListCard shows it)
     const form = el("form", "listAdd");
     const box = el("input", "textInput listAddBox");
     box.type = "text";
@@ -349,7 +371,21 @@ window.Lists = (() => {
     box.placeholder = "Add an item";
     const add = el("button", "budgetButton", "Add");
     add.type = "submit";
-    form.append(box, add);
+    const remove = el("button", "budgetButton danger listRemove", "Remove");
+    remove.type = "button";
+    remove.hidden = true;
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      const result = await removeChecked(group.id, list.id);
+      remove.disabled = false;
+      if (!result.ok) return toast(result.message || "That didn't work. Please try again.", true);
+      BudgetUI.warnIfUnsaved(result);
+      if (result.moved.length === 1) toast(`${result.moved[0].title} comes back on ${showDate(createSafeMidnight(result.moved[0].day, true))}.`);
+      else if (result.moved.length > 1) toast(`${result.moved.length} that repeat come back on their next days (the Recurring page lists them).`);
+      // (Remove hides once nothing's checked, so the keyboard's place goes to the box to add one)
+      requestAnimationFrame(() => document.querySelector(`#list-${list.id} .listAddBox`)?.focus({ preventScroll: true }));
+    });
+    form.append(box, add, remove);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const title = box.value.trim();
@@ -386,26 +422,33 @@ window.Lists = (() => {
     const parts = [items];
     if (waiting > 0) parts.push(el("p", "panelHint", `${waiting} that ${waiting === 1 ? "repeats is" : "repeat are"} waiting for ${waiting === 1 ? "its" : "their"} next day (the Recurring page lists them).`));
     card.querySelector(".listBody").replaceChildren(...parts);
+    const checked = shown.filter(item => item.checked).length;
+    const remove = card.querySelector(".listRemove");
+    remove.hidden = checked === 0;
+    remove.setAttribute("aria-label", `Remove the ${checked === 1 ? "checked item" : `${checked} checked items`} from ${list.name}`);
   }
 
-  // An item: a box to check it off, its title (tap it to open its window), and its day, reminder, and repeat in short
+  // An item: a box to check it off (it stays, checked, until Remove), its title (tap it to open its window), and its
+  // day, reminder, and repeat in short
   function itemRow(group, list, item) {
     const li = el("li", "listItem");
+    li.classList.toggle("isChecked", !!item.checked);
     const box = el("input", "listCheck");
     box.type = "checkbox";
+    box.checked = !!item.checked;
     box.setAttribute("aria-label", `Check off ${item.title}`);
     box.addEventListener("change", async () => {
+      const checked = box.checked;
       box.disabled = true;
-      // (Its next day, worked out first: checking it off moves its day on to that one)
-      const next = item.repeat && item.day ? nextDay(item) : null;
-      const result = await checkOff(group.id, list.id, item.id);
+      li.classList.toggle("isChecked", checked);
+      const result = await setChecked(group.id, list.id, item.id, checked);
+      box.disabled = false;
       if (!result.ok) {
-        box.checked = false;
-        box.disabled = false;
+        box.checked = !checked;
+        li.classList.toggle("isChecked", !checked);
         return toast(result.message || "That didn't work. Please try again.", true);
       }
       BudgetUI.warnIfUnsaved(result);
-      if (next) toast(`${item.title} comes back on ${showDate(createSafeMidnight(next, true))}.`);
     });
     const open = el("button", "listItemTitle");
     open.type = "button";
@@ -667,5 +710,5 @@ window.Lists = (() => {
     });
   }
 
-  return { render, renderRecurringCard, openItem, openGroups, addItem, saveItem, checkOff, deleteItem, addList, renameList, deleteList, moveList, addGroup, renameGroup, deleteGroup, moveGroup, fromKitchen, nextDay };
+  return { render, renderRecurringCard, openItem, openGroups, addItem, saveItem, setChecked, removeChecked, deleteItem, addList, renameList, deleteList, moveList, addGroup, renameGroup, deleteGroup, moveGroup, fromKitchen, nextDay };
 })();

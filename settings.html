@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=e7007e2911">
+    <link rel="stylesheet" href="/budgetStyle.css?v=f0d80e82b6">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -230,7 +230,7 @@
                    Settings Page.js) -->
               <section id="deviceNameView" class="budgetCard settingsCard" data-fold aria-labelledby="deviceNameHeading">
                 <h3 id="deviceNameHeading">Device Name</h3>
-                <p>Change Logs show it beside each change made on this device (their Added By), so you can tell your devices apart. A change someone you share a budget with makes shows their username instead.</p>
+                <p>Change Logs show it beside each change made on this device (their Added By), so you can tell your devices apart. A change someone you share a budget with makes shows the name they gave their device, or their username until they name it.</p>
                 <label class="settingsField">
                   <span class="fieldLabel">This device's name</span>
                   <input id="deviceName" type="text" class="textInput" autocomplete="off" spellcheck="false">
@@ -423,6 +423,23 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="updateComingNext">
+                  <h4 id="updateComingNext">Coming Next</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>The Taxes page checks the year's tax figures, like the brackets and the standard deduction, against the IRS's own website each time you use it, so your plan uses them as the IRS has them now.</li>
+                    <li>Taxes covers more kinds of filers: no W-2 at all, a W-2 that hasn't come yet, an ITIN instead of a Social Security number, and more forms (1099-MISC, K, C, S, SA, and Q, RRB-1099, and every kind of K-1), plus rentals, farms, income abroad, military service, alimony, and more.</li>
+                    <li>Taxes' estimate is more exact: education credits, short- and long-term gains, 2026's new charity and gambling rules, the net investment income tax, and fixes to the earned income credit, the tips and overtime deductions, and two spouses' W-2s on a joint return.</li>
+                    <li>Lists: checking an item off keeps it on the list, checked and struck through (everyone you share the budget with sees the same checks), and Remove beside Add takes the checked items off.</li>
+                    <li>Snapshot can show your lists: List cards show the first few items, and Show All opens the rest.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>A day with transfers has its own Transfers line, adding them up, with a purple diamond beside it.</li>
+                    <li>A day's date shows its year only when it isn't this year, so the day's name fits.</li>
+                    <li>Change Logs show the name someone you share a budget with gave their device in Settings (or their username until they name it).</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261208">
                   <h4 id="update20261208">12.08.2026.A</h4>
                   <p class="updatesKind">Bigger changes</p>

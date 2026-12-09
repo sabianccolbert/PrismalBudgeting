@@ -19,7 +19,7 @@ const BudgetUI = (() => {
   // Recurring entries store the same types behind a checkmark
   const RECURRING_SPRITES = { "❗️": "✔️", "✖️": "✔️✖️", "⭕️": "✔️⭕️" };
 
-  // Lines the budget writes itself (In Bank, Costs, Gains, next-28 lines)
+  // Lines the budget writes itself (In Bank, Gains, Costs, Transfers, and the lines about the days after the calendar)
   const isSystemLine = (sprite) => systemEmojis.includes(sprite);
 
   //#endregion
@@ -784,7 +784,7 @@ const BudgetUI = (() => {
     };
     item("❗️", "Regular", "a normal cost or gain. It changes In Bank, and the tracker counts it.");
     item("✖️", "Hidden", "money spent or received outside your budget's account, like spending cash. It's a cost or gain (the day's Gains and Costs show it, and the tracker counts it), but In Bank stays the same. With an Equity account picked, that account changes by the same amount: a cost takes from it, and a gain adds to it.");
-    item("⭕️", "Transfer", "money moving between your own accounts, like depositing cash. It changes In Bank, but it isn't a cost or gain, so the day's Gains and Costs leave it out, and in the tracker only the Transfers row (and rows set to count transfers) count it. With an Equity account picked, that account gets the opposite: a cost here adds to it, and a gain takes from it.");
+    item("⭕️", "Transfer", "money moving between your own accounts, like depositing cash. It changes In Bank, but it isn't a cost or gain, so the day's Gains and Costs leave it out (its Transfers line adds up the day's transfers instead), and in the tracker only the Transfers row (and rows set to count transfers) count it. With an Equity account picked, that account gets the opposite: a cost here adds to it, and a gain takes from it.");
     const example = element("li");
     example.append(element("strong", "", "Paying a loan or card"), " from your bank account (a car payment, say): a ⭕️ Transfer, as a cost, with its Equity account picked. In Bank goes down by the payment, and the loan comes up by it, toward $0.00.");
     list.appendChild(example);

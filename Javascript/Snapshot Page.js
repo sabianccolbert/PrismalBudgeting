@@ -575,6 +575,14 @@
       }
     },
 
+    // A list on the Lists page
+    "lists.list": {
+      title: (ref) => `List: ${listFor(ref)?.list.name || readListRef(ref)?.[2] || "A List"}`,
+      render(body, ref, keep) {
+        listItemsBody(body, ref, keep);
+      }
+    },
+
     // Graphs
     "graph.inBank": graphType("In Bank Over Time", () => inBankGraph("In Bank Over Time")),
     "graph.equity": graphType("Equity Over Time", () => equityGraph()),
@@ -633,6 +641,72 @@
       }
     }
     listBody(body, items, from.getTime() === to.getTime() ? "Nothing on your calendar today." : "Nothing on your calendar these days.");
+  }
+
+  // A list card's ref: [its group's id, its id, its name when it was added (the title until the list can be read)]
+  function readListRef(ref) {
+    try {
+      const read = JSON.parse(String(ref ?? ""));
+      return Array.isArray(read) && read.length === 3 && read.every(part => typeof part === "string") ? read : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // The list a card shows: { group, list }, or null when it's gone (or the lists aren't here)
+  function listFor(ref) {
+    const read = readListRef(ref);
+    const group = read ? (kitchenData?.lists?.groups || []).find(item => item.id === read[0]) : null;
+    const list = group ? group.lists.find(item => item.id === read[1]) : null;
+    return list ? { group, list } : null;
+  }
+
+  // A list's items, the way the Lists page shows them now (the Shopping list's kitchen foods first, and a checked item
+  // struck through), LIST_FEW of them until Show All opens the rest (keep.open, kept from one drawing to the next). Every
+  // line is drawn, the rest hidden, so a Compacted card's line counts them all.
+  const LIST_FEW = 6;
+  function listItemsBody(body, ref, keep) {
+    if (window.SNAPSHOT_KEY) return body.append(el("p", "panelHint", "Your lists show here when you're logged in (a no-login icon doesn't read your lists)."));
+    if (!kitchenData) return body.append(el("p", "panelHint", "Loading your lists..."));
+    const found = listFor(ref);
+    if (!found) throw new Gone();
+    const shopping = found.group.id === LISTS_SHOPPING && found.list.id === LISTS_SHOPPING;
+    const foods = shopping && window.Lists ? window.Lists.fromKitchen() : [];
+    const now = formatToYMD(today);
+    const items = found.list.items.filter(item => !item.repeat || !item.day || item.day <= now);
+    if (foods.length + items.length === 0) return body.append(el("p", "panelHint", "Nothing on it right now."));
+    const lines = el("ul", "snapshotList");
+    const add = (text, figure, checked = false) => {
+      const row = el("li");
+      const words = BudgetUI.noTranslate(el("span", "snapshotListText", text));
+      if (checked) {
+        row.classList.add("isChecked");
+        words.append(el("span", "srOnly", " (checked)"));
+      }
+      row.append(words);
+      if (figure) row.append(BudgetUI.noTranslate(el("span", "snapshotListFigure", figure)));
+      lines.append(row);
+    };
+    for (const food of foods) add(food.name, food.kind === "low" ? "Low" : "Meals");
+    for (const item of items) add(item.title, item.day ? showDay(createSafeMidnight(item.day, true)) : "", !!item.checked);
+    const total = lines.children.length;
+    const show = () => {
+      [...lines.children].forEach((row, at) => { row.hidden = !keep.open && at >= LIST_FEW; });
+    };
+    show();
+    body.append(lines);
+    if (total > LIST_FEW) {
+      const more = el("button", "budgetButton snapshotMore", keep.open ? "Show Fewer" : `Show All ${total}`);
+      more.type = "button";
+      more.setAttribute("aria-expanded", String(!!keep.open));
+      more.addEventListener("click", () => {
+        keep.open = !keep.open;
+        more.textContent = keep.open ? "Show Fewer" : `Show All ${total}`;
+        more.setAttribute("aria-expanded", String(keep.open));
+        show();
+      });
+      body.append(more);
+    }
   }
 
   //#endregion
@@ -1137,6 +1211,8 @@
     const waves = [...wavelengthList(), { id: "none", name: "Undefined" }];
     const recurring = getParsedRecurringRows();
     const fractals = window.Fractals && window.Fractals.data() && !window.SNAPSHOT_KEY ? [...window.Fractals.data().fractals, ...window.Fractals.linkedFractals()] : [];
+    // (Each group of the Lists page, with its lists)
+    const listGroups = kitchenData?.lists?.groups || [];
     return [
       { label: "Spectrum Graph", about: "Bob's one graph to compare anything: In Bank, accounts, tracker rows, and more", type: "graph.spectrum" },
       { label: "Main Budget", about: "Home's numbers: In Bank, the lowest it gets, and what's coming", items: [
@@ -1157,6 +1233,7 @@
       { label: "Gems", about: "The Accrual Calculator's gems: when each is paid off or reached", items: gems.map(gem => card(`💠 ${presetName(gem, describeDebt)}`, "gem", gem.id)), empty: "No gems yet: save one in the Accrual Calculator (Menu)." },
       { label: "Crystals", about: "The Paycheck Calculator's crystals: each one's take-home pay", items: crystals.map(crystal => card(`💎 ${presetName(crystal, describeCrystal)}`, "crystal", crystal.id)), empty: "No crystals yet: save one in the Paycheck Calculator (Menu)." },
       { label: "Calendar", about: "Your calendar's entries, or one Calendar Fractal's", items: [card("Today", "calendar.today"), card("The next 7 days", "calendar.week"), ...fractals.map(fractal => card(`📅 ${fractal.name}: the next 7 days`, "calendar.fractal", fractal.id))] },
+      { label: "Lists", about: "One of your lists: its first few items, and Show All for the rest", items: listGroups.map(group => ({ label: group.name, items: group.lists.map(list => card(list.name, "lists.list", JSON.stringify([group.id, list.id, list.name]))) })), empty: "Your lists show here once the page has them." },
       { label: "Graphs", about: "Every graph on the site", items: [
         card("Spectrum Graph", "graph.spectrum"), card("In Bank over time", "graph.inBank"), card("Equity over time", "graph.equity"), card("Goals over time", "graph.goals"),
         card("Spent each week", "graph.spent"), card("Spent after each payday", "graph.paydays"), card("Recurring entries each month", "graph.recurring"),

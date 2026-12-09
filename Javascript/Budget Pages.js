@@ -619,15 +619,18 @@ function logDetails(row) {
   return details;
 }
 
-// Where a change came from (its Added By): the device it was made on, for this account's own, or the account that made
-// it, for anyone else's in a shared budget. An older row has no device, so it's blank (or the account, in a shared one).
+// Where a change came from (its Added By): the device it was made on, by the name its person gave it in Settings' Device
+// Name ("My iPhone", "Jamie"). For this account's own changes, a device no one named shows its kind ("iPhone"); for
+// anyone else's in a shared budget, their username does. An older row has no device, so it's blank (or the account, in a
+// shared one).
 function logAddedBy(row) {
   const who = String(row[9] ?? "").trim();
   const device = String(row[10] ?? "").trim();
   const seen = logAddedByContext();
   const mine = !who || who.toLowerCase() === seen.me;
   if (mine) return device || (who && seen.shared ? who : "");
-  return who;
+  const named = device && !(typeof GUESSED_DEVICE_NAMES !== "undefined" && GUESSED_DEVICE_NAMES.includes(device));
+  return named ? device : who;
 }
 
 let addedByKept = null; // (logAddedByContext's, until the work at hand is done)

@@ -119,9 +119,9 @@ let bobMessage = "";      // Bob's message
 // Others
 let formEntryRow = ["", "", "", "", "", "", ""]; // Change Logs row being built: [time, duration, action, 4 details]
 
-// Lines the budget writes itself (In Bank, Costs, Gains): never treated as entries.
+// Lines the budget writes itself (In Bank, Gains, Costs, Transfers): never treated as entries.
 // The spreadsheet left out ❇️, so the tracker counted each day's Gains line as an entry.
-let systemEmojis = ["⛔️", "✅", "✴️", "❇️"];
+let systemEmojis = ["⛔️", "✅", "✴️", "❇️", "♦️"];
 let mmddCache = new Map();
 let hadError = false;
 let notFound = false;
@@ -413,9 +413,10 @@ async function useLoadedBudget(data, requestedAt) {
 
 // Where the budget loads from: /api/data/load, naming the budget (see budgetQuery) and the Quick Budget icons this device
 // made or used (ownQuickIcons), whose waiting entries it adds as it loads (the API marks only those as picked up; see
-// holdQuickEntries)
+// holdQuickEntries). Home's says so (home=1): the API runs its monthly check of the Taxes page's figures then, for an account
+// that watches them (its taxes.js)
 function budgetLoadAddress() {
-  return withBudget(`${window.API_BASE_URL}/api/data/load?icons=${encodeURIComponent(ownQuickIcons().join(","))}`);
+  return withBudget(`${window.API_BASE_URL}/api/data/load?icons=${encodeURIComponent(ownQuickIcons().join(","))}${window.PAGE === "home" ? "&home=1" : ""}`);
 }
 
 /* ---------- Which budget ---------- */
@@ -909,16 +910,15 @@ function readLatestHistoryInBank() {
   return inBank === null ? 0 : inBank;
 }
 
-// One cell's In Bank / Gains / Costs lines, using the same math as writeBudgetMath (hold: its day's, see IN BANK AND THE
-// LAST CATCHUP)
+// One cell's In Bank / Gains / Costs / Transfers lines, using the same math as writeBudgetMath (hold: its day's, see IN
+// BANK AND THE LAST CATCHUP)
 function applyCellBudgetMath(cellText, lastInBank, hold = 0) {
   let lines = cellText.split("\n");
-  let { gains, costs, bankChange } = dayMath(lines);
+  let { gains, costs, transfers, bankChange } = dayMath(lines);
   let inBank = Math.round((lastInBank + bankChange + hold) * 100) / 100;
   let finalLines = [lines[0]];
   finalLines.push((inBank < 0 ? "⛔️ " : "✅ ") + formatMoney(inBank) + " In Bank");
-  if (gains > 0) finalLines.push(`❇️ ${formatMoney(gains)} Gains`);
-  if (costs > 0) finalLines.push(`✴️ ${formatMoney(-costs)} Costs`);
+  finalLines.push(...totalLines(gains, costs, transfers));
   for (let l = 1; l < lines.length; l++) {
     let parts = getParts(lines[l]);
     if (lines[l].trim() && !systemEmojis.includes(parts[0])) finalLines.push(lines[l]);
@@ -926,7 +926,8 @@ function applyCellBudgetMath(cellText, lastInBank, hold = 0) {
   return { text: finalLines.join("\n"), inBank: inBank };
 }
 
-// History format: MM/DD/YYYY header, In Bank line, entries (no Gains, Costs, or the lines about the days after the calendar)
+// History format: MM/DD/YYYY header, In Bank line, entries (no Gains, Costs, Transfers, or the lines about the days after
+// the calendar)
 function formatHistoryCell(cellText, cellDate) {
   let lines = String(cellText).split("\n");
   let kept = [formatToMMDDYYYY(cellDate)];
@@ -937,7 +938,7 @@ function formatHistoryCell(cellText, cellDate) {
       kept.push(lines[l]);
       continue;
     }
-    if (trimmed.startsWith("❇️") || trimmed.startsWith("✴️")) continue;
+    if (trimmed.startsWith("❇️") || trimmed.startsWith("✴️") || trimmed.startsWith("♦️")) continue;
     if (trimmed.startsWith("✅") || trimmed.startsWith("⛔️")) continue;
     kept.push(lines[l]);
   }
@@ -6690,7 +6691,8 @@ function normalizeLists(stored) {
   return lists;
 }
 
-// A list's items, checked
+// A list's items, checked. checked: true for one checked off on the Lists page (kept with the budget, so everyone it's
+// shared with sees the same checks), until Remove takes it off; left out for any other.
 function normalizeListItems(items) {
   const ids = new Set();
   return (Array.isArray(items) ? items : []).map((item) => {
@@ -6703,18 +6705,19 @@ function normalizeListItems(items) {
     const reminder = Array.isArray(read) ? read : null;
     const repeat = item.repeat && Number.isInteger(item.repeat.count) && item.repeat.count >= 1 && item.repeat.count <= LIMITS.frequencyCount && LIST_REPEAT_UNITS.includes(item.repeat.unit)
       ? { count: item.repeat.count, unit: item.repeat.unit } : null;
-    return { id, title, day, reminder, repeat: day ? repeat : null };
+    return { id, title, day, reminder, repeat: day ? repeat : null, ...(item.checked === true ? { checked: true } : {}) };
   }).filter(Boolean).slice(0, MAX_LIST_ITEMS);
 }
 
 // The Lists page's items with reminders, for each reminder that comes from today through lastDay: [{ date (its day), title
-// (with its list's name), days }], for the reminders' plan (they come as entries' reminders do)
+// (with its list's name), days }], for the reminders' plan (they come as entries' reminders do). A checked item is done,
+// so it reminds no one.
 function listReminders(lastDay) {
   const found = [];
   for (const group of kitchenData?.lists?.groups || []) {
     for (const list of group.lists) {
       for (const item of list.items) {
-        if (!item.day || !Array.isArray(item.reminder)) continue;
+        if (!item.day || !Array.isArray(item.reminder) || item.checked) continue;
         const date = createSafeMidnight(item.day, true);
         for (const days of item.reminder) {
           const on = addDays(date, -days);
@@ -7900,7 +7903,7 @@ function writeBudgetMath() {
   for (let r = 0; r < CALENDAR_ROWS; r++) {
     for (let c = 0; c < 7; c++) {
       let lines = calendarData[r][c].split("\n");
-      let { gains, costs, bankChange } = dayMath(lines);
+      let { gains, costs, transfers, bankChange } = dayMath(lines);
       let inBank = Math.round((lastInBank + bankChange + bankHoldOn(gridDates[r][c])) * 100) / 100;
       if (gridDates[r][c] >= today && inBank < lowest) lowest = inBank;
 
@@ -7911,9 +7914,7 @@ function writeBudgetMath() {
       } else {
         bankLine = `✅ ${formatMoney(inBank)} In Bank`;
       }
-      let finalLines = [lines[0], bankLine];
-      if (gains > 0) finalLines.push(`❇️ ${formatMoney(gains)} Gains`);
-      if (costs > 0) finalLines.push(`✴️ ${formatMoney(-costs)} Costs`);
+      let finalLines = [lines[0], bankLine, ...totalLines(gains, costs, transfers)];
       for (let l = 1; l < lines.length; l++) {
         let parts = getParts(lines[l]);
         if (!systemEmojis.includes(parts[0])) finalLines.push(lines[l]);
@@ -7935,25 +7936,43 @@ function writeBudgetMath() {
   lowestInBank = lowest === Infinity ? 0 : lowest;
 }
 
-// A day's Gains and Costs lines, and how much its entries change In Bank (lines: the day's cell, line by line):
+// A day's Gains, Costs, and Transfers lines, and how much its entries change In Bank (lines: the day's cell, line by
+// line):
 //   Regular entries are costs or gains, and change In Bank
 //   Hidden entries are costs or gains too, but happen outside the budget's account, so In Bank stays the same
 //   Transfers change In Bank, but aren't costs or gains (the money is still yours); one from another Equity account
-//   ("Move ← Savings → HSA") moves money between two Equity accounts, so it doesn't change In Bank either
+//   ("Move ← Savings → HSA") moves money between two Equity accounts, so it doesn't change In Bank either. Every
+//   Transfer's amount is added up for the day's own Transfers line (transfers: above or below $0, or null for a day
+//   with none).
 function dayMath(lines) {
   let gains = 0;
   let costs = 0;
+  let transfers = null;
   let bankChange = 0;
   for (let l = 1; l < lines.length; l++) {
     const line = readLine(lines[l]);
     if (line.blank || line.system) continue;
     const special = getSpecialType(line.sprite);
     if (special !== "✖️" && !line.fromOther) bankChange += line.amount;
-    if (special === "⭕️") continue;
+    if (special === "⭕️") {
+      transfers = (transfers ?? 0) + line.amount;
+      continue;
+    }
     if (line.amount < 0) costs += Math.abs(line.amount);
     else gains += line.amount;
   }
-  return { gains, costs, bankChange };
+  if (transfers !== null) transfers = Math.round(transfers * 100) / 100;
+  return { gains, costs, transfers, bankChange };
+}
+
+// A day's lines under its In Bank: ❇️ Gains and ✴️ Costs when it has any, and ♦️ Transfers when it has a Transfer
+// (their amounts added up, above or below $0)
+function totalLines(gains, costs, transfers) {
+  const lines = [];
+  if (gains > 0) lines.push(`❇️ ${formatMoney(gains)} Gains`);
+  if (costs > 0) lines.push(`✴️ ${formatMoney(-costs)} Costs`);
+  if (transfers !== null) lines.push(`♦️ ${formatMoney(transfers)} Transfers`);
+  return lines;
 }
 
 // In Bank on each day after the calendar through Lowest's last day, as getPredictionData works it out: [[Date, amount],
@@ -10913,7 +10932,7 @@ function placeGuestRow(guests, row, table) {
   guests.style.height = `${to.height + 2 * spacing}px`;
 }
 
-// Draw a budget day in a guest day: its date (History's in full, like on History), In Bank, and entries (not the
+// Draw a budget day in a guest day: its date (with its year only in another year: Dates.js showDayInYear), In Bank, and entries (not the
 // calendar's last day's lines about the days after it, which Home shows in the Lowest card), and its + and v
 function fillGuestDay(td, day) {
   td.dataset.date = formatToMMDDYYYY(day.date);
@@ -10922,7 +10941,7 @@ function fillGuestDay(td, day) {
   const fragment = document.createDocumentFragment();
   String(shownDayText(day.text, day.date)).split('\n').forEach((line, l) => {
     if (l > 0 && (!line.trim() || isAfterCalendarLine(line))) return;
-    const words = l === 0 ? (day.kind === 'history' ? showDate(day.date) : showDay(day.date)) : line;
+    const words = l === 0 ? showDayInYear(day.date) : line;
     fragment.appendChild(BudgetUI.renderEntryLine(words, l, day.date));
   });
   content.replaceChildren(fragment, zoomDayButtons());
