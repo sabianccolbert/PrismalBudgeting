@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.09.2026.B";
+  const SITE_VERSION = "12.09.2026.C";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -29,7 +29,7 @@
     "/Javascript/Bob Page.js": "041b44afe1",
     "/Javascript/Budget Pages.js": "b0c4ee5d06",
     "/Javascript/Budget Search.js": "436d674aa8",
-    "/Javascript/Budget UI.js": "5b7234d01b",
+    "/Javascript/Budget UI.js": "20087c0bd5",
     "/Javascript/Budgets.js": "5c83c4ed05",
     "/Javascript/Calendar Page.js": "f561346946",
     "/Javascript/Calendars Page.js": "d59c5d32cb",
@@ -48,9 +48,9 @@
     "/Javascript/Login.js": "837d4ce2d3",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "2ffd4c9f4d",
+    "/Javascript/Process Budget.js": "5d9ad6f006",
     "/Javascript/Quick Calendar.js": "542528f23c",
-    "/Javascript/Quick Entry.js": "586c298280",
+    "/Javascript/Quick Entry.js": "678918d7a8",
     "/Javascript/Quick Icon.js": "3b1c7a22ba",
     "/Javascript/Recipes Page.js": "d9b16e852c",
     "/Javascript/Session.js": "2ba7a04b3e",

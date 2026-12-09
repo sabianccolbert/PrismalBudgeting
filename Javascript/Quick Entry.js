@@ -200,7 +200,7 @@ function openQuickEntryForm(mode = "entry", fill = null, changing = null) {
     build(form, panel) {
       const day = changingEntry ? createSafeMidnight(changing.date, true) : quickFormDay;
       // (Its Wavelength starts with nothing picked: the page can't see which one a title has)
-      const fields = BudgetUI.newEntryFields({ date: day, accounts: quickAccounts, purposes: !!quickWavelengths, purposeLookup: null, wavelengths: quickWavelengths || [], noteMax: QUICK_NOTE_MAX });
+      const fields = BudgetUI.newEntryFields({ date: day, accounts: quickAccounts, purposes: !!quickWavelengths, purposeLookup: null, wavelengths: quickWavelengths || [], noteMax: QUICK_NOTE_MAX, autoType: makingPrism ? null : quickAutoLookup(changingEntry ? changing.id : null) });
       if (makingPrism) {
         form.append(BudgetUI.element("p", "panelHint prismDraftHint", "Fill in or pick only what this prism should keep: a title, an amount, a type, or an account. Then tap Save Prism."));
         panel.panel.classList.add("prismDraft");
@@ -232,6 +232,30 @@ function openQuickEntryForm(mode = "entry", fill = null, changing = null) {
       });
     }
   });
+}
+
+// New Entry's and Change Entry's Auto button: the type Auto gives the title on the day, asked of the API (the page can't
+// see the budget's entries) once typing pauses, and kept for each title and day while the form is open. except: the id
+// of the waiting entry being changed. A blank title is Regular without asking; without an answer the button says Auto.
+const QUICK_AUTO_PAUSE = 400; // Milliseconds after the last change to the title or date before asking
+function quickAutoLookup(except = null) {
+  const known = new Map();
+  let timer = 0;
+  return (title, day) => {
+    clearTimeout(timer);
+    const typed = String(title || "").replace(/s+/g, " ").trim();
+    if (!cleanString(typed)) return "❗️";
+    const ask = `${cleanString(typed)}|${formatToYMD(day)}`;
+    if (known.has(ask)) return known.get(ask);
+    return new Promise((resolve) => {
+      timer = setTimeout(async () => {
+        const result = await quickApi("/api/quick/auto", { key: quickKey, title: typed, date: formatToYMD(day), ...(except !== null ? { except } : {}) });
+        const sprite = result.ok && result.data && result.data.type !== "auto" ? QUICK_ENTRY_TYPES[result.data.type] || null : null;
+        if (sprite) known.set(ask, sprite);
+        resolve(sprite);
+      }, QUICK_AUTO_PAUSE);
+    });
+  };
 }
 
 // Add Entry: queue it with the API, then a fresh form (Undo can take it back while it waits)

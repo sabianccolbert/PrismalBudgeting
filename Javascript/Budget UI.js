@@ -653,6 +653,8 @@ const BudgetUI = (() => {
     };
     const picker = segmented(options, value || (allowAuto ? "" : "❗️"), picked);
     picker.el.classList.toggle("businessTypes", extra.length > 0);
+    // (Auto's button, the first: autoAs says on it what Auto comes to, like "Auto (Regular)")
+    const autoButton = allowAuto ? picker.el.querySelector("button") : null;
     const hint = allowAuto ? "Auto matches an entry that's already there, or uses Regular." : "";
     el = field("Refraction Type", picker.el, { optional, hint });
     addFieldHelp(el, "What the refraction types do", refractionHelp(allowAuto, extra.length > 0));
@@ -684,6 +686,12 @@ const BudgetUI = (() => {
       key: () => picker.value(),
       setNoMoney(on) {
         if (noMoney) noMoney.input.checked = !!on;
+      },
+      // Auto's button with the type it comes to ("❗️", "✖️", or "⭕️"), or just "Auto" (anything else: it can't tell)
+      autoAs(sprite) {
+        if (!autoButton) return;
+        const type = REFRACTION_TYPES.find(item => item.key === sprite);
+        autoButton.textContent = type ? `Auto (${type.label.replace(/^\S+\s+/, "")})` : "Auto";
       },
       set
     };
@@ -795,7 +803,7 @@ const BudgetUI = (() => {
       item("📤", "Distribution", "(Business Mode) an owner taking money out (a draw): In Bank and their capital go down, but it isn't an expense.");
       list.appendChild(element("li", "", "No money went through the business's account (the switch under these three): an owner gave the business something they own (an Asset gain and a Contribution), paid a business cost with their own money (a Hidden cost and a Contribution), or kept money a customer paid them (a Hidden gain and a Distribution), or an asset was written off (an Asset cost and a Hidden cost). In Bank stays the same."));
     }
-    if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one.");
+    if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one. Its button says which, like Auto (Regular).");
     else list.appendChild(element("li", "", "Recurring entries show these behind a ✔️ (✔️ is Regular), and connected spreadsheets' entries behind a ➕."));
     return list;
   }
@@ -1852,14 +1860,15 @@ const BudgetUI = (() => {
     return { el: group, value: () => current, set };
   }
 
-  // The New Entry form's fields: title, optional refraction type, for Hidden or Transfer the Equity account it moves money
-  // into or out of (accounts: [{ name, balance, max }], or names), then the amount (cost or gain: with an account, it can
-  // be a % of it, which is why the account comes first), date, Placeholder (for a day from today on), and its
-  // Wavelength (purposes: whether to ask, see purposeField; purposeLookup: null where there's no budget to look in,
-  // with the wavelengths passed in). The calendar's New Entry panel and the Quick Budget page share it, so they always
-  // match. Its note (noteEl, see noteField) goes under the form's buttons. noteMax: the longest a note can be (0 for no
-  // limit). read(): { entry: { title, amount, date, sprite, placeholder, purpose, note } } when it's filled in right,
-  // otherwise
+  // The New Entry form's fields: title, amount (cost or gain: with an Equity account, it can be a % of it), date, optional
+  // refraction type, for Hidden or Transfer the Equity account it moves money into or out of (accounts: [{ name, balance,
+  // max }], or names), Placeholder (for a day from today on), and its Wavelength (purposes: whether to ask, see
+  // purposeField; purposeLookup: null where there's no budget to look in, with the wavelengths passed in). The calendar's
+  // New Entry panel and the Quick Budget page share it, so they always match. autoType(title, day): the type Auto comes to
+  // for a title on a day ("❗️", "✖️", or "⭕️", a promise of one, or null when it can't tell), shown on Auto's button and
+  // asked again as the title and date change (null: Auto's button just says Auto). Its note (noteEl, see noteField) goes
+  // under the form's buttons. noteMax: the longest a note can be (0 for no limit). read(): { entry: { title, amount, date,
+  // sprite, placeholder, purpose, note } } when it's filled in right, otherwise
   //   { error }. The title carries the Equity account picked: "Title → Account" (or just the account's name when no title
   //   is typed).
   // values(): what's in it now, filled in or not: { title, amount (signed, null when blank, NaN when
@@ -1869,7 +1878,8 @@ const BudgetUI = (() => {
   //   have as they are (the Quick Budget page's prisms). dateEl and purposeEl: those fields, for a form that doesn't need
   //   them.
   // setAccounts(accounts): new balances for the Equity account list (the Quick Budget page's, after an Undo or Redo)
-  function newEntryFields({ date = today, accounts = [], purposes = bobCardOn("purposes"), purposeLookup = purposeOf, wavelengths = null, noteMax = 0 } = {}) {
+  // showAuto(): what Auto comes to, asked again (once the entries it goes by may have changed)
+  function newEntryFields({ date = today, accounts = [], purposes = bobCardOn("purposes"), purposeLookup = purposeOf, wavelengths = null, noteMax = 0, autoType = null } = {}) {
     const title = textField({ label: "Title", placeholder: "Coffee, paycheck, gas...", maxLength: MAX_TITLE });
     const amount = amountField();
     const dateInput = dateField({ label: "Date", date });
@@ -1898,8 +1908,27 @@ const BudgetUI = (() => {
     };
     title.input.addEventListener("input", followTitle);
     account.el.addEventListener("pick", followTitle);
+    // What Auto comes to for the title and day filled in (the title alone: with Auto picked, no Equity account is), the
+    // newest answer shown
+    let autoAsked = 0;
+    const showAuto = () => {
+      if (!autoType) return;
+      const asked = ++autoAsked;
+      const picked = dateInput.value();
+      const answer = picked === undefined ? null : autoType(title.value(), picked || date);
+      Promise.resolve(answer).then((sprite) => {
+        if (asked === autoAsked) refraction.autoAs(sprite);
+      }, () => {
+        if (asked === autoAsked) refraction.autoAs(null);
+      });
+    };
+    title.input.addEventListener("input", showAuto);
+    dateInput.input.addEventListener("input", showAuto);
+    dateInput.input.addEventListener("change", showAuto);
+    showAuto();
     return {
-      els: [title.el, refraction.el, account.el, amount.el, dateInput.el, placeholder.el, reminder.el, purpose.el, business.el],
+      els: [title.el, amount.el, dateInput.el, refraction.el, account.el, placeholder.el, reminder.el, purpose.el, business.el],
+      showAuto,
       dateEl: dateInput.el,
       purposeEl: purpose.el,
       noteEl: note.el,
@@ -2680,7 +2709,7 @@ const BudgetUI = (() => {
       size: "large",
       title: "New Entry",
       build(form, panel) {
-        const fields = newEntryFields({ date, accounts: otherAccounts() });
+        const fields = newEntryFields({ date, accounts: otherAccounts(), autoType: autoTypeOn });
         // More Start Days (with the calendar on the page): the same entry on other days too, in one change
         const more = moreDaysField({ first: () => fields.values().date || date });
         if (more) for (const day of days) more.days.set(day.getTime(), day);
