@@ -336,7 +336,7 @@ const Taxes = (() => {
     ["foreign", "You lived or worked outside the U.S., or had over $10,000 in foreign accounts"],
     ["military", "You served in the U.S. military"],
     ["alimony", "You paid or got alimony from a divorce finalized before 2019"],
-    ["childInvest", "A child of yours had investment income (interest, dividends, gains) over $2,700"],
+    ["childInvest", () => `A child of yours had investment income (interest, dividends, gains) over ${dollars(figures().kiddie)}`],
     ["disaster", "You had losses in a federally declared disaster"],
     ["clergy", "You're a minister or a member of the clergy"]
   ];
@@ -441,9 +441,9 @@ const Taxes = (() => {
     { id: "educatorCost", part: "deductions", kind: "money", ask: "Were you (or your spouse) a K-12 teacher, aide, counselor, or principal? What you paid for classroom supplies (0 if none, or not a teacher)", why: () => `Up to ${dollars(figures().educator)} each comes off your income.` },
     { id: "ira", part: "deductions", kind: "money", ask: "Traditional IRA contributions for the year (0 if none)", why: () => `Up to ${dollars(figures().ira.most)} each (more from 50) can come off your income (less when you have a plan at work).` },
     { id: "hsa", part: "deductions", kind: "money", ask: "HSA contributions you made yourself, not through work (0 if none)", why: () => `They come off your income, up to ${dollars(figures().hsa.self)} with self-only coverage or ${dollars(figures().hsa.family)} with family coverage, counting what went in through work.` },
-    { id: "aotcStudents", part: "deductions", kind: "count", most: () => 10, show: () => has("forms", "tuition"), ask: "How many students (you, your spouse, or a dependent) were in their first four years of college, at least half the time, and hadn't had this credit four times?", why: "Each can bring the American opportunity credit, up to $2,500, and part of it is paid even past your tax." },
-    { id: "aotcCost", part: "deductions", kind: "money", show: () => has("forms", "tuition") && amount("aotcStudents") > 0, ask: "What you paid for those students' tuition, fees, and course materials this year, after scholarships", why: "Up to $4,000 a student counts." },
-    { id: "llcCost", part: "deductions", kind: "money", show: () => has("forms", "tuition"), ask: "What you paid for any other college, graduate, or job-skills courses this year, after scholarships (0 if none)", why: "That can bring the lifetime learning credit: 20% of up to $10,000." },
+    { id: "aotcStudents", part: "deductions", kind: "count", most: () => 10, show: () => has("forms", "tuition"), ask: "How many students (you, your spouse, or a dependent) were in their first four years of college, at least half the time, and hadn't had this credit four times?", why: () => `Each can bring the American opportunity credit, up to ${dollars(figures().education.aotcFirst + figures().education.aotcSecond / 4)}, and part of it is paid even past your tax.` },
+    { id: "aotcCost", part: "deductions", kind: "money", show: () => has("forms", "tuition") && amount("aotcStudents") > 0, ask: "What you paid for those students' tuition, fees, and course materials this year, after scholarships", why: () => `Up to ${dollars(figures().education.aotcFirst + figures().education.aotcSecond)} a student counts.` },
+    { id: "llcCost", part: "deductions", kind: "money", show: () => has("forms", "tuition"), ask: "What you paid for any other college, graduate, or job-skills courses this year, after scholarships (0 if none)", why: () => `That can bring the lifetime learning credit: ${figures().education.llcPercent}% of up to ${dollars(figures().education.llcCost)}.` },
     { id: "earnerAge", part: "deductions", kind: "yesno", show: () => (yes("kidsSsn") ? amount("kids") : 0) + amount("olderKids") === 0, ask: "Were you (or your spouse) at least 25 and under 65 at the end of the year?", why: "The earned income credit without children needs it." },
     // Payments and filing
     { id: "estimates", part: "filing", kind: "money", ask: "Federal estimated tax you paid for the year (0 if none)", why: "It's tax you've already paid." },
@@ -677,6 +677,7 @@ const Taxes = (() => {
   function estimateTaxes() {
     return withShowing(estimateNow);
   }
+  // (estimateTaxes's work, with only the answers that show)
   function estimateNow() {
     const F = figures();
     const status = filingStatus();
@@ -978,6 +979,7 @@ const Taxes = (() => {
   function buildPlan(estimate) {
     return withShowing(() => planNow(estimate));
   }
+  // (buildPlan's work, with only the answers that show)
   function planNow(estimate) {
     const F = figures();
     const D = F.dates;
@@ -1334,7 +1336,7 @@ const Taxes = (() => {
     const values = v();
     const kind = question.kind;
     if (kind === "yesno" || kind === "choice") {
-      const options = kind === "yesno" ? YES_NO : question.options;
+      const options = kind === "yesno" ? YES_NO : question.options.map(([value, said]) => [value, words(said)]);
       const group = BudgetUI.segmented(options.map(([value, words]) => ({ key: value, label: words })), values[question.id] ?? null, () => {});
       group.el.classList.add("taxesChoices");
       if (kind === "choice" && options.length > 2) group.el.classList.add("isTall");
@@ -1390,7 +1392,7 @@ const Taxes = (() => {
     }
     if (kind === "multi") {
       const listEl = el("div", "taxesMulti");
-      const boxes = question.options.map(([value, words]) => {
+      const boxes = question.options.map(([value, said]) => [value, words(said)]).map(([value, words]) => {
         const box = BudgetUI.checkboxField({ label: words, checked: has(question.id, value) });
         listEl.append(box.el);
         return [value, box];

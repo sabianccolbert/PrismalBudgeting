@@ -661,10 +661,11 @@
     return list ? { group, list } : null;
   }
 
+  const LIST_FEW = 6; // The lines a List card shows until Show All
+
   // A list's items, the way the Lists page shows them now (the Shopping list's kitchen foods first, and a checked item
   // struck through), LIST_FEW of them until Show All opens the rest (keep.open, kept from one drawing to the next). Every
   // line is drawn, the rest hidden, so a Compacted card's line counts them all.
-  const LIST_FEW = 6;
   function listItemsBody(body, ref, keep) {
     if (window.SNAPSHOT_KEY) return body.append(el("p", "panelHint", "Your lists show here when you're logged in (a no-login icon doesn't read your lists)."));
     if (!kitchenData) return body.append(el("p", "panelHint", "Loading your lists..."));
