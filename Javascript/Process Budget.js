@@ -2796,6 +2796,13 @@ function entryOnDay(title, sprite, date) {
   return landing ? { amount: landing.amount, sprite: landing.sprite } : null;
 }
 
+// The refraction type Auto gives a new entry with this title on date (New Entry's Auto button says it): the type of
+// the entry it would go into (see entryOnDay), or Regular when there isn't one
+function autoTypeOn(title, date) {
+  const there = cleanString(title) ? entryOnDay(title, "", date) : null;
+  return there ? getSpecialType(there.sprite) : "❗️";
+}
+
 /* ---------- Recurring entries (the old "Create/Change A Recurring Entry" form) ---------- */
 // Two recurring entries can share a title only when their refraction type or Equity account is different: one Regular,
 // one Hidden, and one Transfer can all be called Payday, and so can "Payday → Savings" and "Payday → HSA" (the account
