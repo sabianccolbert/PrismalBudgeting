@@ -62,7 +62,7 @@
     "/Javascript/Spreadsheets.js": "f7b459357f",
     "/Javascript/Sprites.js": "443e520ad5",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
-    "/Javascript/Taxes.js": "217542f83d",
+    "/Javascript/Taxes.js": "2479476307",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",

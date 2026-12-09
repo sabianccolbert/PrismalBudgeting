@@ -219,6 +219,9 @@ const Taxes = (() => {
   // W-2's boxes], marks: { <title key>: what a gain is }, at (the question showing), done (the plan's been seen) }.
   const STORE_KEY = "prismal_taxes";
   const MAX_W2S = LIMITS.w2s;
+  // The most an amount can be, typed or kept (an answer, or a W-2's box), and the most a count can be (business miles)
+  const MOST_AMOUNT = 100000000;
+  const MOST_COUNT = 200000;
   const blank = () => ({ version: 1, year: PLAN_YEAR, values: {}, notSure: [], w2s: [], marks: {}, at: null, done: false });
   const account = () => String(localStorage.getItem("prismal_username") || "").toLowerCase();
   let A = blank();
@@ -239,10 +242,17 @@ const Taxes = (() => {
     if (!stored || typeof stored !== "object") return answers;
     if (YEARS[stored.year]) answers.year = stored.year;
     const known = new Set(QUESTIONS.map(question => question.id));
+    // (A number is kept only as the page itself takes one: a count whole and from 0, an amount up to the most, below 0
+    // only where a loss can be typed. A file changed by hand can't give the estimate a count it can't count)
+    const keptNumber = (question, value) => Number.isFinite(value) && (question.kind === "count"
+      ? Number.isInteger(value) && value >= 0 && value <= MOST_COUNT
+      : question.kind === "money" && Math.abs(value) <= MOST_AMOUNT && (question.signed || value >= 0));
     if (stored.values && typeof stored.values === "object") {
       for (const [id, value] of Object.entries(stored.values)) {
         if (!known.has(id)) continue;
-        if (typeof value === "number" && Number.isFinite(value)) answers.values[id] = value;
+        if (typeof value === "number") {
+          if (keptNumber(byId.get(id), value)) answers.values[id] = value;
+        }
         else if (typeof value === "string") answers.values[id] = value.slice(0, 200);
         else if (Array.isArray(value)) answers.values[id] = value.filter(item => typeof item === "string").slice(0, 40);
       }
@@ -530,12 +540,14 @@ const Taxes = (() => {
     w2.whose = stored.whose === "spouse" ? "spouse" : "you";
     w2.missing = stored.missing === true;
     w2.employer = String(stored.employer ?? "").slice(0, 80);
-    for (const [key] of W2_BOXES) w2[key] = money(stored[key]);
-    w2.codes = (Array.isArray(stored.codes) ? stored.codes : []).filter(item => item && W2_CODES.includes(item.code)).slice(0, 8).map(item => ({ code: item.code, amount: money(item.amount) }));
+    // (An amount as a box takes one: from 0 up to the most, or nothing)
+    const box = (value) => (typeof value === "number" && value >= 0 && value <= MOST_AMOUNT ? money(value) : 0);
+    for (const [key] of W2_BOXES) w2[key] = box(stored[key]);
+    w2.codes = (Array.isArray(stored.codes) ? stored.codes : []).filter(item => item && W2_CODES.includes(item.code)).slice(0, 8).map(item => ({ code: item.code, amount: box(item.amount) }));
     w2.retirement = stored.retirement === true;
     w2.occupation = String(stored.occupation ?? "").slice(0, 20);
-    w2.states = (Array.isArray(stored.states) ? stored.states : []).slice(0, 2).map(item => ({ state: String(item?.state ?? "").toUpperCase().slice(0, 2), wages: money(item?.wages), tax: money(item?.tax) }));
-    w2.locals = (Array.isArray(stored.locals) ? stored.locals : []).slice(0, 2).map(item => ({ name: String(item?.name ?? "").slice(0, 40), wages: money(item?.wages), tax: money(item?.tax) }));
+    w2.states = (Array.isArray(stored.states) ? stored.states : []).slice(0, 2).map(item => ({ state: String(item?.state ?? "").toUpperCase().slice(0, 2), wages: box(item?.wages), tax: box(item?.tax) }));
+    w2.locals = (Array.isArray(stored.locals) ? stored.locals : []).slice(0, 2).map(item => ({ name: String(item?.name ?? "").slice(0, 40), wages: box(item?.wages), tax: box(item?.tax) }));
     w2.read = Array.isArray(stored.read) ? stored.read.filter(name => typeof name === "string").slice(0, 40) : [];
     w2.source = stored.source === "pdf" ? "pdf" : "typed";
     return w2;
@@ -808,10 +820,8 @@ const Taxes = (() => {
     const charityItemized = Math.max(0, amount("charity") + amount("charityGoods") - agi * F.charityFloor / 100);
     const gamblingLosses = Math.min(amount("gambling"), amount("gamblingLosses") * F.gamblingLosses / 100);
     const itemized = money(amount("mortgage") + Math.min(amount("salt"), saltCap) + charityItemized + Math.max(0, amount("medical") - agi * 0.075) + gamblingLosses);
-    const itemizing = itemized > standard;
-    const deduction = itemizing ? itemized : standard;
-    const charityNoItemize = itemizing ? 0 : Math.min(amount("charity"), joint ? F.charityNoItemize.mfj : F.charityNoItemize.single);
-    if (mfs && !itemizing) leftOut.push("on separate returns, if your spouse itemizes you must too (the estimate takes the standard deduction)");
+    // (Gifts of money to charity count without itemizing too, up to their most)
+    const charityIfNot = Math.min(amount("charity"), joint ? F.charityNoItemize.mfj : F.charityNoItemize.single);
     // Schedule 1-A (tips, overtime, and 65 and older need a Social Security number, and married people file jointly to
     // take them; car loan interest needs neither)
     const canSchedule1A = !mfs && ssnCount > 0;
@@ -825,26 +835,35 @@ const Taxes = (() => {
     const overtime = canSchedule1A ? Math.max(0, Math.min(overtimeAmount, joint ? F.overtime.mostMfj : F.overtime.most) - cutPer1000(agi - (joint ? F.overtime.fromMfj : F.overtime.from), F.overtime.cutPer1000, false)) : 0;
     const carLoan = Math.max(0, Math.min(amount("carLoan"), F.carLoan.most) - cutPer1000(agi - (joint ? F.carLoan.fromMfj : F.carLoan.from), F.carLoan.cutPer1000, true));
     const schedule1A = money(senior + tips + overtime + carLoan);
-    const beforeQbi = Math.max(0, agi - deduction - charityNoItemize - schedule1A);
     // Qualified business income (Form 8995): every business's together, so one's loss comes off another's profit
     const qbiIncome = Math.max(0, scheduleC + farm + share - halfSe);
     const preferential = Math.max(0, amount("qualified")) + netCapitalGain;
-    let qbi = 0;
-    if (qbiIncome > 0) {
-      qbi = Math.min(qbiIncome * F.qbi.percent / 100, Math.max(0, beforeQbi - preferential) * F.qbi.percent / 100);
-      if (qbiIncome >= F.qbi.leastQbi) qbi = Math.max(qbi, Math.min(F.qbi.least, beforeQbi));
-      if (beforeQbi > (joint ? F.qbi.thresholdMfj : mfs ? F.qbi.thresholdMfs : F.qbi.threshold)) leftOut.push("the qualified business income deduction's limits past its income threshold (the estimate takes the full 20%)");
-    }
-    qbi = money(qbi);
-    let taxable = money(Math.max(0, beforeQbi - qbi));
-    // In the 37% bracket, itemized deductions save at most 35%: they're cut by 2/37 of the smaller of themselves and how
-    // far the income (with them added back) reaches past the bracket's start
-    let itemizedCut = 0;
-    if (itemizing) {
-      const topStart = F.brackets[table][F.brackets[table].length - 1][0];
-      itemizedCut = money(2 / 37 * Math.min(itemized, Math.max(0, taxable + itemized - topStart)));
-      taxable = money(taxable + itemizedCut);
-    }
+    const topStart = F.brackets[table][F.brackets[table].length - 1][0];
+    // The rest of the way to taxable income, itemizing or not. In the 37% bracket, itemized deductions save at most
+    // 35%: they're cut by 2/37 of the smaller of themselves and how far the taxable income with them added back reaches
+    // past the bracket's start. That's AGI less the other deductions, not the taxable income held at $0: deductions past
+    // the income never put it in the 37% bracket
+    const toTaxable = (itemize) => {
+      const deduction = itemize ? itemized : standard;
+      const charityNoItemize = itemize ? 0 : charityIfNot;
+      const beforeQbi = Math.max(0, agi - deduction - charityNoItemize - schedule1A);
+      let qbi = 0;
+      if (qbiIncome > 0) {
+        qbi = Math.min(qbiIncome * F.qbi.percent / 100, Math.max(0, beforeQbi - preferential) * F.qbi.percent / 100);
+        if (qbiIncome >= F.qbi.leastQbi) qbi = Math.max(qbi, Math.min(F.qbi.least, beforeQbi));
+      }
+      qbi = money(qbi);
+      const itemizedCut = itemize ? money(2 / 37 * Math.min(itemized, Math.max(0, agi - schedule1A - qbi - topStart))) : 0;
+      return { deduction, charityNoItemize, beforeQbi, qbi, itemizedCut, taxable: money(money(Math.max(0, beforeQbi - qbi)) + itemizedCut) };
+    };
+    // (Itemizing only when it leaves less taxable income than the standard deduction with the gifts to charity, the
+    // 37% bracket's cut counted against it)
+    const notItemized = toTaxable(false);
+    const asItemized = itemized > standard ? toTaxable(true) : null;
+    const itemizing = !!asItemized && asItemized.taxable < notItemized.taxable;
+    const { deduction, charityNoItemize, beforeQbi, qbi, itemizedCut, taxable } = itemizing ? asItemized : notItemized;
+    if (mfs && !itemizing) leftOut.push("on separate returns, if your spouse itemizes you must too (the estimate takes the standard deduction)");
+    if (qbiIncome > 0 && beforeQbi > (joint ? F.qbi.thresholdMfj : mfs ? F.qbi.thresholdMfs : F.qbi.threshold)) leftOut.push("the qualified business income deduction's limits past its income threshold (the estimate takes the full 20%)");
     // The tax: qualified dividends and net capital gain at their own rates
     const pref = Math.min(taxable, preferential);
     const ordinary = taxable - pref;
@@ -1392,7 +1411,7 @@ const Taxes = (() => {
           return "";
         }
         const read = readMoneyInput(text);
-        if (!Number.isFinite(read) || (!question.signed && read < 0) || Math.abs(read) > 100000000) return question.signed ? "Type an amount, like 1250.00 (a minus for a loss)." : "Type an amount, like 1250.00.";
+        if (!Number.isFinite(read) || (!question.signed && read < 0) || Math.abs(read) > MOST_AMOUNT) return question.signed ? "Type an amount, like 1250.00 (a minus for a loss)." : "Type an amount, like 1250.00.";
         values[question.id] = Math.round(read * 100) / 100;
         return "";
       }, unsure: () => { delete values[question.id]; } };
@@ -1590,7 +1609,7 @@ const Taxes = (() => {
       for (const [key, input] of fields) {
         const text = input.value.trim();
         const value = text ? readMoneyInput(text) : 0;
-        if (!Number.isFinite(value) || value < 0 || value > 100000000) return `Check the amount in ${key.startsWith("box") ? `box ${key.slice(3)}` : "one of the boxes"}: type it like 52000.00.`;
+        if (!Number.isFinite(value) || value < 0 || value > MOST_AMOUNT) return `Check the amount in ${key.startsWith("box") ? `box ${key.slice(3)}` : "one of the boxes"}: type it like 52000.00.`;
         numbers[key] = Math.round(value * 100) / 100;
       }
       const left = checks.filter(([, ok]) => !ok.input.checked);
