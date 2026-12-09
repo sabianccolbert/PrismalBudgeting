@@ -60,9 +60,9 @@
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",
     "/Javascript/Spreadsheets.js": "f7b459357f",
-    "/Javascript/Sprites.js": "4664ab56bb",
+    "/Javascript/Sprites.js": "443e520ad5",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
-    "/Javascript/Taxes.js": "e67c1d07dc",
+    "/Javascript/Taxes.js": "217542f83d",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",
@@ -104,7 +104,7 @@
     "/Resources/Sprites/Regular.webp": "660dede305",
     "/Resources/Sprites/Spreadsheet.webp": "dc1ebacc81",
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
-    "/Resources/Sprites/Transfers.webp": "bfc9de1f2f",
+    "/Resources/Sprites/Transfers.webp": "6b8faabb44",
     "/Resources/Star.webp": "f2d3021d0b",
     "/themes.css": "99a757e39a"
   };
