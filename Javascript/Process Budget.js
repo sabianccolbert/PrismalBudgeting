@@ -9177,9 +9177,17 @@ const SAVE_WAIT_MS = 30000;
 // the server couldn't be reached, or a save got no answer in time: SAVE). A 401 means the session ended on the server,
 // so the page signs out (see signedOutElsewhere); a budget that's gone opens the account's own (see budgetIsGone).
 const KEEPALIVE_BYTES = 60000; // (Bytes: browsers keep at most 64 KB of these going at once)
+// A request still on its way when the page is left is cut off by the browser: no failure anyone needs to hear about. The
+// page is leaving while a link's slide out runs (Layout.js IS_TRANSITION_ACTIVE), and has left once it's been hidden or
+// asked to unload since the request began (pageLeaves counts those).
+let pageLeaves = 0;
+window.addEventListener("pagehide", () => { pageLeaves++; });
+window.addEventListener("beforeunload", () => { pageLeaves++; });
+const pageIsLeaving = () => typeof IS_TRANSITION_ACTIVE !== "undefined" && IS_TRANSITION_ACTIVE;
 async function budgetApi(endpoint, payload, save = false) {
   const token = localStorage.getItem('prismal_jwt');
   if (!token) return { ok: false, status: 401, data: null };
+  const leavesBefore = pageLeaves;
   const body = payload === undefined ? undefined : JSON.stringify(payload);
   const stop = save && body !== undefined && typeof AbortController === "function" ? new AbortController() : null;
   const timer = stop ? setTimeout(() => stop.abort(), SAVE_WAIT_MS + Math.round(body.length / 10)) : null;
@@ -9207,8 +9215,8 @@ async function budgetApi(endpoint, payload, save = false) {
     }
     return { ok: res.ok, status: res.status, data };
   } catch (err) {
-    // (Offline, or cut off by the page being left: the caller says what it means, so it's only a warning here)
-    console.warn(`Failed to reach ${endpoint}:`, err);
+    // (Offline: the caller says what it means, so it's only a warning here; and none for one cut off by leaving)
+    if (pageLeaves === leavesBefore && !pageIsLeaving()) console.warn(`Failed to reach ${endpoint}:`, err);
     return { ok: false, status: 0, data: null };
   } finally {
     if (timer) clearTimeout(timer);

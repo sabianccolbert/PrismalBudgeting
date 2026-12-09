@@ -26,7 +26,7 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "4a3563aeb4",
+    "/Javascript/Bob Page.js": "f49acb1d3e",
     "/Javascript/Budget Pages.js": "b0c4ee5d06",
     "/Javascript/Budget Search.js": "436d674aa8",
     "/Javascript/Budget UI.js": "5b7234d01b",
@@ -48,7 +48,7 @@
     "/Javascript/Login.js": "5f38ff6b3a",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "4d58f5b5dd",
+    "/Javascript/Process Budget.js": "d6bd6127bd",
     "/Javascript/Quick Calendar.js": "542528f23c",
     "/Javascript/Quick Entry.js": "586c298280",
     "/Javascript/Quick Icon.js": "3b1c7a22ba",

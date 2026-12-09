@@ -2264,6 +2264,18 @@ function spectrumLineName(pick) {
   return `${pick.name}: ${alias ? aliasPart(alias).name : pick.part}`;
 }
 
+// Every picked line's name, in order, as the graph, its legend, and its list say them. The graph tells its lines apart
+// by name (each one's color and its legend's Separate, Added Up, or Hidden), so two picks that would share one (an Equity
+// account and a tracker row both called "Savings") each say their group too, as the first list does ("Savings
+// (Equity)", "Savings (Tracker)"), and a number tells apart any that still match.
+const SPECTRUM_GROUPS = { inBank: "Equity", total: "Equity", account: "Equity", tracker: "Tracker", figure: "Bob's figures", wavelength: "Wavelengths" };
+function spectrumNames(picks) {
+  const count = (names, name) => names.filter(other => other === name).length;
+  const plain = picks.map(spectrumLineName);
+  const grouped = plain.map((name, at) => (count(plain, name) > 1 ? `${name} (${SPECTRUM_GROUPS[picks[at].kind] || "Line"})` : name));
+  return grouped.map((name, at) => (count(grouped, name) > 1 ? `${name} ${count(grouped.slice(0, at + 1), name)}` : name));
+}
+
 // The picked lines from first through until (worked out once each: the Equity accounts, and the tracker)
 function spectrumLines(picks, first, until) {
   let over = null;
@@ -2272,8 +2284,9 @@ function spectrumLines(picks, first, until) {
   const tracker = () => tracked || (tracked = trackerDaily(first, until));
   let waves = null;
   const daysOf = (name, value) => ({ name, points: equity().days.map(date => ({ date, value: value(date) })).filter(point => point.value !== null && point.value !== undefined) });
-  return picks.map(pick => {
-    const name = spectrumLineName(pick);
+  const names = spectrumNames(picks);
+  return picks.map((pick, at) => {
+    const name = names[at];
     if (pick.kind === "inBank") return daysOf(name, equity().inBank);
     if (pick.kind === "total") return daysOf(name, equity().total);
     if (pick.kind === "account") {
@@ -2378,10 +2391,11 @@ function spectrumGraph() {
   // Each picked line, with a × that takes it off
   function drawPicks(lines) {
     const list = spectrumPicks();
+    const names = spectrumNames(list);
     const drawnNames = new Set(lines.map(line => line.name));
     const gone = [];
     picked.replaceChildren(...list.map((pick, at) => {
-      const name = spectrumLineName(pick);
+      const name = names[at];
       const item = BudgetUI.element("li", "spectrumPick");
       item.append(BudgetUI.noTranslate(BudgetUI.element("span", "", name)));
       if (!drawnNames.has(name)) gone.push(name);
