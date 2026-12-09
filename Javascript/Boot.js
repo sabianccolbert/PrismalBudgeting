@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.08.2026.B";
+  const SITE_VERSION = "12.09.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -40,7 +40,7 @@
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
-    "/Javascript/Kitchen.js": "f9b312a6ba",
+    "/Javascript/Kitchen.js": "43c4a983f7",
     "/Javascript/Layout.js": "a1409e9a2c",
     "/Javascript/Limits.js": "98c527b272",
     "/Javascript/Line Graph.js": "a6cb081e64",

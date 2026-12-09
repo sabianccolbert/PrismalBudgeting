@@ -61,9 +61,10 @@ window.Kitchen = (() => {
   // the foods' names (name, other names -> the food's key), each name's food (foodKey), the Pantry as amounts (stock), and
   // the Pantry's walk
   function index() {
-    if (kept.version === version && kept.source === data() && kept.usedThrough === data().usedThrough) return kept;
+    const source = data();
+    if (kept.version === version && kept.source === source && kept.usedThrough === source.usedThrough) return kept;
     const keys = new Map();
-    const foods = data().foods;
+    const foods = source.foods;
     for (const row of foods) {
       const key = nameKey(row[0]);
       if (key && !keys.has(key)) keys.set(key, key);
@@ -74,7 +75,7 @@ window.Kitchen = (() => {
         if (key && !keys.has(key)) keys.set(key, nameKey(row[0]));
       }
     }
-    kept = { version, source: data(), usedThrough: data().usedThrough, keys, foodKeys: new Map(), stock: null, walk: null };
+    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null };
     return kept;
   }
 
