@@ -1001,6 +1001,11 @@ const TRACKER_AUTO_ROWS = ["gains", "costs", "positives", "negatives", "transfer
 // one of their titles before it came is renamed instead of taken over (see updateTrackerTab)
 const INTEREST_ROW_MARK = "auto";
 const MARKED_TRACKER_ROWS = ["interest", "positives", "negatives"];
+// A tracker row's Interest switch, in its [5]: on unless it holds this. While it's on, the Transfers row or an ordinary
+// row that counts entries putting money into an Equity account with interest adds that account's interest too (see
+// trackerInterestReach); the Interest row has every account's either way.
+const NO_INTEREST_MARK = "no interest";
+const addsInterest = (row) => String(row?.[5] ?? "").trim() !== NO_INTEREST_MARK;
 // A new budget's tracker starts with these ordinary rows too: [title, aliases (each counting all of its amounts)]
 const NEW_TRACKER_ROWS = [["Unknown", ["Misc", "Catchup", "Other"]]];
 
@@ -1616,6 +1621,11 @@ function endRecurringAtZero(index) {
 // New or changed tracker row (index = the row that was clicked, null from the New Entry panel)
 function saveTrackerEntry(fields, index = null) {
   return runBudgetAction("🔧 Tracker Entries", () => trackerEntry(fields, index));
+}
+
+// The Transfers row's Interest switch flipped (index: its row)
+function saveTrackerInterest(index, on) {
+  return runBudgetAction("🔧 Tracker Entries", () => trackerInterestSwitch(index, on));
 }
 
 // Edit mode: the new row order after a drag (row indexes, top to bottom)
@@ -3051,13 +3061,15 @@ function moveRecurringTemps(oldClean, oldSpecial, newTitle, newSpecial) {
 // Create a tracker row, or change the clicked one. A title can have two rows: one that counts transfers
 // (⭕️ title prefix) and one that doesn't. A row that matches another's title and transfer setting is
 // refused, and Costs, Gains, Transfers, and Undefined (which fill in by themselves) can't be made or renamed into.
-// fields: { title, aliases: [{ title, count: "all" | "costs" | "gains" }], tracksTransfers: boolean (⭕️ title prefix) }
+// fields: { title, aliases: [{ title, count: "all" | "costs" | "gains" }], tracksTransfers: boolean (⭕️ title prefix),
+// addsInterest: boolean (its Interest switch, NO_INTEREST_MARK; left out keeps it) }
 function trackerEntry(fields, index) {
   let baseTitle = capitalize(String(fields.title || "").replace(/⭕️/g, "").replace(/\s+/g, " ").trim());
   if (!baseTitle) throw new BudgetInputError("Give the tracker row a title.");
   let aliases = normalizeAliases(fields.aliases);
   let countsTransfers = !!fields.tracksTransfers;
   let fullTitle = (countsTransfers ? "⭕️" : "") + baseTitle;
+  const interestMark = (on) => (on ? "" : NO_INTEREST_MARK);
   let isNew = index === null || index === undefined;
   let row = isNew ? null : trackerData[index];
   if (!isNew && (!row || String(row[0]).trim() === "-")) throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
@@ -3083,15 +3095,79 @@ function trackerEntry(fields, index) {
     for (const line of accountsData?.bob?.spectrum || []) if (line.kind === "tracker" && line.name === oldTitle) line.name = fullTitle;
     row[0] = fullTitle;
     row[4] = aliases;
+    if (typeof fields.addsInterest === "boolean") row[5] = interestMark(fields.addsInterest);
     formEntryRow[3] = "Changed: " + row[0];
     formEntryRow[4] = "Aliases: " + (describeAliases(row[4]) || "None");
     return {};
   }
 
-  trackerData.push([fullTitle, "", "", "", aliases]);
+  trackerData.push([fullTitle, "", "", "", aliases, interestMark(fields.addsInterest !== false)]);
   formEntryRow[3] = "Created: " + fullTitle;
   formEntryRow[4] = "Aliases: " + (describeAliases(aliases) || "None");
   return {};
+}
+
+// The Transfers row's Interest switch (index: its row), which nothing else about it changes
+function trackerInterestSwitch(index, on) {
+  const row = trackerData[index];
+  if (!row || cleanString(row[0]) !== "transfers") throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
+  row[5] = on ? "" : NO_INTEREST_MARK;
+  formEntryRow[3] = "Changed: " + row[0];
+  formEntryRow[4] = `Interest: ${on ? "Added" : "Left to the Interest row"}`;
+  return {};
+}
+
+// Which Equity accounts with interest each tracker row's entries put money into (a payment onto a credit card, a deposit
+// into savings): { rows: Map(an ordinary row's index -> Set(account names, as compared)), transfers: Set (the Transfers
+// row's, from every transfer) }. rows: [{ index, aliases ("rent-, atm"), countsTransfers }] to look for instead of the
+// tracker's own (a row being made). It looks through every entry the budget has (History, the calendar, recurring
+// entries, and Upcoming), so a row keeps its accounts between payments.
+function trackerInterestReach(rows = null) {
+  const reach = { rows: new Map(), transfers: new Set() };
+  const withInterest = new Set(accountRows().filter(account => accountInterest(account.row)).map(account => account.clean));
+  if (withInterest.size === 0) return reach;
+  const byTitle = new Map(); // An alias's title, as compared -> [{ index, count, countsTransfers }]
+  const looked = rows || trackerData.slice(1).map((row, at) => ({ row, index: at + 1 }))
+    .filter(({ row }) => String(row[0]).trim() !== "-" && !TRACKER_AUTO_ROWS.includes(cleanString(row[0])))
+    .map(({ row, index }) => ({ index, aliases: row[4], countsTransfers: String(row[0]).trim().startsWith("⭕️") }));
+  for (const { index, aliases, countsTransfers } of looked) {
+    for (const alias of String(aliases ?? "").split(",")) {
+      const { clean, count } = parseAlias(alias);
+      if (!clean) continue;
+      if (!byTitle.has(clean)) byTitle.set(clean, []);
+      byTitle.get(clean).push({ index, count, countsTransfers });
+    }
+  }
+  const seen = new Set();
+  const look = (sprite, amount, title) => {
+    if (!title || !String(title).includes(ACCOUNT_ARROW) || !(amount > 0 || amount < 0)) return;
+    const type = getSpecialType(String(sprite || ""));
+    const key = `${type}|${amount > 0}|${title}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const account = cleanString(splitAccount(title).account);
+    if (!withInterest.has(account) || accountChange(sprite, amount) <= 0) return;
+    const isTransfer = isTransferEntry(sprite);
+    if (isTransfer) reach.transfers.add(account);
+    for (const match of byTitle.get(titleKey(title)) || []) {
+      if (!aliasCounts(match.count, amount) || (isTransfer && !match.countsTransfers)) continue;
+      if (!reach.rows.has(match.index)) reach.rows.set(match.index, new Set());
+      reach.rows.get(match.index).add(account);
+    }
+  };
+  const lookCell = (cell) => {
+    const text = String(cell ?? "");
+    if (!text.includes(ACCOUNT_ARROW)) return;
+    for (const line of text.split("\n").slice(1)) {
+      const read = readLine(line);
+      if (!read.blank && !read.system) look(read.sprite, read.amount, read.title);
+    }
+  };
+  for (const week of calendarData) for (const cell of week) lookCell(cell);
+  for (let r = 1; r < historyData.length; r++) for (let c = 0; c < 7; c++) lookCell(historyData[r][c]);
+  for (const row of getParsedRecurringRows()) look(row.sprite, row.amt, row.title);
+  for (let i = 1; i < futureData.length; i++) look(futureData[i][3], parseAmount(futureData[i][1]), String(futureData[i][0] ?? "").trim());
+  return reach;
 }
 
 // An alias is an entry title plus which of its amounts it counts: All, only Costs, or only Gains (people only
@@ -8403,8 +8479,12 @@ function affirmationIndex(date) {
 
 // Tracker sums (last 28 / 90 / 365 days) from the calendar and History, the Transfers and Undefined rows'
 // titles (every transfer's, and the ones no other row tracks), the Interest row (the Equity accounts' interest, see
-// interestAdded, which isn't an entry), and Recurring Entries' monthly/yearly summary
+// interestAdded, which isn't an entry; with their Interest switches on, Transfers and the rows paying into an account
+// add its interest too, see trackerInterestReach), and Recurring Entries' monthly/yearly summary
 function updateTrackerTab() {
+  // (Each ordinary row's accounts, found by the stored row, since rows are added in between below)
+  const reach = trackerInterestReach();
+  const reachOf = new Map([...reach.rows].map(([index, accounts]) => [trackerData[index], accounts]));
   let yearly = 0;
   let monthly = 0;
   let yearlyAll = 0; // (The same two with transfers too: see recurringAllTotals)
@@ -8549,15 +8629,28 @@ function updateTrackerTab() {
   }
 
   // The Interest row: each Equity account's interest added from 365 days ago through today (below $0 is interest paid),
-  // with the accounts it came from as its titles
+  // with the accounts it came from as its titles. Transfers and each row paying into the account add it too, while their
+  // Interest switches are on.
+  const adding = trackerRows.map((row, at) => {
+    if (row.isSeparator || !addsInterest(row.stored)) return null;
+    if (at === transferIndex) return reach.transfers;
+    return row.stored && !TRACKER_AUTO_ROWS.includes(cleanString(row.title)) ? reachOf.get(row.stored) || null : null;
+  });
   for (const credit of interestAdded) {
     const daysAgo = getDayDifference(today, credit.date) + 1;
     if (daysAgo < 1 || daysAgo > 365) continue;
+    const add = (row) => {
+      row.sum365 += credit.change;
+      if (daysAgo <= 90) row.sum90 += credit.change;
+      if (daysAgo <= 28) row.sum28 += credit.change;
+    };
     const row = trackerRows[interestIndex];
-    row.sum365 += credit.change;
-    if (daysAgo <= 90) row.sum90 += credit.change;
-    if (daysAgo <= 28) row.sum28 += credit.change;
+    add(row);
     if (!row.aliases.includes(credit.name)) row.aliases.push(credit.name);
+    const account = cleanString(credit.name);
+    trackerRows.forEach((other, at) => {
+      if (adding[at]?.has(account)) add(other);
+    });
   }
 
   // Write the sums back
