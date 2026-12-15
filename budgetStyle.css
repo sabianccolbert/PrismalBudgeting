@@ -37,7 +37,7 @@
   padding: 4px;
   box-sizing: border-box;
 
-  /* Entries never wrap: a day cuts them off at its edges (a zoomed day lets them run past, over the dimmed page) */
+  /* Entries never wrap: a day cuts them off at its edges, with "..." (zoomed or magnified too) */
   white-space: nowrap;
   overflow: hidden;
 
@@ -61,8 +61,10 @@
   flex-shrink: 0;
 }
 
-/* A day that isn't zoomed (or magnified) cuts a line too long for it short, with "..." at its edge */
-.elastic-table td:not(.is-editing):not(.is-magnified) .cell-content > :not(.cell-action-btn):not(.cellView) {
+/* A day cuts a line too long for it short, with "..." at its edge: zoomed or magnified on a computer too, so nothing in
+   it runs over the days beside it (tapping a line shows it whole). A phone's zoomed day cuts its lines at the screen's
+   edge instead (below). */
+.elastic-table td:not(.is-fullZoom) .cell-content > :not(.cell-action-btn):not(.cellView) {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -79,7 +81,7 @@
   }
 }
 
-/* 2. The held day stays above the ones next to it, magnified with all of its text showing */
+/* 2. The held day stays above the ones next to it (solid: see below), magnified */
 .elastic-table td.is-magnified {
   z-index: 20;
 }
@@ -101,8 +103,7 @@
   filter: drop-shadow(0 8px 12px rgba(var(--SHADE_RGB), 0.6));
 }
 
-/* A zoomed day on a computer is as tall as its lines (at least as tall as the day), and its entries run past its
-   edges */
+/* A zoomed day on a computer is as tall as its lines (at least as tall as the day) */
 .elastic-table td.is-editing .cell-content {
   overflow: visible;
 }
@@ -217,7 +218,7 @@
   display: block;
 }
 
-.elastic-table td:not(.is-editing) {
+.elastic-table td:not(.is-editing):not(.is-magnified) {
   z-index: 1;
 }
 

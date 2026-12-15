@@ -187,10 +187,10 @@
  */
 
 /*---------- Root document ----------*/
-/* The site's font, Bpmf Huninn (SIL Open Font License), in two parts so a page only downloads what it
-   shows: its Latin letters, numbers, Greek, and symbols (24 KB, every page; the pages preload it), and
-   its Chinese, Japanese, and Bopomofo characters (1.8 MB, only when a page has one, like an entry titled
-   in Chinese). Both come from BpmfHuninn-Regular.ttf, which no page loads anymore. */
+/* The site's font, Bpmf Huninn (SIL Open Font License): its Latin letters, numbers, Greek, and symbols (24 KB, every
+   page; the pages preload it), made from BpmfHuninn-Regular.ttf, which no page loads. Its Chinese and Japanese
+   characters are left out on purpose: it draws each with its Bopomofo reading beside it, small marks that look like
+   mystery characters in a title, so those show in the device's own font. */
 @font-face {
   font-family: "Main Font";
   src: url("/Fonts/MainFont-Latin.woff2?v=854a3379ad") format("woff2");
@@ -198,15 +198,6 @@
   font-style: normal;
   font-display: swap;
   unicode-range: U+0000-02FF, U+0370-03FF, U+2000-27BF;
-}
-
-@font-face {
-  font-family: "Main Font";
-  src: url("/Fonts/MainFont-More.woff2?v=78a7b4bd30") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+3000-31FF, U+3300-33FF, U+4E00-9FFF, U+F000-F5FF, U+FE30-FE52, U+FF00-FFEF, U+2546E, U+2AE5A;
 }
 
 html {

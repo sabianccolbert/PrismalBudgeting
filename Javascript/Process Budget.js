@@ -10283,16 +10283,18 @@ let daySwipe = null; // { cell, x, y, atLeft, atRight, dragging, base, offset } 
 // fits on the screen, the hour under the fingers staying under them: once they're DAY_SQUEEZE_PINCH as far apart as they
 // started, all 24 hours fit. Letting go, the hours grow back to their size. Pinching on past that shrinks the whole day
 // with them, moving and turning it too, the way a day that isn't zoomed follows them, and the page behind brightens as it
-// shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size (a pinch so small it could be fingers resting on
-// it) and it grows back. Smaller than that, the page brightens more, and letting go closes the day (it shrinks on back
-// into its spot). A day whose hours fit already (or that has none) skips the squeeze. Fingers that start by moving apart
-// zoom the page instead (the browser's own zoom), and so does any pinch on a page that's zoomed in.
-const DAY_PINCH_CLOSE = 0.85;
+// shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size and it grows back, so closing it takes a clearly
+// deeper pinch than showing all 24 hours. Smaller than that, the page brightens more, and letting go closes the day (it
+// shrinks on back into its spot). A day whose hours fit already (or that has none) skips the squeeze. Fingers that start
+// by moving apart zoom the page instead (the browser's own zoom), and so does any pinch on a page that's zoomed in.
+const DAY_PINCH_CLOSE = 0.75;
 const DAY_PINCH_STRETCH = 0.3; // Moving apart again after coming together, the day grows only this share as much
 const DAY_PINCH_SETTLE_MS = 260;
-const DAY_SQUEEZE_PINCH = 0.6; // How far apart the fingers are (of where they started) once all 24 hours fit
+const DAY_SQUEEZE_PINCH = 0.75; // How far apart the fingers are (of where they started) once all 24 hours fit
+// How far the fingers come together or move apart before it's clear whose pinch it is (they settle a little as they land)
+const DAY_PINCH_DECIDE_PX = 4;
 const DAY_SQUEEZE_ROOM_PX = 48; // Room left above and below the whole day's hours once they fit
-// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until the fingers first move), scale, squeeze (see
+// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until it's clear the pinch is the day's), scale, squeeze (see
 // startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
 let dayPinch = null;
 
@@ -10448,7 +10450,7 @@ function touchById(touches, id) {
 }
 
 // Two fingers down on a phone's zoomed day (see PINCHING THE ZOOMED DAY): which, how far apart, at what angle, and
-// where between them. Whose pinch it is waits for their first move (followDayPinch).
+// where between them. Whose pinch it is waits for them to move (followDayPinch).
 function noteDayPinch(e) {
   if (dayPinch) {
     // A third finger changes nothing while both of its fingers are down. (When they aren't, their lifting never got
@@ -10515,19 +10517,23 @@ const pinchedDay = (pinch, x, y, turn, scale) => `${pinch.base} translate(${x}px
 // would close it
 const pinchedBackdrop = (scale) => (scale < DAY_PINCH_CLOSE ? 0.25 : 0.55 + 0.45 * Math.min(1, (scale - DAY_PINCH_CLOSE) / (1 - DAY_PINCH_CLOSE)));
 
-// The two fingers moving. Their first move says whose pinch it is: coming together (or no farther apart), the day's;
-// apart, the page's (the browser zooms it). From then on the day follows them. Says whether the move was the day's.
+// The two fingers moving. Once they've come together or moved apart by DAY_PINCH_DECIDE_PX, it's clear whose pinch it
+// is: together, the day's; apart, the page's (the browser zooms it). From then on the day follows them, even when the
+// browser won't let a move be stopped (a finger that landed first had started a scroll): fingers coming together can't
+// zoom out a page that isn't zoomed in (noteDayPinch leaves a zoomed-in page's pinch to it). Says whether the move was
+// the day's.
 function followDayPinch(e) {
   const pinch = dayPinch;
   if (!pinch) return false;
   const t1 = touchById(e.touches, pinch.ids[0]);
   const t2 = touchById(e.touches, pinch.ids[1]);
   if (pinch.shrinking === null) {
-    // (A move the browser won't let the page stop is the page's too: it was already scrolling)
-    if (!t1 || !t2 || pinch.cell !== activeEditCell || !e.cancelable || getDistance(t1, t2) > pinch.dist + 2) {
+    const change = t1 && t2 ? getDistance(t1, t2) - pinch.dist : 0;
+    if (!t1 || !t2 || pinch.cell !== activeEditCell || change > DAY_PINCH_DECIDE_PX) {
       dayPinch = null;
       return false;
     }
+    if (change > -DAY_PINCH_DECIDE_PX) return false; // (Not clear yet)
     startDayPinch(pinch);
   }
   if (e.cancelable) e.preventDefault();
@@ -10607,9 +10613,9 @@ function finishDayPinch(e, cancelled = false) {
 // 2. CLICK TO EDIT (PERSISTENT ZOOM)
 // A tapped day zooms in over a dimmed page and stays zoomed until its v, or anything outside it, is tapped; its +
 // opens New Entry on that day. It's part of the page: it opens where the screen is, then the page can be scrolled
-// and pinch-zoomed with it, the way the rest of the page is. Entries never wrap: a day that isn't zoomed cuts them off at
-// its edge. On a computer it doubles in size (scaled, see budgetStyle.css), as tall as its lines, and its entries run
-// past its edges over the dimmed page (it moves left when its widest entry would run off the screen). On phones
+// and pinch-zoomed with it, the way the rest of the page is. Entries never wrap: a day cuts them off at its edge, with
+// "...". On a computer it doubles in size (scaled, see budgetStyle.css), as tall as its lines, its entries still cut off
+// at its edge (it moves left when it would run off the screen). On phones
 // (touch screens and narrow windows) every day zooms the same: as wide as most of the screen, as tall as its lines
 // (more lines than fit scroll), and an entry longer than the screen ends in "..." at its edge (tapping it shows it
 // whole). It's laid out at that size (--zoom times its own spacing, its text a bit less: --zoomText), not scaled up
@@ -11105,7 +11111,7 @@ function placeCellView(cell) {
   if (date.scrollWidth > date.clientWidth + 1) cell.classList.add('cellViewOwnRow');
 }
 
-// On a computer the day doubles where it is (budgetStyle.css). When its widest entry would run off the right
+// On a computer the day doubles where it is (budgetStyle.css). When it (or its widest line) would run off the right
 // side of the window, it moves left just enough (but never off the left side). place: where it is, not doubled.
 function keepDoubledDayOnScreen(cell, place) {
   const content = cell.querySelector('.cell-content');
