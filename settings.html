@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=f0d80e82b6">
+    <link rel="stylesheet" href="/budgetStyle.css?v=6883d4f529">
     <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -32,8 +32,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
 
 
-    <!-- Web App Manifest (Android Home Screen / PWA) -->
-    <link rel="manifest" href="/Favicon/site.webmanifest" />
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
   </head>
   <body>
     <canvas id="constellations"></canvas>
@@ -423,6 +423,20 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="updateComingNext">
+                  <h4 id="updateComingNext">Coming Next</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>Reminders are quicker to clear: on a zoomed day, each entry whose reminder is glowing has a yellow square before it. Tap it and it turns blue, without opening the entry, and the day stops glowing once every square is blue. The entry's window no longer has OK and R buttons, and entries waiting on a reminder aren't in italics.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>The Transfers diamond is purple.</li>
+                    <li>Browsers no longer offer to install the whole site as an app. The Quick Budget, Quick Calendar, and Snapshot icons are still saved from their own pages.</li>
+                    <li>Bob's link in the Menu has his picture beside it.</li>
+                    <li>Settings' three groups are indented, so their cards stand apart from the group names.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261209c">
                   <h4 id="update20261209c">12.09.2026.C</h4>
                   <p class="updatesKind">Bigger changes</p>

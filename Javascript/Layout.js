@@ -2429,7 +2429,10 @@ function arrangeMenuLinks() {
       LINK = tabsElement("a", "menuLink");
       LINK.href = INFO.href;
       LINK.dataset.tabPage = PAGE;
-      LINK.append(tabsElement("span", "menuLinkName", INFO.name), tabsElement("span", "menuLinkAbout", INFO.about));
+      // (Bob's has his picture beside his name, like Taxes')
+      const NAME = tabsElement("span", INFO.picture ? "menuLinkName hasPicture" : "menuLinkName", INFO.picture ? "" : INFO.name);
+      if (INFO.picture) NAME.append(tabsImage(INFO.icon, "menuLinkPicture"), tabsElement("span", "", INFO.name));
+      LINK.append(NAME, tabsElement("span", "menuLinkAbout", INFO.about));
       LINKS.insertBefore(LINK, SETTINGS);
     }
     if (!LINK) continue;

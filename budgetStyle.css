@@ -1177,10 +1177,84 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   text-underline-offset: 0.12em;
 }
 
-/* An entry whose reminders glow its day yellow, until its window's OK (and again from its next reminder): in italics,
-   so which one on a glowing day is asking is easy to see (Budget UI.js renderEntryLine) */
-.lineEntry.awaitsOk {
-  font-style: italic;
+/* A reminder square (Budget UI.js renderDayLine): before an entry's line on a zoomed day and in List Mode, while the
+   entry glows its day for its reminders (yellow with a black square; blue with a white one once tapped), before the
+   line's sprite and inside the day (one past its edge would be a tap on what's behind the day, closing it). A day
+   that isn't zoomed hides it (its glow says enough there). */
+.lineRow {
+  --SQUARE: 1.25em;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lineRow > .lineEntry {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* (Sized by its line's words: every button's own size, 5vmin, isn't the line's) */
+.reminderSquare {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--SQUARE);
+  height: var(--SQUARE);
+  margin: 0 0.15em 0 0;
+  padding: 0;
+  font-size: inherit;
+  background: none;
+  border: none;
+  border-radius: 0.2em;
+  box-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.12s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reminderSquare:hover {
+  transform: scale(1.12);
+  border: none;
+  box-shadow: none;
+}
+
+.reminderSquare:active {
+  transform: scale(0.92);
+}
+
+/* (A bigger spot to tap than the square itself, within the line's height and the day) */
+.reminderSquare::before {
+  content: "";
+  position: absolute;
+  inset: -0.2em -0.1em -0.2em -0.15em;
+}
+
+.reminderSquareImage {
+  display: block;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  object-fit: contain;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.reminderSquare:focus-visible {
+  outline: 2px solid var(--GLOW_EDGE);
+  outline-offset: 1px;
+}
+
+.elastic-table td:not(.is-editing) .reminderSquare {
+  display: none;
 }
 
 /* Calendar days: today glows (a blue-violet radial gradient from its center, a bright edge, and a glow around it),
@@ -4064,6 +4138,18 @@ button.listDayAdd:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* (An entry with a reminder square: the square in the day's left margin, its words wrapping like the others') */
+.listDay > .lineRow {
+  margin: 0.15em 0.2em 0 0.6em;
+}
+
+.listDay > .lineRow > .lineEntry {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 .listDay > :is(.lineEntry, .lineInBank, .lineEvent) {
   cursor: pointer;
 }
@@ -4617,30 +4703,6 @@ button.fractalColor.noColor {
 
 .businessNoMoney .panelHint {
   margin: 0.25em 0 0;
-}
-
-/* Its day's glow: OK highlighted in the reminder yellow while the day glows, R once it's stopped */
-.reminderOkRow {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-}
-
-.reminderOkRow .panelHint {
-  margin: 0;
-}
-
-.budgetButton.reminderOk {
-  flex: 0 0 auto;
-  min-width: 3.2em;
-  margin: 0;
-}
-
-.budgetButton.reminderOk.isGlowing {
-  color: #1a1400; /* (The reminder yellow with dark words, in every theme) */
-  background: var(--REMIND_OK_FILL);
-  border-color: rgb(255, 236, 150);
-  box-shadow: 0 0 12px var(--REMIND_DAY_GLOW);
 }
 
 .shareRow {
@@ -9002,12 +9064,11 @@ button.snapshotChoice:focus-visible {
 
 /* A day with an entry that has reminders glows yellow (Calendar Page.js, remindedToday: from when they're set until its
    day passes, unless the entry's OK stopped it): a yellow edge and glow on any day, and a yellow fill on one that isn't
-   red or orange already (light cards' versions are at the end). The entry's OK button is the same yellow, solid. */
+   red or orange already (light cards' versions are at the end). */
 :root {
   --REMIND_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.5) 0%, rgba(200, 170, 0, 0) 55%);
   --REMIND_DAY_EDGE: rgba(255, 220, 60, 0.95);
   --REMIND_DAY_GLOW: rgba(255, 220, 60, 0.55);
-  --REMIND_OK_FILL: rgb(255, 220, 60);
 }
 
 .elastic-table td.isReminded:not(.is-fullZoom) .cell-content {
@@ -9678,6 +9739,44 @@ button.foodRemove {
 .settingsGroupFold > .settingsGroup .foldChevron {
   font-size: 1em;
   color: var(--TEXT_BRIGHT);
+}
+
+/* The cards in a group sit in from its heading's left edge (their right edges line up with it), along a faint line down
+   from the heading, so each group's cards read as its own */
+.settingsGroupFold {
+  --GROUP_INDENT: clamp(14px, 4vw, 34px);
+  position: relative;
+}
+
+.settingsGroupFold .budgetCard {
+  width: calc(min(94vw, 760px) - var(--GROUP_INDENT));
+  margin-left: calc((100% - min(94vw, 760px)) / 2 + var(--GROUP_INDENT));
+  margin-right: auto;
+}
+
+.settingsGroupFold:not(.isFolded)::before {
+  content: "";
+  position: absolute;
+  /* (Just under the heading: its words are clamp(15px, 2.8vmin, 20px), with 0.75em above and below them) */
+  top: calc(clamp(15px, 2.8vmin, 20px) * 3.1);
+  bottom: 2.5vmin;
+  left: calc((100% - min(94vw, 760px)) / 2 + var(--GROUP_INDENT) / 2 - 1px);
+  width: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, rgba(var(--GLOW_RGB), 0.55), rgba(var(--GLOW_RGB), 0.08));
+  pointer-events: none;
+}
+
+@media (min-width: 1100px) and (orientation: landscape) {
+  .wideColumn .settingsGroupFold .budgetCard {
+    width: auto;
+    margin-left: var(--GROUP_INDENT);
+    margin-right: 0;
+  }
+
+  .wideColumn .settingsGroupFold:not(.isFolded)::before {
+    left: calc(var(--GROUP_INDENT) / 2 - 1px);
+  }
 }
 
 .repeatsHeading {

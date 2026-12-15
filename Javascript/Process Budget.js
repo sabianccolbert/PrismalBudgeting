@@ -5489,15 +5489,6 @@ function lineHasNote(date, line) {
   return !read.blank && !read.system && read.title !== "" && entryNote(date, read.title, read.sprite) !== "";
 }
 
-// Does a line's entry glow its day for reminders that haven't had their OK yet? (Its line shows in italics until OK is
-// tapped, and again from its next reminder: Budget UI.js renderEntryLine, REMINDER OKS below)
-function lineAwaitsOk(date, line) {
-  const read = readLine(line);
-  if (read.blank || read.system || read.title === "") return false;
-  const glow = reminderGlow(date, read.title, read.sprite);
-  return !!glow && !glow.ok;
-}
-
 // Within a change: a note, or none for a blank one
 function putNote(part, key, text) {
   const note = String(text ?? "");
@@ -5938,11 +5929,13 @@ function remindedTodayAll() {
   return remindedTodayKept;
 }
 
-/* ---------- Reminder OKs (this device's) ---------- */
-// An entry with reminders glows its day yellow from the start, so they're seen. Its window's OK stops the glow until its
-// next reminder comes (that day it glows again), and R (OK's place once tapped) starts it again now. Kept in this browser
-// only, for each budget (REMINDERS_OK_KEY: { <budget id>: { <entry key, like its note's>: "YYYY-MM-DD", the day OK was
-// tapped } }), and each goes once its entry's day has passed (the first time they're read after it, any budget's).
+/* ---------- Reminder squares (this device's) ---------- */
+// An entry with reminders glows its day yellow from the start, so they're seen. On a zoomed day (and in List Mode) its
+// line has a square before it (Budget UI.js renderDayLine): yellow while it glows; tapped, it turns blue (seen), and its
+// glow stops until its next reminder comes (that day it glows again); tapped again, the glow starts again now. A day
+// glows while any of its entries' squares is yellow. Kept in this browser only, for each budget (REMINDERS_OK_KEY:
+// { <budget id>: { <entry key, like its note's>: "YYYY-MM-DD", the day its square was tapped } }), and each goes once its
+// entry's day has passed (the first time they're read after it, any budget's).
 const REMINDERS_OK_KEY = "prismal_reminders_ok";
 const reminderOkBudget = () => (budgetInfo && budgetInfo.id ? String(budgetInfo.id) : "own");
 
@@ -5983,8 +5976,8 @@ function keepReminderOks(all) {
 // This budget's OKs: { key: day }
 const reminderOks = () => allReminderOks()[reminderOkBudget()] || {};
 
-// Does an OK tapped on okDay (YYYY-MM-DD, or nothing) still stop an entry's glow (item: { date, list })? Until a reminder
-// comes after the day it was tapped.
+// Does a square tapped on okDay (YYYY-MM-DD, or nothing) still stop an entry's glow (item: { date, list })? Until a
+// reminder comes after the day it was tapped.
 function reminderOkHides(okDay, item) {
   if (typeof okDay !== "string") return false;
   const todayText = formatToYMD(today);
@@ -5995,7 +5988,7 @@ function reminderOkHides(okDay, item) {
 }
 
 // An entry's glow on its day (title, sprite: as its line has them): null when it has no reminders to glow for (or its
-// day passed), or { ok: true while its OK stops the glow }
+// day passed), or { ok: true while its square, tapped, stops the glow }
 function reminderGlow(date, title, sprite) {
   if (!(date instanceof Date) || date < today) return null;
   const key = entryNoteKey(date, title, sprite);
@@ -6003,9 +5996,10 @@ function reminderGlow(date, title, sprite) {
   return item ? { ok: reminderOkHides(reminderOks()[key], item) } : null;
 }
 
-// OK (on) or R (off) for an entry on its day: the glow stops until its next reminder, or starts again. Home draws its days
-// again (reminders:ok).
-function setReminderOk(date, title, sprite, on) {
+// An entry's square tapped (on: seen) or tapped again (off): the glow stops until its next reminder, or starts again.
+// Home marks its days again (reminders:ok, with squares: true when a square was tapped, so only the glows and squares
+// change, not the whole calendar).
+function setReminderOk(date, title, sprite, on, { squares = false } = {}) {
   const key = entryNoteKey(date, title, sprite);
   const all = allReminderOks();
   const mine = all[reminderOkBudget()] || {};
@@ -6015,7 +6009,7 @@ function setReminderOk(date, title, sprite, on) {
   else delete all[reminderOkBudget()];
   keepReminderOks(all);
   remindedTodayKept = null;
-  document.dispatchEvent(new CustomEvent("reminders:ok"));
+  document.dispatchEvent(new CustomEvent("reminders:ok", { detail: { squares } }));
 }
 
 /* ---------- Backups (Settings' Upload A Backup) ---------- */
@@ -10677,6 +10671,8 @@ function updateDayAccess(cell) {
   content.setAttribute('role', open ? 'group' : 'button');
   content.setAttribute('aria-label', content.dataset.label);
   const inHistory = cell.dataset.row === undefined && cell.dataset.kind !== 'calendar';
+  // (A reminder square is a stop only while its day is zoomed, where it shows)
+  content.querySelectorAll('.reminderSquare').forEach(square => { square.tabIndex = open ? 0 : -1; });
   content.querySelectorAll('.lineEntry, .lineInBank').forEach(line => {
     if (open && !(inHistory && line.classList.contains('lineInBank'))) {
       line.tabIndex = 0;
@@ -10963,7 +10959,7 @@ function fillGuestDay(td, day) {
   String(shownDayText(day.text, day.date)).split('\n').forEach((line, l) => {
     if (l > 0 && (!line.trim() || isAfterCalendarLine(line))) return;
     const words = l === 0 ? showDayInYear(day.date) : line;
-    fragment.appendChild(BudgetUI.renderEntryLine(words, l, day.date));
+    fragment.appendChild(BudgetUI.renderDayLine(words, l, day.date));
   });
   content.replaceChildren(fragment, zoomDayButtons());
   // (A day isn't red while the calendar shows only calendar entries: its In Bank is hidden then)
