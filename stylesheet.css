@@ -209,6 +209,10 @@ html {
   width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
+  /* A computer's scrollbar keeps its room while a page slides in or out and can't scroll (Layout.js
+     disableDocumentScroll): without it, the page moved sideways and rewrapped as the scrollbar went, and again as it came
+     back */
+  scrollbar-gutter: stable;
 
   /* The color at the edges while a page slides */
   background-color: black;
@@ -396,7 +400,7 @@ main.policyText {
   line-height: 1.55;
   text-align: left;
   color: var(--BASE_COLOR);
-  background: var(--GLASS);
+  background: var(--CARD_WAVE_1, none) bottom / 100% min(20%, 200px) no-repeat, var(--GLASS); /* (Every card's wave: budgetStyle.css CARD WAVES) */
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -1463,7 +1467,7 @@ html.lessMotion input[type="checkbox"].pillSwitch {
   width: min(92vw, 460px);
   margin: clamp(8px, 3vmin, 32px) auto 4vmin;
   padding: clamp(18px, 4vmin, 34px) clamp(16px, 4vmin, 34px);
-  background: var(--GLASS);
+  background: var(--CARD_WAVE_1, none) bottom / 100% 26% no-repeat, var(--GLASS); /* (Every card's wave: budgetStyle.css CARD WAVES) */
   border: 1px solid var(--GLASS_LINE);
   border-radius: 20px;
   box-shadow: var(--GLASS_SHADOW), 0 0 30px rgba(var(--GLOW_RGB), 0.15);

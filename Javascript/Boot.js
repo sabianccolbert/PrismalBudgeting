@@ -27,16 +27,16 @@
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "041b44afe1",
-    "/Javascript/Budget Pages.js": "b0c4ee5d06",
+    "/Javascript/Budget Pages.js": "d3258e58c4",
     "/Javascript/Budget Search.js": "7e85f6a904",
-    "/Javascript/Budget UI.js": "52331248fe",
+    "/Javascript/Budget UI.js": "2f5572f5c7",
     "/Javascript/Budgets.js": "5c83c4ed05",
     "/Javascript/Calendar Page.js": "6191c32f4a",
     "/Javascript/Calendars Page.js": "901e9b3e3b",
     "/Javascript/Calendars.js": "c1d2e79628",
     "/Javascript/Dates.js": "2b0029ace2",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "ef1937a3c1",
+    "/Javascript/Fractals.js": "36f032262b",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
@@ -108,7 +108,7 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/themes.css": "f8e7cf7179"
+    "/themes.css": "a9cadadf45"
   };
   // </stamp:files>
 

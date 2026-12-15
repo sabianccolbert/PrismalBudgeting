@@ -1885,9 +1885,9 @@ html:is([data-theme], .customTheme) .searchTable tr.searchComing td {
   background: rgba(var(--GLOW_RGB), 0.18);
 }
 
-/* Lowest's wave: plain glass where a theme has none of its own */
+/* Lowest's wave: the theme's own card wave (Boot.js setCardWaves) where a theme has none drawn for it */
 html:is([data-theme="professional"], [data-theme="dark"], [data-theme="elements"], .customTheme) .lowestCard {
-  background: var(--GLASS);
+  background: var(--CARD_WAVE_1, none) bottom / 100% 45% no-repeat, var(--GLASS);
 }
 /* #endregion 19) WHAT EVERY THEME CHANGES THE SAME WAY */
 

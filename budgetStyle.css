@@ -2671,7 +2671,7 @@ button.dropdownBox:focus-visible {
   box-sizing: border-box;
   min-width: 0;
   padding: clamp(6px, 1.8vw, 20px);
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -2682,10 +2682,29 @@ button.dropdownBox:focus-visible {
    setCardWaves). Cards take turns among four shapes: the Lowest card's, a swell, ripples, and a sweep into the bottom
    right corner (the info cards beside the tabs, and Bob's card, have the sweep); a phone's narrow cards take the ripples
    and the sweep, lower. The sweep stays in the card's lower part and every wave is faint (Boot.js), so the words over
-   them stay readable in every theme (theme-sweep). */
+   them stay readable in every theme (theme-sweep). Every card has one: the page's buttons beside the tabs (Home's
+   Undo and New Entry), a Quick Budget icon's balances, and How It Works' sections too (and stylesheet.css's login and
+   Privacy Policy cards). */
 .budgetCard,
-.infoCard {
+.infoCard,
+.controlsCard {
   --CARD_WAVE: var(--CARD_WAVE_1);
+}
+
+.quickBalance {
+  --CARD_WAVE: var(--CARD_WAVE_3);
+  --CARD_WAVE_SIZE: 100% 24%;
+}
+
+/* (A long section's wave stays low, not 30% of it) */
+.guide > section,
+.guide > nav {
+  --CARD_WAVE: var(--CARD_WAVE_1);
+  --CARD_WAVE_SIZE: 100% min(30%, 160px);
+}
+
+.guide > section:nth-child(even) {
+  --CARD_WAVE: var(--CARD_WAVE_2);
 }
 
 .budgetCard:nth-child(4n+2) {
@@ -2888,8 +2907,9 @@ main > [data-page-info] {
     var(--GLASS);
 }
 
-/* Below $0 (today through Lowest's last day): the card turns red, like a day below $0 */
-.lowestCard.isNegative {
+/* Below $0 (today through Lowest's last day): the card turns red, like a day below $0, in every theme (:root puts it over
+   each theme's own Lowest wave in themes.css) */
+:root .lowestCard.isNegative {
   border-color: var(--NEGATIVE_DAY_EDGE);
   background:
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(255, 70, 100, 0.16)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(200, 30, 80, 0.16)'/></svg>") bottom / 100% 45% no-repeat,
@@ -3422,7 +3442,7 @@ main > [data-page-info] {
 .quickBalance {
   padding: 0.7em 0.9em;
   text-align: center;
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -4627,6 +4647,21 @@ button.fractalColor.noColor {
 .eventNotes {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* A calendar entry's place: a link to the device's maps app (Fractals.js mapsLink), and Open In Maps under its
+   Location box while it has one */
+.mapsLink {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
+.panelField .mapsLink {
+  align-self: flex-start;
+  margin: 0;
+  padding-bottom: 0;
+  font-size: 0.9em;
 }
 
 .budgetPanel .dateRow .timeInput {
@@ -8231,7 +8266,7 @@ html.lightCards {
 .guide > nav {
   margin: 0 0 2.5vmin;
   padding: 1em 1.3em;
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);

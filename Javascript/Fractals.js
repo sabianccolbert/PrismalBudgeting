@@ -2226,11 +2226,46 @@ window.Fractals = (() => {
     return input;
   }
 
-  // Where an entry is, as typed. value(): { text } or null.
-  function locationField(location) {
+  // Where an entry is, as typed. value(): { text } or null. maps: with Open In Maps under the box while it has a place
+  // (an entry's, not a shard's)
+  function locationField(location, { maps = false } = {}) {
     const field = BudgetUI.textField({ label: "Location", value: location ? location.text : "", placeholder: "An address or a place", optional: true, maxLength: LIMITS.location });
     field.input.autocomplete = "off";
-    return { el: field.el, value: () => (field.value() ? { text: field.value() } : null), set: (text) => { field.input.value = text; } };
+    const link = maps ? el("a", "mapsLink", "Open In Maps") : null;
+    const showLink = () => {
+      if (!link) return;
+      link.hidden = !field.value();
+      if (field.value()) pointToMaps(link, field.value());
+    };
+    if (link) {
+      field.input.after(link);
+      field.input.addEventListener("input", showLink);
+      showLink();
+    }
+    return { el: field.el, value: () => (field.value() ? { text: field.value() } : null), set: (text) => { field.input.value = text; showLink(); } };
+  }
+
+  // A link that opens a place in the device's maps app: Apple Maps on an iPhone, iPad, or Mac; on Android the phone's own
+  // (a geo: link, which asks which app when there's more than one); and on any other computer, which has none, Google Maps
+  // in a new tab. Only a link: the place's words go to the maps app or site when it's tapped, never from the site itself.
+  function mapsLink(place) {
+    return pointToMaps(BudgetUI.noTranslate(el("a", "mapsLink", place)), place);
+  }
+
+  // Point a link (mapsLink's, or Open In Maps under a Location box) at a place
+  function pointToMaps(link, place) {
+    const query = encodeURIComponent(place);
+    const agent = navigator.userAgent;
+    const appleMobile = /iPhone|iPad|iPod/.test(agent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (/Android/i.test(agent)) link.href = `geo:0,0?q=${query}`;
+    else link.href = appleMobile || /Macintosh/.test(agent) ? `https://maps.apple.com/?q=${query}` : `https://www.google.com/maps/search/?api=1&query=${query}`;
+    // (A phone's opens its maps app; a computer's in a new tab, keeping this one)
+    if (link.href.startsWith("https:") && !appleMobile) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    link.setAttribute("aria-label", link.textContent === place ? `${place}, open in maps` : `Open ${place} in maps`);
+    return link;
   }
 
   // Alerts: push notifications some minutes, days, weeks, or months before the entry starts, or after it starts (while it's
@@ -2426,7 +2461,7 @@ window.Fractals = (() => {
       value: event && TRAVEL_CHOICES.includes(event.travel) ? event.travel : 0,
       hint: "Shows dimmer above its time on a zoomed day."
     });
-    const location = locationField(event ? event.location : null);
+    const location = locationField(event ? event.location : null, { maps: true });
 
     const repeats = BudgetUI.checkboxField({ label: "Repeat", checked: event ? !!event.repeat : repeat });
     const count = el("input", "frequencyCount");
@@ -2714,7 +2749,12 @@ window.Fractals = (() => {
         form.append(heading);
         if (locked) {
           const lines = [whenWords(event, day), zoneWords(event, day), repeatWords(event), event.location ? event.location.text : "", event.meal ? "Meals" : event.linked ? event.linked : event.owner ? `Shared by ${event.owner}` : (fractal ? fractal.name : "")];
-          for (const line of lines.filter(Boolean)) form.append(BudgetUI.noTranslate(el("p", "panelText", line)));
+          for (const line of lines.filter(Boolean)) {
+            const text = BudgetUI.noTranslate(el("p", "panelText"));
+            // (Its location a link to the device's maps app)
+            text.append(event.location && line === event.location.text ? mapsLink(line) : line);
+            form.append(text);
+          }
           if (event.notes) form.append(BudgetUI.noTranslate(el("p", "panelText eventNotes", event.notes)));
           if (store.quick) form.append(el("p", "panelHint", "Sign in to Prismal Planning to change it."));
           // (A calendar it can see but not change: shared with it, or a budget's, without Can Edit)

@@ -653,7 +653,7 @@ const BudgetUI = (() => {
     };
     const picker = segmented(options, value || (allowAuto ? "" : "❗️"), picked);
     picker.el.classList.toggle("businessTypes", extra.length > 0);
-    // (Auto's button, the first: autoAs says on it what Auto comes to, like "Auto (Regular)")
+    // (Auto's button, the first: autoAs shows on it what Auto comes to, like "Auto (❗️)")
     const autoButton = allowAuto ? picker.el.querySelector("button") : null;
     const hint = allowAuto ? "Auto matches an entry that's already there, or uses Regular." : "";
     el = field("Refraction Type", picker.el, { optional, hint });
@@ -687,11 +687,14 @@ const BudgetUI = (() => {
       setNoMoney(on) {
         if (noMoney) noMoney.input.checked = !!on;
       },
-      // Auto's button with the type it comes to ("❗️", "✖️", or "⭕️"), or just "Auto" (anything else: it can't tell)
+      // Auto's button with the type it comes to, by its symbol ("❗️", "✖️", or "⭕️"; a screen reader hears its name, like
+      // "Auto (Regular)"), or just "Auto" (anything else: it can't tell)
       autoAs(sprite) {
         if (!autoButton) return;
         const type = REFRACTION_TYPES.find(item => item.key === sprite);
-        autoButton.textContent = type ? `Auto (${type.label.replace(/^\S+\s+/, "")})` : "Auto";
+        autoButton.textContent = type ? `Auto (${type.key})` : "Auto";
+        if (type) autoButton.setAttribute("aria-label", `Auto (${type.label.replace(/^\S+\s+/, "")})`);
+        else autoButton.removeAttribute("aria-label");
       },
       set
     };
@@ -803,7 +806,7 @@ const BudgetUI = (() => {
       item("📤", "Distribution", "(Business Mode) an owner taking money out (a draw): In Bank and their capital go down, but it isn't an expense.");
       list.appendChild(element("li", "", "No money went through the business's account (the switch under these three): an owner gave the business something they own (an Asset gain and a Contribution), paid a business cost with their own money (a Hidden cost and a Contribution), or kept money a customer paid them (a Hidden gain and a Distribution), or an asset was written off (an Asset cost and a Hidden cost). In Bank stays the same."));
     }
-    if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one. Its button says which, like Auto (Regular).");
+    if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one. Its button shows which, like Auto (❗️) for Regular.");
     else list.appendChild(element("li", "", "Recurring entries show these behind a ✔️ (✔️ is Regular), and connected spreadsheets' entries behind a ➕."));
     return list;
   }
