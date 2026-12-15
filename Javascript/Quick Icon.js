@@ -1,16 +1,16 @@
-// Quick Icon: how each home screen icon looks (Quick Budget, Quick Calendar, and Snapshot's no-login icon). Each icon keeps
-// its own look with its key on the server (the API's icons.js): { colors (a theme's name, or "custom" for this device's
-// Custom theme), icon (one of ICONS), emoji, picture (the finished icon as a PNG's data address, or a JPEG's for an
-// uploaded image, "" for the site's own) }.
+// Quick Icon: how each home screen icon looks (Quick Budget, Quick Calendar, Quick Lists, and Snapshot's no-login icon).
+// Each icon keeps its own look with its key on the server (the API's icons.js): { colors (a theme's name, or "custom" for
+// this device's Custom theme), icon (one of ICONS), emoji, picture (the finished icon as a PNG's data address, or a
+// JPEG's for an uploaded image, "" for the site's own) }.
 // The Customize window (openEditor) picks it: first when an icon is made (Home's Quick Budget and Quick Calendar buttons,
-// Snapshot's Add To Home Screen), then from the Customize button at the bottom of the icon's own page. That page puts the
-// picture in its icon links (apply), so a phone saves it when the page is added to its home screen; an icon that's already
-// there keeps the look it was added with.
+// the Lists page's Quick Lists button, Snapshot's Add To Home Screen), then from the Customize button at the bottom of the
+// icon's own page. That page puts the picture in its icon links (apply), so a phone saves it when the page is added to its
+// home screen; an icon that's already there keeps the look it was added with.
 
 (function () {
   const SIZE = 180; // Pixels on a side: what a phone's home screen asks for
-  const ICONS = ["prismal", "minimal", "calendar", "snapshot", "blank", "emoji", "image"];
-  const ICON_LABELS = { prismal: "Prismal", minimal: "Minimal", calendar: "Calendar", snapshot: "Snapshot", blank: "Blank", emoji: "Emoji", image: "Image" };
+  const ICONS = ["prismal", "minimal", "calendar", "snapshot", "lists", "blank", "emoji", "image"];
+  const ICON_LABELS = { prismal: "Prismal", minimal: "Minimal", calendar: "Calendar", snapshot: "Snapshot", lists: "List", blank: "Blank", emoji: "Emoji", image: "Image" };
   // A picture uploaded for an icon is kept as a JPEG this good (0 to 1): at an icon's size it looks the same as a PNG, at a
   // small share of the data the icon's key keeps and each page sends
   const IMAGE_QUALITY = 0.8;
@@ -18,7 +18,8 @@
   const KINDS = {
     quick: { name: "Quick Budget", icon: "prismal" },
     calendar: { name: "Quick Calendar", icon: "calendar" },
-    snapshot: { name: "Snapshot", icon: "prismal" }
+    snapshot: { name: "Snapshot", icon: "prismal" },
+    lists: { name: "Quick Lists", icon: "lists" }
   };
   const PRISM_PICTURE = "/Favicon/apple-touch-icon.png";
   const IMAGE_DATA = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -213,6 +214,47 @@
     c.stroke();
   }
 
+  // A list on a card, the way the calendar is drawn: the card's outline in the theme's words color, and three items, each a
+  // box and a line, the first two checked off (their boxes filled in its glow, with a check in the chosen color)
+  function paintLists(c, colors) {
+    const at = (share) => SIZE * share;
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    roundedRect(c, at(0.2), at(0.17), at(0.6), at(0.66), at(0.07));
+    c.fillStyle = `${colors.cards}cc`;
+    c.fill();
+    c.strokeStyle = colors.words;
+    c.lineWidth = at(0.035);
+    c.stroke();
+    const box = at(0.11);
+    [0.33, 0.5, 0.67].forEach((y, index) => {
+      const checked = index < 2;
+      roundedRect(c, at(0.3), at(y) - box / 2, box, box, box * 0.22);
+      if (checked) {
+        c.fillStyle = colors.glow;
+        c.fill();
+      }
+      c.strokeStyle = colors.words;
+      c.lineWidth = at(0.028);
+      c.stroke();
+      if (checked) {
+        c.strokeStyle = colors.chosen;
+        c.lineWidth = at(0.032);
+        c.beginPath();
+        c.moveTo(at(0.325), at(y));
+        c.lineTo(at(0.35), at(y + 0.03));
+        c.lineTo(at(0.395), at(y - 0.035));
+        c.stroke();
+      }
+      c.strokeStyle = colors.words;
+      c.lineWidth = at(0.035);
+      c.beginPath();
+      c.moveTo(at(0.48), at(y));
+      c.lineTo(at(0.7), at(y));
+      c.stroke();
+    });
+  }
+
   // An emoji, big, in the middle (drawn with the device's own emoji)
   function paintEmoji(c, emoji) {
     c.font = `${SIZE * 0.62}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
@@ -236,6 +278,7 @@
     if (look.icon === "minimal") paintMinimal(c, colors);
     if (look.icon === "calendar") paintCalendar(c, colors);
     if (look.icon === "snapshot") paintSnapshot(c, colors);
+    if (look.icon === "lists") paintLists(c, colors);
     if (look.icon === "emoji" && look.emoji) paintEmoji(c, look.emoji);
     if (look.icon === "image" && image) {
       c.drawImage(await loadImage(image), 0, 0, SIZE, SIZE);

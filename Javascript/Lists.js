@@ -14,6 +14,9 @@
 //   - The page's top card: Undo, Redo, and + (New Item: a list in any group). Under it, the Groups card: Groups (which
 //     group shows, kept for this tab), Edit Lists (the group's lists shut, each with its order and Delete), and Edit
 //     Groups (a window doing the same for groups).
+//   - Quick Lists, at the bottom of the page, makes a no-login icon of the lists for the home screen
+//     (openQuickListsSetup). Its page (Quick Lists.js) draws and changes the lists with the same code, sending each
+//     change with its key instead of making it a step for Undo (useStore).
 
 window.Lists = (() => {
   "use strict";
@@ -45,12 +48,23 @@ window.Lists = (() => {
   const listIn = (group, id) => (group ? group.lists.find(list => list.id === id) || null : null);
   const todayYmd = () => formatToYMD(today);
 
-  // A change to the lists: one step for Undo, logged as "📝 Lists"
-  const run = (label, work) => runBudgetAction("📝 Lists", () => {
-    const result = work();
-    if (new TextEncoder().encode(JSON.stringify(kitchenData)).length > MAX_TABLE_BYTES) throw new BudgetInputError(LISTS_FULL);
-    return result || {};
-  }, { label, dates: [] });
+  // Where a change goes: into the budget (the Lists page), or, on a Quick Lists icon's page, to the server with its key
+  // (Quick Lists.js useStore: store.run(change) makes it, and resolves like runBudgetAction)
+  let store = null;
+  function useStore(given) {
+    store = given;
+  }
+
+  // A change to the lists: one step for Undo, logged as "📝 Lists" (work can run more than once on an icon's page, each
+  // time on the lists as they are then)
+  const run = (label, work) => {
+    const change = () => {
+      const result = work();
+      if (new TextEncoder().encode(JSON.stringify(kitchenData)).length > MAX_TABLE_BYTES) throw new BudgetInputError(LISTS_FULL);
+      return result || {};
+    };
+    return store ? store.run(change) : runBudgetAction("📝 Lists", change, { label, dates: [] });
+  };
 
   // The group, list, and item a change is about, as they are when it runs (each throws when it's gone)
   function findGroup(id) {
@@ -132,6 +146,7 @@ window.Lists = (() => {
   async function removeChecked(groupId, listId) {
     const moved = [];
     const result = await run("removed the checked items", () => {
+      moved.length = 0;
       const from = findList(groupId, listId);
       const checked = from.items.filter(item => item.checked);
       if (checked.length === 0) throw new BudgetInputError("Nothing on this list is checked.");
@@ -684,6 +699,61 @@ window.Lists = (() => {
     view.replaceChildren(scroll);
   }
 
+  // Quick Lists: an icon for the phone's home screen that opens these lists with no login. First how it looks (Quick
+  // Icon.js's Customize window, a list to start, so Next keeps it as it is), then what the icon can do, and Set It Up
+  // makes its key with that look (the API's lists.js) and opens its page, showing how to add it to the home screen.
+  function openQuickListsSetup(origin) {
+    QuickIcon.openEditor({
+      origin,
+      kind: "lists",
+      title: "Quick Lists Icon",
+      saveLabel: "Next",
+      intro: "First, how the icon looks on your home screen. Tap Next to keep this one, or pick its picture and colors. Customize, at the bottom of the icon's own page, changes it later.",
+      onSave: (look) => {
+        showQuickListsSetup(origin, look);
+        return { ok: true, keepOpen: true }; // (The next window takes this one's place)
+      }
+    });
+  }
+
+  // Its second window: what the icon does and who can use it, then Set It Up makes its key
+  function showQuickListsSetup(origin, look) {
+    BudgetUI.openPanel({
+      origin,
+      size: "large",
+      title: "Quick Lists Icon",
+      build(form, panel) {
+        const text = (line) => el("p", "panelText", line);
+        // (An account with more than one budget hears whose lists the icon opens)
+        const named = budgetInfo && (budgetInfo.shared || !budgetInfo.owned || !budgetInfo.first) ? ` They're this budget's, ${budgetInfo.name}.` : "";
+        form.append(
+          text(`Put an icon on your phone's home screen that opens your lists, with no login needed.${named}`),
+          text("The icon shows every group and list, and changes them like this page: it adds, checks off, changes, and removes items, and adds, renames, moves, and deletes lists and groups. It has no Undo, and it never sees your budget's money, calendar, or Kitchen. If your password changes, you turn icons off in Settings, or this budget is deleted or stops being shared with you, it stops working."),
+          text("Anyone holding the phone can open it, so only make one on a phone you keep locked."),
+          BudgetUI.buttonRow([
+            { label: "Set It Up", kind: "primary", type: "submit" },
+            { label: "Cancel", onClick: () => panel.close() }
+          ])
+        );
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          panel.setError("");
+          panel.setBusy(true);
+          const result = await budgetApi("/api/lists/key", { look });
+          if (!result.ok || !result.data || !result.data.key) {
+            panel.setBusy(false);
+            panel.setError(result.status === 0 ? "Couldn't reach the server. Please try again." : result.data && result.data.viewOnly ? VIEW_ONLY_WORDS : "Couldn't set it up. Please try again.");
+            return;
+          }
+          Limits.nearNext("listIcons", result.data.icons);
+          const url = `/quicklists.html?key=${encodeURIComponent(result.data.key)}&setup=1`;
+          if (typeof window.transitionTo === "function") window.transitionTo(url);
+          else window.location.href = url;
+        });
+      }
+    });
+  }
+
   //#endregion
 
   // The Lists page draws itself once the budget is in, and again after each change (or a change to the kitchen
@@ -693,11 +763,14 @@ window.Lists = (() => {
     if (window.PAGE === "lists") {
       BudgetUI.wireUndoButtons();
       document.getElementById("newItemButton")?.addEventListener("click", (event) => openItem(event.currentTarget, { group: shownGroup().id }));
+      document.getElementById("quickListsButton")?.addEventListener("click", (event) => openQuickListsSetup(event.currentTarget));
     }
     window.workspaceReady.then((loaded) => {
       if (!loaded) return;
       const status = document.getElementById("dataStatus");
       if (status && window.PAGE === "lists") status.hidden = true;
+      const quick = document.getElementById("quickListsButton");
+      if (quick && window.PAGE === "lists") quick.hidden = budgetViewOnly();
       // (An address naming a list, #list-<id>, like a list item's reminder's, shows that list's group)
       const named = window.PAGE === "lists" ? /^#list-([a-z0-9]+)$/.exec(location.hash) : null;
       const withList = named ? data().groups.find(group => group.lists.some(list => list.id === named[1])) : null;
@@ -710,5 +783,5 @@ window.Lists = (() => {
     });
   }
 
-  return { render, renderRecurringCard, openItem, openGroups, addItem, saveItem, setChecked, removeChecked, deleteItem, addList, renameList, deleteList, moveList, addGroup, renameGroup, deleteGroup, moveGroup, fromKitchen, nextDay };
+  return { useStore, render, shownGroup, renderRecurringCard, openItem, openGroups, addItem, saveItem, setChecked, removeChecked, deleteItem, addList, renameList, deleteList, moveList, addGroup, renameGroup, deleteGroup, moveGroup, fromKitchen, nextDay };
 })();

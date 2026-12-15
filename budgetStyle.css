@@ -4220,18 +4220,24 @@ button.listDayAdd:focus-visible {
   opacity: 0.85;
 }
 
-/* The Quick Calendar page's New Calendar Entry, with how many entries are waiting beside it */
+/* The Quick Calendar page's New Calendar Entry, with how many entries are waiting beside it (and Quick Lists' New Item,
+   with whose lists they are) */
 /* (As wide as the calendar's card under it, with gaps in vmin: in em they were the body's big size) */
-.controlsCard.quickCalendarControls {
+.controlsCard.quickCalendarControls,
+.controlsCard.quickListsControls {
   flex-wrap: wrap;
   gap: 1.2vmin 2vmin;
   width: var(--PAGE_WIDTH);
   margin: 0 auto clamp(8px, 2vmin, 18px);
 }
 
-.quickCalendarControls .panelHint {
+/* (Their notes in a set size, like a Snapshot icon's note: a hint's 0.85em of the page's big words was huge) */
+.quickCalendarControls .panelHint,
+.quickListsControls .panelHint {
   flex: 1 1 16em;
   margin: 0;
+  font-size: clamp(12px, 2.4vmin, 16px);
+  line-height: 1.4;
 }
 
 /* The small calendar before an entry's words, drawn in the words' own color */
@@ -9896,9 +9902,9 @@ html.lightCards {
   --THREE_DAY_SOLID: linear-gradient(180deg, rgba(254, 226, 226, 0) 35%, #fee2e2 100%), linear-gradient(90deg, #fef3c7, #ffedd5);
 }
 
-/* An icon's page (Quick Budget, Quick Calendar, a Snapshot icon) showing what it had last, while the server's answer is on
-   its way or can't come (Process Budget.js showIconFreshness): its top card greyed, with "Loading..." or "No Internet"
-   over it */
+/* An icon's page (Quick Budget, Quick Calendar, Quick Lists, a Snapshot icon) showing what it had last, while the server's
+   answer is on its way or can't come (Process Budget.js showIconFreshness): its top card greyed, with "Loading..." or
+   "No Internet" over it (and Quick Lists' Groups card and lists greyed too: Quick Lists.js showCopy) */
 .isStale {
   flex-wrap: wrap;
 }

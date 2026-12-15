@@ -436,7 +436,7 @@ function withBudget(address) {
 }
 
 // Routes that are about the open budget (the rest are about the account)
-const BUDGET_ROUTES = /^\/api\/(data|quick|snapshot)\/|^\/api\/notify\/plan$/;
+const BUDGET_ROUTES = /^\/api\/(data|quick|snapshot|lists)\/|^\/api\/notify\/plan$/;
 
 // The budget the page loaded: { id, name, first, owned, owner, shared } (see Budgets.js), or null before it has
 let budgetInfo = null;
@@ -1756,7 +1756,18 @@ async function rememberSnapshotIcon(key) {
   } catch (e) {}
 }
 
-// Every home screen icon this device made or used, by kind ({ quick, quickcal, snapshot }: each a list of ids), for
+const OWN_LISTS_ICONS_KEY = "prismal_quicklists_icons";
+// The Quick Lists icons this device made or used, kept the same way
+async function rememberListsIcon(key) {
+  if (!key || !window.crypto || !crypto.subtle) return;
+  try {
+    const id = await quickIconId(key);
+    const list = [id, ...ownIconIds().lists.filter(known => known !== id)].slice(0, MAX_OWN_ICONS);
+    localStorage.setItem(OWN_LISTS_ICONS_KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+
+// Every home screen icon this device made or used, by kind ({ quick, quickcal, snapshot, lists }: each a list of ids), for
 // Settings to send this browser's theme to (an icon's home screen app may keep its own storage: Boot.js iconPageLook)
 function ownIconIds() {
   const read = (key) => {
@@ -1767,7 +1778,7 @@ function ownIconIds() {
       return [];
     }
   };
-  return { quick: ownQuickIcons(), quickcal: read("prismal_quickcal_icons"), snapshot: read(OWN_SNAPSHOT_ICONS_KEY) };
+  return { quick: ownQuickIcons(), quickcal: read("prismal_quickcal_icons"), snapshot: read(OWN_SNAPSHOT_ICONS_KEY), lists: read(OWN_LISTS_ICONS_KEY) };
 }
 
 // queue: the waiting entries the budget loaded, from the API. A placeholder whose last day passed before the budget opened
@@ -9328,7 +9339,7 @@ async function budgetApi(endpoint, payload, save = false) {
 let signingOut = false;
 function signedOutElsewhere() {
   // (A Snapshot icon's page has no session of its own: whatever login this browser holds is left alone)
-  if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || SNAPSHOT_KEY) return;
+  if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || SNAPSHOT_KEY) return;
   signingOut = true;
   workspaceLoaded = false;
   if (typeof clearSignedInData === "function") clearSignedInData();
@@ -12433,7 +12444,7 @@ if (window.PAGE !== "quick") {
 
 // Load (and daily-update) the workspace. Page scripts wait on this before rendering:
 //   window.workspaceReady.then(loaded => { if (loaded) render(); });
-// The Quick Budget and Quick Calendar pages only borrow the helpers here: they have no login, so they never load a
-// budget.
-window.workspaceReady = window.PAGE === "quick" || window.PAGE === "quickcal" ? Promise.resolve(false) : loadWorkspace();
+// The Quick Budget, Quick Calendar, and Quick Lists pages only borrow the helpers here: they have no login, so they never
+// load a budget.
+window.workspaceReady = window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" ? Promise.resolve(false) : loadWorkspace();
 window.workspaceReady.then(loaded => { if (loaded) showRememberedBudgetNotice(); });

@@ -705,7 +705,7 @@ function themeChanged() {
 function sendThemeToIcons() {
   if (typeof ownIconIds !== "function") return;
   const icons = ownIconIds();
-  if (icons.quick.length + icons.quickcal.length + icons.snapshot.length === 0) return;
+  if (icons.quick.length + icons.quickcal.length + icons.snapshot.length + icons.lists.length === 0) return;
   const theme = Themes.saved();
   const custom = theme === "custom" ? Themes.custom() : null;
   budgetApi("/api/account/icon-theme", { theme: custom ? { theme, custom } : { theme }, ...icons });
@@ -1195,13 +1195,14 @@ function renderAccount() {
   renderEmails();
   renderQuickIcons();
   renderSnapshotIcons();
+  renderListIcons();
   renderQuickBalances();
   renderQuickcalEdit();
   renderAnalytics();
   renderPasswordless();
 }
 
-// A new password: the other devices are signed out and Quick Budget, Quick Calendar, and Snapshot icons stop; this one gets a new session
+// A new password: the other devices are signed out and Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons stop; this one gets a new session
 async function changePassword(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1395,8 +1396,8 @@ function renderPasswordless() {
   const passwordButton = document.querySelector("#passwordForm button[type=submit]");
   passwordButton.textContent = noPassword ? "Set Password" : "Change Password";
   document.querySelector("#passwordForm .panelHint").textContent = noPassword
-    ? "Your account doesn't have a password yet. Set one to sign in with your username or email too. It signs out your other devices and turns off your Quick Budget, Quick Calendar, and Snapshot icons."
-    : "A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, and Snapshot icons. This device stays signed in.";
+    ? "Your account doesn't have a password yet. Set one to sign in with your username or email too. It signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons."
+    : "A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons. This device stays signed in.";
 
   clearTimeout(confirmTimer);
   const card = document.getElementById("confirmYou");
@@ -1782,9 +1783,39 @@ async function turnOffSnapshotIcons(event) {
   renderSnapshotIcons();
 }
 
-// Every device and browser (this one too) is signed out, and Quick Budget, Quick Calendar, and Snapshot icons stop
+// How many Quick Lists icons work (the no-login ones the Lists page's Quick Lists button makes), with Turn Off while there
+// are any
+function renderListIcons() {
+  const status = document.getElementById("listIconStatus");
+  const buttons = document.getElementById("listIconButtons");
+  buttons.replaceChildren();
+  const count = account.listIcons || 0;
+  if (count === 0) {
+    status.textContent = "Quick Lists icons: none right now. The Lists page's Quick Lists button can make one that opens with no login.";
+    return;
+  }
+  status.textContent = `Quick Lists icons: ${count} on home screens. Each one shows a budget's lists, and changes them, for anyone who has it, with no login.`;
+  buttons.append(settingsButton(count === 1 ? "Turn Off The Quick Lists Icon" : "Turn Off Quick Lists Icons", "danger", turnOffListIcons));
+}
+
+// Turn Off Quick Lists Icons (after asking): every Quick Lists icon stops working
+async function turnOffListIcons(event) {
+  const count = account.listIcons;
+  if (!window.confirm(`Turn off ${count === 1 ? "your Quick Lists icon" : `all ${count} of your Quick Lists icons`}? ${count === 1 ? "It stops" : "They stop"} working right away. The Lists page can make a new one.`)) return;
+  event.currentTarget.disabled = true;
+  const result = await budgetApi("/api/lists/off", {});
+  if (result.ok && result.data) {
+    account.listIcons = 0;
+    BudgetUI.showToast(count === 1 ? "Your Quick Lists icon is off." : "Your Quick Lists icons are off.");
+  } else {
+    BudgetUI.showToast(accountError(result, "Couldn't turn off the icons. Please try again."), true);
+  }
+  renderListIcons();
+}
+
+// Every device and browser (this one too) is signed out, and Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons stop
 async function signOutEverywhere(event) {
-  if (!window.confirm("Sign out every device and browser, this one too? Your Quick Budget, Quick Calendar, and Snapshot icons will stop working, and you'll sign in again here.")) return;
+  if (!window.confirm("Sign out every device and browser, this one too? Your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons will stop working, and you'll sign in again here.")) return;
   const button = event.currentTarget;
   button.disabled = true;
   const result = await budgetApi("/api/account/sign-out-everywhere", {});

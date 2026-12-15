@@ -460,7 +460,7 @@ function returnPath() {
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return null;
   let page = null;
   try { page = typeof window.pageKeyOf === 'function' ? window.pageKeyOf(new URL(path, location.origin).pathname) : null; } catch (err) {}
-  if (!page || ['home', 'login', 'notfound', 'privacy', 'guide', 'quick', 'quickcal', 'generic'].includes(page)) return null;
+  if (!page || ['home', 'login', 'notfound', 'privacy', 'guide', 'quick', 'quickcal', 'quicklists', 'generic'].includes(page)) return null;
   return path;
 }
 

@@ -342,8 +342,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* GROUP: A home screen icon's app stays where it was left, then comes back to its icon's page */
-// A Quick Budget, Quick Calendar, or Snapshot icon on a phone's home screen opens as an app of its own (the page's meta
-// tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget (signing in first).
+// A Quick Budget, Quick Calendar, Quick Lists, or Snapshot icon on a phone's home screen opens as an app of its own (the
+// page's meta tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget (signing in first).
 // Left on another page, the app stays there while it's away less than APP_AWAY_MS (15 minutes, when an idle sign-in
 // ends), and after that goes back to its icon's page. The icon's page is kept in the app's session storage
 // (QUICK_APP_KEY); leaving the app hides its page without leaving it by a link, so the time it was hidden is kept too
@@ -367,10 +367,11 @@ const writeSession = (KEY, VALUE) => {
     else sessionStorage.setItem(KEY, VALUE);
   } catch {}
 };
-// This page's address as an icon's own page (Quick Budget's, Quick Calendar's, or a Snapshot icon's, with its key), or null
+// This page's address as an icon's own page (Quick Budget's, Quick Calendar's, Quick Lists', or a Snapshot icon's, with
+// its key), or null
 const ICON_PAGE = (() => {
   const KEY = new URLSearchParams(location.search).get("key");
-  const FILE = { quick: "quick.html", quickcal: "quickcal.html", snapshot: "snapshot.html" }[window.PAGE];
+  const FILE = { quick: "quick.html", quickcal: "quickcal.html", quicklists: "quicklists.html", snapshot: "snapshot.html" }[window.PAGE];
   return KEY && FILE ? `/${FILE}?key=${encodeURIComponent(KEY)}` : null;
 })();
 
@@ -583,7 +584,7 @@ const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 // (The tabs are Home and the account's three: Boot.js TAB_PAGES, and TABS below; the Menu's pages are the rest)
 const BUDGET_TABS = Array.isArray(window.TAB_PAGES) ? [...window.TAB_PAGES] : ["home", "recipes", "lists", "bob"];
 const MENU_PAGES = ["menu", ...(window.TAB_CHOICES || ["recipes", "lists", "bob", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"]).filter(PAGE => !BUDGET_TABS.includes(PAGE))];
-const SIDE_PAGES = ["quick", "quickcal", "privacy"];
+const SIDE_PAGES = ["quick", "quickcal", "quicklists", "privacy"];
 
 // The way from page FROM to page TO: "left", "right", "up", "down", "tab", or null (anything else: the page slides
 // down and out, and the next one up into view)
@@ -1393,14 +1394,14 @@ document.addEventListener("focusin", warmLink);
 // looks the same, whether push notifications were turned off here on purpose (Notifications.js), and what Home's
 // calendar shows here: the budget, the calendar, or both, which Calendar Fractals are checked, whether a zoomed day
 // lists its calendar entries, and the Quick Calendar icons this device made or used (Fractals.js), whether Home's
-// calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), and which Change Logs
-// rows it has seen (Home's count of other devices' edits, see
-// markLogsSeen in Process Budget.js).
+// calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), which Change Logs
+// rows it has seen (Home's count of other devices' edits, see markLogsSeen in Process Budget.js), and the Snapshot and
+// Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
-  "prismal_browser", "prismal_icon_theme"];
+  "prismal_browser", "prismal_icon_theme", "prismal_quicklists_icons"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));
@@ -1833,7 +1834,7 @@ function shareableCard(TARGET) {
   const OWN = TARGET.closest(OWN_PRESS);
   if (OWN && CARD.contains(OWN)) return null;
   if (CARD.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
-  if (window.PAGE === "quick" || window.PAGE === "quickcal" || new URLSearchParams(location.search).has("key")) return null;
+  if (window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || new URLSearchParams(location.search).has("key")) return null;
   return CARD;
 }
 
