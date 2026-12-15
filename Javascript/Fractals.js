@@ -2215,13 +2215,14 @@ window.Fractals = (() => {
   // "HH:MM" for some minutes after midnight
   const clock = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
-  // A time box (the device's own time picker)
+  // A time box, with the site's time picker (Dates.js TimePicker), always holding a time
   function timeBox(value, label) {
     const input = el("input", "textInput timeInput");
     input.type = "time";
     input.step = 300;
     input.value = value;
     input.setAttribute("aria-label", label);
+    window.TimePicker?.attach(input, { label, required: true });
     return input;
   }
 

@@ -76,7 +76,7 @@ html:is([data-theme="professional"], [data-theme="dark"]) :is(button, input:not(
   border-radius: 8px;
 }
 
-html:is([data-theme="professional"], [data-theme="dark"]) :is(.budgetPanel, .datePicker) {
+html:is([data-theme="professional"], [data-theme="dark"]) :is(.budgetPanel, .datePicker, .timePicker) {
   border-radius: 12px;
 }
 
@@ -1818,7 +1818,7 @@ html[data-corners="small"] :is(button, input:not([type="checkbox"]), select, tex
   border-radius: 8px;
 }
 
-html[data-corners="small"] :is(.budgetPanel, .datePicker) {
+html[data-corners="small"] :is(.budgetPanel, .datePicker, .timePicker) {
   border-radius: 12px;
 }
 

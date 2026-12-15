@@ -11059,7 +11059,7 @@ function slideToDay(step, dragged = 0) {
 // On a zoomed day, the left and right arrow keys go to the day before and the next day, and Escape closes it (not while
 // typing, or with a panel open)
 document.addEventListener('keydown', (e) => {
-  if (activeEditCell && e.key === 'Escape' && !document.querySelector('.budgetPanel, .datePicker')) {
+  if (activeEditCell && e.key === 'Escape' && !document.querySelector('.budgetPanel, .datePicker, .timePicker')) {
     closeZoomedDay();
     return;
   }
@@ -11342,7 +11342,7 @@ wireElasticTable(document.querySelector('.elastic-table')); // Home's calendar (
 document.addEventListener('click', (e) => {
   if (!window.editingCell || !activeEditCell) return;
   if (activeEditCell.contains(e.target) && !missesZoomedDay(e)) return;
-  if (e.target.closest('.budgetPanel, .datePicker')) return; // Working in an entry's panel (or its calendar) keeps its day zoomed
+  if (e.target.closest('.budgetPanel, .datePicker, .timePicker')) return; // Working in an entry's panel (or its pickers) keeps its day zoomed
   closeZoomedDay();
 });
 

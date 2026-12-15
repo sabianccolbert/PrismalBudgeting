@@ -229,7 +229,8 @@ async function saveReminderBudget(budgetId) {
 
 function wireReminderTime() {
   const input = document.getElementById("reminderTime");
-  // Some browsers report every finished part of a typed time, so save once the typing stops
+  window.TimePicker?.attach(input, { label: "Reminder time", required: true }); // (The site's time picker: Dates.js)
+  // A change comes as the time picker closes; saved a moment later, so one changed again right away saves once
   input.addEventListener("change", () => {
     clearTimeout(timeSaveTimer);
     timeSaveTimer = setTimeout(() => saveReminderTime(input.value), 700);

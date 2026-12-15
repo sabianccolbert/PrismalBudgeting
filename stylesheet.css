@@ -1737,7 +1737,8 @@ button.pickDay[aria-expanded="true"] {
   box-shadow: var(--PICK_SHADOW);
 }
 
-.datePicker {
+.datePicker,
+.timePicker {
   position: absolute;
   z-index: 1350;
   box-sizing: border-box;
@@ -1921,4 +1922,162 @@ button.pickDay[aria-expanded="true"] {
 /* Today and Clear at the left, Close at the right */
 .pickerFoot .pickerClear {
   margin-right: auto;
+}
+
+/* The time picker (Dates.js TimePicker), in the date picker's window: the hour and the minutes at its top with a colon
+   between, each a glass tile that a slide up or down moves, and a round wheel of numbers under each */
+/* (A little wider than the date picker, for its two wheels) */
+.timePicker {
+  width: min(calc(100% - 16px), 380px);
+}
+
+.timeColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0 0.25em;
+}
+
+.timeSide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+.timeNumber,
+.timeColon {
+  font-size: 2.3em;
+  font-weight: bold;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeNumber {
+  box-sizing: border-box;
+  min-width: 2.4em;
+  padding: 0.05em 0.25em;
+  color: var(--TEXT_BRIGHT);
+  background: var(--DAY_FILL);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--DAY_EDGE);
+  cursor: ns-resize;
+  touch-action: none; /* A slide on it moves it, not the page */
+  transition: box-shadow var(--SLOW_BORDER);
+}
+
+.timeNumber:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--PICK_EDGE), 0 0 10px rgba(var(--PICK_RGB), 0.6);
+}
+
+.timeColon {
+  padding: 0.05em 0;
+}
+
+.timeWheel {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 170px;
+  aspect-ratio: 1;
+  background: var(--DAY_FILL);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--DAY_EDGE);
+  cursor: pointer;
+  touch-action: none; /* A slide on it picks, not scrolls */
+}
+
+/* Its numbers, around it (Dates.js places each), the inner ring smaller; the picked one red, like a picked day */
+.timeMark {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2em;
+  height: 2em;
+  margin: -1em 0 0 -1em;
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--TEXT_BRIGHT);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.timeMark.isInner {
+  font-size: 0.72em;
+  color: var(--TEXT_DIM);
+}
+
+.timeMark.isPicked {
+  color: var(--TEXT_HOT);
+  background: var(--PICK_FILL), rgba(var(--PICK_RGB), 0.35);
+  box-shadow: 0 0 8px rgba(var(--PICK_RGB), 0.6);
+}
+
+/* The hand from the middle to the time's number (a dot at its end shows a minute between the fives) */
+.timeHand {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 2px;
+  height: var(--HAND_LENGTH, 40%);
+  margin-left: -1px;
+  background: rgba(var(--PICK_RGB), 0.85);
+  transform: rotate(var(--HAND_ANGLE, 0deg));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.timeHand::before,
+.timeHand::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  background: rgba(var(--PICK_RGB), 0.95);
+  border-radius: 50%;
+}
+
+.timeHand::before {
+  bottom: -3px;
+}
+
+.timeHand::after {
+  top: -3px;
+}
+
+.timeWheel:not(.hasValue) .timeHand {
+  display: none;
+}
+
+.timeHalf {
+  display: flex;
+  justify-content: center;
+  gap: 0.5em;
+  margin: 0.7em 0 0;
+}
+
+.timeHalf button {
+  margin: 0;
+  padding: 0.35em 1.1em;
+  font-size: 0.95em;
+}
+
+.timeHalf button[aria-pressed="true"] {
+  color: var(--TEXT_HOT);
+  box-shadow: var(--PICK_SHADOW);
+}
+
+/* A time box opens it: no device picker, and none of its own buttons */
+input.hasTimePicker {
+  cursor: pointer;
+}
+
+input.hasTimePicker::-webkit-calendar-picker-indicator {
+  display: none;
 }
