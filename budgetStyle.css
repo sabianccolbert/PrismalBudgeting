@@ -5007,10 +5007,22 @@ button.fractalColor.noColor {
   text-shadow: var(--TITLE_GLOW);
 }
 
-.budgetCard p {
+.budgetCard p,
+.snapshotWhole p {
   margin: 0 0 0.6em;
   font-size: 1em;
   line-height: 1.4;
+}
+
+/* A window's words are its own size: a paragraph, label, or heading with no size of its own sized for the window (the
+   page's, like p's 6vmin and h3's 12vmin, are sized for a phone's width, and were huge on a computer). (:where keeps
+   these under any class's own size) */
+:where(.budgetPanel) :is(p, label) {
+  font-size: 1em;
+}
+
+:where(.budgetPanel) :is(h3, h4) {
+  font-size: 1.1em;
 }
 
 /* Inputs inside cards (the global input style is a big centered pill) */
@@ -8730,6 +8742,21 @@ p.snapshotStartNote {
   border-top: none;
 }
 
+/* In Edit, a line's ≡ (smaller than a card's) moves it; the line being moved is lifted over the others (Snapshot Page.js
+   startLineDrag) */
+.snapshotLineHandle {
+  font-size: 1.1em;
+}
+
+.snapshotCompactLine.isDragging {
+  position: relative;
+  z-index: 2;
+  background: var(--GLASS);
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(var(--PICK_RGB), 0.5);
+  transition: none;
+}
+
 button.snapshotCompactOpen {
   display: flex;
   flex: 1 1 auto;
@@ -8784,8 +8811,9 @@ button.snapshotCompactOpen:focus-visible {
   padding: 0.4em;
 }
 
-/* A number card: the figure big, with its note under it */
-.budgetCard p.snapshotNumber {
+/* A number card: the figure big, with its note under it (in a card, or a Compacted card's line opened in its window:
+   Snapshot Page.js openWhole) */
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber {
   margin: 0.1em 0 0.2em;
   font-size: 2em;
   line-height: 1.15;
@@ -8794,20 +8822,20 @@ button.snapshotCompactOpen:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.budgetCard p.snapshotNumber.negative {
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber.negative {
   color: var(--NEGATIVE_TEXT);
 }
 
 /* A single wavelength near its max is orange, and past it red (Bob Page.js waveMaxStanding) */
-.budgetCard p.snapshotNumber.isWaveNear {
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber.isWaveNear {
   color: #ffb347;
 }
 
-.budgetCard p.snapshotNumber.isWaveOver {
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber.isWaveOver {
   color: var(--NEGATIVE_TEXT);
 }
 
-.budgetCard p.snapshotNote {
+:is(.budgetCard, .snapshotWhole) p.snapshotNote {
   font-size: 0.9em;
   color: var(--TEXT_DIM);
 }
@@ -8818,7 +8846,7 @@ button.snapshotCompactOpen:focus-visible {
   font-size: 0.9em;
 }
 
-.budgetCard p.snapshotText {
+:is(.budgetCard, .snapshotWhole) p.snapshotText {
   line-height: 1.45;
 }
 

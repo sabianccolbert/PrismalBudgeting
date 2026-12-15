@@ -56,7 +56,7 @@
     "/Javascript/Session.js": "2ba7a04b3e",
     "/Javascript/Settings Page.js": "0f42759c28",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "9bf3151491",
+    "/Javascript/Snapshot Page.js": "81385ea754",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "facf75bb44",
     "/Javascript/Spreadsheets.js": "f7b459357f",
