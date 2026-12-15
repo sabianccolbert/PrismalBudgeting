@@ -50,8 +50,9 @@ window.Fractals = (() => {
   let loading = null; // That request, while it's on its way
   let dayCache = new Map();
 
-  // How the calendar is read and saved. The Quick Calendar page swaps in its own (its key instead of a sign-in), where
-  // entries wait to be added and nothing else changes. save's sharesFrom: a new entry is shared with the people another
+  // How the calendar is read and saved. The Quick Calendar page swaps in its own (its key instead of a sign-in): with
+  // Settings' Full Editing on (data.fullEdit, as it starts) its entries change as they do here, and with it off new ones
+  // wait to be added and nothing else changes (quickOnlyShows). save's sharesFrom: a new entry is shared with the people another
   // of the account's entries is (a repeating entry's day changed by itself). A packed entry (more than a month back, see
   // OLDER ENTRIES) comes back into the list before it's saved or deleted (live); archive reads packed ones, and restore
   // brings one back.
@@ -87,6 +88,9 @@ window.Fractals = (() => {
     }
   }
 
+  // On the Quick Calendar page with Settings' Full Editing off: the entries already on the calendar only show there
+  const quickOnlyShows = () => store.quick && !(data && data.fullEdit);
+
   // What went wrong with a request, in words
   function problem(result, fallback) {
     if (result.status === 0) return "Couldn't reach the server. Please check your connection and try again.";
@@ -111,7 +115,9 @@ window.Fractals = (() => {
       // (A Quick Calendar icon's answer: its budget's linked fractals, Holidays, and order, see budgetSheets)
       sheets: answer.sheets && typeof answer.sheets === "object" ? answer.sheets : null,
       // (The Quick Calendar page's shards, see SHARDS)
-      shards
+      shards,
+      // (A Quick Calendar icon's answer: Settings' Full Editing is on, see quickOnlyShows)
+      fullEdit: answer.fullEdit === true
     };
     // (Entries this read packed into their months, or other fractals shown (another budget): the packed months read
     // before are out of date)
@@ -2686,7 +2692,7 @@ window.Fractals = (() => {
           panel.close();
           const on = moreDays.length > 0 ? ` on ${moreDays.length + 1} days` : "";
           if (result.problem) toast(result.problem, true);
-          else toast(store.quick ? `Added ${event.title}${on}. ${on ? "They join" : "It joins"} your calendar the next time Prismal Planning opens.` : `Added ${event.title}${on} to your calendar.`);
+          else toast(quickOnlyShows() ? `Added ${event.title}${on}. ${on ? "They join" : "It joins"} your calendar the next time Prismal Planning opens.` : `Added ${event.title}${on} to your calendar.`);
         });
       }
     });
@@ -2724,8 +2730,8 @@ window.Fractals = (() => {
     return saveOwnDay(event, day, { deleted: true });
   }
 
-  // A tapped entry's window. One shared with the account (or, on the Quick Calendar page, one already on the calendar)
-  // only shows; the account's own can be changed or deleted. A repeating one's change or Delete is for the tapped day, and
+  // A tapped entry's window. One shared with the account (or, on the Quick Calendar page with Full Editing off, one
+  // already on the calendar) only shows; the account's own can be changed or deleted. A repeating one's change or Delete is for the tapped day, and
   // Go To Recurring opens it on the Recurring Entries page, where it's changed every time (every: opened there; on the
   // Quick Calendar page, which has no Recurring page, it still asks Just this day or Every time). It says it opened ("entry:opened"), so Home
   // can give it ‹ and › to the entries around it. A meal opens the meal's own window (Kitchen UI.js).
@@ -2735,7 +2741,7 @@ window.Fractals = (() => {
       return meal ? window.KitchenUI.openMeal(origin, { meal, day: every ? null : day, ownDay: every ? null : event.ownDay || null }) : null;
     }
     // (A linked fractal's entry only shows, too: it comes from another calendar. So does a meal on a page without its window)
-    const locked = !event.owned || !!event.linked || !!event.meal || (store.quick && !event.waiting);
+    const locked = !event.owned || !!event.linked || !!event.meal || (quickOnlyShows() && !event.waiting);
     const panelApi = BudgetUI.openPanel({
       origin,
       size: "large",
@@ -2756,14 +2762,14 @@ window.Fractals = (() => {
             form.append(text);
           }
           if (event.notes) form.append(BudgetUI.noTranslate(el("p", "panelText eventNotes", event.notes)));
-          if (store.quick) form.append(el("p", "panelHint", "Sign in to Prismal Planning to change it."));
+          if (quickOnlyShows()) form.append(el("p", "panelHint", "Sign in to Prismal Planning to change it, or turn on Full Editing for Quick Calendar icons in Settings."));
           // (A calendar it can see but not change: shared with it, or a budget's, without Can Edit)
           else if (fractal && fractal.canChange === false) form.append(el("p", "panelHint", "You can see this calendar, but not change it. Ask its owner to turn on Can Edit for you."));
           if (event.meal) form.append(el("p", "panelHint", "It's a meal: change it on Home, or on the Recurring Entries page when it repeats."));
           else if (event.holiday) form.append(el("p", "panelHint", "It's one of the Holidays fractal's, so it can't be changed or taken out."));
           else if (event.linked) form.append(el("p", "panelHint", "It comes from a linked calendar, so it can't be changed here. Change it in that calendar, and it changes here the next time that's read (at most 15 minutes later)."));
           form.append(BudgetUI.buttonRow([
-            ...(event.owned || event.linked ? [] : [{ label: "Remove From My Calendar", kind: "danger", onClick: async () => {
+            ...(event.owned || event.linked || store.quick ? [] : [{ label: "Remove From My Calendar", kind: "danger", onClick: async () => {
               if (!window.confirm(`Take ${event.title} off your calendar? ${event.owner} can share it with you again.`)) return;
               panel.setBusy(true);
               const result = await change("decline", { event: event.id });
@@ -3764,6 +3770,7 @@ window.Fractals = (() => {
     useStore(other) { store = { ...store, ...other }; },
     takeStep,
     isQuick: () => store.quick,
+    live,
     rememberIcon,
     ownIcons,
     view,

@@ -95,31 +95,44 @@
     c.globalCompositeOperation = "source-over";
   }
 
-  // A plain prism: its outline in the theme's words color, a beam of light going in, and the glow and chosen colors coming out
+  // A plain prism, drawn like the site's icon as a "P": the prism on its side (pointing right) is the P's round, a beam of
+  // light coming up from the bottom is its line, bending a little inside the glass, and the chosen, words, and glow colors
+  // spread out of its top toward the top right. All in the theme's colors, the outline in its words color.
   function paintMinimal(c, colors) {
     const at = (share) => SIZE * share;
+    const [top, bottom, point] = [[0.24, 0.14], [0.24, 0.66], [0.7, 0.4]];
+    // Where the beam goes in (on the bottom side) and comes out (on the top side)
+    const along = ([x1, y1], [x2, y2], x) => [x, y1 + (y2 - y1) * (x - x1) / (x2 - x1)];
+    const into = along(bottom, point, 0.32);
+    const out = along(top, point, 0.4);
     c.lineCap = "round";
     c.lineJoin = "round";
     c.strokeStyle = colors.words;
     c.lineWidth = at(0.028);
     c.beginPath();
-    c.moveTo(at(0.08), at(0.62));
-    c.lineTo(at(0.44), at(0.48));
+    c.moveTo(at(0.32), at(0.92));
+    c.lineTo(at(into[0]), at(into[1]));
     c.stroke();
+    c.globalAlpha = 0.45;
+    c.beginPath();
+    c.moveTo(at(into[0]), at(into[1]));
+    c.lineTo(at(out[0]), at(out[1]));
+    c.stroke();
+    c.globalAlpha = 1;
     c.lineWidth = at(0.034);
-    [[colors.chosen, 0.34], [colors.words, 0.48], [colors.glow, 0.62]].forEach(([color, y]) => {
+    [[colors.chosen, 0.58, 0.07], [colors.words, 0.72, 0.1], [colors.glow, 0.84, 0.17]].forEach(([color, x, y]) => {
       c.strokeStyle = color;
       c.beginPath();
-      c.moveTo(at(0.56), at(0.48));
-      c.lineTo(at(0.92), at(y));
+      c.moveTo(at(out[0]), at(out[1]));
+      c.lineTo(at(x), at(y));
       c.stroke();
     });
     c.strokeStyle = colors.words;
     c.lineWidth = at(0.05);
     c.beginPath();
-    c.moveTo(at(0.5), at(0.16));
-    c.lineTo(at(0.8), at(0.76));
-    c.lineTo(at(0.2), at(0.76));
+    c.moveTo(at(top[0]), at(top[1]));
+    c.lineTo(at(point[0]), at(point[1]));
+    c.lineTo(at(bottom[0]), at(bottom[1]));
     c.closePath();
     c.stroke();
   }

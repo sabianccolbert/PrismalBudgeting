@@ -20,7 +20,7 @@
 let reminderSettings = null; // From the API: { time, timezone, calendarUrl, push: { available, publicKey, devices } }
 let pushSubscription = null; // This device's push subscription, while push is on here
 let timeSaveTimer = null;
-let account = null;          // From the API: { username, email, emailVerified, birthdate, age, canEmail (emails are set up), quickIcons, quickBalances }
+let account = null;          // From the API: { username, email, emailVerified, birthdate, age, canEmail (emails are set up), quickIcons, quickBalances, quickcalEdit }
 let otherEmails = null;      // From the API: [{ email, verified }], the account's other emails (null until they load)
 let passkeyInfo = null;      // From the API: { on, userHandle, passkeys: [{ id, name, site, synced, createdAt, lastUsedAt }] }
 let passkeyLoadStatus = 0;   // The list's HTTP status, when it didn't load (404: the API doesn't have passkeys yet)
@@ -1161,6 +1161,7 @@ function wireAccount() {
   ageInput.translate = false;
   ageInput.after(BudgetUI.datePickerButton(ageInput, "Birth date", { min: new Date(now.getFullYear() - MAX_AGE, now.getMonth(), now.getDate()), max: now, today: false, pastYears: true }));
   document.getElementById("quickBalancesSwitch").addEventListener("change", (event) => setQuickBalances(event.currentTarget));
+  document.getElementById("quickcalEditSwitch").addEventListener("change", (event) => setQuickcalEdit(event.currentTarget));
   document.getElementById("passwordForm").addEventListener("submit", changePassword);
   document.getElementById("passkeyForm").addEventListener("submit", addPasskey);
   document.getElementById("signOutEverywhereButton").addEventListener("click", signOutEverywhere);
@@ -1195,6 +1196,7 @@ function renderAccount() {
   renderQuickIcons();
   renderSnapshotIcons();
   renderQuickBalances();
+  renderQuickcalEdit();
   renderAnalytics();
   renderPasswordless();
 }
@@ -1695,6 +1697,31 @@ async function setQuickBalances(toggle) {
     BudgetUI.showToast(accountError(result, "Couldn't change that. Please try again."), true);
   }
   renderQuickBalances();
+}
+
+// Whether Quick Calendar icons have Full Editing (a setting of the account, so every icon follows it): what they add goes
+// straight on the calendar, and the entries there change and delete as on Home. Off, what they add waits to join it.
+function renderQuickcalEdit() {
+  const toggle = document.getElementById("quickcalEditSwitch");
+  toggle.checked = account.quickcalEdit !== false;
+  document.getElementById("quickcalEditNote").textContent = toggle.checked
+    ? "Quick Calendar icons work like a calendar app: what they add goes straight on your calendar, and its entries can be changed and deleted there, like on Home."
+    : "Off: what Quick Calendar icons add waits to join your calendar until Prismal Planning opens, and the entries already on it only show there.";
+}
+
+// The switch was flipped: saved with the account (an icon's page follows it the next time it reads the calendar)
+async function setQuickcalEdit(toggle) {
+  const on = toggle.checked;
+  toggle.disabled = true;
+  const result = await budgetApi("/api/account/quickcal-edit", { on });
+  toggle.disabled = false;
+  if (result.ok && result.data) {
+    account = result.data;
+    BudgetUI.showToast(on ? "Quick Calendar icons can change your calendar now." : "Quick Calendar icons only add entries now, which wait to join your calendar.");
+  } else {
+    BudgetUI.showToast(accountError(result, "Couldn't change that. Please try again."), true);
+  }
+  renderQuickcalEdit();
 }
 
 // How many Quick Budget icons work, with Turn Off Icons while there are any
