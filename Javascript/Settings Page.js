@@ -1173,11 +1173,11 @@ function wireAccount() {
 // The account cards: email (and whether it's verified), age, the reset link, Quick Budget icons, and analytics
 function renderAccount() {
   document.getElementById("emailStatus").textContent = account.email
-    ? `Signed in as ${account.username}, with the email ${account.email}. Password reset links go there.`
+    ? `Signed in as ${account.username}. Password reset links go to your Default email, the first one here.`
     : `Signed in as ${account.username}. Your account doesn't have an email yet. Add one so you can reset your password if you forget it.`;
+  document.getElementById("emailFormHeading").textContent = account.email ? "Change Your Default" : "Add Your Email";
   document.getElementById("emailButton").textContent = account.email ? "Change Email" : "Add Email";
   document.getElementById("passwordFormUsername").value = account.username;
-  renderVerification();
   renderAge();
 
   const status = document.getElementById("passwordStatus");
@@ -1191,7 +1191,7 @@ function renderAccount() {
     status.textContent = `Get a link at ${account.email} to choose a new password. It works once, for an hour. A reset signs you out on every device, and turns passkey sign-in off until you turn it back on.`;
     buttons.append(settingsButton("Email Me A Reset Link", "primary", sendResetLink));
   }
-  renderOtherEmails();
+  renderEmails();
   renderQuickIcons();
   renderSnapshotIcons();
   renderQuickBalances();
@@ -1247,7 +1247,7 @@ async function changePassword(event) {
   BudgetUI.showToast(`${first ? "Password set" : "Password changed"}. Your other devices were signed out${hadIcons ? ", and your Quick Budget icons were turned off" : ""}.${noted}`);
 }
 
-// Change Email (needs the password): the new one gets a link to verify it
+// Change Email (needs the password): the new one takes the Default's place and gets a link to verify it
 async function changeEmail(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1273,26 +1273,7 @@ async function changeEmail(event) {
   BudgetUI.showToast(added ? `Email added: ${account.email}.${verify}` : `Email changed to ${account.email}.${verify}`);
 }
 
-// Whether the email is verified, and Send Verification Email while it isn't (connecting spreadsheets needs it)
-function renderVerification() {
-  const status = document.getElementById("verifyStatus");
-  const buttons = document.getElementById("verifyButtons");
-  buttons.replaceChildren();
-  status.hidden = !account.email;
-  if (!account.email) return;
-  if (account.emailVerified) {
-    status.textContent = "Your email is verified.";
-    return;
-  }
-  if (!account.canEmail) {
-    status.textContent = "Your email isn't verified yet, and verification emails aren't set up on the server yet.";
-    return;
-  }
-  status.textContent = "Your email isn't verified yet. Connecting spreadsheets needs a verified email, so open the link we emailed you (check your spam folder too), or send a new one. It works for 24 hours.";
-  buttons.append(settingsButton("Send Verification Email", "primary", sendVerification));
-}
-
-// Email a new verification link (Email's button)
+// Email a new verification link (the Default's button)
 async function sendVerification(event) {
   const button = event.currentTarget;
   button.disabled = true;
@@ -1303,7 +1284,7 @@ async function sendVerification(event) {
     return;
   }
   account = result.data;
-  renderVerification();
+  renderEmails();
   BudgetUI.showToast(account.alreadyVerified
     ? "Your email is already verified."
     : `Verification link sent to ${account.email}. It works for 24 hours. If it isn't in your inbox, check your spam folder.`);
@@ -1315,8 +1296,7 @@ document.addEventListener("visibilitychange", async () => {
   const result = await budgetApi("/api/account");
   if (!result.ok || !result.data || !result.data.emailVerified) return;
   account = result.data;
-  renderVerification();
-  renderOtherEmails();
+  renderEmails();
   BudgetUI.showToast("Your email is verified, so you can connect spreadsheets and calendars (Menu, then Budgets, Calendars & Spreadsheets) and add other emails now.");
 });
 
@@ -1458,36 +1438,123 @@ function setFormBusy(form, busy) {
 //#endregion
 
 // =====================================================================
-// #region OTHER EMAILS (they sign in too, and their spreadsheets can be connected)
+// #region EMAILS (the Default, and others that sign in too and whose spreadsheets can be connected)
 // =====================================================================
-// Another email of the account's owner: we email it a link, and once it's opened (the login page checks it), the email
-// signs in to the account (with its password, and Forgot Password sends its link there), and spreadsheets its Google
-// account shares with admin@prismalplanning.org can be connected. Each one shows whether it's confirmed or waiting (with
-// Send Again), and Remove. Adding one needs the account's own email verified first.
+// The Default (users.email) is where password reset links go. Another email of the account's owner: we email it a link,
+// and once it's opened (the login page checks it), the email signs in to the account (with its password, and Forgot
+// Password sends its link there), and spreadsheets its Google account shares with admin@prismalplanning.org can be
+// connected. Each one shows whether it's confirmed or waiting (with Send Again), Make Default once it's confirmed, and
+// Remove. Adding one needs the Default verified first, and the Default has Remove once another email is confirmed.
 
 const MAX_OTHER_EMAILS = LIMITS.otherEmails;
 const SHARING_EMAIL = "admin@prismalplanning.org";
 
-// The list, and Add Email (once the account's own email is verified)
-function renderOtherEmails() {
-  const list = document.getElementById("otherEmailList");
+// The list (the Default first), and Add Email (once the Default is verified)
+function renderEmails() {
+  const list = document.getElementById("emailList");
   const status = document.getElementById("otherEmailsStatus");
   const button = document.getElementById("addOtherEmailButton");
+  list.replaceChildren(...(account.email ? [defaultEmailItem()] : []), ...(otherEmails || []).map(otherEmailItem));
+  list.hidden = list.childElementCount === 0;
+  // (An account without an email adds one with the form below first)
+  status.hidden = !account.email;
+  button.closest(".panelButtons").hidden = !account.email;
   if (!otherEmails) {
     status.textContent = "Couldn't load your other emails. Please refresh to try again.";
-    list.hidden = true;
     button.disabled = true;
     return;
   }
   status.textContent = !account.emailVerified
-    ? `Add another email of yours: it signs in to your account too, and spreadsheets its Google account shares with ${SHARING_EMAIL} can be connected. Verify your own email first (above).`
+    ? `Add another email of yours: it signs in to your account too, and spreadsheets its Google account shares with ${SHARING_EMAIL} can be connected. Verify your Default first.`
     : `Add another email of yours (up to ${MAX_OTHER_EMAILS}), and open the link we send it. Then it signs in to your account too (with your password), and spreadsheets its Google account shares with ${SHARING_EMAIL} can be connected.`;
-  list.replaceChildren(...otherEmails.map(otherEmailItem));
-  list.hidden = otherEmails.length === 0;
   button.disabled = !account.emailVerified || !account.canEmail || otherEmails.length >= MAX_OTHER_EMAILS;
 }
 
-// One email: confirmed or waiting, Send Again (waiting), and Remove
+// The Default: verified or not (Send Verification Email while it isn't, since connecting spreadsheets needs it), and
+// Remove once another email is confirmed (one of those takes its place)
+function defaultEmailItem() {
+  const item = BudgetUI.element("li", "sheetEmailItem");
+  const about = BudgetUI.element("div", "sheetEmailAbout");
+  const verified = account.emailVerified
+    ? "Verified."
+    : account.canEmail
+      ? "Not verified yet: open the link we emailed it (check its spam folder too), or send a new one. It works for 24 hours. Connecting spreadsheets and calendars needs it verified."
+      : "Not verified yet, and verification emails aren't set up on the server yet.";
+  about.append(
+    BudgetUI.noTranslate(BudgetUI.element("strong", "", account.email)),
+    BudgetUI.element("span", "panelHint", `Default: password reset links go here. ${verified}`)
+  );
+  const buttons = BudgetUI.element("div", "sheetEmailButtons");
+  if (!account.emailVerified && account.canEmail) buttons.append(settingsButton("Send Verification Email", "primary", sendVerification));
+  if ((otherEmails || []).some(entry => entry.verified)) {
+    const remove = settingsButton("Remove", "danger", (event) => openDefaultPanel(event.currentTarget, null));
+    remove.setAttribute("aria-label", `Remove ${account.email}`);
+    buttons.append(remove);
+  }
+  item.append(about, buttons);
+  return item;
+}
+
+// Make Default (a confirmed email given), or Remove on the Default (none given: a confirmed one is picked to take its
+// place). Both need the password (an account without one, a recent sign-in), and the old Default gets a note.
+function openDefaultPanel(origin, email) {
+  const removing = !email;
+  const confirmed = otherEmails.filter(entry => entry.verified).map(entry => entry.email);
+  const old = account.email;
+  BudgetUI.openPanel({
+    origin,
+    title: removing ? "Remove Your Default" : "Make Default",
+    build(form, panel) {
+      let pick = null;
+      if (removing && confirmed.length > 1) {
+        pick = BudgetUI.selectField({ label: "Your new Default", options: confirmed, value: confirmed[0], hint: "Password reset links will go here." });
+        form.append(pick.el, BudgetUI.element("p", "panelHint", `${old} will be removed: it won't sign in to your account anymore.`));
+      } else {
+        const kept = account.emailVerified
+          ? `${old} stays as another email of yours (it still signs in).`
+          : `${old} isn't verified, so it's removed.`;
+        form.append(BudgetUI.element("p", "", removing
+          ? `${confirmed[0]} becomes your Default, so password reset links go there, and ${old} is removed: it won't sign in to your account anymore.`
+          : `Password reset links will go to ${email}. ${kept}`));
+      }
+      let password = null;
+      if (account.hasPassword !== false) {
+        password = BudgetUI.textField({ label: "Your password" });
+        password.input.type = "password";
+        password.input.autocomplete = "current-password";
+        password.input.required = true;
+        form.append(password.el);
+      }
+      form.append(BudgetUI.buttonRow([
+        { label: removing ? "Remove" : "Make Default", kind: removing ? "danger" : "primary", type: "submit" },
+        { label: "Cancel", onClick: () => panel.close() }
+      ]));
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        panel.setError("");
+        panel.setBusy(true);
+        const result = await budgetApi("/api/account/email/default", {
+          email: pick ? pick.value() : email || confirmed[0],
+          ...(password ? { password: password.input.value } : {}),
+          drop: removing
+        });
+        panel.setBusy(false);
+        if (!result.ok || !result.data) return panel.setError(accountError(result, "Couldn't change your Default. Please try again."));
+        panel.close();
+        const { emails, ...info } = result.data;
+        account = info;
+        otherEmails = emails;
+        renderAccount();
+        const noted = account.canEmail ? ` We emailed ${old} a note about it.` : "";
+        BudgetUI.showToast(removing
+          ? `${old} was removed, and ${account.email} is your Default now.${noted}`
+          : `${account.email} is your Default now, so password reset links go there.${noted}`);
+      });
+    }
+  });
+}
+
+// One other email: confirmed or waiting, Send Again (waiting), Make Default (confirmed), and Remove
 function otherEmailItem(entry) {
   const item = BudgetUI.element("li", "sheetEmailItem");
   const about = BudgetUI.element("div", "sheetEmailAbout");
@@ -1502,6 +1569,10 @@ function otherEmailItem(entry) {
     const again = settingsButton("Send Again", "", () => sendOtherEmailLink(entry.email, again));
     again.setAttribute("aria-label", `Send the link to ${entry.email} again`);
     buttons.append(again);
+  } else {
+    const make = settingsButton("Make Default", "", (event) => openDefaultPanel(event.currentTarget, entry.email));
+    make.setAttribute("aria-label", `Make ${entry.email} your Default email`);
+    buttons.append(make);
   }
   const remove = settingsButton("Remove", "danger", () => removeOtherEmail(entry, remove));
   remove.setAttribute("aria-label", `Remove ${entry.email}`);
@@ -1558,7 +1629,7 @@ async function sendOtherEmailLink(email, button) {
 // The list after adding one (or sending its link again), and what happened
 function showOtherEmails(data) {
   otherEmails = data.emails;
-  renderOtherEmails();
+  renderEmails();
   BudgetUI.showToast(data.alreadyVerified
     ? "That email is already confirmed."
     : `Link sent to ${data.sent}. Open it within 24 hours (if it isn't in that inbox, check its spam folder), and that email signs in to your account too.`);
@@ -1577,7 +1648,7 @@ async function removeOtherEmail(entry, button) {
     return BudgetUI.showToast(accountError(result, "Couldn't remove that email. Please try again."), true);
   }
   otherEmails = result.data.emails;
-  renderOtherEmails();
+  renderEmails();
   BudgetUI.showToast(`${entry.email} was removed.`);
 }
 
@@ -1588,7 +1659,7 @@ document.addEventListener("visibilitychange", async () => {
   const result = await budgetApi("/api/sheets/emails");
   if (!result.ok || !result.data) return;
   otherEmails = result.data.emails;
-  renderOtherEmails();
+  renderEmails();
   const confirmed = otherEmails.filter(entry => entry.verified && waiting.has(entry.email)).map(entry => entry.email);
   if (confirmed.length > 0) {
     BudgetUI.showToast(`${confirmed.join(" and ")} ${confirmed.length === 1 ? "is" : "are"} confirmed, so ${confirmed.length === 1 ? "it signs" : "they sign"} in to your account now.`);

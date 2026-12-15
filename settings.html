@@ -263,8 +263,13 @@
               <section id="email" class="budgetCard settingsCard" data-fold aria-labelledby="emailHeading">
                 <h3 id="emailHeading">Email</h3>
                 <p id="emailStatus"></p>
-                <p id="verifyStatus" hidden></p>
-                <div id="verifyButtons" class="panelButtons"></div>
+                <!-- Every email of yours: the Default (password reset links go there) first, then the others, each confirmed by a link we email it (Settings Page.js) -->
+                <ul id="emailList" class="sheetEmailList" hidden></ul>
+                <p id="otherEmailsStatus">Add another email of yours, and open the link we send it. Then it signs in to your account too (with your password), and spreadsheets its Google account shares with admin@prismalplanning.org can be connected.</p>
+                <div class="panelButtons">
+                  <button id="addOtherEmailButton" type="button" class="budgetButton primary">Add Email</button>
+                </div>
+                <h4 id="emailFormHeading" class="settingsSubheading">Change Your Default</h4>
                 <form id="emailForm" class="settingsForm">
                   <label class="settingsField">
                     <span class="fieldLabel">New email</span>
@@ -278,13 +283,6 @@
                     <button id="emailButton" type="submit" class="budgetButton primary">Change Email</button>
                   </div>
                 </form>
-                <!-- More emails of yours, each confirmed by a link we email it (Settings Page.js) -->
-                <h4 class="settingsSubheading">Other Emails</h4>
-                <p id="otherEmailsStatus">Add another email of yours, and open the link we send it. Then it signs in to your account too (with your password), and spreadsheets its Google account shares with admin@prismalplanning.org can be connected.</p>
-                <ul id="otherEmailList" class="sheetEmailList" hidden></ul>
-                <div class="panelButtons">
-                  <button id="addOtherEmailButton" type="button" class="budgetButton primary">Add Email</button>
-                </div>
               </section>
 
               <section id="birthDateCard" class="budgetCard settingsCard" data-fold aria-labelledby="ageHeading">
@@ -431,6 +429,7 @@
                     <li>Pinching a zoomed day works on phones and tablets: a small pinch shows all 24 hours, letting go brings it back, and a deeper pinch closes the day.</li>
                     <li>A calendar entry's location opens in your maps app: tap it, or Open In Maps under its Location box.</li>
                     <li>In the tracker, a row whose entries pay into an Equity account with interest, like a credit card payment, has an Add Their Interest switch: on to start, the row adds the card's interest too, and off leaves it to the Interest row. Transfers has it in its window, under its graph.</li>
+                    <li>Every email of yours is in one list in Settings, your Default first (where password reset links go). Make Default turns a confirmed email into your Default, and your Default can be removed once another email is confirmed.</li>
                     <li>A new time picker in place of your device's: the hour at the top left and the minutes at the top right, with a wheel of numbers under each. Tap or slide anywhere on a wheel to pick, or slide up or down on the hour or the minutes to move it one at a time.</li>
                   </ul>
                   <p class="updatesKind">Smaller changes</p>
@@ -904,8 +903,9 @@
 
           <h4>Your Account</h4>
           <ul>
-            <li><strong>Email:</strong> change it here (with your password). A new email gets a link to verify it, and until it's verified, spreadsheets and calendars can't be connected or read. Send Verification Email sends a new link.</li>
-            <li><strong>Other Emails:</strong> add another email of yours (up to 5), and open the link we send it (it works for 24 hours). Once it's confirmed, you can sign in with it too (and use it for Forgot Password), and spreadsheets its Google account shares with admin@prismalplanning.org can be connected. Remove one to stop both. Adding one needs your own email verified first.</li>
+            <li><strong>Email:</strong> every email of yours is listed here, your Default first. Password reset links go to your Default. Change Your Default swaps it for a new one (with your password), which gets a link to verify it, and until it's verified, spreadsheets and calendars can't be connected or read. Send Verification Email sends a new link.</li>
+            <li><strong>Other emails:</strong> Add Email adds another email of yours (up to 5), and we send it a link (it works for 24 hours). Once it's confirmed, you can sign in with it too (and use it for Forgot Password), and spreadsheets its Google account shares with admin@prismalplanning.org can be connected. Remove one to stop both. Adding one needs your Default verified first.</li>
+            <li><strong>Make Default:</strong> a confirmed email's button makes it your Default (with your password), and your old Default stays as another email (one that wasn't verified is removed). Your Default has Remove once another email is confirmed: pick which one takes its place. The old one gets a note either way.</li>
             <li><strong>Quick Budget icons:</strong> turn off Show balances on Quick Budget icons, and they stop showing In Bank, the lowest it gets, and your Equity accounts' balances (just their names), on every icon.</li>
             <li><strong>Shared Users</strong> (in Sharing) lists everyone each of your budgets and Calendar Fractals is shared with. Turn each person's <strong>Can Edit</strong> on or off (off, they can look but not change anything), take someone off, or Share it with someone new.</li>
             <li><strong>Quick Calendar icons:</strong> Signed-In Devices says how many work. Turning them off stops every one, and deletes the entries still waiting from them.</li>

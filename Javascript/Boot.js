@@ -54,7 +54,7 @@
     "/Javascript/Quick Icon.js": "3b1c7a22ba",
     "/Javascript/Recipes Page.js": "d9b16e852c",
     "/Javascript/Session.js": "2ba7a04b3e",
-    "/Javascript/Settings Page.js": "0f42759c28",
+    "/Javascript/Settings Page.js": "d9a1707039",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "81385ea754",
     "/Javascript/Sounds.js": "21207f2cfd",
