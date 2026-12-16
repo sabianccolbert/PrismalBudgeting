@@ -1,7 +1,11 @@
 # Prismal Planning. The public pages are listed in the sitemap; everything else needs a sign-in.
 # The Quick Budget page stays crawlable on purpose: its own "noindex" tag is what keeps it out of
 # search results (a robots.txt block would hide that tag from search engines).
+# Every crawler is welcome to read How It Works (the site's full guide), llms.txt, and the Privacy Policy and Terms.
 User-agent: *
+Allow: /how-it-works.html
+Allow: /llms.txt
+Allow: /privacy%20and%20terms.html
 Disallow: /menu/
 Disallow: /settings.html
 Disallow: /snapshot.html

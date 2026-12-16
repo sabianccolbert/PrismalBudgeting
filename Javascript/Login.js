@@ -460,7 +460,7 @@ function returnPath() {
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return null;
   let page = null;
   try { page = typeof window.pageKeyOf === 'function' ? window.pageKeyOf(new URL(path, location.origin).pathname) : null; } catch (err) {}
-  if (!page || ['home', 'login', 'notfound', 'privacy', 'guide', 'quick', 'quickcal', 'generic'].includes(page)) return null;
+  if (!page || ['home', 'login', 'notfound', 'privacy', 'guide', 'quick', 'quickcal', 'quicklists', 'generic'].includes(page)) return null;
   return path;
 }
 
@@ -499,7 +499,7 @@ async function confirmSheetEmailLink(token) {
   if (ok && data.success) {
     setStatus(`${data.email} is confirmed! It signs in to ${data.username} now (with that account's password), and spreadsheets it shares with admin@prismalplanning.org can be connected (Menu, then Budgets, Calendars & Spreadsheets).`, true);
   } else if (data.expired) {
-    setStatus("That link has expired, a newer one was sent, or the email was removed. Add it again in Settings, under Email (Other Emails), for a new link.");
+    setStatus("That link has expired, a newer one was sent, or the email was removed. Add it again in Settings, under Email (Add Email), for a new link.");
   } else {
     setStatus(status === 0 ? "Failed to connect to the server. Open the link again to try once more." : (data.error || "An error occurred."));
   }

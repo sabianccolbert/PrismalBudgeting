@@ -183,11 +183,14 @@
   showIconFreshness(topCard, snapshotFreshness);
   // (Only the calendar's own cards show it, so only they're drawn again)
   document.addEventListener("fractals:changed", () => {
-    if (!workspaceLoaded) return;
+    const view = document.getElementById("snapshotView");
+    if (!workspaceLoaded || !view) return;
+    const kept = focusPlace(view);
     const list = cards();
     list.forEach((card, index) => {
       if (card.type.startsWith("calendar.") && built.has(card.id)) cardEl(card, index, list);
     });
+    putFocusBack(view, kept);
   });
   // (New From and To days in the Tracker window: Data's Tracker row and the tracker cards follow them)
   document.addEventListener("tracker:range", () => {
@@ -218,11 +221,13 @@
     }
   }
 
-  // Lines, each with its words at the left and its figure at the right: [{ text, figure, amount }]
-  function listBody(body, items, empty) {
+  // Lines, each with its words at the left and its figure at the right: [{ text, figure, amount }], LIST_MOST of them
+  // until Show N More opens the rest (keep.open: the card's, kept from one drawing to the next). Every line is drawn, the
+  // rest hidden, so a Compacted card's line counts them all.
+  function listBody(body, items, empty, keep = {}) {
     if (items.length === 0) return body.append(el("p", "panelHint", empty));
     const list = el("ul", "snapshotList");
-    for (const item of items.slice(0, LIST_MOST)) {
+    for (const item of items) {
       const row = el("li");
       row.append(BudgetUI.noTranslate(el("span", "snapshotListText", item.text)));
       if (item.figure) {
@@ -232,8 +237,24 @@
       }
       list.append(row);
     }
+    const show = () => {
+      [...list.children].forEach((row, at) => { row.hidden = !keep.open && at >= LIST_MOST; });
+    };
+    show();
     body.append(list);
-    if (items.length > LIST_MOST) body.append(el("p", "panelHint", `And ${items.length - LIST_MOST} more.`));
+    if (items.length > LIST_MOST) {
+      const words = () => (keep.open ? "Show Fewer" : `Show ${items.length - LIST_MOST} More`);
+      const more = el("button", "budgetButton snapshotMore", words());
+      more.type = "button";
+      more.setAttribute("aria-expanded", String(!!keep.open));
+      more.addEventListener("click", () => {
+        keep.open = !keep.open;
+        more.textContent = words();
+        more.setAttribute("aria-expanded", String(keep.open));
+        show();
+      });
+      body.append(more);
+    }
   }
 
   // A day's entries, as list lines (its budget lines, without In Bank, Gains, and Costs)
@@ -393,17 +414,17 @@
     },
     "home.today": {
       title: () => "Today's Entries",
-      render(body) {
+      render(body, ref, keep) {
         const spot = calendarSpot(today);
-        listBody(body, spot ? entryItems(calendarData[spot.r][spot.c]) : [], "Nothing on today yet.");
+        listBody(body, spot ? entryItems(calendarData[spot.r][spot.c]) : [], "Nothing on today yet.", keep);
       }
     },
     "home.upcoming": {
       title: () => "Upcoming",
-      render(body) {
+      render(body, ref, keep) {
         const rows = (futureData || []).slice(1).map(row => ({ date: createSafeMidnight(String(row[2] ?? ""), true), line: readLine(`${row[3] || "❗️"} ${row[1]} ${row[0]}`), title: String(row[0] ?? "").trim() }))
           .filter(row => row.title && !isNaN(row.date.getTime())).sort((a, b) => a.date - b.date);
-        listBody(body, rows.map(row => ({ text: `${showDay(row.date)} ${row.line.sprite} ${row.title}`, figure: formatMoney(row.line.amount), amount: row.line.amount })), "Nothing scheduled past the calendar.");
+        listBody(body, rows.map(row => ({ text: `${showDay(row.date)} ${row.line.sprite} ${row.title}`, figure: formatMoney(row.line.amount), amount: row.line.amount })), "Nothing scheduled past the calendar.", keep);
       }
     },
     "home.bob": {
@@ -499,8 +520,8 @@
     // One Calendar Fractal's next 7 days (ref: its id)
     "calendar.fractal": {
       title: (ref) => `${(window.Fractals && window.Fractals.nameOf(ref)) || "A Calendar"}: The Next 7 Days`,
-      render(body, ref) {
-        calendarBody(body, today, addDays(today, 6), ref);
+      render(body, ref, keep) {
+        calendarBody(body, today, addDays(today, 6), ref, keep);
       }
     },
     "equity.total": {
@@ -564,14 +585,14 @@
     },
     "calendar.today": {
       title: () => "Today's Calendar",
-      render(body) {
-        calendarBody(body, today, today);
+      render(body, ref, keep) {
+        calendarBody(body, today, today, null, keep);
       }
     },
     "calendar.week": {
       title: () => "The Next 7 Days' Calendar",
-      render(body) {
-        calendarBody(body, today, addDays(today, 6));
+      render(body, ref, keep) {
+        calendarBody(body, today, addDays(today, 6), null, keep);
       }
     },
 
@@ -629,7 +650,7 @@
   }
 
   // The calendar's entries (Fractals.js) from one day through another, each day's under it
-  function calendarBody(body, from, to, fractalId = null) {
+  function calendarBody(body, from, to, fractalId = null, keep = {}) {
     if (window.SNAPSHOT_KEY) return body.append(el("p", "panelHint", "Your calendar's entries show here when you're logged in (a no-login icon doesn't read your calendar)."));
     if (!window.Fractals || !window.Fractals.data()) return body.append(el("p", "panelHint", "Loading your calendar..."));
     if (fractalId && !window.Fractals.nameOf(fractalId)) throw new Gone();
@@ -640,7 +661,7 @@
         items.push({ text: `${from.getTime() === to.getTime() ? "" : `${showDay(day)} `}${window.Fractals.partWords(part, false)}: ${part.event.title}`, figure: "" });
       }
     }
-    listBody(body, items, from.getTime() === to.getTime() ? "Nothing on your calendar today." : "Nothing on your calendar these days.");
+    listBody(body, items, from.getTime() === to.getTime() ? "Nothing on your calendar today." : "Nothing on your calendar these days.", keep);
   }
 
   // A list card's ref: [its group's id, its id, its name when it was added (the title until the list can be read)]
@@ -716,12 +737,21 @@
   // #region THE PAGE
   // =====================================================================
 
-  // Every card, in order (in Edit: a + at the top, ≡ and × on each, and a + after the last)
+  // Every card, in order (in Edit: a + at the top, ≡ and × on each, and a + after the last). While a card or a line is
+  // held to move, it waits until it's let go (drawn again then, it would take the held one out from under the pointer).
+  let holding = false;
+  let drawWhenLetGo = false;
   function draw() {
     const view = document.getElementById("snapshotView");
     if (!view || !accountsData) return;
+    if (holding) {
+      drawWhenLetGo = true;
+      return;
+    }
     shared = sharedFigures();
     figures = null;
+    // (Read before the cards are drawn again, which takes the keyboard's place away with what it was on)
+    const kept = focusPlace(view);
     const list = cards();
     document.getElementById("snapshotEdit").textContent = editing ? "Done" : "Edit";
     document.getElementById("snapshotEdit").classList.toggle("primary", editing);
@@ -742,18 +772,42 @@
       parts.push(made);
     });
     if (editing || list.length === 0) parts.push(addTile(list.length, list.length === 0 ? "Add your first card" : "Add a card here"));
-    // (The keyboard's place on a card's ≡ or a section's arrow stays on that card's when it's drawn again)
-    const active = document.activeElement;
-    const kept = active && view.contains(active) && active.matches(".snapshotHandle, .sectionFold")
-      ? { id: active.closest(".snapshotCard")?.dataset.id, what: active.matches(".snapshotHandle") ? ".snapshotHandle" : ".sectionFold" } : null;
     view.replaceChildren(...parts);
-    if (kept && kept.id) view.querySelector(`.snapshotCard[data-id="${kept.id}"] ${kept.what}`)?.focus({ preventScroll: true });
+    putFocusBack(view, kept);
     // (A card taken off is forgotten)
     for (const id of [...built.keys()]) if (!list.some(card => card.id === id)) built.delete(id);
     const lines = new Set(list.flatMap(card => (Array.isArray(card.items) ? card.items.map(item => item.id) : [])));
     for (const id of [...builtItems.keys()]) if (!lines.has(id)) builtItems.delete(id);
     // (An icon's page has no Edit, so it never says to tap it)
     document.getElementById("snapshotStartNote").hidden = !!window.SNAPSHOT_KEY || Array.isArray(accountsData?.snapshot?.cards);
+  }
+
+  // The buttons, boxes, and links in a card or a line that Tab stops on
+  function stops(place) {
+    return [...place.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")].filter(other => !other.hidden && other.tabIndex >= 0);
+  }
+
+  // Where the keyboard is on the page, to put it back once the cards are drawn again: the card it's in (and a Compacted
+  // card's line), and which of the buttons, boxes, and links there like it it's on (a card's ≡, Show More, a line's ≡),
+  // or null when it isn't in a card
+  function focusPlace(view) {
+    const active = document.activeElement;
+    const card = active && view.contains(active) ? active.closest(".snapshotCard[data-id]") : null;
+    if (!card) return null;
+    const line = active.closest(".snapshotCompactLine[data-id]");
+    const alike = stops(line || card).filter(other => other.className === active.className);
+    return { card: card.dataset.id, line: line?.dataset.id, kind: active.className, index: alike.indexOf(active) };
+  }
+
+  // The keyboard back to the place focusPlace kept, once the cards are drawn again (unless it went somewhere meanwhile).
+  // A place that's gone (Show More once it fits) leaves it on the first one in its card or line.
+  function putFocusBack(view, kept) {
+    if (!kept) return;
+    const card = view.querySelector(`.snapshotCard[data-id="${CSS.escape(kept.card)}"]`);
+    const place = kept.line ? card?.querySelector(`.snapshotCompactLine[data-id="${CSS.escape(kept.line)}"]`) : card;
+    if (!place || document.activeElement !== document.body) return;
+    const all = stops(place);
+    (all.filter(other => other.className === kept.kind)[kept.index] || all[0])?.focus({ preventScroll: true });
   }
 
   // Each card as it's drawn, by its id: { key (its type and which one), section, body, keep (what its kind keeps between
@@ -901,8 +955,9 @@
   // A Compacted card holds other cards, each as one line: its title at the left and what it shows at the right (a number,
   // a list's first line). One with more than fits on its line (a note, a list, a graph, a Bob card) has a › and opens a
   // window over the page with all of it when tapped (a line whose words run past its end does too). In Edit, each line
-  // has a × that takes it out (back onto the page, just after the Compacted card), and a + adds a card into it. A card
-  // dragged onto the middle of another puts the two together (startDrag).
+  // has a ≡ that moves it among the others (held and dragged up or down, or the arrow keys: startLineDrag) and a × that
+  // takes it out (back onto the page, just after the Compacted card), and a + adds a card into it. A card dragged onto the
+  // middle of another puts the two together (startDrag).
   const builtItems = new Map(); // Each line's card, drawn whole (for its line and its window), by its id: like built
 
   // Draw a card whole into its own body (kept between drawings, like a card on the page): { body, title }
@@ -940,11 +995,11 @@
     return hint ? { text: hint, negative: false, more: false } : { text: "", negative: false, more: true };
   }
 
-  // A Compacted card's body: a line for each card in it, and in Edit, each line's × and a + for one more
+  // A Compacted card's body: a line for each card in it, and in Edit, each line's ≡ and ×, and a + for one more
   function compactBody(card, list) {
     const box = el("div", "snapshotBody");
     const lines = el("ul", "snapshotCompactList");
-    for (const item of card.items) {
+    for (const [at, item] of card.items.entries()) {
       const whole = drawWhole(item);
       const title = cardTitle(item);
       const shown = lineOf(whole.body);
@@ -964,6 +1019,23 @@
       });
       row.append(open);
       if (editing) {
+        const handle = el("span", "snapshotHandle snapshotLineHandle", "≡");
+        handle.tabIndex = 0;
+        handle.setAttribute("role", "button");
+        handle.setAttribute("aria-label", `Move ${title} in this Compacted card (or the arrow keys)`);
+        handle.title = "Hold and drag up or down to move it";
+        handle.addEventListener("pointerdown", (event) => startLineDrag(event, row, card));
+        handle.addEventListener("keydown", (event) => {
+          const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+          if (!by) return;
+          event.preventDefault();
+          const to = at + by;
+          if (to < 0 || to >= card.items.length) return;
+          const order = card.items.map(other => other.id);
+          order.splice(to, 0, order.splice(at, 1)[0]);
+          moveLines(card.id, item.id, order, title).then(() => document.querySelector(`.snapshotCompactLine[data-id="${item.id}"] .snapshotLineHandle`)?.focus({ preventScroll: true }));
+        });
+        row.prepend(handle);
         const out = el("button", "panelClose snapshotRemove", "×");
         out.type = "button";
         out.setAttribute("aria-label", `Take ${title} out of this Compacted card`);
@@ -1095,6 +1167,7 @@
     const grabY = event.clientY - held.top;
     const combines = section.dataset.kind !== "section";
     section.classList.add("isDragging");
+    holding = true;
     let x = event.clientX;
     let y = event.clientY;
     let frame = 0;
@@ -1158,11 +1231,93 @@
       section.style.transform = "";
       const into = endEvent.type === "pointerup" ? target : null;
       light(null);
-      if (into) return combine(section.dataset.id, into.dataset.id);
+      // (Its new order read before a drawing that waited puts the cards back)
       const order = startOrder();
-      if (order.join() === before) return;
-      const list = cards();
-      save(order.map(id => list.find(card => card.id === id)).filter(Boolean).map(copyCard), "New order");
+      letGo();
+      if (into) return combine(section.dataset.id, into.dataset.id);
+      if (order.join() === before || !cards().some(card => card.id === section.dataset.id)) return;
+      save(placeAfter(cards().map(copyCard), section.dataset.id, order), "New order");
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onEnd);
+    document.addEventListener("pointercancel", onEnd);
+  }
+
+  // A held card or line let go: a drawing that waited for it comes now
+  function letGo() {
+    holding = false;
+    if (!drawWhenLetGo) return;
+    drawWhenLetGo = false;
+    draw();
+  }
+
+  // The newest cards (or a Compacted card's lines) with the one moved (id) just after the one before it in the order the
+  // page showed (ids), so what another device added, took off, or moved while it was held stays as that device left it
+  function placeAfter(items, id, order) {
+    const held = items.find(item => item.id === id);
+    const at = order.indexOf(id);
+    if (!held || at < 0) return items;
+    const rest = items.filter(item => item !== held);
+    const before = order.slice(0, at).reverse().find(other => rest.some(item => item.id === other));
+    rest.splice(before ? rest.findIndex(item => item.id === before) + 1 : 0, 0, held);
+    return rest;
+  }
+
+  // A Compacted card's line (id) moved to its place in the lines' new order (ids), saved
+  function moveLines(hostId, id, order, title) {
+    const next = cards().map(copyCard);
+    const host = next.find(card => card.id === hostId);
+    if (!host || !host.items || !host.items.some(item => item.id === id)) return Promise.resolve();
+    host.items = placeAfter(host.items, id, order);
+    return save(next, `Moved ${title}`);
+  }
+
+  // A Compacted card's line held by its ≡ in Edit: it follows the pointer up and down, the others making room as it
+  // passes their middles, and its new place is saved when it's let go (like startDrag, inside the card)
+  function startLineDrag(event, row, card) {
+    event.preventDefault();
+    const lines = row.parentElement;
+    const pointerId = event.pointerId;
+    const order = () => [...lines.children].map(line => line.dataset.id);
+    const before = order().join();
+    const grabY = event.clientY - row.getBoundingClientRect().top;
+    row.classList.add("isDragging");
+    holding = true;
+    let y = event.clientY;
+    const follow = () => {
+      row.style.transform = "";
+      row.style.transform = `translateY(${Math.round(y - grabY - row.getBoundingClientRect().top)}px)`;
+    };
+    const onMove = (moveEvent) => {
+      if (moveEvent.pointerId !== pointerId) return;
+      y = moveEvent.clientY;
+      row.style.transform = "";
+      const over = [...lines.children].find(line => {
+        if (line === row) return false;
+        const box = line.getBoundingClientRect();
+        return y >= box.top && y <= box.bottom;
+      });
+      if (over) {
+        const box = over.getBoundingClientRect();
+        if (y > box.top + box.height / 2) over.after(row);
+        else over.before(row);
+      }
+      follow();
+    };
+    const onEnd = (endEvent) => {
+      if (endEvent.pointerId !== pointerId) return;
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onEnd);
+      document.removeEventListener("pointercancel", onEnd);
+      row.classList.remove("isDragging");
+      row.style.transform = "";
+      // (Its new order read before a drawing that waited puts the lines back)
+      const now = order();
+      letGo();
+      if (now.join() === before) return;
+      if (endEvent.type !== "pointerup") return draw();
+      const item = card.items.find(other => other.id === row.dataset.id);
+      moveLines(card.id, row.dataset.id, now, item ? cardTitle(item) : "a card");
     };
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onEnd);

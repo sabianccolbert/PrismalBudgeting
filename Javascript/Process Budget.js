@@ -174,13 +174,13 @@ function snapshotKeyGone(response) {
 }
 
 /* ---------- What an icon's page showed last ---------- */
-// Quick Budget's, Quick Calendar's, and a Snapshot icon's pages keep what they last got from the server on this device
-// (each icon's own, by a hash of its key, and all of them together up to LIMITS.iconCopyChars), so the next time one
-// opens it shows that right away: its top card greyed, saying "Loading..." until the server answers, or "Viewing
-// offline, may be out of date" while it can't be reached (showIconFreshness), and nothing on it can be changed until then
-// (each page's script holds its forms and buttons back). One that waits ICON_COPY_WAIT_MS for the server shows the copy;
-// a quicker answer shows as always. A key that stops working takes its copy with it. A page's own copy is all it is:
-// nothing is sent anywhere.
+// Quick Budget's, Quick Calendar's, Quick Lists', and a Snapshot icon's pages keep what they last got from the server
+// on this device (each icon's own, by a hash of its key, and all of them together up to LIMITS.iconCopyChars), so the
+// next time one opens it shows that right away: its top card greyed, saying "Loading..." until the server answers, or
+// "Viewing offline, may be out of date" while it can't be reached (showIconFreshness), and nothing on it can be changed
+// until then (each page's script holds its forms and buttons back). One that waits ICON_COPY_WAIT_MS for the server
+// shows the copy; a quicker answer shows as always. A key that stops working takes its copy with it. A page's own copy
+// is all it is: nothing is sent anywhere.
 const ICON_COPY_KEY = "prismal_icon_copy";
 const ICON_COPY_WAIT_MS = 400;
 const iconCopyName = (kind, key) => `${ICON_COPY_KEY}:${kind}:${shortHash(String(key))}`;
@@ -436,7 +436,7 @@ function withBudget(address) {
 }
 
 // Routes that are about the open budget (the rest are about the account)
-const BUDGET_ROUTES = /^\/api\/(data|quick|snapshot)\/|^\/api\/notify\/plan$/;
+const BUDGET_ROUTES = /^\/api\/(data|quick|snapshot|lists)\/|^\/api\/notify\/plan$/;
 
 // The budget the page loaded: { id, name, first, owned, owner, shared } (see Budgets.js), or null before it has
 let budgetInfo = null;
@@ -1001,6 +1001,11 @@ const TRACKER_AUTO_ROWS = ["gains", "costs", "positives", "negatives", "transfer
 // one of their titles before it came is renamed instead of taken over (see updateTrackerTab)
 const INTEREST_ROW_MARK = "auto";
 const MARKED_TRACKER_ROWS = ["interest", "positives", "negatives"];
+// A tracker row's Interest switch, in its [5]: on unless it holds this. While it's on, the Transfers row or an ordinary
+// row that counts entries putting money into an Equity account with interest adds that account's interest too (see
+// trackerInterestReach); the Interest row has every account's either way.
+const NO_INTEREST_MARK = "no interest";
+const addsInterest = (row) => String(row?.[5] ?? "").trim() !== NO_INTEREST_MARK;
 // A new budget's tracker starts with these ordinary rows too: [title, aliases (each counting all of its amounts)]
 const NEW_TRACKER_ROWS = [["Unknown", ["Misc", "Catchup", "Other"]]];
 
@@ -1618,6 +1623,11 @@ function saveTrackerEntry(fields, index = null) {
   return runBudgetAction("🔧 Tracker Entries", () => trackerEntry(fields, index));
 }
 
+// The Transfers row's Interest switch flipped (index: its row)
+function saveTrackerInterest(index, on) {
+  return runBudgetAction("🔧 Tracker Entries", () => trackerInterestSwitch(index, on));
+}
+
 // Edit mode: the new row order after a drag (row indexes, top to bottom)
 function moveBudgetRows(tableName, order, movedIndex) {
   return runBudgetAction(`🔧 ${ROW_TABLES[tableName].name} Order`, () => reorderTableRows(tableName, order, movedIndex), kitchenUndo(tableName, "moved"));
@@ -1746,7 +1756,18 @@ async function rememberSnapshotIcon(key) {
   } catch (e) {}
 }
 
-// Every home screen icon this device made or used, by kind ({ quick, quickcal, snapshot }: each a list of ids), for
+const OWN_LISTS_ICONS_KEY = "prismal_quicklists_icons";
+// The Quick Lists icons this device made or used, kept the same way
+async function rememberListsIcon(key) {
+  if (!key || !window.crypto || !crypto.subtle) return;
+  try {
+    const id = await quickIconId(key);
+    const list = [id, ...ownIconIds().lists.filter(known => known !== id)].slice(0, MAX_OWN_ICONS);
+    localStorage.setItem(OWN_LISTS_ICONS_KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+
+// Every home screen icon this device made or used, by kind ({ quick, quickcal, snapshot, lists }: each a list of ids), for
 // Settings to send this browser's theme to (an icon's home screen app may keep its own storage: Boot.js iconPageLook)
 function ownIconIds() {
   const read = (key) => {
@@ -1757,7 +1778,7 @@ function ownIconIds() {
       return [];
     }
   };
-  return { quick: ownQuickIcons(), quickcal: read("prismal_quickcal_icons"), snapshot: read(OWN_SNAPSHOT_ICONS_KEY) };
+  return { quick: ownQuickIcons(), quickcal: read("prismal_quickcal_icons"), snapshot: read(OWN_SNAPSHOT_ICONS_KEY), lists: read(OWN_LISTS_ICONS_KEY) };
 }
 
 // queue: the waiting entries the budget loaded, from the API. A placeholder whose last day passed before the budget opened
@@ -3051,13 +3072,15 @@ function moveRecurringTemps(oldClean, oldSpecial, newTitle, newSpecial) {
 // Create a tracker row, or change the clicked one. A title can have two rows: one that counts transfers
 // (⭕️ title prefix) and one that doesn't. A row that matches another's title and transfer setting is
 // refused, and Costs, Gains, Transfers, and Undefined (which fill in by themselves) can't be made or renamed into.
-// fields: { title, aliases: [{ title, count: "all" | "costs" | "gains" }], tracksTransfers: boolean (⭕️ title prefix) }
+// fields: { title, aliases: [{ title, count: "all" | "costs" | "gains" }], tracksTransfers: boolean (⭕️ title prefix),
+// addsInterest: boolean (its Interest switch, NO_INTEREST_MARK; left out keeps it) }
 function trackerEntry(fields, index) {
   let baseTitle = capitalize(String(fields.title || "").replace(/⭕️/g, "").replace(/\s+/g, " ").trim());
   if (!baseTitle) throw new BudgetInputError("Give the tracker row a title.");
   let aliases = normalizeAliases(fields.aliases);
   let countsTransfers = !!fields.tracksTransfers;
   let fullTitle = (countsTransfers ? "⭕️" : "") + baseTitle;
+  const interestMark = (on) => (on ? "" : NO_INTEREST_MARK);
   let isNew = index === null || index === undefined;
   let row = isNew ? null : trackerData[index];
   if (!isNew && (!row || String(row[0]).trim() === "-")) throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
@@ -3083,15 +3106,79 @@ function trackerEntry(fields, index) {
     for (const line of accountsData?.bob?.spectrum || []) if (line.kind === "tracker" && line.name === oldTitle) line.name = fullTitle;
     row[0] = fullTitle;
     row[4] = aliases;
+    if (typeof fields.addsInterest === "boolean") row[5] = interestMark(fields.addsInterest);
     formEntryRow[3] = "Changed: " + row[0];
     formEntryRow[4] = "Aliases: " + (describeAliases(row[4]) || "None");
     return {};
   }
 
-  trackerData.push([fullTitle, "", "", "", aliases]);
+  trackerData.push([fullTitle, "", "", "", aliases, interestMark(fields.addsInterest !== false)]);
   formEntryRow[3] = "Created: " + fullTitle;
   formEntryRow[4] = "Aliases: " + (describeAliases(aliases) || "None");
   return {};
+}
+
+// The Transfers row's Interest switch (index: its row), which nothing else about it changes
+function trackerInterestSwitch(index, on) {
+  const row = trackerData[index];
+  if (!row || cleanString(row[0]) !== "transfers") throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
+  row[5] = on ? "" : NO_INTEREST_MARK;
+  formEntryRow[3] = "Changed: " + row[0];
+  formEntryRow[4] = `Interest: ${on ? "Added" : "Left to the Interest row"}`;
+  return {};
+}
+
+// Which Equity accounts with interest each tracker row's entries put money into (a payment onto a credit card, a deposit
+// into savings): { rows: Map(an ordinary row's index -> Set(account names, as compared)), transfers: Set (the Transfers
+// row's, from every transfer) }. rows: [{ index, aliases ("rent-, atm"), countsTransfers }] to look for instead of the
+// tracker's own (a row being made). It looks through every entry the budget has (History, the calendar, recurring
+// entries, and Upcoming), so a row keeps its accounts between payments.
+function trackerInterestReach(rows = null) {
+  const reach = { rows: new Map(), transfers: new Set() };
+  const withInterest = new Set(accountRows().filter(account => accountInterest(account.row)).map(account => account.clean));
+  if (withInterest.size === 0) return reach;
+  const byTitle = new Map(); // An alias's title, as compared -> [{ index, count, countsTransfers }]
+  const looked = rows || trackerData.slice(1).map((row, at) => ({ row, index: at + 1 }))
+    .filter(({ row }) => String(row[0]).trim() !== "-" && !TRACKER_AUTO_ROWS.includes(cleanString(row[0])))
+    .map(({ row, index }) => ({ index, aliases: row[4], countsTransfers: String(row[0]).trim().startsWith("⭕️") }));
+  for (const { index, aliases, countsTransfers } of looked) {
+    for (const alias of String(aliases ?? "").split(",")) {
+      const { clean, count } = parseAlias(alias);
+      if (!clean) continue;
+      if (!byTitle.has(clean)) byTitle.set(clean, []);
+      byTitle.get(clean).push({ index, count, countsTransfers });
+    }
+  }
+  const seen = new Set();
+  const look = (sprite, amount, title) => {
+    if (!title || !String(title).includes(ACCOUNT_ARROW) || !(amount > 0 || amount < 0)) return;
+    const type = getSpecialType(String(sprite || ""));
+    const key = `${type}|${amount > 0}|${title}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const account = cleanString(splitAccount(title).account);
+    if (!withInterest.has(account) || accountChange(sprite, amount) <= 0) return;
+    const isTransfer = isTransferEntry(sprite);
+    if (isTransfer) reach.transfers.add(account);
+    for (const match of byTitle.get(titleKey(title)) || []) {
+      if (!aliasCounts(match.count, amount) || (isTransfer && !match.countsTransfers)) continue;
+      if (!reach.rows.has(match.index)) reach.rows.set(match.index, new Set());
+      reach.rows.get(match.index).add(account);
+    }
+  };
+  const lookCell = (cell) => {
+    const text = String(cell ?? "");
+    if (!text.includes(ACCOUNT_ARROW)) return;
+    for (const line of text.split("\n").slice(1)) {
+      const read = readLine(line);
+      if (!read.blank && !read.system) look(read.sprite, read.amount, read.title);
+    }
+  };
+  for (const week of calendarData) for (const cell of week) lookCell(cell);
+  for (let r = 1; r < historyData.length; r++) for (let c = 0; c < 7; c++) lookCell(historyData[r][c]);
+  for (const row of getParsedRecurringRows()) look(row.sprite, row.amt, row.title);
+  for (let i = 1; i < futureData.length; i++) look(futureData[i][3], parseAmount(futureData[i][1]), String(futureData[i][0] ?? "").trim());
+  return reach;
 }
 
 // An alias is an entry title plus which of its amounts it counts: All, only Costs, or only Gains (people only
@@ -5489,15 +5576,6 @@ function lineHasNote(date, line) {
   return !read.blank && !read.system && read.title !== "" && entryNote(date, read.title, read.sprite) !== "";
 }
 
-// Does a line's entry glow its day for reminders that haven't had their OK yet? (Its line shows in italics until OK is
-// tapped, and again from its next reminder: Budget UI.js renderEntryLine, REMINDER OKS below)
-function lineAwaitsOk(date, line) {
-  const read = readLine(line);
-  if (read.blank || read.system || read.title === "") return false;
-  const glow = reminderGlow(date, read.title, read.sprite);
-  return !!glow && !glow.ok;
-}
-
 // Within a change: a note, or none for a blank one
 function putNote(part, key, text) {
   const note = String(text ?? "");
@@ -5938,11 +6016,13 @@ function remindedTodayAll() {
   return remindedTodayKept;
 }
 
-/* ---------- Reminder OKs (this device's) ---------- */
-// An entry with reminders glows its day yellow from the start, so they're seen. Its window's OK stops the glow until its
-// next reminder comes (that day it glows again), and R (OK's place once tapped) starts it again now. Kept in this browser
-// only, for each budget (REMINDERS_OK_KEY: { <budget id>: { <entry key, like its note's>: "YYYY-MM-DD", the day OK was
-// tapped } }), and each goes once its entry's day has passed (the first time they're read after it, any budget's).
+/* ---------- Reminder squares (this device's) ---------- */
+// An entry with reminders glows its day yellow from the start, so they're seen. On a zoomed day (and in List Mode) its
+// line has a square before it (Budget UI.js renderDayLine): yellow while it glows; tapped, it turns blue (seen), and its
+// glow stops until its next reminder comes (that day it glows again); tapped again, the glow starts again now. A day
+// glows while any of its entries' squares is yellow. Kept in this browser only, for each budget (REMINDERS_OK_KEY:
+// { <budget id>: { <entry key, like its note's>: "YYYY-MM-DD", the day its square was tapped } }), and each goes once its
+// entry's day has passed (the first time they're read after it, any budget's).
 const REMINDERS_OK_KEY = "prismal_reminders_ok";
 const reminderOkBudget = () => (budgetInfo && budgetInfo.id ? String(budgetInfo.id) : "own");
 
@@ -5983,8 +6063,8 @@ function keepReminderOks(all) {
 // This budget's OKs: { key: day }
 const reminderOks = () => allReminderOks()[reminderOkBudget()] || {};
 
-// Does an OK tapped on okDay (YYYY-MM-DD, or nothing) still stop an entry's glow (item: { date, list })? Until a reminder
-// comes after the day it was tapped.
+// Does a square tapped on okDay (YYYY-MM-DD, or nothing) still stop an entry's glow (item: { date, list })? Until a
+// reminder comes after the day it was tapped.
 function reminderOkHides(okDay, item) {
   if (typeof okDay !== "string") return false;
   const todayText = formatToYMD(today);
@@ -5995,7 +6075,7 @@ function reminderOkHides(okDay, item) {
 }
 
 // An entry's glow on its day (title, sprite: as its line has them): null when it has no reminders to glow for (or its
-// day passed), or { ok: true while its OK stops the glow }
+// day passed), or { ok: true while its square, tapped, stops the glow }
 function reminderGlow(date, title, sprite) {
   if (!(date instanceof Date) || date < today) return null;
   const key = entryNoteKey(date, title, sprite);
@@ -6003,9 +6083,10 @@ function reminderGlow(date, title, sprite) {
   return item ? { ok: reminderOkHides(reminderOks()[key], item) } : null;
 }
 
-// OK (on) or R (off) for an entry on its day: the glow stops until its next reminder, or starts again. Home draws its days
-// again (reminders:ok).
-function setReminderOk(date, title, sprite, on) {
+// An entry's square tapped (on: seen) or tapped again (off): the glow stops until its next reminder, or starts again.
+// Home marks its days again (reminders:ok, with squares: true when a square was tapped, so only the glows and squares
+// change, not the whole calendar).
+function setReminderOk(date, title, sprite, on, { squares = false } = {}) {
   const key = entryNoteKey(date, title, sprite);
   const all = allReminderOks();
   const mine = all[reminderOkBudget()] || {};
@@ -6015,7 +6096,7 @@ function setReminderOk(date, title, sprite, on) {
   else delete all[reminderOkBudget()];
   keepReminderOks(all);
   remindedTodayKept = null;
-  document.dispatchEvent(new CustomEvent("reminders:ok"));
+  document.dispatchEvent(new CustomEvent("reminders:ok", { detail: { squares } }));
 }
 
 /* ---------- Backups (Settings' Upload A Backup) ---------- */
@@ -8409,8 +8490,12 @@ function affirmationIndex(date) {
 
 // Tracker sums (last 28 / 90 / 365 days) from the calendar and History, the Transfers and Undefined rows'
 // titles (every transfer's, and the ones no other row tracks), the Interest row (the Equity accounts' interest, see
-// interestAdded, which isn't an entry), and Recurring Entries' monthly/yearly summary
+// interestAdded, which isn't an entry; with their Interest switches on, Transfers and the rows paying into an account
+// add its interest too, see trackerInterestReach), and Recurring Entries' monthly/yearly summary
 function updateTrackerTab() {
+  // (Each ordinary row's accounts, found by the stored row, since rows are added in between below)
+  const reach = trackerInterestReach();
+  const reachOf = new Map([...reach.rows].map(([index, accounts]) => [trackerData[index], accounts]));
   let yearly = 0;
   let monthly = 0;
   let yearlyAll = 0; // (The same two with transfers too: see recurringAllTotals)
@@ -8555,15 +8640,28 @@ function updateTrackerTab() {
   }
 
   // The Interest row: each Equity account's interest added from 365 days ago through today (below $0 is interest paid),
-  // with the accounts it came from as its titles
+  // with the accounts it came from as its titles. Transfers and each row paying into the account add it too, while their
+  // Interest switches are on.
+  const adding = trackerRows.map((row, at) => {
+    if (row.isSeparator || !addsInterest(row.stored)) return null;
+    if (at === transferIndex) return reach.transfers;
+    return row.stored && !TRACKER_AUTO_ROWS.includes(cleanString(row.title)) ? reachOf.get(row.stored) || null : null;
+  });
   for (const credit of interestAdded) {
     const daysAgo = getDayDifference(today, credit.date) + 1;
     if (daysAgo < 1 || daysAgo > 365) continue;
+    const add = (row) => {
+      row.sum365 += credit.change;
+      if (daysAgo <= 90) row.sum90 += credit.change;
+      if (daysAgo <= 28) row.sum28 += credit.change;
+    };
     const row = trackerRows[interestIndex];
-    row.sum365 += credit.change;
-    if (daysAgo <= 90) row.sum90 += credit.change;
-    if (daysAgo <= 28) row.sum28 += credit.change;
+    add(row);
     if (!row.aliases.includes(credit.name)) row.aliases.push(credit.name);
+    const account = cleanString(credit.name);
+    trackerRows.forEach((other, at) => {
+      if (adding[at]?.has(account)) add(other);
+    });
   }
 
   // Write the sums back
@@ -9241,7 +9339,7 @@ async function budgetApi(endpoint, payload, save = false) {
 let signingOut = false;
 function signedOutElsewhere() {
   // (A Snapshot icon's page has no session of its own: whatever login this browser holds is left alone)
-  if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || SNAPSHOT_KEY) return;
+  if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || SNAPSHOT_KEY) return;
   signingOut = true;
   workspaceLoaded = false;
   if (typeof clearSignedInData === "function") clearSignedInData();
@@ -10289,17 +10387,19 @@ let daySwipe = null; // { cell, x, y, atLeft, atRight, dragging, base, offset } 
 // fits on the screen, the hour under the fingers staying under them: once they're DAY_SQUEEZE_PINCH as far apart as they
 // started, all 24 hours fit. Letting go, the hours grow back to their size. Pinching on past that shrinks the whole day
 // with them, moving and turning it too, the way a day that isn't zoomed follows them, and the page behind brightens as it
-// shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size (a pinch so small it could be fingers resting on
-// it) and it grows back. Smaller than that, the page brightens more, and letting go closes the day (it shrinks on back
-// into its spot). A day whose hours fit already (or that has none) skips the squeeze. Fingers that start by moving apart
-// zoom the page instead (the browser's own zoom), and so does any pinch on a page that's zoomed in.
-const DAY_PINCH_CLOSE = 0.85;
+// shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size and it grows back, so closing it takes a clearly
+// deeper pinch than showing all 24 hours. Smaller than that, the page brightens more, and letting go closes the day (it
+// shrinks on back into its spot). A day whose hours fit already (or that has none) skips the squeeze. Fingers that start
+// by moving apart zoom the page instead (the browser's own zoom), and so does any pinch on a page that's zoomed in.
+const DAY_PINCH_CLOSE = 0.75;
 const DAY_PINCH_STRETCH = 0.3; // Moving apart again after coming together, the day grows only this share as much
 const DAY_PINCH_SETTLE_MS = 260;
-const DAY_SQUEEZE_PINCH = 0.6; // How far apart the fingers are (of where they started) once all 24 hours fit
+const DAY_SQUEEZE_PINCH = 0.75; // How far apart the fingers are (of where they started) once all 24 hours fit
+// How far the fingers come together or move apart before it's clear whose pinch it is (they settle a little as they land)
+const DAY_PINCH_DECIDE_PX = 4;
 const DAY_SQUEEZE_ROOM_PX = 48; // Room left above and below the whole day's hours once they fit
-// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until the fingers first move), scale, squeeze (see
-// startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
+// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until it's clear the pinch is the day's), scale,
+// squeeze (see startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
 let dayPinch = null;
 
 const wiredTables = new WeakSet();
@@ -10454,7 +10554,7 @@ function touchById(touches, id) {
 }
 
 // Two fingers down on a phone's zoomed day (see PINCHING THE ZOOMED DAY): which, how far apart, at what angle, and
-// where between them. Whose pinch it is waits for their first move (followDayPinch).
+// where between them. Whose pinch it is waits for them to move (followDayPinch).
 function noteDayPinch(e) {
   if (dayPinch) {
     // A third finger changes nothing while both of its fingers are down. (When they aren't, their lifting never got
@@ -10521,19 +10621,23 @@ const pinchedDay = (pinch, x, y, turn, scale) => `${pinch.base} translate(${x}px
 // would close it
 const pinchedBackdrop = (scale) => (scale < DAY_PINCH_CLOSE ? 0.25 : 0.55 + 0.45 * Math.min(1, (scale - DAY_PINCH_CLOSE) / (1 - DAY_PINCH_CLOSE)));
 
-// The two fingers moving. Their first move says whose pinch it is: coming together (or no farther apart), the day's;
-// apart, the page's (the browser zooms it). From then on the day follows them. Says whether the move was the day's.
+// The two fingers moving. Once they've come together or moved apart by DAY_PINCH_DECIDE_PX, it's clear whose pinch it
+// is: together, the day's; apart, the page's (the browser zooms it). From then on the day follows them, even when the
+// browser won't let a move be stopped (a finger that landed first had started a scroll): fingers coming together can't
+// zoom out a page that isn't zoomed in (noteDayPinch leaves a zoomed-in page's pinch to it). Says whether the move was
+// the day's.
 function followDayPinch(e) {
   const pinch = dayPinch;
   if (!pinch) return false;
   const t1 = touchById(e.touches, pinch.ids[0]);
   const t2 = touchById(e.touches, pinch.ids[1]);
   if (pinch.shrinking === null) {
-    // (A move the browser won't let the page stop is the page's too: it was already scrolling)
-    if (!t1 || !t2 || pinch.cell !== activeEditCell || !e.cancelable || getDistance(t1, t2) > pinch.dist + 2) {
+    const change = t1 && t2 ? getDistance(t1, t2) - pinch.dist : 0;
+    if (!t1 || !t2 || pinch.cell !== activeEditCell || change > DAY_PINCH_DECIDE_PX) {
       dayPinch = null;
       return false;
     }
+    if (change > -DAY_PINCH_DECIDE_PX) return false; // (Not clear yet)
     startDayPinch(pinch);
   }
   if (e.cancelable) e.preventDefault();
@@ -10613,9 +10717,9 @@ function finishDayPinch(e, cancelled = false) {
 // 2. CLICK TO EDIT (PERSISTENT ZOOM)
 // A tapped day zooms in over a dimmed page and stays zoomed until its v, or anything outside it, is tapped; its +
 // opens New Entry on that day. It's part of the page: it opens where the screen is, then the page can be scrolled
-// and pinch-zoomed with it, the way the rest of the page is. Entries never wrap: a day that isn't zoomed cuts them off at
-// its edge. On a computer it doubles in size (scaled, see budgetStyle.css), as tall as its lines, and its entries run
-// past its edges over the dimmed page (it moves left when its widest entry would run off the screen). On phones
+// and pinch-zoomed with it, the way the rest of the page is. Entries never wrap: a day cuts them off at its edge, with
+// "...". On a computer it doubles in size (scaled, see budgetStyle.css), as tall as its lines, its entries still cut off
+// at its edge (it moves left when it would run off the screen). On phones
 // (touch screens and narrow windows) every day zooms the same: as wide as most of the screen, as tall as its lines
 // (more lines than fit scroll), and an entry longer than the screen ends in "..." at its edge (tapping it shows it
 // whole). It's laid out at that size (--zoom times its own spacing, its text a bit less: --zoomText), not scaled up
@@ -10677,6 +10781,8 @@ function updateDayAccess(cell) {
   content.setAttribute('role', open ? 'group' : 'button');
   content.setAttribute('aria-label', content.dataset.label);
   const inHistory = cell.dataset.row === undefined && cell.dataset.kind !== 'calendar';
+  // (A reminder square is a stop only while its day is zoomed, where it shows)
+  content.querySelectorAll('.reminderSquare').forEach(square => { square.tabIndex = open ? 0 : -1; });
   content.querySelectorAll('.lineEntry, .lineInBank').forEach(line => {
     if (open && !(inHistory && line.classList.contains('lineInBank'))) {
       line.tabIndex = 0;
@@ -10963,7 +11069,7 @@ function fillGuestDay(td, day) {
   String(shownDayText(day.text, day.date)).split('\n').forEach((line, l) => {
     if (l > 0 && (!line.trim() || isAfterCalendarLine(line))) return;
     const words = l === 0 ? showDayInYear(day.date) : line;
-    fragment.appendChild(BudgetUI.renderEntryLine(words, l, day.date));
+    fragment.appendChild(BudgetUI.renderDayLine(words, l, day.date));
   });
   content.replaceChildren(fragment, zoomDayButtons());
   // (A day isn't red while the calendar shows only calendar entries: its In Bank is hidden then)
@@ -10972,6 +11078,8 @@ function fillGuestDay(td, day) {
   td.classList.toggle('isMealShort', !!window.Kitchen && window.Kitchen.dayGlows(day.date));
   td.classList.toggle('isToday', day.date.getTime() === today.getTime());
   td.classList.toggle('isPast', day.date < today);
+  // (Yellow: a day from today on with an entry that has a reminder, as on the calendar)
+  td.classList.toggle('isReminded', !(window.Fractals && window.Fractals.view() === 'calendar') && remindedToday().has(day.date.getTime()));
   labelDay(td, day.date, shownDayText(day.text, day.date));
   if (window.Fractals) window.Fractals.renderDay(td, day.date);
 }
@@ -11031,13 +11139,20 @@ function slideToDay(step, dragged = 0) {
   const to = nextZoomableDay(from, step);
   if (!to) return;
   window.Sounds?.play("soft");
-  if (!from.classList.contains('is-fullZoom') || !from.animate || reducedMotion()) {
+  // The focus goes along from the day left, so the new day is read out, and the Tab key goes on to its entries (Enter on
+  // the day left would zoom it back in)
+  const focusFollows = from.contains(document.activeElement) || document.activeElement === document.body;
+  const zoomNext = () => {
     zoomDay(to, false);
+    if (focusFollows) to.querySelector('.cell-content')?.focus({ preventScroll: true });
+  };
+  if (!from.classList.contains('is-fullZoom') || !from.animate || reducedMotion()) {
+    zoomNext();
     return;
   }
   const leaving = from.style.transform.replace(/^translateX\([^)]*\)\s*/, ''); // (Without a finger's drag)
   activeEditCell = null; // So zoomDay leaves it zoomed while it slides away
-  zoomDay(to, false);
+  zoomNext();
   const arriving = to.style.transform;
   // The page's width (a zoomed day is laid out across it, see fitZoomedDay)
   const width = document.documentElement.clientWidth || window.innerWidth;
@@ -11057,7 +11172,7 @@ function slideToDay(step, dragged = 0) {
 // On a zoomed day, the left and right arrow keys go to the day before and the next day, and Escape closes it (not while
 // typing, or with a panel open)
 document.addEventListener('keydown', (e) => {
-  if (activeEditCell && e.key === 'Escape' && !document.querySelector('.budgetPanel, .datePicker')) {
+  if (activeEditCell && e.key === 'Escape' && !document.querySelector('.budgetPanel, .datePicker, .timePicker')) {
     closeZoomedDay();
     return;
   }
@@ -11109,7 +11224,7 @@ function placeCellView(cell) {
   if (date.scrollWidth > date.clientWidth + 1) cell.classList.add('cellViewOwnRow');
 }
 
-// On a computer the day doubles where it is (budgetStyle.css). When its widest entry would run off the right
+// On a computer the day doubles where it is (budgetStyle.css). When it (or its widest line) would run off the right
 // side of the window, it moves left just enough (but never off the left side). place: where it is, not doubled.
 function keepDoubledDayOnScreen(cell, place) {
   const content = cell.querySelector('.cell-content');
@@ -11340,7 +11455,7 @@ wireElasticTable(document.querySelector('.elastic-table')); // Home's calendar (
 document.addEventListener('click', (e) => {
   if (!window.editingCell || !activeEditCell) return;
   if (activeEditCell.contains(e.target) && !missesZoomedDay(e)) return;
-  if (e.target.closest('.budgetPanel, .datePicker')) return; // Working in an entry's panel (or its calendar) keeps its day zoomed
+  if (e.target.closest('.budgetPanel, .datePicker, .timePicker')) return; // Working in an entry's panel (or its pickers) keeps its day zoomed
   closeZoomedDay();
 });
 
@@ -11382,16 +11497,17 @@ document.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   isMouseDown = true;
 
-  // Delay of 150ms prevents jittering on a fast click
+  // Delay of 150ms prevents jittering on a fast click. A zoomed day is already as big as it gets: magnified, its lines
+  // would double again (or a phone-sized window's would cover twice the screen) under a slow click.
   magnifyDelay = setTimeout(() => {
-    if (isMouseDown) cell.classList.add('is-magnified');
+    if (isMouseDown && !cell.classList.contains('is-editing')) cell.classList.add('is-magnified');
   }, 150);
 });
 
 document.addEventListener('pointerover', (e) => {
   if (!isMouseDown || e.pointerType !== 'mouse') return;
   const cell = e.target.closest('.elastic-table td');
-  if (!cell) return;
+  if (!cell || cell.classList.contains('is-editing')) return;
   cell.classList.add('is-magnified');
 });
 
@@ -12338,7 +12454,7 @@ if (window.PAGE !== "quick") {
 
 // Load (and daily-update) the workspace. Page scripts wait on this before rendering:
 //   window.workspaceReady.then(loaded => { if (loaded) render(); });
-// The Quick Budget and Quick Calendar pages only borrow the helpers here: they have no login, so they never load a
-// budget.
-window.workspaceReady = window.PAGE === "quick" || window.PAGE === "quickcal" ? Promise.resolve(false) : loadWorkspace();
+// The Quick Budget, Quick Calendar, and Quick Lists pages only borrow the helpers here: they have no login, so they never
+// load a budget.
+window.workspaceReady = window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" ? Promise.resolve(false) : loadWorkspace();
 window.workspaceReady.then(loaded => { if (loaded) showRememberedBudgetNotice(); });

@@ -187,10 +187,10 @@
  */
 
 /*---------- Root document ----------*/
-/* The site's font, Bpmf Huninn (SIL Open Font License), in two parts so a page only downloads what it
-   shows: its Latin letters, numbers, Greek, and symbols (24 KB, every page; the pages preload it), and
-   its Chinese, Japanese, and Bopomofo characters (1.8 MB, only when a page has one, like an entry titled
-   in Chinese). Both come from BpmfHuninn-Regular.ttf, which no page loads anymore. */
+/* The site's font, Bpmf Huninn (SIL Open Font License): its Latin letters, numbers, Greek, and symbols (24 KB, every
+   page; the pages preload it), made from BpmfHuninn-Regular.ttf, which no page loads. Its Chinese and Japanese
+   characters are left out on purpose: it draws each with its Bopomofo reading beside it, small marks that look like
+   mystery characters in a title, so those show in the device's own font. */
 @font-face {
   font-family: "Main Font";
   src: url("/Fonts/MainFont-Latin.woff2?v=854a3379ad") format("woff2");
@@ -198,15 +198,6 @@
   font-style: normal;
   font-display: swap;
   unicode-range: U+0000-02FF, U+0370-03FF, U+2000-27BF;
-}
-
-@font-face {
-  font-family: "Main Font";
-  src: url("/Fonts/MainFont-More.woff2?v=78a7b4bd30") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+3000-31FF, U+3300-33FF, U+4E00-9FFF, U+F000-F5FF, U+FE30-FE52, U+FF00-FFEF, U+2546E, U+2AE5A;
 }
 
 html {
@@ -218,6 +209,10 @@ html {
   width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
+  /* A computer's scrollbar keeps its room while a page slides in or out and can't scroll (Layout.js
+     disableDocumentScroll): without it, the page moved sideways and rewrapped as the scrollbar went, and again as it came
+     back */
+  scrollbar-gutter: stable;
 
   /* The color at the edges while a page slides */
   background-color: black;
@@ -405,7 +400,7 @@ main.policyText {
   line-height: 1.55;
   text-align: left;
   color: var(--BASE_COLOR);
-  background: var(--GLASS);
+  background: var(--CARD_WAVE_1, none) bottom / 100% min(20%, 200px) no-repeat, var(--GLASS); /* (Every card's wave: budgetStyle.css CARD WAVES) */
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -1370,6 +1365,13 @@ input[type="checkbox"]:focus {
   box-shadow: none;
 }
 
+/* The Tab key's ring, which input:focus takes away for the boxes that show it with their bright edge instead: a checkbox
+   or a switch has no edge to show it with */
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--GLOW_EDGE);
+  outline-offset: 2px;
+}
+
 /* Pill switches: an on/off choice, like "Turn on passkey sign-in" (checkboxes that pick rows from a list, like
    search results, stay checkboxes). Still a checkbox underneath (with role="switch"), so forms and screen
    readers work the same. Off: a dark pill with a gray knob at the left. On: the red-orange gradient, with a
@@ -1472,7 +1474,7 @@ html.lessMotion input[type="checkbox"].pillSwitch {
   width: min(92vw, 460px);
   margin: clamp(8px, 3vmin, 32px) auto 4vmin;
   padding: clamp(18px, 4vmin, 34px) clamp(16px, 4vmin, 34px);
-  background: var(--GLASS);
+  background: var(--CARD_WAVE_1, none) bottom / 100% 26% no-repeat, var(--GLASS); /* (Every card's wave: budgetStyle.css CARD WAVES) */
   border: 1px solid var(--GLASS_LINE);
   border-radius: 20px;
   box-shadow: var(--GLASS_SHADOW), 0 0 30px rgba(var(--GLOW_RGB), 0.15);
@@ -1746,7 +1748,8 @@ button.pickDay[aria-expanded="true"] {
   box-shadow: var(--PICK_SHADOW);
 }
 
-.datePicker {
+.datePicker,
+.timePicker {
   position: absolute;
   z-index: 1350;
   box-sizing: border-box;
@@ -1930,4 +1933,162 @@ button.pickDay[aria-expanded="true"] {
 /* Today and Clear at the left, Close at the right */
 .pickerFoot .pickerClear {
   margin-right: auto;
+}
+
+/* The time picker (Dates.js TimePicker), in the date picker's window: the hour and the minutes at its top with a colon
+   between, each a glass tile that a slide up or down moves, and a round wheel of numbers under each */
+/* (A little wider than the date picker, for its two wheels) */
+.timePicker {
+  width: min(calc(100% - 16px), 380px);
+}
+
+.timeColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0 0.25em;
+}
+
+.timeSide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+.timeNumber,
+.timeColon {
+  font-size: 2.3em;
+  font-weight: bold;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeNumber {
+  box-sizing: border-box;
+  min-width: 2.4em;
+  padding: 0.05em 0.25em;
+  color: var(--TEXT_BRIGHT);
+  background: var(--DAY_FILL);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--DAY_EDGE);
+  cursor: ns-resize;
+  touch-action: none; /* A slide on it moves it, not the page */
+  transition: box-shadow var(--SLOW_BORDER);
+}
+
+.timeNumber:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--PICK_EDGE), 0 0 10px rgba(var(--PICK_RGB), 0.6);
+}
+
+.timeColon {
+  padding: 0.05em 0;
+}
+
+.timeWheel {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 170px;
+  aspect-ratio: 1;
+  background: var(--DAY_FILL);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--DAY_EDGE);
+  cursor: pointer;
+  touch-action: none; /* A slide on it picks, not scrolls */
+}
+
+/* Its numbers, around it (Dates.js places each), the inner ring smaller; the picked one red, like a picked day */
+.timeMark {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2em;
+  height: 2em;
+  margin: -1em 0 0 -1em;
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--TEXT_BRIGHT);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.timeMark.isInner {
+  font-size: 0.72em;
+  color: var(--TEXT_DIM);
+}
+
+.timeMark.isPicked {
+  color: var(--TEXT_HOT);
+  background: var(--PICK_FILL), rgba(var(--PICK_RGB), 0.35);
+  box-shadow: 0 0 8px rgba(var(--PICK_RGB), 0.6);
+}
+
+/* The hand from the middle to the time's number (a dot at its end shows a minute between the fives) */
+.timeHand {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 2px;
+  height: var(--HAND_LENGTH, 40%);
+  margin-left: -1px;
+  background: rgba(var(--PICK_RGB), 0.85);
+  transform: rotate(var(--HAND_ANGLE, 0deg));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.timeHand::before,
+.timeHand::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  background: rgba(var(--PICK_RGB), 0.95);
+  border-radius: 50%;
+}
+
+.timeHand::before {
+  bottom: -3px;
+}
+
+.timeHand::after {
+  top: -3px;
+}
+
+.timeWheel:not(.hasValue) .timeHand {
+  display: none;
+}
+
+.timeHalf {
+  display: flex;
+  justify-content: center;
+  gap: 0.5em;
+  margin: 0.7em 0 0;
+}
+
+.timeHalf button {
+  margin: 0;
+  padding: 0.35em 1.1em;
+  font-size: 0.95em;
+}
+
+.timeHalf button[aria-pressed="true"] {
+  color: var(--TEXT_HOT);
+  box-shadow: var(--PICK_SHADOW);
+}
+
+/* A time box opens it: no device picker, and none of its own buttons */
+input.hasTimePicker {
+  cursor: pointer;
+}
+
+input.hasTimePicker::-webkit-calendar-picker-indicator {
+  display: none;
 }

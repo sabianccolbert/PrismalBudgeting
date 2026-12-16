@@ -342,18 +342,18 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* GROUP: A home screen icon's app stays where it was left, then comes back to its icon's page */
-// A Quick Budget, Quick Calendar, or Snapshot icon on a phone's home screen opens as an app of its own (the page's meta
-// tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget (signing in first).
-// Left on another page, the app stays there while it's away less than APP_AWAY_MS (15 minutes, when an idle sign-in
-// ends), and after that goes back to its icon's page. The icon's page is kept in the app's session storage
-// (QUICK_APP_KEY); leaving the app hides its page without leaving it by a link, so the time it was hidden is kept too
-// (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the app while
-// it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
-// (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15 minutes.
-// Only in an app opened from the home screen (in a browser's tab, a page stays where it was left), and never to or from
-// the login page, where a passkey's or a password's sheet can come and go while signing in.
-// Brought back from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from
-// the icon, it has none.
+// A Quick Budget, Quick Calendar, Quick Lists, or Snapshot icon on a phone's home screen opens as an app of its own
+// (the page's meta tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget
+// (signing in first). Left on another page, the app stays there while it's away less than APP_AWAY_MS (15 minutes, when
+// an idle sign-in ends), and after that goes back to its icon's page. The icon's page is kept in the app's session
+// storage (QUICK_APP_KEY); leaving the app hides its page without leaving it by a link, so the time it was hidden is
+// kept too (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the
+// app while it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
+// (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15
+// minutes. Only in an app opened from the home screen (in a browser's tab, a page stays where it was left), and never
+// to or from the login page, where a passkey's or a password's sheet can come and go while signing in. Brought back
+// from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from the icon,
+// it has none.
 const QUICK_APP_KEY = "prismal_quick_app";
 const APP_LEFT_KEY = "prismal_app_left";
 const QUICK_RETURN_KEY = "prismal_quick_return";
@@ -367,10 +367,11 @@ const writeSession = (KEY, VALUE) => {
     else sessionStorage.setItem(KEY, VALUE);
   } catch {}
 };
-// This page's address as an icon's own page (Quick Budget's, Quick Calendar's, or a Snapshot icon's, with its key), or null
+// This page's address as an icon's own page (Quick Budget's, Quick Calendar's, Quick Lists', or a Snapshot icon's, with
+// its key), or null
 const ICON_PAGE = (() => {
   const KEY = new URLSearchParams(location.search).get("key");
-  const FILE = { quick: "quick.html", quickcal: "quickcal.html", snapshot: "snapshot.html" }[window.PAGE];
+  const FILE = { quick: "quick.html", quickcal: "quickcal.html", quicklists: "quicklists.html", snapshot: "snapshot.html" }[window.PAGE];
   return KEY && FILE ? `/${FILE}?key=${encodeURIComponent(KEY)}` : null;
 })();
 
@@ -583,7 +584,7 @@ const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 // (The tabs are Home and the account's three: Boot.js TAB_PAGES, and TABS below; the Menu's pages are the rest)
 const BUDGET_TABS = Array.isArray(window.TAB_PAGES) ? [...window.TAB_PAGES] : ["home", "recipes", "lists", "bob"];
 const MENU_PAGES = ["menu", ...(window.TAB_CHOICES || ["recipes", "lists", "bob", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"]).filter(PAGE => !BUDGET_TABS.includes(PAGE))];
-const SIDE_PAGES = ["quick", "quickcal", "privacy"];
+const SIDE_PAGES = ["quick", "quickcal", "quicklists", "privacy"];
 
 // The way from page FROM to page TO: "left", "right", "up", "down", "tab", or null (anything else: the page slides
 // down and out, and the next one up into view)
@@ -1393,14 +1394,14 @@ document.addEventListener("focusin", warmLink);
 // looks the same, whether push notifications were turned off here on purpose (Notifications.js), and what Home's
 // calendar shows here: the budget, the calendar, or both, which Calendar Fractals are checked, whether a zoomed day
 // lists its calendar entries, and the Quick Calendar icons this device made or used (Fractals.js), whether Home's
-// calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), and which Change Logs
-// rows it has seen (Home's count of other devices' edits, see
-// markLogsSeen in Process Budget.js).
+// calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), which Change Logs
+// rows it has seen (Home's count of other devices' edits, see markLogsSeen in Process Budget.js), and the Snapshot and
+// Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
-  "prismal_browser", "prismal_icon_theme"];
+  "prismal_browser", "prismal_icon_theme", "prismal_quicklists_icons"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));
@@ -1833,7 +1834,7 @@ function shareableCard(TARGET) {
   const OWN = TARGET.closest(OWN_PRESS);
   if (OWN && CARD.contains(OWN)) return null;
   if (CARD.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
-  if (window.PAGE === "quick" || window.PAGE === "quickcal" || new URLSearchParams(location.search).has("key")) return null;
+  if (window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || new URLSearchParams(location.search).has("key")) return null;
   return CARD;
 }
 
@@ -2153,6 +2154,21 @@ document.addEventListener("keydown", (EVENT) => {
   NEXT.focus();
   NEXT.click();
 }, false);
+
+// A button, box, or switch turned off while its change saves lets go of the keyboard (the browser leaves it on the page
+// itself, so the next Tab starts over at the top): once it's turned on again, with the keyboard still nowhere, the
+// keyboard goes back to it. (Leaving it for nothing, a click on the page's background, forgets it.)
+let KEYBOARD_PLACE = null;
+document.addEventListener("focusin", (EVENT) => { KEYBOARD_PLACE = EVENT.target; });
+document.addEventListener("focusout", (EVENT) => {
+  if (!EVENT.relatedTarget && !EVENT.target.disabled) KEYBOARD_PLACE = null;
+});
+new MutationObserver((CHANGES) => {
+  const PLACE = KEYBOARD_PLACE;
+  if (!PLACE || PLACE.disabled || !PLACE.isConnected || !CHANGES.some(CHANGE => CHANGE.target === PLACE)) return;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  PLACE.focus({ preventScroll: true });
+}).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
 /* #endregion ACCESSIBILITY */
 
 /*======================================================================
@@ -2429,7 +2445,10 @@ function arrangeMenuLinks() {
       LINK = tabsElement("a", "menuLink");
       LINK.href = INFO.href;
       LINK.dataset.tabPage = PAGE;
-      LINK.append(tabsElement("span", "menuLinkName", INFO.name), tabsElement("span", "menuLinkAbout", INFO.about));
+      // (Bob's has his picture beside his name, like Taxes')
+      const NAME = tabsElement("span", INFO.picture ? "menuLinkName hasPicture" : "menuLinkName", INFO.picture ? "" : INFO.name);
+      if (INFO.picture) NAME.append(tabsImage(INFO.icon, "menuLinkPicture"), tabsElement("span", "", INFO.name));
+      LINK.append(NAME, tabsElement("span", "menuLinkAbout", INFO.about));
       LINKS.insertBefore(LINK, SETTINGS);
     }
     if (!LINK) continue;

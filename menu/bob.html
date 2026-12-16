@@ -2,10 +2,10 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
+    <link rel="stylesheet" href="/stylesheet.css?v=87b6ba6106">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=f0d80e82b6">
-    <link rel="stylesheet" href="/themes.css?v=99a757e39a">
+    <link rel="stylesheet" href="/budgetStyle.css?v=b30f8c87de">
+    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
     <title>Prismal Planning - Bob</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -32,8 +32,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
 
 
-    <!-- Web App Manifest (Android Home Screen / PWA) -->
-    <link rel="manifest" href="/Favicon/site.webmanifest" />
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
   </head>
   <body>
     <canvas id="constellations"></canvas>
@@ -122,9 +122,10 @@
           <ul>
             <li>Each row counts the entries its aliases point to. An alias is an entry title, set to count <strong>All</strong> of its amounts, only its <strong>Costs</strong>, or only its <strong>Gains</strong>. If more than one row has the same alias, each of those rows counts it.</li>
             <li>Tap a row to see what each of its aliases came to, with a line graph of the row's Total and each alias, added up day by day. <strong>Change Row</strong> there changes its title and aliases, or deletes it.</li>
-            <li><strong>New Row</strong> adds a row. <strong>Edit</strong> moves rows (hold a row's ≡ and drag it), adds sections (+ Section), and deletes the rows you check.</li>
+            <li><strong>New Row</strong> adds a row. <strong>Edit</strong> moves rows (hold a row's ≡ and drag it), adds sections (+ Section), and deletes the rows you check. In Edit, tap a section's name to change it; out of Edit, a tap on a section's heading folds its rows away or opens them.</li>
             <li>The search box shows only the rows with what you type in their title or aliases, like "food" or "gas".</li>
             <li>Rows leave out ⭕️ Transfers, since most transfers aren't real costs or gains. Turn on a row's "Count ⭕️ Transfers in this row" switch (in Change Row) for one that should count them (its title then starts with ⭕️). ✖️ Hidden entries always count.</li>
+            <li>A row whose entries pay into an Equity account with interest (like a credit card payment) gets an <strong>Add Their Interest</strong> switch (in Change Row, and for Transfers in its window). On to start, the row adds that account's interest too; off leaves it to the <strong>Interest</strong> row, which has it either way.</li>
             <li><strong>Costs</strong>, <strong>Gains</strong>, <strong>Transfers</strong>, <strong>Interest</strong>, and <strong>Undefined</strong> fill in by themselves, so they can't be changed or deleted (the ? beside each says what it counts). Undefined lists the titles no row counts yet: add one as an alias to a row to move it out.</li>
             <li>To see the entries behind a row, search for its title with the Tracker button in Home's Search.</li>
             <li><strong>Recurring Entries Each Month</strong> (at the bottom of the Tracker's window) lists each recurring entry, how often it lands, and what it comes to in a month, with the bills and gains added up.</li>

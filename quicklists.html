@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" class="noJs">
+  <head>
+    <meta charset="UTF-8">
+    <!-- First, before anything loads: no request from this page says its address, which carries the key -->
+    <meta name="referrer" content="no-referrer">
+    <script src="/Javascript/Boot.js"></script>
+    <link rel="stylesheet" href="/stylesheet.css?v=87b6ba6106">
+    <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/budgetStyle.css?v=b30f8c87de">
+    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
+    <title>Prismal Planning - Quick Lists</title>
+    <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Quick Lists" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Modern Favicons -->
+    <link rel="icon" type="image/png" href="/Favicon/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/Favicon/favicon.svg" />
+    <link rel="shortcut icon" href="/Favicon/favicon.ico" />
+
+    <!-- Apple Touch Icon (iOS Home Screen) -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
+
+    <!-- No Web App Manifest on purpose: phones would save the manifest's start page instead of this
+         page's link (which carries the key) when it's added to the home screen -->
+  </head>
+  <body>
+    <canvas id="constellations"></canvas>
+    <div id="transitionContainer">
+      <header>
+        <div class="brand">
+          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
+          <div class="brandText">
+            <h2 class="logo">Quick Lists</h2>
+          </div>
+        </div>
+        <nav class="navButtons" aria-label="Pages">
+          <a class="navButton" href="/">
+            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <span>Home</span>
+          </a>
+        </nav>
+      </header>
+      <main>
+        <p id="dataStatus" class="dataStatus">Loading...</p>
+        <section id="setupCard" class="budgetCard settingsCard setupCard" aria-labelledby="setupHeading" hidden>
+          <h3 id="setupHeading">Add This Page To Your Home Screen</h3>
+          <div class="deviceGuide">
+            <div data-device="iphone">
+              <p class="deviceName">iPhone or iPad</p>
+              <p>In Safari, tap Share (on newer iPhones it can be under ⋯ first), then Add to Home Screen, then Add. Chrome on an iPhone works the same way: Share, then Add to Home Screen.</p>
+            </div>
+            <div data-device="samsung">
+              <p class="deviceName">Samsung Galaxy</p>
+              <p>In Samsung Internet, tap ☰ (bottom right), then Add page to, then Home screen. In Chrome, tap ⋮ (top right), then Add to Home screen, then Add.</p>
+            </div>
+            <div data-device="pixel oneplus motorola">
+              <p class="deviceName">Google Pixel, OnePlus, or Motorola</p>
+              <p>In Chrome, tap ⋮ (top right), then Add to Home screen, then Add (if it asks, pick the shortcut). Touch and hold the new icon to move it where you like.</p>
+            </div>
+            <div data-device="xiaomi">
+              <p class="deviceName">Xiaomi, Redmi, or POCO</p>
+              <p>In Chrome, tap ⋮ (top right), then Add to Home screen, then Add. If no icon shows up, let Chrome add one: Settings, Apps, Manage apps, Chrome, Other permissions, Home screen shortcuts (Allow), then try again.</p>
+            </div>
+            <div data-device="android other">
+              <p class="deviceName">Another Android phone</p>
+              <p>In Chrome, tap ⋮ (top right), then Add to Home screen. In Firefox or another browser, look for Add to Home screen in its menu.</p>
+            </div>
+            <div data-device="computer">
+              <p class="deviceName">A computer</p>
+              <p>Bookmark this page (Ctrl+D, or ⌘D on a Mac), or keep it in your bookmarks bar for one click.</p>
+            </div>
+          </div>
+          <p class="panelHint">Use the browser itself, not this page opened inside another app like Gmail, Instagram, or Facebook. If it's open inside one, use that app's menu (like ⋯) to open it in your browser first.</p>
+          <p class="panelHint">Then tap the new icon whenever you want to see your lists or add to them. No login needed.</p>
+          <div class="panelButtons"><button class="budgetButton setupDone" type="button">Done</button></div>
+        </section>
+
+        <!-- New Item (in any group's list), and whose lists these are (Quick Lists.js) -->
+        <div id="quickListsControls" class="controlsCard quickListsControls" hidden>
+          <button id="newItemButton" class="budgetButton primary" type="button">New Item</button>
+          <p id="quickListsNote" class="panelHint" role="status" hidden></p>
+        </div>
+        <div id="panelSlot"></div>
+
+        <!-- Groups (which group shows, kept for this tab), Edit Lists, and Edit Groups, then a card for each list in the
+             group showing (Lists.js draws them, as on the Lists page) -->
+        <section id="listsTools" class="budgetCard listsTools" data-card-name="Groups" hidden></section>
+        <div id="listsView" class="listsCards"></div>
+
+        <!-- Help: opens this page's help, floating over the page (Layout.js). First, so it's the one that moves under the
+             footer's line, as on every page. -->
+        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <!-- Customize: this icon's own look, kept with its key (Quick Icon.js wirePage, once Quick Lists.js checks the
+             key); the page's last button, over the footer's line -->
+        <button id="customizeIcon" class="helpButton customizeIcon" type="button" hidden>Customize</button>
+        <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
+          <h3 id="helpTitle">Quick Lists Help</h3>
+          <p>This page shows the lists of the budget this icon was made in, with no login, and changes them like the Lists page. It never shows that budget's money, calendar, or Kitchen.</p>
+          <ul>
+            <li><strong>Groups</strong>, the first card, picks which group shows. Each of its lists is a card under it. <strong>Edit Lists</strong> and <strong>Edit Groups</strong> add, rename, move, and delete them, as on the Lists page.</li>
+            <li>Type in the box at the bottom of a list and tap Add (or press Enter) to put something on it. <strong>New Item</strong> adds one to any list in any group.</li>
+            <li>Tap an item to change it: its title, the list it's on, a <strong>Day</strong> it's for, <strong>Repeat</strong>, and <strong>Remind me</strong>. Its reminders start once Prismal Planning opens on a device with them turned on.</li>
+            <li>Check one off and it stays on the list, checked and struck through. <strong>Remove</strong> takes the checked items off (one that repeats comes back on its next day).</li>
+            <li>Each change is saved right away. If the lists changed somewhere else first, it's made on the newest ones. There's no Undo here, and the Lists page's Undo takes back only what was changed there.</li>
+            <li>The Shopping list shows only what's on it here: the Pantry's low foods and what your meals need show on the Lists page.</li>
+            <li>The lists are read again every so often while this page is open, so changes made elsewhere show up here.</li>
+            <li>With no connection, it shows the lists as they were the last time it opened, and they can be changed once it's back in touch.</li>
+            <li>An icon made by someone who later loses Can Edit for the budget shows the lists but can't change them.</li>
+            <li><strong>Home</strong> goes to Prismal Planning (its login page, in this page's theme, when this browser isn't signed in). Opened from your home screen, Home goes to Prismal Planning in the icon's own app (signing in there first when it isn't signed in), and the app stays on whatever page you leave it on for 15 minutes; after that, it comes back here by itself.</li>
+            <li><strong>Customize</strong> (at the bottom) changes this icon's picture and colors (a list, to start). It's kept with this icon; one already on your home screen shows the new look once it's added again.</li>
+            <li>The icon stops working when your password changes, on Sign Out Everywhere, or when Quick Lists icons are turned off in Settings.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

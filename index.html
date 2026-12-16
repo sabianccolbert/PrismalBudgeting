@@ -4,10 +4,10 @@
 <html lang="en" class="noJs frontPage">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
+    <link rel="stylesheet" href="/stylesheet.css?v=87b6ba6106">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=f0d80e82b6">
-    <link rel="stylesheet" href="/themes.css?v=99a757e39a">
+    <link rel="stylesheet" href="/budgetStyle.css?v=b30f8c87de">
+    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
     <title>Prismal Planning - See Your Bank Balance Years Ahead</title>
     <meta name="description" content="Prismal Planning is a calendar budget that shows what will be in your bank account at the end of every day, years ahead. It fills in your paychecks and bills, and points out low days before they happen.">
     <link rel="canonical" href="https://prismalplanning.org/">
@@ -35,8 +35,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
 
 
-    <!-- Web App Manifest (Android Home Screen / PWA) -->
-    <link rel="manifest" href="/Favicon/site.webmanifest" />
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
 
     <!-- The site's name as search engines show it (Google reads this from the home page) -->
     <script type="application/ld+json">
@@ -534,7 +534,7 @@
             <li><strong>Spreadsheet and calendar entries</strong> (➕❗️, ➕✖️, ➕⭕️) start with a yellow plus. They come from spreadsheets you connect on the Budgets, Calendars &amp; Spreadsheets page in the menu (once your email is verified), or from a calendar of your work shifts connected there with your pay (its paychecks, on their paydays). They land on today and every day after, and follow the spreadsheet or calendar when it changes. They work just like recurring entries: change one for its day and it becomes ❗️➕ (the plus second), which keeps your change, and once a day passes its entries stay as they were. That page's Help has more.</li>
             <li>A day has one entry per title, refraction type, and Equity account. So when New Entry's title, type, account, and day match an entry already there (a recurring or spreadsheet entry landing there too), it shows that entry and asks whether to <strong>add to it</strong> or <strong>set it to</strong> the new amount. Changing a recurring or spreadsheet entry that way makes it a temporary entry for that day, like ❗️✔️.</li>
             <li><strong>Notes:</strong> any entry can have a note, as long as you like. At the very bottom of New Entry or an entry's options (and the Recurring Entries form), under the buttons, tap <strong>Add A Note</strong> (<strong>Show Note</strong> when there's one) to open it, and <strong>Hide Note</strong> to close it again; Save keeps it. An entry with a note is underlined. A note goes wherever its entry goes (another day, title, type, or account), and goes when the entry does.</li>
-            <li><strong>Reminders:</strong> an entry on a day after today can have several (Remind me, then + Add Reminder: each that many days before its day, blank for the day itself). Its day glows yellow until the day passes. Tap the entry (or its reminder) for <strong>OK</strong>, which turns the glow off on this device until its next reminder, then <strong>R</strong> to turn it back on.</li>
+            <li><strong>Reminders:</strong> an entry on a day after today can have several (Remind me, then + Add Reminder: each that many days before its day, blank for the day itself). Its day glows yellow until the day passes. Zoomed in, the day has a yellow square before the entry: tap it once you've seen it (it turns blue), which turns the glow off on this device until its next reminder. Tap it again to turn the glow back on. The day stops glowing once every square on it is blue.</li>
             <li><strong>Placeholders</strong> (in yellow) stand in for entries you expect but don't know yet, like an estimate for groceries. Turn on <strong>Placeholder</strong> in New Entry, or in an entry's options, for a day from today on (recurring entries, Quick Budget prisms, and connected spreadsheets and calendars have the switch too). A placeholder counts like any entry until its day passes; then it's deleted the next time your budget opens, and In Bank follows without it. With Placeholder on, <strong>Delete it after</strong> can pick another day (any day, before or after its own): it's deleted once that day passes instead. A recurring entry asks how many days before or after each day it lands on. When a placeholder and a real entry with the same title and type become one on a day, it's a real entry, so real money is never deleted with a placeholder.</li>
           </ul>
 
@@ -544,7 +544,7 @@
             <li>❗️ <strong>Regular</strong>: a normal cost or gain. It changes In Bank, and the tracker counts it.</li>
             <li>✖️ <strong>Hidden</strong>: money spent or received outside your budget's account, like spending cash. It's a cost or gain (the day's Gains and Costs show it, and the tracker counts it), but In Bank stays the same.</li>
             <li>⭕️ <strong>Transfer</strong>: money moving between your own accounts without really being gained or lost, like depositing cash. It changes In Bank, but it isn't a cost or gain: the day's Gains and Costs leave it out, and in the tracker, only its Transfers row (and rows set to count transfers) count it.</li>
-            <li><strong>Auto</strong>, when you add an entry, uses the type of an entry with that title already on that day, or Regular if there isn't one. Its button says which, like Auto (Regular).</li>
+            <li><strong>Auto</strong>, when you add an entry, uses the type of an entry with that title already on that day, or Regular if there isn't one. Its button shows which by its symbol, like Auto (❗️) for Regular.</li>
             <li>In New Entry, the little ? next to Refraction Type shows these anytime.</li>
           </ul>
 
@@ -579,7 +579,7 @@
           <p><strong>Prisms</strong> are entries you add often, saved on the Quick Budget page (Add Prism). Tapping one fills in New Entry with what it keeps (like a title, an amount, a type, or an account), and you fill in the rest. They're saved with your budget, so every icon has them. If your password changes, the icon stops working, and you can turn icons off anytime in Settings.</p>
 
           <h4>Quick Calendar</h4>
-          <p>The Quick Calendar button (under Quick Budget) puts an icon on your phone's home screen that opens your calendar, with no login needed: the same calendar as Home's (its fractals, the calendars your budget links from elsewhere, like one someone shares with you, Holidays, Today, the month and year, and zoomed days), without your budget. Its New Calendar Entry adds an entry, which joins your calendar the next time you open Prismal Planning on the device that made the icon. Until then it has a dashed edge there, and you can change it or delete it. Entries from another device's icon wait at the top of Home instead, under Quick Calendar Entries To Add, with Add and Delete. If your password changes, the icon stops working, and you can turn Quick Calendar icons off anytime in Settings.</p>
+          <p>The Quick Calendar button (under Quick Budget) puts an icon on your phone's home screen that opens your calendar, with no login needed: the same calendar as Home's (its fractals, the calendars your budget links from elsewhere, like one someone shares with you, Holidays, Today, the month and year, and zoomed days), without your budget. With Full Editing (on to start) it works like a calendar app: its New Calendar Entry puts an entry straight on your calendar, and a tapped entry can be changed or deleted. Turn Full Editing off in Settings, and a new entry waits to join your calendar the next time you open Prismal Planning on the device that made the icon. Until then it has a dashed edge there, and you can change it or delete it. Entries from another device's icon wait at the top of Home instead, under Quick Calendar Entries To Add, with Add and Delete. A meal always waits this way. If your password changes, the icon stops working, and you can turn Quick Calendar icons off anytime in Settings.</p>
         </section>
       </main>
     </div>

@@ -64,9 +64,28 @@ document.addEventListener("fractals:changed", () => {
   }
 });
 
-// An entry's OK or R (its window, see REMINDER OKS in Process Budget.js) changes which days glow yellow
-document.addEventListener("reminders:ok", () => {
-  if (workspaceLoaded) renderCalendar();
+// A reminder square tapped (REMINDER SQUARES in Process Budget.js) changes which days glow yellow: only the glows and
+// squares change then (the days stay as they are, so a zoomed day doesn't move under the next tap)
+document.addEventListener("reminders:ok", (event) => {
+  if (!workspaceLoaded) return;
+  if (!event.detail || !event.detail.squares) return renderCalendar();
+  const mode = window.Fractals.view();
+  const glows = (date) => mode !== "calendar" && remindedToday().has(date.getTime());
+  document.querySelectorAll(".elastic-table td").forEach(td => {
+    const time = dayTime(td);
+    if (time === null) return;
+    const date = new Date(time);
+    const was = td.classList.contains("isReminded");
+    td.classList.toggle("isReminded", glows(date));
+    // (A day's label says whether it's yellow: labelDay)
+    const day = was !== td.classList.contains("isReminded") ? budgetDayAt(date) : null;
+    if (day) labelDay(td, date, shownDayText(day.text, date));
+  });
+  document.querySelectorAll(".listDay[data-date]").forEach(section => {
+    const date = createSafeMidnight(section.dataset.date, true);
+    if (!isNaN(date.getTime())) section.classList.toggle("isReminded", glows(date));
+  });
+  BudgetUI.refreshReminderSquares();
 });
 
 // Settings' Kitchen Settings switches (on this device, or in another tab) change which days glow orange
@@ -451,7 +470,7 @@ function renderCalendar() {
     String(shownDayText(calendarData[r][c] ?? "", date)).split("\n").forEach((line, l) => {
       if (isLastDay && afterCalendarLine(line)) return; // In the Lowest card instead
       // The first line is the day, shown in this device's date format
-      if (l === 0 || line.trim()) fragment.appendChild(BudgetUI.renderEntryLine(l === 0 ? showDayInYear(date) : line, l, date));
+      if (l === 0 || line.trim()) fragment.appendChild(BudgetUI.renderDayLine(l === 0 ? showDayInYear(date) : line, l, date));
     });
 
     // Its round + (New Entry on that day) and × (close) show once it's zoomed (handled in Process Budget.js)
@@ -722,10 +741,11 @@ function renderCalendarList() {
     let shown = 0;
     String(shownDayText(day.text, date)).split("\n").forEach((line, l) => {
       if (l === 0 || !line.trim() || isAfterCalendarLine(line)) return;
-      const el = BudgetUI.renderEntryLine(line, l, date);
-      if (el.classList.contains("lineEntry") || (el.classList.contains("lineInBank") && day.kind === "calendar")) {
-        el.tabIndex = 0;
-        el.setAttribute("role", "button");
+      const el = BudgetUI.renderDayLine(line, l, date);
+      const shownLine = el.querySelector(".lineEntry") || el;
+      if (shownLine.classList.contains("lineEntry") || (shownLine.classList.contains("lineInBank") && day.kind === "calendar")) {
+        shownLine.tabIndex = 0;
+        shownLine.setAttribute("role", "button");
       }
       section.append(el);
       if (mode !== "calendar") shown++;

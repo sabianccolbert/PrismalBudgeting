@@ -1500,7 +1500,7 @@ function aliasList(text) {
 
 // Every amount the tracker counts from `from` through `to`: visit(the row's index in trackerData, part, date, amount), where part
 // is what in the row it came from ({ key, name }: an alias; for Transfers and Undefined, the entry's title; for Interest, the
-// account), or null for Costs and Gains
+// account; an account's interest added to a row, see INTEREST_PART), or null for Costs and Gains
 function trackerWalk(from, to, visit) {
   const autoRows = {};
   const byTitle = new Map(); // An alias's title, as compared -> [{ index, count, countsTransfers, part }]
@@ -1536,10 +1536,23 @@ function trackerWalk(from, to, visit) {
     }
     if (counted.size === 0 && !isTransfer) toAuto("undefined", entryPart(line), date, line.amount);
   });
+  // (Transfers and the rows paying into an account add its interest too, while their Interest switches are on: an account's
+  // interest is a part of its own in them)
+  const reach = trackerInterestReach();
+  const adding = [...reach.rows].filter(([index]) => addsInterest(trackerData[index]));
+  if (autoRows.transfers !== undefined && addsInterest(trackerData[autoRows.transfers])) adding.push([autoRows.transfers, reach.transfers]);
   for (const credit of interestAdded) {
-    if (credit.date >= from && credit.date <= to) toAuto("interest", { key: cleanString(credit.name), name: credit.name }, credit.date, credit.change);
+    if (credit.date < from || credit.date > to) continue;
+    const account = cleanString(credit.name);
+    toAuto("interest", { key: account, name: credit.name }, credit.date, credit.change);
+    const part = { key: INTEREST_PART + account, name: interestPartName(credit.name) };
+    for (const [index, accounts] of adding) if (accounts.has(account)) visit(index, part, credit.date, credit.change);
   }
 }
+
+// An account's interest as a part of a row that adds it (see trackerWalk): its key starts with this, and it's named for it
+const INTEREST_PART = "% interest: ";
+const interestPartName = (account) => `${account} Interest`;
 
 // What each row came to from `from` through `to`: Map(the row's index -> { total, parts: Map(part's key -> { name, total }) }).
 // An ordinary row's parts are its aliases, in its own order (one with nothing counted is $0.00); Transfers', Undefined's, and
@@ -1656,11 +1669,11 @@ const AUTO_ROW_HELP = {
   ],
   transfers: [
     "Transfers adds up every ⭕️ Transfer (money moving between your own accounts, like into Savings or onto a credit card) and lists their titles, so they never land in Undefined.",
-    "Other rows leave transfers out, unless their \"Count ⭕️ Transfers in this row\" switch is on. It fills in by itself, so it can't be changed or deleted."
+    "Other rows leave transfers out, unless their \"Count ⭕️ Transfers in this row\" switch is on. Once a transfer pays into an Equity account with interest (like a credit card payment), its Interest switch shows under its graph: on to start, it adds those accounts' interest too. It fills in by itself, so it can't be deleted, and that switch is all that changes in it."
   ],
   interest: [
     "Interest adds up the interest your Equity accounts get, and lists the accounts it came from. Above $0 is interest earned, like a savings account's; below $0 is interest paid, like a credit card's or a loan's.",
-    "Interest isn't an entry, so no other row counts it, and it's only counted through today. Each account counts from the day its interest last started counting (typing its balance, or changing its interest, starts it again). An account's interest is set on the Equity page. It fills in by itself, so it can't be changed or deleted."
+    "Interest isn't an entry, so other rows count it only through their Interest switch: Transfers, and a row whose entries pay into an Equity account with interest, add that account's interest while it's on (this row has it either way). It's only counted through today. Each account counts from the day its interest last started counting (typing its balance, or changing its interest, starts it again). An account's interest is set on the Equity page. It fills in by itself, so it can't be changed or deleted."
   ],
   undefined: [
     "Undefined lists the entry titles no other row counts yet, and adds them up, so nothing slips through.",
@@ -1877,9 +1890,34 @@ function filterTrackerRows() {
   found.textContent = `${shown} of ${total} ${total === 1 ? "row" : "rows"} found`;
 }
 
+// Equity accounts (as compared) by their own names, in the Equity page's order: "Visa and Savings"
+function accountNamesInWords(accounts) {
+  const names = accountRows().filter(account => accounts.has(account.clean)).map(account => account.name);
+  return new Intl.ListFormat("en", { type: "conjunction" }).format(names);
+}
+
+// A tracker row's Interest switch: shown for the Transfers row or an ordinary row whose entries pay into an Equity account
+// with interest (accounts: theirs, see trackerInterestReach), and kept shown once it's off. { el, input, value(),
+// setAccounts(accounts) (shows or hides it, and names them in its hint) }
+function trackerInterestField(checked, accounts) {
+  const toggle = BudgetUI.checkboxField({ label: "Add Their Interest", checked });
+  const el = BudgetUI.field("Interest", toggle.el, { hint: " " });
+  const hint = el.querySelector(".panelHint");
+  const setAccounts = (found) => {
+    el.hidden = found.size === 0 && toggle.input.checked;
+    hint.textContent = found.size === 0
+      ? "Its entries don't pay into an Equity account with interest right now, so there's nothing to add."
+      : `Adds the interest of ${accountNamesInWords(found)}, the Equity ${found.size === 1 ? "account" : "accounts"} its entries pay into. Off leaves it to the Interest row only.`;
+  };
+  toggle.input.addEventListener("change", () => setAccounts(accounts));
+  setAccounts(accounts);
+  return { el, input: toggle.input, value: () => toggle.input.checked, setAccounts: (found) => { accounts = found; setAccounts(found); } };
+}
+
 // A row's own window, over the Tracker window: what it came to in the tracker's days, what each of its parts came to (an
-// ordinary row's aliases; Transfers', Undefined's, and Interest's titles and accounts), its line graph, and for an ordinary
-// row, Change Row. key: whose days it shows (a Snapshot card's own; Bob's to start).
+// ordinary row's aliases; Transfers', Undefined's, and Interest's titles and accounts; an account's interest, see
+// INTEREST_PART), its line graph, for Transfers its Interest switch (saved as it's flipped), and for an ordinary row,
+// Change Row. key: whose days it shows (a Snapshot card's own; Bob's to start).
 function openTrackerRowWindow(origin, index, key = "bob") {
   const row = trackerData[index];
   if (!row || isSeparatorRow(row)) return;
@@ -1900,7 +1938,23 @@ function openTrackerRowWindow(origin, index, key = "bob") {
       const parts = [...figure.parts.values()];
       if (parts.length > 0) form.append(tableBox([type === "interest" ? "Account" : isAuto ? "Title" : "Alias", "Total"], parts.map(part => [part.name, amountCell(part.total)])));
       else if (!isAuto) form.append(BudgetUI.element("p", "panelHint", "This row has no aliases yet: Change Row adds them."));
+      const interestKeys = [...figure.parts.keys()].filter(part => part.startsWith(INTEREST_PART));
+      if (interestKeys.length > 0) form.append(BudgetUI.element("p", "panelHint", `With its Interest switch on, it adds the interest of the Equity ${interestKeys.length === 1 ? "account" : "accounts"} its entries pay into (${interestKeys.map(part => figure.parts.get(part).name).join(", ")}).`));
       form.append(trackerGraph(index, name, key).el);
+      if (type === "transfers") {
+        const interest = trackerInterestField(addsInterest(row), trackerInterestReach().transfers);
+        interest.input.addEventListener("change", async () => {
+          const result = await BudgetUI.submit(panel, () => saveTrackerInterest(index, interest.value()));
+          if (!result.ok) {
+            interest.input.checked = !interest.input.checked;
+            return;
+          }
+          const at = trackerRowIndex("transfers");
+          const rowNow = trackerWindow?.view.querySelector(`tr[data-index="${at}"]`);
+          if (at !== -1) openTrackerRowWindow(rowNow || (origin.isConnected ? origin : trackerWindow?.view) || document.body, at, key);
+        });
+        form.append(interest.el);
+      }
       // (Change Row opens over the Tracker window, from the row as it's drawn now)
       const change = () => {
         panel.close();
@@ -1914,8 +1968,9 @@ function openTrackerRowWindow(origin, index, key = "bob") {
   });
 }
 
-// New tracker row (index null) or change an ordinary one: its title, its aliases (each with All / Costs / Gains), and whether
-// it counts transfers. It opens over the Tracker window, which comes back when it closes.
+// New tracker row (index null) or change an ordinary one: its title, its aliases (each with All / Costs / Gains),
+// whether it counts transfers, and whether it adds the interest of the accounts its entries pay into. It opens over the
+// Tracker window, which comes back when it closes.
 function openTrackerPanel(origin, index) {
   const existing = index === null ? null : trackerData[index];
   openWindow({
@@ -1930,14 +1985,25 @@ function openTrackerPanel(origin, index) {
       // Whether the row counts transfers too (its title then starts with ⭕️): an on/off switch
       const transferSwitch = BudgetUI.checkboxField({ label: "Count ⭕️ Transfers in this row", checked: existing ? String(existing[0]).startsWith("⭕️") : false });
       const transfers = BudgetUI.field("Transfers", transferSwitch.el, { hint: "Rows leave transfers out unless this is on (the Transfers row has every one either way)." });
+      // Whether it adds the interest of the Equity accounts its entries pay into (on to start), shown once they do, as
+      // its aliases and transfers switch are changed
+      const reachNow = () => trackerInterestReach([{ index: 0, aliases: normalizeAliases(aliases.value()), countsTransfers: transferSwitch.value() }]).rows.get(0) || new Set();
+      const interest = trackerInterestField(existing ? addsInterest(existing) : true, reachNow());
+      let looking = 0;
+      const lookAgain = () => {
+        cancelAnimationFrame(looking);
+        looking = requestAnimationFrame(() => interest.setAccounts(reachNow()));
+      };
+      for (const kind of ["input", "change", "click"]) aliases.el.addEventListener(kind, lookAgain);
+      transferSwitch.input.addEventListener("change", lookAgain);
       const buttons = existing
         ? [{ label: "Save", kind: "primary", type: "submit" }, { label: "Delete", kind: "danger", onClick: deleteRow }, { label: "Cancel", onClick: () => panel.close() }]
         : [{ label: "Add Row", kind: "primary", type: "submit" }, { label: "Cancel", onClick: () => panel.close() }];
-      form.append(title.el, aliases.el, transfers, BudgetUI.buttonRow(buttons));
+      form.append(title.el, aliases.el, transfers, interest.el, BudgetUI.buttonRow(buttons));
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
-        const changes = { title: title.value(), aliases: aliases.value(), tracksTransfers: transferSwitch.value() };
+        const changes = { title: title.value(), aliases: aliases.value(), tracksTransfers: transferSwitch.value(), addsInterest: interest.value() };
         if (!changes.title) return panel.setError("Give the tracker row a title.");
         BudgetUI.submit(panel, () => saveTrackerEntry(changes, index));
       });
