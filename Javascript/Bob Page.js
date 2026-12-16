@@ -1968,8 +1968,9 @@ function openTrackerRowWindow(origin, index, key = "bob") {
   });
 }
 
-// New tracker row (index null) or change an ordinary one: its title, its aliases (each with All / Costs / Gains), whether
-// it counts transfers, and whether it adds the interest of the accounts its entries pay into. It opens over the Tracker window, which comes back when it closes.
+// New tracker row (index null) or change an ordinary one: its title, its aliases (each with All / Costs / Gains),
+// whether it counts transfers, and whether it adds the interest of the accounts its entries pay into. It opens over the
+// Tracker window, which comes back when it closes.
 function openTrackerPanel(origin, index) {
   const existing = index === null ? null : trackerData[index];
   openWindow({

@@ -80,6 +80,11 @@
     answer = { budget: typeof data.budget === "string" ? data.budget : "", canEdit: data.canEdit === true, lists: data.lists, revision: data.revision, look: data.look || null, theme: data.theme ?? null };
     if ("theme" in data) window.Themes?.fromIcon(data.theme); // (The theme its browser last sent it: Boot.js)
     took(data.lists, data.revision);
+    showCanEdit();
+  }
+
+  // Whose lists they are, and whether this icon can change them (New Item only when it can)
+  function showCanEdit() {
     const note = document.getElementById("quickListsNote");
     note.textContent = answer.budget ? `${answer.budget}'s lists.${answer.canEdit ? "" : ` ${VIEW_WORDS}`}` : answer.canEdit ? "" : VIEW_WORDS;
     note.hidden = !note.textContent;
@@ -114,9 +119,9 @@
   // A change from Lists.js, in turn (each waits for the one before). change() makes it on the lists here, and the page
   // shows it at once (a window that asked for it closes then, as on the Lists page: BudgetUI.changeMade). Then the lists
   // go to the server with the revision they were read at. Refused because they changed somewhere else meanwhile, the
-  // answer has them as they are now, and the change is made again on those (up to TRIES times). Anything else puts the
-  // lists back as they were, and says why. Resolves like runBudgetAction: { ok, ...what the change returned } or
-  // { ok: false, message }.
+  // answer has them as they are now, and the change is made again on those (up to TRIES times; refused once more, the
+  // page shows them as they are now). Anything else puts the lists back as they were. Either way it says why. Resolves
+  // like runBudgetAction: { ok, ...what the change returned } or { ok: false, message }.
   let queue = Promise.resolve();
   let changing = 0; // (Changes waiting or being sent: the lists aren't read again meanwhile)
   let started = 0; // (Changes started since the page opened: a read that one began during is older than its save)
@@ -148,13 +153,24 @@
         took(result.data.lists, result.data.revision);
         return { ok: true, ...made };
       }
-      if (result.status === 409 && result.data && result.data.conflict && "lists" in result.data && tries < TRIES) {
+      const conflict = result.status === 409 && result.data && result.data.conflict && "lists" in result.data;
+      if (conflict && tries < TRIES) {
         took(result.data.lists, result.data.revision);
         continue;
       }
-      kitchenData.lists = JSON.parse(before);
-      notifyBudgetChanged();
+      // (Put back as it was; after the last try's conflict, the lists as they are now, which its answer has)
+      if (conflict) took(result.data.lists, result.data.revision);
+      else {
+        kitchenData.lists = JSON.parse(before);
+        notifyBudgetChanged();
+      }
       if (keyGone(result)) stop(result);
+      // (Can Edit was taken back since the lists were read: from now on the page only shows them, as its next read would)
+      else if (result.status === 403 && result.data && result.data.viewOnly && answer) {
+        answer = { ...answer, canEdit: false };
+        keepIconCopy(KIND, key, answer);
+        showCanEdit();
+      }
       return { ok: false, message: problem(result, "Couldn't save that change. Please try again.") };
     }
   }

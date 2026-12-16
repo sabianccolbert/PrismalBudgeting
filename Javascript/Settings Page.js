@@ -20,7 +20,7 @@
 let reminderSettings = null; // From the API: { time, timezone, calendarUrl, push: { available, publicKey, devices } }
 let pushSubscription = null; // This device's push subscription, while push is on here
 let timeSaveTimer = null;
-let account = null;          // From the API: { username, email, emailVerified, birthdate, age, canEmail (emails are set up), quickIcons, quickBalances, quickcalEdit }
+let account = null;          // From the API: { username, email, emailVerified, birthdate, age, canEmail (emails are set up), quickIcons, snapshotIcons, listIcons, quickBalances, quickcalEdit }
 let otherEmails = null;      // From the API: [{ email, verified }], the account's other emails (null until they load)
 let passkeyInfo = null;      // From the API: { on, userHandle, passkeys: [{ id, name, site, synced, createdAt, lastUsedAt }] }
 let passkeyLoadStatus = 0;   // The list's HTTP status, when it didn't load (404: the API doesn't have passkeys yet)
@@ -1202,7 +1202,8 @@ function renderAccount() {
   renderPasswordless();
 }
 
-// A new password: the other devices are signed out and Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons stop; this one gets a new session
+// A new password: the other devices are signed out and Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons
+// stop; this one gets a new session
 async function changePassword(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1236,18 +1237,23 @@ async function changePassword(event) {
   }
   localStorage.setItem("prismal_jwt", result.data.token);
   localStorage.setItem("prismal_last_activity", Date.now().toString());
-  const hadIcons = account.quickIcons > 0;
+  // (Every home screen icon stopped with the old password: Quick Calendar's count comes with the calendar, read again)
+  const calendar = window.Fractals.data();
+  const hadIcons = (account.quickIcons || 0) + (account.snapshotIcons || 0) + (account.listIcons || 0) + (calendar ? calendar.icons || 0 : 0) > 0;
   const first = account.hasPassword === false;
   account.quickIcons = 0;
+  account.snapshotIcons = 0;
+  account.listIcons = 0;
   account.hasPassword = true;
   account.recentUntil = null;
   // On standby (APPLE, GOOGLE, AND MICROSOFT):
   // if (signIns) signIns.hasPassword = true;
   form.reset();
   renderAccount();
+  if (calendar) window.Fractals.load(true);
   // renderSignIns(); (On standby)
   const noted = account.email && account.canEmail ? " We emailed you a note about it." : "";
-  BudgetUI.showToast(`${first ? "Password set" : "Password changed"}. Your other devices were signed out${hadIcons ? ", and your Quick Budget icons were turned off" : ""}.${noted}`);
+  BudgetUI.showToast(`${first ? "Password set" : "Password changed"}. Your other devices were signed out${hadIcons ? ", and your home screen icons were turned off" : ""}.${noted}`);
 }
 
 // Change Email (needs the password): the new one takes the Default's place and gets a link to verify it
@@ -1548,6 +1554,7 @@ function openDefaultPanel(origin, email) {
         account = info;
         otherEmails = emails;
         renderAccount();
+        focusEmail(account.email);
         const noted = account.canEmail ? ` We emailed ${old} a note about it.` : "";
         BudgetUI.showToast(removing
           ? `${old} was removed, and ${account.email} is your Default now.${noted}`
@@ -1570,11 +1577,11 @@ function otherEmailItem(entry) {
   const buttons = BudgetUI.element("div", "sheetEmailButtons");
   if (!entry.verified) {
     const again = settingsButton("Send Again", "", () => sendOtherEmailLink(entry.email, again));
-    again.setAttribute("aria-label", `Send the link to ${entry.email} again`);
+    again.setAttribute("aria-label", `Send Again to ${entry.email}`);
     buttons.append(again);
   } else {
     const make = settingsButton("Make Default", "", (event) => openDefaultPanel(event.currentTarget, entry.email));
-    make.setAttribute("aria-label", `Make ${entry.email} your Default email`);
+    make.setAttribute("aria-label", `Make Default, ${entry.email}`);
     buttons.append(make);
   }
   const remove = settingsButton("Remove", "danger", () => removeOtherEmail(entry, remove));
@@ -1622,11 +1629,13 @@ function openOtherEmailPanel(origin) {
 
 // Send Again: a new link to an email that's waiting (the one sent before stops working)
 async function sendOtherEmailLink(email, button) {
+  const focused = document.activeElement === button;
   button.disabled = true;
   const result = await budgetApi("/api/sheets/emails/add", { email });
   button.disabled = false;
   if (!result.ok || !result.data) return BudgetUI.showToast(accountError(result, "Couldn't send the link. Please try again."), true);
   showOtherEmails(result.data);
+  if (focused) focusEmail(email, "Send Again");
 }
 
 // The list after adding one (or sending its link again), and what happened
@@ -1644,6 +1653,8 @@ async function removeOtherEmail(entry, button) {
     ? `It won't sign in to your account anymore, and spreadsheets it shares with ${SHARING_EMAIL} won't be read for you (ones anyone with the link can view still are).`
     : "The link we sent it stops working.";
   if (!window.confirm(`Remove ${entry.email}? ${what}`)) return;
+  const focused = document.activeElement === button;
+  const at = [...document.getElementById("emailList").children].indexOf(button.closest("li"));
   button.disabled = true;
   const result = await budgetApi("/api/sheets/emails/remove", { email: entry.email });
   if (!result.ok || !result.data) {
@@ -1652,7 +1663,19 @@ async function removeOtherEmail(entry, button) {
   }
   otherEmails = result.data.emails;
   renderEmails();
+  if (focused) focusEmail(null, "", at);
   BudgetUI.showToast(`${entry.email} was removed.`);
+}
+
+// The list was drawn again after a change made from it: the keyboard goes back to the email's row (its button with that
+// name, or its first), or, with the email gone, to the row that took its place, so it isn't left at the top of the page
+function focusEmail(email, label, at = 0) {
+  const items = [...document.getElementById("emailList").children];
+  const item = items.find(li => li.querySelector("strong")?.textContent === email) || items[Math.min(at, items.length - 1)];
+  const buttons = item ? [...item.querySelectorAll("button")] : [];
+  const target = buttons.find(button => button.textContent === label) || buttons[0] || document.querySelector("#emailList button") || document.getElementById("addOtherEmailButton");
+  target.focus({ preventScroll: true });
+  if (document.activeElement !== target) document.querySelector("main")?.focus({ preventScroll: true });
 }
 
 // Back on this page after opening a link (another tab or app): check whether a waiting email is confirmed now
@@ -1743,6 +1766,7 @@ function renderQuickIcons() {
 async function turnOffQuickIcons(event) {
   const count = account.quickIcons;
   if (!window.confirm(`Turn off ${count === 1 ? "your Quick Budget icon" : `all ${count} of your Quick Budget icons`}? ${count === 1 ? "It stops" : "They stop"} working right away (entries already made with ${count === 1 ? "it" : "them"} still get added). You can make a new one on Home.`)) return;
+  const focused = document.activeElement === event.currentTarget;
   event.currentTarget.disabled = true;
   const result = await budgetApi("/api/quick/off", {});
   if (result.ok && result.data) {
@@ -1752,6 +1776,7 @@ async function turnOffQuickIcons(event) {
     BudgetUI.showToast(accountError(result, "Couldn't turn off the icons. Please try again."), true);
   }
   renderQuickIcons();
+  if (focused) focusIconRow("quickIcon");
 }
 
 // How many Snapshot icons work (the no-login ones Snapshot's Add To Home Screen makes), with Turn Off while there are any
@@ -1772,6 +1797,7 @@ function renderSnapshotIcons() {
 async function turnOffSnapshotIcons(event) {
   const count = account.snapshotIcons;
   if (!window.confirm(`Turn off ${count === 1 ? "your Snapshot icon" : `all ${count} of your Snapshot icons`}? ${count === 1 ? "It stops" : "They stop"} working right away. Snapshot can make a new one.`)) return;
+  const focused = document.activeElement === event.currentTarget;
   event.currentTarget.disabled = true;
   const result = await budgetApi("/api/snapshot/off", {});
   if (result.ok && result.data) {
@@ -1781,6 +1807,7 @@ async function turnOffSnapshotIcons(event) {
     BudgetUI.showToast(accountError(result, "Couldn't turn off the icons. Please try again."), true);
   }
   renderSnapshotIcons();
+  if (focused) focusIconRow("snapshotIcon");
 }
 
 // How many Quick Lists icons work (the no-login ones the Lists page's Quick Lists button makes), with Turn Off while there
@@ -1802,6 +1829,7 @@ function renderListIcons() {
 async function turnOffListIcons(event) {
   const count = account.listIcons;
   if (!window.confirm(`Turn off ${count === 1 ? "your Quick Lists icon" : `all ${count} of your Quick Lists icons`}? ${count === 1 ? "It stops" : "They stop"} working right away. The Lists page can make a new one.`)) return;
+  const focused = document.activeElement === event.currentTarget;
   event.currentTarget.disabled = true;
   const result = await budgetApi("/api/lists/off", {});
   if (result.ok && result.data) {
@@ -1811,9 +1839,16 @@ async function turnOffListIcons(event) {
     BudgetUI.showToast(accountError(result, "Couldn't turn off the icons. Please try again."), true);
   }
   renderListIcons();
+  if (focused) focusIconRow("listIcon");
 }
 
-// Every device and browser (this one too) is signed out, and Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons stop
+// Turn Off had the keyboard: it goes to the row's new button (the icons are still on), or to its words saying they're off
+function focusIconRow(row) {
+  (document.querySelector(`#${row}Buttons button`) || document.getElementById(`${row}Status`)).focus({ preventScroll: true });
+}
+
+// Every device and browser (this one too) is signed out, and Quick Budget, Quick Calendar, Quick Lists, and Snapshot
+// icons stop
 async function signOutEverywhere(event) {
   if (!window.confirm("Sign out every device and browser, this one too? Your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons will stop working, and you'll sign in again here.")) return;
   const button = event.currentTarget;

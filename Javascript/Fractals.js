@@ -51,11 +51,11 @@ window.Fractals = (() => {
   let dayCache = new Map();
 
   // How the calendar is read and saved. The Quick Calendar page swaps in its own (its key instead of a sign-in): with
-  // Settings' Full Editing on (data.fullEdit, as it starts) its entries change as they do here, and with it off new ones
-  // wait to be added and nothing else changes (quickOnlyShows). save's sharesFrom: a new entry is shared with the people another
-  // of the account's entries is (a repeating entry's day changed by itself). A packed entry (more than a month back, see
-  // OLDER ENTRIES) comes back into the list before it's saved or deleted (live); archive reads packed ones, and restore
-  // brings one back.
+  // Settings' Full Editing on (data.fullEdit, as it starts) its entries change as they do here, and with it off new
+  // ones wait to be added and nothing else changes (quickOnlyShows). save's sharesFrom: a new entry is shared with the
+  // people another of the account's entries is (a repeating entry's day changed by itself). A packed entry (more than a
+  // month back, see OLDER ENTRIES) comes back into the list before it's saved or deleted (live); archive reads packed
+  // ones, and restore brings one back.
   let store = {
     quick: false,
     load: () => call(`/api/fractals${iconsQuery()}`),
@@ -91,16 +91,19 @@ window.Fractals = (() => {
   // On the Quick Calendar page with Settings' Full Editing off: the entries already on the calendar only show there
   const quickOnlyShows = () => store.quick && !(data && data.fullEdit);
 
-  // What went wrong with a request, in words
+  // What went wrong with a request, in words: its own when it has them (the API's, or a Quick Calendar icon's page
+  // showing its copy, which never asks), then that the server couldn't be reached, then the fallback
   function problem(result, fallback) {
+    if (result.data && result.data.error) return result.data.error;
     if (result.status === 0) return "Couldn't reach the server. Please check your connection and try again.";
-    return (result.data && result.data.error) || fallback;
+    return fallback;
   }
 
   // A new copy of the calendar from the API (every route about it answers with one)
   function took(answer) {
     // (Shards come with a Quick Calendar icon's answers; one without them keeps the ones there)
     const shards = Array.isArray(answer.shards) ? answer.shards : data && Array.isArray(data.shards) ? data.shards : [];
+    const before = data;
     data = {
       fractals: answer.fractals,
       events: Array.isArray(answer.events) ? answer.events : [],
@@ -119,12 +122,25 @@ window.Fractals = (() => {
       // (A Quick Calendar icon's answer: Settings' Full Editing is on, see quickOnlyShows)
       fullEdit: answer.fullEdit === true
     };
-    // (Entries this read packed into their months, or other fractals shown (another budget): the packed months read
-    // before are out of date)
+    // (Entries this read packed into their months, or another device's read since, or other fractals shown (another
+    // budget): the packed months read before are out of date)
     const fractalIds = data.fractals.map(fractal => fractal.id).join();
-    if (answer.packed || fractalIds !== archiveFractals) forgetArchive(fractalIds);
+    if (answer.packed || packedSince(before, data) || fractalIds !== archiveFractals) forgetArchive(fractalIds);
     dayCache = new Map();
     document.dispatchEvent(new CustomEvent("fractals:changed"));
+  }
+
+  // Were entries packed since the copy before (by another device's read)? A fractal's packed months changed (how many
+  // entries they hold, or when they last changed), or an entry from before the days that can be packed left the list
+  // (one brought back here and changed, then packed again elsewhere, would be missing from its day, and one changed
+  // elsewhere would show as it was)
+  function packedSince(before, now) {
+    if (!before) return false;
+    const counts = (copy) => copy.fractals.map(fractal => `${fractal.id}:${fractal.packed || 0}:${fractal.packedAt || 0}`).join();
+    if (counts(before) !== counts(now)) return true;
+    const edge = plusDays(formatToYMD(today), -ARCHIVE_EDGE_DAYS);
+    const listed = new Set(now.events.map(event => event.id));
+    return before.events.some(event => event.end < edge && !listed.has(event.id));
   }
 
   // The calendar, from the API (again, when fresh); resolves to it, or null when it couldn't load
@@ -2270,7 +2286,7 @@ window.Fractals = (() => {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
     }
-    link.setAttribute("aria-label", link.textContent === place ? `${place}, open in maps` : `Open ${place} in maps`);
+    link.setAttribute("aria-label", link.textContent === place ? `${place}, open in maps` : `Open In Maps, ${place}`);
     return link;
   }
 
@@ -2731,10 +2747,11 @@ window.Fractals = (() => {
   }
 
   // A tapped entry's window. One shared with the account (or, on the Quick Calendar page with Full Editing off, one
-  // already on the calendar) only shows; the account's own can be changed or deleted. A repeating one's change or Delete is for the tapped day, and
-  // Go To Recurring opens it on the Recurring Entries page, where it's changed every time (every: opened there; on the
-  // Quick Calendar page, which has no Recurring page, it still asks Just this day or Every time). It says it opened ("entry:opened"), so Home
-  // can give it ‹ and › to the entries around it. A meal opens the meal's own window (Kitchen UI.js).
+  // already on the calendar) only shows; the account's own can be changed or deleted. A repeating one's change or
+  // Delete is for the tapped day, and Go To Recurring opens it on the Recurring Entries page, where it's changed every
+  // time (every: opened there; on the Quick Calendar page, which has no Recurring page, it still asks Just this day or
+  // Every time). It says it opened ("entry:opened"), so Home can give it ‹ and › to the entries around it. A meal opens
+  // the meal's own window (Kitchen UI.js).
   function openEvent(origin, event, day = event.start, { every = false } = {}) {
     if (event.meal && window.KitchenUI && window.Kitchen) {
       const meal = window.Kitchen.data().meals.find(item => item.id === event.meal);

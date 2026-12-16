@@ -73,7 +73,13 @@ document.addEventListener("reminders:ok", (event) => {
   const glows = (date) => mode !== "calendar" && remindedToday().has(date.getTime());
   document.querySelectorAll(".elastic-table td").forEach(td => {
     const time = dayTime(td);
-    if (time !== null) td.classList.toggle("isReminded", glows(new Date(time)));
+    if (time === null) return;
+    const date = new Date(time);
+    const was = td.classList.contains("isReminded");
+    td.classList.toggle("isReminded", glows(date));
+    // (A day's label says whether it's yellow: labelDay)
+    const day = was !== td.classList.contains("isReminded") ? budgetDayAt(date) : null;
+    if (day) labelDay(td, date, shownDayText(day.text, date));
   });
   document.querySelectorAll(".listDay[data-date]").forEach(section => {
     const date = createSafeMidnight(section.dataset.date, true);

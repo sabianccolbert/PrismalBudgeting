@@ -447,11 +447,13 @@ const Repeats = (() => {
     // (One that happens once, wholly before or after these days, has none: told from its days as written, since the
     // calendar asks this of every entry and meal each time it draws, and a kitchen's passed meals can be thousands)
     if (!event.repeat && ((event.end || event.start) < from || event.start > to)) return [];
-    const span = daysBetween(event.start, event.end || event.start);
+    // (Most last one day, and skip the date work of how many days they take and how far before from to look)
+    const span = event.end && event.end !== event.start ? daysBetween(event.start, event.end) : 0;
     const own = event.repeat && event.own ? event.own : null;
     const since = event.repeat && event.from ? event.from : "";
     const list = [];
-    let index = firstOccurrenceFrom(event, since > plusDays(from, -span) ? since : plusDays(from, -span));
+    const earliest = span ? plusDays(from, -span) : from;
+    let index = firstOccurrenceFrom(event, since > earliest ? since : earliest);
     for (let tries = 0; tries < 4000; tries++, index++) {
       if (!event.repeat && index > 0) break;
       const day = occurrenceDay(event, index);
@@ -930,12 +932,12 @@ const TimePicker = (() => {
   };
   const hourWords = (hour) => (shown.twelve ? String(((hour + 11) % 12) + 1) : pad(hour));
 
-  // Give a time box the picker
+  // Give a time box the picker. (It says it opens a window, but not whether it's open: a time box can't be "expanded",
+  // and the window takes the focus when it opens.)
   function attach(input, { label = input.getAttribute("aria-label") || "Time", required = false } = {}) {
     input.readOnly = true;
     input.classList.add("hasTimePicker");
     input.setAttribute("aria-haspopup", "dialog");
-    input.setAttribute("aria-expanded", "false");
     input.timePicker = { label, required };
     input.addEventListener("click", (event) => {
       if (input.disabled) return;
@@ -952,6 +954,8 @@ const TimePicker = (() => {
     return input;
   }
 
+  // The window for one time box: the hour and the minutes with their wheels, AM and PM on a 12-hour clock, then Clear
+  // (unless the box needs a time) and Done. One shows at a time, so an open one (or the date picker) closes first.
   function open(input) {
     close(true);
     window.DatePicker?.close(true);
@@ -1000,7 +1004,6 @@ const TimePicker = (() => {
     el.append(foot);
 
     (window.ScreenLayer ? window.ScreenLayer.element : document.body).append(el);
-    input.setAttribute("aria-expanded", "true");
     show();
     place();
     window.FloatingWindows?.zoomOpen(el, input);
@@ -1012,7 +1015,6 @@ const TimePicker = (() => {
     if (!shown) return;
     const { el, input, was } = shown;
     shown = null;
-    input.setAttribute("aria-expanded", "false");
     el.inert = true;
     if (input.value !== was) input.dispatchEvent(new Event("change", { bubbles: true }));
     if (immediately || !window.FloatingWindows || reducedMotion()) el.remove();
@@ -1151,6 +1153,7 @@ const TimePicker = (() => {
     return el;
   }
 
+  // AM or PM: moves the hour into that half of the day, keeping its minutes
   function halfButton(words, afternoon) {
     const button = make("button", "budgetButton timeHalfButton", words);
     button.type = "button";

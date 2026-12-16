@@ -1165,6 +1165,11 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   color: var(--NEGATIVE_ON_RED);
 }
 
+/* A placeholder there: its yellow, or the theme's brighter one where its own is too dim for the day's color (Dark) */
+.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.isPlaceholder {
+  color: var(--PLACEHOLDER_ON_RED, var(--PLACEHOLDER_TEXT));
+}
+
 .lineEntry.isZero,
 .accountEntryLine.isZero {
   color: var(--ZERO_TEXT);
@@ -1965,7 +1970,8 @@ button.dropdownBox:focus-visible {
   margin-top: 0.2em;
 }
 
-/* Toasts (e.g. a change that couldn't be saved yet), stacked at the bottom so two at once are both readable */
+/* Toasts (e.g. a change that couldn't be saved yet), stacked at the bottom so two at once are both readable. A tap
+   goes through one to whatever it's over, like a window's buttons. */
 .toastStack {
   position: fixed;
   left: 50%;
@@ -1985,7 +1991,7 @@ button.dropdownBox:focus-visible {
 .budgetToast {
   max-width: 90vw;
   box-sizing: border-box;
-  pointer-events: auto;
+  pointer-events: none;
   padding: 0.7em 1.2em;
   font-size: var(--UI_TEXT);
   color: var(--TEXT_BRIGHT);
@@ -2908,13 +2914,25 @@ main > [data-page-info] {
 }
 
 /* Below $0 (today through Lowest's last day): the card turns red, like a day below $0, in every theme (:root puts it over
-   each theme's own Lowest wave in themes.css) */
+   each theme's own Lowest wave in themes.css). Its glass stays under the red, as a day's does: in most dark themes the
+   red fades out halfway down. */
 :root .lowestCard.isNegative {
   border-color: var(--NEGATIVE_DAY_EDGE);
   background:
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(255, 70, 100, 0.16)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(200, 30, 80, 0.16)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--NEGATIVE_DAY_FILL);
+    var(--NEGATIVE_DAY_FILL),
+    var(--GLASS);
   box-shadow: var(--GLASS_SHADOW), 0 0 16px rgba(255, 40, 60, 0.35);
+}
+
+/* (On its red, the dim grey is too faint, as on a day below $0, and an amount below $0 takes the lighter red a day's
+   costs have there) */
+:root .lowestCard.isNegative .infoLabel {
+  color: var(--TEXT_BRIGHT);
+}
+
+:root .lowestCard.isNegative .negative {
+  color: var(--NEGATIVE_ON_RED);
 }
 
 .cardIcon.walletIcon {
@@ -4231,7 +4249,7 @@ button.listDayAdd:focus-visible {
   margin: 0 auto clamp(8px, 2vmin, 18px);
 }
 
-/* (Their notes in a set size, like a Snapshot icon's note: a hint's 0.85em of the page's big words was huge) */
+/* (Their notes in a set size, like a Snapshot icon's note: a hint's 0.85em of the page's big words would be huge) */
 .quickCalendarControls .panelHint,
 .quickListsControls .panelHint {
   flex: 1 1 16em;
@@ -5535,7 +5553,7 @@ nav.settingsJump li > a:focus-visible {
   }
 }
 
-/* Passkeys and Other Emails (Settings): each one's name and details, with its buttons beside it */
+/* Passkeys and every email of the account (Settings): each one's name and details, with its buttons beside it */
 .passkeyList,
 .sheetEmailList {
   margin: 0.8em 0 1em;

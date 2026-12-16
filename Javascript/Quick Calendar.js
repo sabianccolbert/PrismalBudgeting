@@ -118,8 +118,11 @@
     save: async (id, fractal, event, sharesFrom = null) => {
       if (showingCopy) return copyRefusal();
       if (id && id.startsWith(WAITING)) return ask("change", { id: Number(id.slice(WAITING.length)), fractal, event });
-      if (fullEdit()) return (await window.Fractals.live(id)) || edit("event", { ...(id ? { id } : {}), fractal, event, ...(sharesFrom ? { sharesFrom } : {}) });
-      return id ? offRefusal() : ask("entry", { fractal, event }).then(nearWaiting);
+      const wait = () => ask("entry", { fractal, event }).then(nearWaiting);
+      if (!fullEdit()) return id ? offRefusal() : wait();
+      const result = (await window.Fractals.live(id)) || (await edit("event", { ...(id ? { id } : {}), fractal, event, ...(sharesFrom ? { sharesFrom } : {}) }));
+      // (Full Editing turned off since the page read the calendar: a new entry waits, as it does with it off)
+      return !id && result.data && result.data.fullEditOff ? wait() : result;
     },
     // The account's shards, the whole list (Fractals.js SHARDS): { ok, data: { shards } }
     saveShards: (shards) => (showingCopy ? copyRefusal() : window.Fractals.call("/api/quickcal/shards", { key, shards })),

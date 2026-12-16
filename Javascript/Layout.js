@@ -342,18 +342,18 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* GROUP: A home screen icon's app stays where it was left, then comes back to its icon's page */
-// A Quick Budget, Quick Calendar, Quick Lists, or Snapshot icon on a phone's home screen opens as an app of its own (the
-// page's meta tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget (signing in first).
-// Left on another page, the app stays there while it's away less than APP_AWAY_MS (15 minutes, when an idle sign-in
-// ends), and after that goes back to its icon's page. The icon's page is kept in the app's session storage
-// (QUICK_APP_KEY); leaving the app hides its page without leaving it by a link, so the time it was hidden is kept too
-// (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the app while
-// it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
-// (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15 minutes.
-// Only in an app opened from the home screen (in a browser's tab, a page stays where it was left), and never to or from
-// the login page, where a passkey's or a password's sheet can come and go while signing in.
-// Brought back from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from
-// the icon, it has none.
+// A Quick Budget, Quick Calendar, Quick Lists, or Snapshot icon on a phone's home screen opens as an app of its own
+// (the page's meta tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget
+// (signing in first). Left on another page, the app stays there while it's away less than APP_AWAY_MS (15 minutes, when
+// an idle sign-in ends), and after that goes back to its icon's page. The icon's page is kept in the app's session
+// storage (QUICK_APP_KEY); leaving the app hides its page without leaving it by a link, so the time it was hidden is
+// kept too (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the
+// app while it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
+// (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15
+// minutes. Only in an app opened from the home screen (in a browser's tab, a page stays where it was left), and never
+// to or from the login page, where a passkey's or a password's sheet can come and go while signing in. Brought back
+// from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from the icon,
+// it has none.
 const QUICK_APP_KEY = "prismal_quick_app";
 const APP_LEFT_KEY = "prismal_app_left";
 const QUICK_RETURN_KEY = "prismal_quick_return";
@@ -2154,6 +2154,21 @@ document.addEventListener("keydown", (EVENT) => {
   NEXT.focus();
   NEXT.click();
 }, false);
+
+// A button, box, or switch turned off while its change saves lets go of the keyboard (the browser leaves it on the page
+// itself, so the next Tab starts over at the top): once it's turned on again, with the keyboard still nowhere, the
+// keyboard goes back to it. (Leaving it for nothing, a click on the page's background, forgets it.)
+let KEYBOARD_PLACE = null;
+document.addEventListener("focusin", (EVENT) => { KEYBOARD_PLACE = EVENT.target; });
+document.addEventListener("focusout", (EVENT) => {
+  if (!EVENT.relatedTarget && !EVENT.target.disabled) KEYBOARD_PLACE = null;
+});
+new MutationObserver((CHANGES) => {
+  const PLACE = KEYBOARD_PLACE;
+  if (!PLACE || PLACE.disabled || !PLACE.isConnected || !CHANGES.some(CHANGE => CHANGE.target === PLACE)) return;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  PLACE.focus({ preventScroll: true });
+}).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
 /* #endregion ACCESSIBILITY */
 
 /*======================================================================

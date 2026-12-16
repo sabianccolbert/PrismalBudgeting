@@ -262,6 +262,7 @@ html[data-theme="dark"] {
   --POSITIVE_TEXT: #3fb950;
   --ZERO_TEXT: #6e7681;
   --PLACEHOLDER_TEXT: #d29922;
+  --PLACEHOLDER_ON_RED: #e3b341;
   --RING_FILL: conic-gradient(from 200deg, #1f6feb, #79c0ff, #388bfd, #1f6feb);
 }
 
@@ -1845,6 +1846,12 @@ html[data-icons] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
 /* Logout's word: Delete's muted red, in the shade made for the cards (a theme's own Logout color is made for its cards) */
 html.customTheme .logoutButton span {
   color: var(--DANGER_TEXT);
+}
+
+/* A chosen choice's second line (a Custom theme's "Your own", an account's balance): the words' own color, not one a
+   little toward the cards, since the chosen color under it can be a bright one */
+html.customTheme .choiceList .budgetButton[aria-checked="true"] .choiceDetail:not(.negative) {
+  color: var(--TEXT_BRIGHT);
 }
 /* #endregion 18) CUSTOM */
 

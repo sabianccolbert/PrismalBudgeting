@@ -174,13 +174,13 @@ function snapshotKeyGone(response) {
 }
 
 /* ---------- What an icon's page showed last ---------- */
-// Quick Budget's, Quick Calendar's, and a Snapshot icon's pages keep what they last got from the server on this device
-// (each icon's own, by a hash of its key, and all of them together up to LIMITS.iconCopyChars), so the next time one
-// opens it shows that right away: its top card greyed, saying "Loading..." until the server answers, or "Viewing
-// offline, may be out of date" while it can't be reached (showIconFreshness), and nothing on it can be changed until then
-// (each page's script holds its forms and buttons back). One that waits ICON_COPY_WAIT_MS for the server shows the copy;
-// a quicker answer shows as always. A key that stops working takes its copy with it. A page's own copy is all it is:
-// nothing is sent anywhere.
+// Quick Budget's, Quick Calendar's, Quick Lists', and a Snapshot icon's pages keep what they last got from the server
+// on this device (each icon's own, by a hash of its key, and all of them together up to LIMITS.iconCopyChars), so the
+// next time one opens it shows that right away: its top card greyed, saying "Loading..." until the server answers, or
+// "Viewing offline, may be out of date" while it can't be reached (showIconFreshness), and nothing on it can be changed
+// until then (each page's script holds its forms and buttons back). One that waits ICON_COPY_WAIT_MS for the server
+// shows the copy; a quicker answer shows as always. A key that stops working takes its copy with it. A page's own copy
+// is all it is: nothing is sent anywhere.
 const ICON_COPY_KEY = "prismal_icon_copy";
 const ICON_COPY_WAIT_MS = 400;
 const iconCopyName = (kind, key) => `${ICON_COPY_KEY}:${kind}:${shortHash(String(key))}`;
@@ -10398,8 +10398,8 @@ const DAY_SQUEEZE_PINCH = 0.75; // How far apart the fingers are (of where they 
 // How far the fingers come together or move apart before it's clear whose pinch it is (they settle a little as they land)
 const DAY_PINCH_DECIDE_PX = 4;
 const DAY_SQUEEZE_ROOM_PX = 48; // Room left above and below the whole day's hours once they fit
-// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until it's clear the pinch is the day's), scale, squeeze (see
-// startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
+// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until it's clear the pinch is the day's), scale,
+// squeeze (see startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
 let dayPinch = null;
 
 const wiredTables = new WeakSet();
@@ -11078,6 +11078,8 @@ function fillGuestDay(td, day) {
   td.classList.toggle('isMealShort', !!window.Kitchen && window.Kitchen.dayGlows(day.date));
   td.classList.toggle('isToday', day.date.getTime() === today.getTime());
   td.classList.toggle('isPast', day.date < today);
+  // (Yellow: a day from today on with an entry that has a reminder, as on the calendar)
+  td.classList.toggle('isReminded', !(window.Fractals && window.Fractals.view() === 'calendar') && remindedToday().has(day.date.getTime()));
   labelDay(td, day.date, shownDayText(day.text, day.date));
   if (window.Fractals) window.Fractals.renderDay(td, day.date);
 }
@@ -11137,13 +11139,20 @@ function slideToDay(step, dragged = 0) {
   const to = nextZoomableDay(from, step);
   if (!to) return;
   window.Sounds?.play("soft");
-  if (!from.classList.contains('is-fullZoom') || !from.animate || reducedMotion()) {
+  // The focus goes along from the day left, so the new day is read out, and the Tab key goes on to its entries (Enter on
+  // the day left would zoom it back in)
+  const focusFollows = from.contains(document.activeElement) || document.activeElement === document.body;
+  const zoomNext = () => {
     zoomDay(to, false);
+    if (focusFollows) to.querySelector('.cell-content')?.focus({ preventScroll: true });
+  };
+  if (!from.classList.contains('is-fullZoom') || !from.animate || reducedMotion()) {
+    zoomNext();
     return;
   }
   const leaving = from.style.transform.replace(/^translateX\([^)]*\)\s*/, ''); // (Without a finger's drag)
   activeEditCell = null; // So zoomDay leaves it zoomed while it slides away
-  zoomDay(to, false);
+  zoomNext();
   const arriving = to.style.transform;
   // The page's width (a zoomed day is laid out across it, see fitZoomedDay)
   const width = document.documentElement.clientWidth || window.innerWidth;
@@ -11488,16 +11497,17 @@ document.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   isMouseDown = true;
 
-  // Delay of 150ms prevents jittering on a fast click
+  // Delay of 150ms prevents jittering on a fast click. A zoomed day is already as big as it gets: magnified, its lines
+  // would double again (or a phone-sized window's would cover twice the screen) under a slow click.
   magnifyDelay = setTimeout(() => {
-    if (isMouseDown) cell.classList.add('is-magnified');
+    if (isMouseDown && !cell.classList.contains('is-editing')) cell.classList.add('is-magnified');
   }, 150);
 });
 
 document.addEventListener('pointerover', (e) => {
   if (!isMouseDown || e.pointerType !== 'mouse') return;
   const cell = e.target.closest('.elastic-table td');
-  if (!cell) return;
+  if (!cell || cell.classList.contains('is-editing')) return;
   cell.classList.add('is-magnified');
 });
 

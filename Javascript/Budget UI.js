@@ -165,7 +165,9 @@ const BudgetUI = (() => {
       under.panel.inert = false;
       under.panel.classList.remove("isUnder");
       currentPanel = under;
-      if (api.origin && under.panel.contains(api.origin) && api.origin.isConnected) api.origin.focus({ preventScroll: true });
+      // (What opened it, in the window under it: found again by its id when that window drew it again meanwhile)
+      const origin = api.origin && (api.origin.isConnected ? api.origin : api.origin.id ? document.getElementById(api.origin.id) : null);
+      if (origin && under.panel.contains(origin)) origin.focus({ preventScroll: true });
       return;
     }
     // (Back to what opened it, so the Tab key and a screen reader carry on from there)
@@ -1462,6 +1464,8 @@ const BudgetUI = (() => {
     button.reminderOf = { date, title, sprite };
     showReminderSquare(button);
     button.addEventListener("click", (event) => {
+      // On a day sliding away or shrinking back, a tap is the day's, as on its entries: it zooms back in (Process Budget.js)
+      if (button.closest("td")?.classList.contains("isZoomClosing")) return;
       event.preventDefault();
       event.stopPropagation();
       const glow = reminderGlow(date, title, sprite);

@@ -36,6 +36,23 @@ window.Lists = (() => {
     return result;
   }
 
+  // Before parts of the page are drawn again: where the keyboard is, when it's in one of them. The function it gives
+  // puts the keyboard back once they're drawn: on what has the same id (the button beside it when that one can't be
+  // pressed now, like ↓ on what moved to the end), or on fallback() when that's gone, so it never drops to the page's top.
+  // When the drawing already put it somewhere (fillListCard, on an item's box drawn again), it stays there
+  function keyboardPlace(parts, fallback) {
+    const active = document.activeElement;
+    const inside = !!active && active !== document.body && parts.some(part => part && part.contains(active));
+    return () => {
+      if (!inside || active.isConnected) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      let again = active.id ? document.getElementById(active.id) : null;
+      if (again && again.disabled) again = again.parentElement.querySelector("button:not(:disabled)");
+      if (!again && fallback) again = fallback();
+      if (again) again.focus({ preventScroll: true });
+    };
+  }
+
   // =====================================================================
   // #region THE LISTS' DATA
   // =====================================================================
@@ -51,9 +68,12 @@ window.Lists = (() => {
   // Where a change goes: into the budget (the Lists page), or, on a Quick Lists icon's page, to the server with its key
   // (Quick Lists.js useStore: store.run(change) makes it, and resolves like runBudgetAction)
   let store = null;
+  // (Quick Lists.js hands its store over here as its page starts)
   function useStore(given) {
     store = given;
   }
+  // Where the items that repeat are listed (an icon's page can't open the Recurring page)
+  const recurringPage = () => (store ? "Prismal Planning's Recurring page" : "the Recurring page");
 
   // A change to the lists: one step for Undo, logged as "📝 Lists" (work can run more than once on an icon's page, each
   // time on the lists as they are then)
@@ -313,15 +333,21 @@ window.Lists = (() => {
     const top = document.getElementById("listsTools");
     if (!view || !top || typeof kitchenData === "undefined" || !kitchenData) return;
     const group = shownGroup();
+    // (Its buttons and the Groups box keep their ids each time, so the keyboard stays on the one it was on)
+    const keyboardBack = keyboardPlace([top, view], () => document.getElementById("editListsButton"));
 
     const groups = BudgetUI.selectField({ label: "Groups", options: data().groups.map(item => ({ value: item.id, label: item.name })), value: group.id });
     BudgetUI.noTranslate(groups.input);
+    groups.input.id = "listsGroupPick";
     groups.input.addEventListener("change", () => showGroup(groups.value()));
     const buttons = BudgetUI.buttonRow([
       { label: editingLists ? "Done" : "Edit Lists", onClick: () => { editingLists = !editingLists; render(); } },
       { label: "Edit Groups", onClick: (event) => openGroups(event.currentTarget) }
     ]);
     buttons.classList.add("listsButtons");
+    const [editLists, editGroups] = buttons.querySelectorAll("button");
+    editLists.id = "editListsButton";
+    editGroups.id = "editGroupsButton";
     top.replaceChildren(groups.el, buttons);
     top.hidden = false;
     const newItem = document.getElementById("newItemButton");
@@ -333,17 +359,20 @@ window.Lists = (() => {
     if (!editingLists && group.lists.length > 0 && shownCards.length === group.lists.length && shownCards.every((card, at) => card.id === `list-${group.lists[at].id}` && !card.classList.contains("isEditing"))) {
       group.lists.forEach((list, at) => fillListCard(shownCards[at], group, list));
       BudgetUI.renderUndoButtons();
+      keyboardBack();
       return;
     }
 
     const cards = group.lists.map((list, index) => listCard(group, list, index));
     if (editingLists) {
       const add = BudgetUI.buttonRow([{ label: "+ List", kind: "primary", onClick: (event) => askName(event.currentTarget, { title: "New List", label: "Its name", save: (name) => addList(group.id, name) }) }]);
+      add.querySelector("button").id = "addListButton";
       cards.push(add);
     }
     if (group.lists.length === 0) cards.unshift(el("p", "panelHint", "This group has no lists yet. Tap Edit Lists, then + List."));
     view.replaceChildren(...cards);
     BudgetUI.renderUndoButtons();
+    keyboardBack();
   }
 
   // A list's card: its name, its items (the Shopping list's from the kitchen first: fillListCard), and a box to add one at
@@ -367,11 +396,15 @@ window.Lists = (() => {
           if (window.confirm(`Delete ${list.name} and its ${list.items.length} ${list.items.length === 1 ? "item" : "items"}?`)) act(() => deleteList(group.id, list.id));
         } }])
       ]);
-      const [up, down] = row.querySelectorAll("button");
+      const [up, down, rename, remove] = row.querySelectorAll("button");
       up.disabled = index === 0;
       down.disabled = index === group.lists.length - 1;
       up.setAttribute("aria-label", `Move ${list.name} up`);
       down.setAttribute("aria-label", `Move ${list.name} down`);
+      up.id = `listUp-${list.id}`;
+      down.id = `listDown-${list.id}`;
+      rename.id = `listRename-${list.id}`;
+      if (remove) remove.id = `listDelete-${list.id}`;
       card.append(row);
       return card;
     }
@@ -396,7 +429,7 @@ window.Lists = (() => {
       if (!result.ok) return toast(result.message || "That didn't work. Please try again.", true);
       BudgetUI.warnIfUnsaved(result);
       if (result.moved.length === 1) toast(`${result.moved[0].title} comes back on ${showDate(createSafeMidnight(result.moved[0].day, true))}.`);
-      else if (result.moved.length > 1) toast(`${result.moved.length} that repeat come back on their next days (the Recurring page lists them).`);
+      else if (result.moved.length > 1) toast(`${result.moved.length} that repeat come back on their next days (${recurringPage()} lists them).`);
       // (Remove hides once nothing's checked, so the keyboard's place goes to the box to add one)
       requestAnimationFrame(() => document.querySelector(`#list-${list.id} .listAddBox`)?.focus({ preventScroll: true }));
     });
@@ -435,8 +468,14 @@ window.Lists = (() => {
     const waiting = list.items.length - shown.length;
     if (kitchen.length === 0 && shown.length === 0) items.append(el("li", "panelHint listEmpty", "Nothing on it right now."));
     const parts = [items];
-    if (waiting > 0) parts.push(el("p", "panelHint", `${waiting} that ${waiting === 1 ? "repeats is" : "repeat are"} waiting for ${waiting === 1 ? "its" : "their"} next day (the Recurring page lists them).`));
-    card.querySelector(".listBody").replaceChildren(...parts);
+    if (waiting > 0) parts.push(el("p", "panelHint", `${waiting} that ${waiting === 1 ? "repeats is" : "repeat are"} waiting for ${waiting === 1 ? "its" : "their"} next day (${recurringPage()} lists them).`));
+    // (The keyboard's place on an item's box or title stays on that item's as it's drawn again)
+    const body = card.querySelector(".listBody");
+    const active = document.activeElement;
+    const was = active && body.contains(active) && active.closest(".listItem[data-id]")
+      ? { id: active.closest(".listItem").dataset.id, part: active.classList.contains("listCheck") ? ".listCheck" : ".listItemTitle" } : null;
+    body.replaceChildren(...parts);
+    if (was) body.querySelector(`.listItem[data-id="${CSS.escape(was.id)}"] ${was.part}`)?.focus({ preventScroll: true });
     const checked = shown.filter(item => item.checked).length;
     const remove = card.querySelector(".listRemove");
     remove.hidden = checked === 0;
@@ -447,6 +486,7 @@ window.Lists = (() => {
   // day, reminder, and repeat in short
   function itemRow(group, list, item) {
     const li = el("li", "listItem");
+    li.dataset.id = item.id;
     li.classList.toggle("isChecked", !!item.checked);
     const box = el("input", "listCheck");
     box.type = "checkbox";
@@ -454,10 +494,15 @@ window.Lists = (() => {
     box.setAttribute("aria-label", `Check off ${item.title}`);
     box.addEventListener("change", async () => {
       const checked = box.checked;
+      const focused = document.activeElement === box;
       box.disabled = true;
       li.classList.toggle("isChecked", checked);
       const result = await setChecked(group.id, list.id, item.id, checked);
       box.disabled = false;
+      // (Its box let go of the keyboard while it waited, or was drawn again: the keyboard goes back to this item's)
+      if (focused && (!document.activeElement || document.activeElement === document.body)) {
+        (box.isConnected ? box : document.querySelector(`#list-${list.id} .listItem[data-id="${CSS.escape(item.id)}"] .listCheck`))?.focus({ preventScroll: true });
+      }
       if (!result.ok) {
         box.checked = !checked;
         li.classList.toggle("isChecked", !checked);
@@ -612,6 +657,7 @@ window.Lists = (() => {
         const box = el("div", "listGroups");
         const draw = () => {
           const groups = data().groups;
+          const keyboardBack = keyboardPlace([box], () => document.getElementById("newGroupButton"));
           box.replaceChildren(...groups.map((group, index) => {
             const row = el("div", "listGroupRow");
             row.append(BudgetUI.noTranslate(el("span", "listGroupName", group.name)));
@@ -623,14 +669,19 @@ window.Lists = (() => {
                 if (window.confirm(`Delete ${group.name} and its ${group.lists.length} ${group.lists.length === 1 ? "list" : "lists"}?`)) act(() => deleteGroup(group.id));
               } }])
             ]);
-            const [up, down] = buttons.querySelectorAll("button");
+            const [up, down, rename, remove] = buttons.querySelectorAll("button");
             up.disabled = index === 0;
             down.disabled = index === groups.length - 1;
             up.setAttribute("aria-label", `Move ${group.name} up`);
             down.setAttribute("aria-label", `Move ${group.name} down`);
+            up.id = `groupUp-${group.id}`;
+            down.id = `groupDown-${group.id}`;
+            rename.id = `groupRename-${group.id}`;
+            if (remove) remove.id = `groupDelete-${group.id}`;
             row.append(buttons);
             return row;
           }));
+          keyboardBack();
         };
         draw();
         // (Drawn again after each change while it's open)
@@ -640,10 +691,12 @@ window.Lists = (() => {
         };
         document.addEventListener("budget:updated", follow);
         form.addEventListener("submit", (event) => event.preventDefault());
-        form.append(box, BudgetUI.buttonRow([
+        const tools = BudgetUI.buttonRow([
           { label: "New Group", kind: "primary", onClick: (event) => askName(event.currentTarget, { title: "New Group", label: "Its name", save: (name) => addGroup(name) }) },
           { label: "Close", onClick: () => panel.close() }
-        ]));
+        ]);
+        tools.querySelector("button").id = "newGroupButton";
+        form.append(box, tools);
       }
     });
     return panelApi;

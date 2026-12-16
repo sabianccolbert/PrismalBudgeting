@@ -1365,6 +1365,13 @@ input[type="checkbox"]:focus {
   box-shadow: none;
 }
 
+/* The Tab key's ring, which input:focus takes away for the boxes that show it with their bright edge instead: a checkbox
+   or a switch has no edge to show it with */
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--GLOW_EDGE);
+  outline-offset: 2px;
+}
+
 /* Pill switches: an on/off choice, like "Turn on passkey sign-in" (checkboxes that pick rows from a list, like
    search results, stay checkboxes). Still a checkbox underneath (with role="switch"), so forms and screen
    readers work the same. Off: a dark pill with a gray knob at the left. On: the red-orange gradient, with a
