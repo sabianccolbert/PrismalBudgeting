@@ -1,8 +1,10 @@
 // Quick Calendar: the page a home screen icon opens (/quickcal.html?key=...), with no login. The key in its link (made
-// by Home's Quick Calendar button, while signed in) reads the account's calendar and adds entries to it; it never sees
-// the budget. An entry added here waits (the API's fractal_waiting) until Prismal Planning opens on the device that made
-// the icon, where it joins the calendar by itself, or until someone adds it from Home's card on another device. Until
-// then it shows here with a dashed edge, and can be changed or deleted here. Entries already on the calendar only show.
+// by Home's Quick Calendar button, while signed in) reads the account's calendar and changes it; it never sees the
+// budget. With Settings' Full Editing on (as it starts), entries go straight on the calendar and the ones there change
+// and delete as on Home. With it off, an entry added here waits (the API's fractal_waiting) until Prismal Planning opens
+// on the device that made the icon, where it joins the calendar by itself, or until someone adds it from Home's card on
+// another device. Until then it shows here with a dashed edge, and can be changed or deleted here. Entries already on the
+// calendar only show then.
 // The page borrows the day zooming from Process Budget.js (which loads no budget here) and the calendar from Fractals.js.
 // Its budget's meals show in the Meals fractal (Kitchen.js, from the icon's answer: never the Pantry), and New Entry's Meal
 // adds one that waits the same way, filled in from the budget's recipes if you like (Kitchen UI.js).
@@ -70,7 +72,7 @@
       waiting: true,
       people: []
     }));
-    return { ...answer, events: [...answer.events, ...waiting], waiting: [], waitingHere: waiting.length, saved: null };
+    return { ...answer, events: [...answer.events, ...waiting], waiting: [], waitingHere: waiting.length, saved: typeof answer.saved === "string" ? answer.saved : null };
   }
 
   // While the page shows what it had last (the server's answer is on its way, or can't come), nothing on it can be changed:
@@ -91,26 +93,48 @@
     return result;
   }
 
-  // The calendar is read and added to with the key: a new entry waits, a waiting one can be changed or deleted, and
-  // the ones already on the calendar stay as they are
+  // Settings' Full Editing (the API's answer says): entries change as on Home. With it off, a new entry waits, a waiting
+  // one can be changed or deleted, and the ones already on the calendar stay as they are.
+  const fullEdit = () => !!(window.Fractals.data() && window.Fractals.data().fullEdit);
+  const OFF_WORDS = "Sign in to Prismal Planning to change an entry that's already on your calendar, or turn on Full Editing for Quick Calendar icons in Settings.";
+  const offRefusal = () => Promise.resolve({ ok: false, status: 403, data: { error: OFF_WORDS } });
+
+  // A change with Full Editing, straight to the calendar. Turned off in Settings since the page read the calendar, it
+  // reads it again, so its entries only show.
+  async function edit(route, body) {
+    const result = await ask(route, body);
+    if (result.status === 403 && result.data && result.data.fullEditOff) {
+      const fresh = await ask("check");
+      if (fresh.ok && fresh.data && Array.isArray(fresh.data.fractals)) window.Fractals.took(fresh.data);
+    }
+    return result;
+  }
+
+  // The calendar is read and changed with the key (above). A packed entry (more than a month back) comes back into the
+  // list before it's changed or deleted, as on Home (Fractals.live).
   window.Fractals.useStore({
     quick: true,
     load: () => ask("check"),
-    save: (id, fractal, event) => {
+    save: async (id, fractal, event, sharesFrom = null) => {
       if (showingCopy) return copyRefusal();
-      if (!id) return ask("entry", { fractal, event }).then(nearWaiting);
-      if (id.startsWith(WAITING)) return ask("change", { id: Number(id.slice(WAITING.length)), fractal, event });
-      return Promise.resolve({ ok: false, status: 403, data: { error: "Sign in to Prismal Planning to change an entry that's already on your calendar." } });
+      if (id && id.startsWith(WAITING)) return ask("change", { id: Number(id.slice(WAITING.length)), fractal, event });
+      const wait = () => ask("entry", { fractal, event }).then(nearWaiting);
+      if (!fullEdit()) return id ? offRefusal() : wait();
+      const result = (await window.Fractals.live(id)) || (await edit("event", { ...(id ? { id } : {}), fractal, event, ...(sharesFrom ? { sharesFrom } : {}) }));
+      // (Full Editing turned off since the page read the calendar: a new entry waits, as it does with it off)
+      return !id && result.data && result.data.fullEditOff ? wait() : result;
     },
     // The account's shards, the whole list (Fractals.js SHARDS): { ok, data: { shards } }
     saveShards: (shards) => (showingCopy ? copyRefusal() : window.Fractals.call("/api/quickcal/shards", { key, shards })),
-    // Packed entries, more than a month back (Fractals.js OLDER ENTRIES), read with the key; none is brought back here,
-    // since only a signed-in page changes them
+    // Packed entries, more than a month back (Fractals.js OLDER ENTRIES), read with the key, and one brought back to be
+    // changed (with Full Editing)
     archive: (from, to) => window.Fractals.call("/api/quickcal/archive", { key, from, to }),
-    restore: null,
-    remove: (id) => (showingCopy ? copyRefusal() : id.startsWith(WAITING)
-      ? ask("unqueue", { id: Number(id.slice(WAITING.length)) })
-      : Promise.resolve({ ok: false, status: 403, data: { error: "Sign in to Prismal Planning to delete an entry that's already on your calendar." } })),
+    restore: (fractal, month, id) => edit("archive/restore", { fractal, month, id }),
+    remove: async (id) => {
+      if (showingCopy) return copyRefusal();
+      if (id.startsWith(WAITING)) return ask("unqueue", { id: Number(id.slice(WAITING.length)) });
+      return fullEdit() ? (await window.Fractals.live(id)) || edit("event/delete", { id }) : offRefusal();
+    },
     // A linked Calendar Fractal of the icon's budget (a calendar shared from elsewhere), read by the API with the key: its
     // calendar file, or a problem to show (one the server named waits, like Home's: Calendars.CalendarReadError)
     async readLinked(id) {
@@ -232,6 +256,8 @@
       const line = event.target.closest(".fractalEvent");
       if (line) window.Fractals.openLine(line);
     });
+    // (An entry held down or right-clicked: its quick menu, as in the table)
+    BudgetUI.wireQuickMenus(list, ".fractalEvent", (target, point) => window.Fractals.quickMenu(target, point));
   }
 
   // The list, while List Mode is on (the table otherwise)
@@ -305,6 +331,13 @@
       event.preventDefault();
       BudgetUI.pickDate(new Date(time), td);
     }, true);
+    // An entry held down, or right-clicked, on a zoomed day or one that isn't (the line nearest the finger there): its
+    // quick menu, as on Home, with Full Editing (Fractals.quickMenu; with it off, or for one waiting, it opens as a tap
+    // opens it)
+    BudgetUI.wireQuickMenus(document.querySelector(".elastic-table"), ".fractalEvent", (target, point) => {
+      const td = target.closest("td");
+      return !td || td.classList.contains("isZoomClosing") ? false : window.Fractals.quickMenu(target, point);
+    }, BudgetUI.dayLineUnder(".fractalEvent"));
   }
 
   // The calendar's entries or the fractals checked changed: the days draw again (a zoomed one too, at its new size)

@@ -447,11 +447,13 @@ const Repeats = (() => {
     // (One that happens once, wholly before or after these days, has none: told from its days as written, since the
     // calendar asks this of every entry and meal each time it draws, and a kitchen's passed meals can be thousands)
     if (!event.repeat && ((event.end || event.start) < from || event.start > to)) return [];
-    const span = daysBetween(event.start, event.end || event.start);
+    // (Most last one day, and skip the date work of how many days they take and how far before from to look)
+    const span = event.end && event.end !== event.start ? daysBetween(event.start, event.end) : 0;
     const own = event.repeat && event.own ? event.own : null;
     const since = event.repeat && event.from ? event.from : "";
     const list = [];
-    let index = firstOccurrenceFrom(event, since > plusDays(from, -span) ? since : plusDays(from, -span));
+    const earliest = span ? plusDays(from, -span) : from;
+    let index = firstOccurrenceFrom(event, since > earliest ? since : earliest);
     for (let tries = 0; tries < 4000; tries++, index++) {
       if (!event.repeat && index > 0) break;
       const day = occurrenceDay(event, index);
@@ -537,6 +539,7 @@ const DatePicker = (() => {
   // Open the calendar for a date box, under it (above it when there's no room below)
   function open(input, opener, options = {}) {
     close(true);
+    window.TimePicker?.close(true);
     const min = options.min ? midnight(options.min) : null;
     const max = options.max ? midnight(options.max) : null;
     const typed = input.value.trim() ? parseTypedDate(input.value, { pastYears: !!options.pastYears }) : new Date(NaN);
@@ -887,6 +890,357 @@ const DatePicker = (() => {
 })();
 
 window.DatePicker = DatePicker;
+
+// The site's own time picker, in place of the device's: a window under a time box with the hour at its top left and the
+// minutes at its top right, a colon between, and a round wheel of numbers under each. A tap or a slide anywhere on a
+// wheel picks the number nearest the finger; a slide up or down on the hour or the minutes at the top moves it one at a
+// time (so do the arrow keys and a mouse's wheel). On a 12-hour clock (twelveHourClock) AM and PM sit under the wheels;
+// on a 24-hour one the hour wheel has two rings, 00 to 11 outside and 12 to 23 inside. The time box stays as it was, only
+// read-only so the device's picker never opens: its value is "HH:MM", an "input" goes with each change, and a "change"
+// when the window closes changed, so what reads it works as before. attach(input, { label, required }) gives a time box
+// the picker (required: no Clear).
+const TimePicker = (() => {
+  const MARGIN = 8;    // Space kept between the window and the edges of the screen
+  const SLIDE_PX = 14; // How far a slide up or down on the hour or the minutes moves it one
+  const WHEEL_PX = 50; // How much of a mouse wheel's turning moves it one (one notch is about 100)
+  const OUTER = 40;    // Where the wheels' numbers sit, in % of the wheel's width from its middle (the inner ring: INNER)
+  const INNER = 25;
+  // The open window: { el, input, was (the box's value when it opened), step (minutes), twelve, value ({ hour, minute },
+  // or null for none), hour, minute (the numbers at the top), wheels: { hour, minute }, am, pm }
+  let shown = null;
+
+  const make = (tag, className = "", text = "") => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const pad = (number) => String(number).padStart(2, "0");
+  const reducedMotion = () => (window.lessMotion ? window.lessMotion() : window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // "HH:MM" (a time box's value) as { hour, minute }, or null
+  const read = (text) => {
+    const found = /^(\d{2}):(\d{2})/.exec(text || "");
+    if (!found) return null;
+    const hour = Number(found[1]);
+    const minute = Number(found[2]);
+    return hour < 24 && minute < 60 ? { hour, minute } : null;
+  };
+  // The minutes it moves by: the box's step (in seconds: 300 is 5 minutes), 1 to 30
+  const stepOf = (input) => {
+    const seconds = Number(input.step);
+    return seconds >= 60 ? Math.min(30, Math.round(seconds / 60)) : 1;
+  };
+  const hourWords = (hour) => (shown.twelve ? String(((hour + 11) % 12) + 1) : pad(hour));
+
+  // Give a time box the picker. (It says it opens a window, but not whether it's open: a time box can't be "expanded",
+  // and the window takes the focus when it opens.)
+  function attach(input, { label = input.getAttribute("aria-label") || "Time", required = false } = {}) {
+    input.readOnly = true;
+    input.classList.add("hasTimePicker");
+    input.setAttribute("aria-haspopup", "dialog");
+    input.timePicker = { label, required };
+    input.addEventListener("click", (event) => {
+      if (input.disabled) return;
+      event.preventDefault();
+      if (shown && shown.input === input) close();
+      else open(input);
+    });
+    // (Enter opens it too, instead of sending the form)
+    input.addEventListener("keydown", (event) => {
+      if (input.disabled || (shown && shown.input === input) || ![" ", "Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+      event.preventDefault();
+      open(input);
+    });
+    return input;
+  }
+
+  // The window for one time box: the hour and the minutes with their wheels, AM and PM on a 12-hour clock, then Clear
+  // (unless the box needs a time) and Done. One shows at a time, so an open one (or the date picker) closes first.
+  function open(input) {
+    close(true);
+    window.DatePicker?.close(true);
+    const el = make("div", "timePicker");
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", `Pick the ${String(input.timePicker.label).toLowerCase()}`);
+    shown = { el, input, was: input.value, step: stepOf(input), twelve: twelveHourClock(), value: read(input.value) };
+
+    shown.hour = number("hour");
+    shown.minute = number("minute");
+    shown.wheels = { hour: wheel("hour"), minute: wheel("minute") };
+    const hourSide = make("div", "timeSide");
+    hourSide.append(shown.hour, shown.wheels.hour);
+    const minuteSide = make("div", "timeSide");
+    minuteSide.append(shown.minute, shown.wheels.minute);
+    const colon = make("span", "timeColon", ":");
+    colon.setAttribute("aria-hidden", "true");
+    const columns = make("div", "timeColumns");
+    columns.append(hourSide, colon, minuteSide);
+    el.append(columns);
+
+    if (shown.twelve) {
+      const half = make("div", "timeHalf");
+      half.setAttribute("role", "group");
+      half.setAttribute("aria-label", "AM or PM");
+      shown.am = halfButton("AM", false);
+      shown.pm = halfButton("PM", true);
+      half.append(shown.am, shown.pm);
+      el.append(half);
+    }
+
+    const foot = make("div", "pickerFoot");
+    if (!input.timePicker.required) {
+      const clearButton = make("button", "budgetButton pickerClear", "Clear");
+      clearButton.type = "button";
+      clearButton.addEventListener("click", () => set(null));
+      foot.append(clearButton);
+    }
+    const doneButton = make("button", "budgetButton", "Done");
+    doneButton.type = "button";
+    doneButton.addEventListener("click", () => {
+      close();
+      input.focus({ preventScroll: true });
+    });
+    foot.append(doneButton);
+    el.append(foot);
+
+    (window.ScreenLayer ? window.ScreenLayer.element : document.body).append(el);
+    show();
+    place();
+    window.FloatingWindows?.zoomOpen(el, input);
+    shown.hour.focus({ preventScroll: true });
+  }
+
+  // Close it (immediately: with no shrinking back into its box). A box it changed gets its "change".
+  function close(immediately = false) {
+    if (!shown) return;
+    const { el, input, was } = shown;
+    shown = null;
+    el.inert = true;
+    if (input.value !== was) input.dispatchEvent(new Event("change", { bubbles: true }));
+    if (immediately || !window.FloatingWindows || reducedMotion()) el.remove();
+    else window.FloatingWindows.zoomClose(el, input, () => el.remove());
+  }
+
+  // The time so far, or (none yet) this hour on the hour, to change
+  const current = () => (shown.value ? { ...shown.value } : { hour: new Date().getHours(), minute: 0 });
+
+  // A new time (null: none) into the box, with an "input", and on the window
+  function set(value) {
+    if (!shown) return;
+    shown.value = value;
+    shown.input.value = value ? `${pad(value.hour)}:${pad(value.minute)}` : "";
+    shown.input.dispatchEvent(new Event("input", { bubbles: true }));
+    show();
+  }
+
+  // The hour (part "hour") or the minutes moved by steps (a minute's step at a time), going around past either end
+  function nudge(part, steps) {
+    const value = current();
+    if (part === "hour") {
+      value.hour = (((value.hour + steps) % 24) + 24) % 24;
+    } else {
+      const minute = Math.round(value.minute / shown.step) * shown.step + steps * shown.step;
+      value.minute = ((minute % 60) + 60) % 60;
+    }
+    set(value);
+  }
+
+  // The hour or the minutes at the top: a spin button (the arrow keys, Page Up and Page Down, Home and End), which a
+  // slide up or down, or a mouse's wheel, moves one at a time
+  function number(part) {
+    const box = make("div", `timeNumber ${part === "hour" ? "timeHour" : "timeMinute"}`);
+    box.tabIndex = 0;
+    box.setAttribute("role", "spinbutton");
+    box.setAttribute("aria-label", part === "hour" ? "Hour" : "Minutes");
+    box.addEventListener("keydown", (event) => {
+      const big = part === "hour" ? 3 : Math.max(1, Math.round(15 / shown.step));
+      const moves = { ArrowUp: 1, ArrowDown: -1, PageUp: big, PageDown: -big };
+      if (event.key in moves) {
+        event.preventDefault();
+        nudge(part, moves[event.key]);
+      } else if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        const value = current();
+        if (part === "hour") value.hour = event.key === "Home" ? 0 : 23;
+        else value.minute = event.key === "Home" ? 0 : 60 - shown.step;
+        set(value);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const input = shown.input;
+        close();
+        input.focus({ preventScroll: true });
+      }
+    });
+    let slide = null; // { id, y, moved }: a finger or the mouse sliding on it
+    box.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      box.focus({ preventScroll: true });
+      slide = { id: event.pointerId, y: event.clientY, moved: 0 };
+      try { box.setPointerCapture(event.pointerId); } catch (e) {} // (A pointer already gone can't be held)
+    });
+    box.addEventListener("pointermove", (event) => {
+      if (!slide || event.pointerId !== slide.id) return;
+      const moved = Math.trunc((slide.y - event.clientY) / SLIDE_PX);
+      if (moved === slide.moved) return;
+      nudge(part, moved - slide.moved);
+      slide.moved = moved;
+    });
+    const stop = (event) => { if (slide && event.pointerId === slide.id) slide = null; };
+    box.addEventListener("pointerup", stop);
+    box.addEventListener("pointercancel", stop);
+    let turned = 0;
+    box.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      turned += event.deltaY;
+      while (Math.abs(turned) >= WHEEL_PX) {
+        nudge(part, turned < 0 ? 1 : -1);
+        turned -= Math.sign(turned) * WHEEL_PX;
+      }
+    }, { passive: false });
+    return box;
+  }
+
+  // A round wheel of numbers (the hours, or the minutes by fives) with a hand to the time's; a tap or a slide anywhere on
+  // it picks the nearest. Only a pointer uses it: the numbers at the top are what a keyboard and a screen reader use.
+  function wheel(part) {
+    const el = make("div", `timeWheel ${part === "hour" ? "hourWheel" : "minuteWheel"}`);
+    el.setAttribute("aria-hidden", "true");
+    el.append(make("span", "timeHand"));
+    const ring = (values, words, radius, inner) => values.forEach((value, i) => {
+      const mark = make("span", inner ? "timeMark isInner" : "timeMark", words(value));
+      const angle = (i * 30 * Math.PI) / 180;
+      mark.style.left = `${50 + radius * Math.sin(angle)}%`;
+      mark.style.top = `${50 - radius * Math.cos(angle)}%`;
+      mark.dataset.value = String(value);
+      el.append(mark);
+    });
+    const twelve = Array.from({ length: 12 }, (_, i) => i);
+    if (part === "minute") ring(twelve.map(i => i * 5), pad, OUTER, false);
+    else if (shown.twelve) ring(twelve, (slot) => String(slot || 12), OUTER, false);
+    else {
+      ring(twelve, pad, OUTER, false);
+      ring(twelve.map(i => i + 12), pad, INNER, true);
+    }
+
+    const pick = (event) => {
+      const box = el.getBoundingClientRect();
+      const x = event.clientX - (box.left + box.width / 2);
+      const y = event.clientY - (box.top + box.height / 2);
+      const angle = ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360;
+      const value = current();
+      if (part === "minute") {
+        value.minute = (Math.round(angle / 6 / shown.step) * shown.step) % 60;
+      } else {
+        const slot = Math.round(angle / 30) % 12;
+        if (shown.twelve) value.hour = slot + (value.hour >= 12 ? 12 : 0);
+        else value.hour = Math.hypot(x, y) < (box.width * (OUTER + INNER)) / 200 ? slot + 12 : slot;
+      }
+      if (!shown.value || value.hour !== shown.value.hour || value.minute !== shown.value.minute) set(value);
+    };
+    let held = null;
+    el.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      held = event.pointerId;
+      try { el.setPointerCapture(event.pointerId); } catch (e) {} // (A pointer already gone can't be held)
+      pick(event);
+    });
+    el.addEventListener("pointermove", (event) => { if (event.pointerId === held) pick(event); });
+    const stop = (event) => { if (event.pointerId === held) held = null; };
+    el.addEventListener("pointerup", stop);
+    el.addEventListener("pointercancel", stop);
+    return el;
+  }
+
+  // AM or PM: moves the hour into that half of the day, keeping its minutes
+  function halfButton(words, afternoon) {
+    const button = make("button", "budgetButton timeHalfButton", words);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const value = current();
+      if (afternoon !== value.hour >= 12) value.hour = afternoon ? value.hour + 12 : value.hour - 12;
+      set(value);
+    });
+    return button;
+  }
+
+  // The window as the time is now: the numbers at the top (-- for none), each wheel's hand and picked number, and AM or PM
+  function show() {
+    const { value } = shown;
+    shown.hour.textContent = value ? hourWords(value.hour) : "--";
+    shown.minute.textContent = value ? pad(value.minute) : "--";
+    shown.hour.setAttribute("aria-valuemin", "0");
+    shown.hour.setAttribute("aria-valuemax", "23");
+    shown.minute.setAttribute("aria-valuemin", "0");
+    shown.minute.setAttribute("aria-valuemax", "59");
+    for (const box of [shown.hour, shown.minute]) {
+      if (!value) {
+        box.removeAttribute("aria-valuenow");
+        box.setAttribute("aria-valuetext", "None");
+      }
+    }
+    if (value) {
+      shown.hour.setAttribute("aria-valuenow", String(value.hour));
+      shown.hour.setAttribute("aria-valuetext", shown.twelve ? `${hourWords(value.hour)} ${value.hour < 12 ? "AM" : "PM"}` : pad(value.hour));
+      shown.minute.setAttribute("aria-valuenow", String(value.minute));
+      shown.minute.setAttribute("aria-valuetext", pad(value.minute));
+    }
+    for (const [part, el] of Object.entries(shown.wheels)) {
+      el.classList.toggle("hasValue", !!value);
+      if (!value) continue;
+      const inner = part === "hour" && !shown.twelve && value.hour >= 12;
+      const angle = part === "hour" ? (value.hour % 12) * 30 : value.minute * 6;
+      const hand = el.querySelector(".timeHand");
+      hand.style.setProperty("--HAND_ANGLE", `${angle}deg`);
+      hand.style.setProperty("--HAND_LENGTH", `${inner ? INNER : OUTER}%`);
+      const picked = part === "hour" ? (shown.twelve ? value.hour % 12 : value.hour) : value.minute;
+      el.querySelectorAll(".timeMark").forEach(mark => mark.classList.toggle("isPicked", Number(mark.dataset.value) === picked));
+    }
+    if (shown.twelve) {
+      shown.am.setAttribute("aria-pressed", String(!!value && value.hour < 12));
+      shown.pm.setAttribute("aria-pressed", String(!!value && value.hour >= 12));
+    }
+  }
+
+  // Under its time box, at the box's left, or above it when it doesn't fit below (like DatePicker's place)
+  function place() {
+    if (!shown) return;
+    const { el, input } = shown;
+    const layer = window.ScreenLayer;
+    const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
+    const rect = layer ? layer.rectOf(input) : input.getBoundingClientRect();
+    const box = { width: el.offsetWidth, height: el.offsetHeight };
+    const left = Math.min(Math.max(rect.left, MARGIN), Math.max(MARGIN, area.width - box.width - MARGIN));
+    let top = rect.bottom + 6;
+    if (top + box.height > area.height - MARGIN) {
+      top = rect.top - box.height - 6 >= MARGIN ? rect.top - box.height - 6 : Math.max(MARGIN, area.height - box.height - MARGIN);
+    }
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }
+
+  // A tap anywhere else closes it (its own box toggles it itself), and so does Escape (only the window, not one it's over)
+  document.addEventListener("pointerdown", (event) => {
+    if (shown && !shown.el.contains(event.target) && event.target !== shown.input) close();
+  }, true);
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !shown) return;
+    event.stopImmediatePropagation();
+    const input = shown.input;
+    close();
+    input.focus({ preventScroll: true });
+  }, true);
+  window.FloatingWindows?.closeOnPageExit(() => close(true));
+  window.ScreenLayer?.onChange(place);
+  document.addEventListener("scroll", (event) => {
+    if (shown && !shown.el.contains(event.target)) place();
+  }, { capture: true, passive: true });
+
+  return { attach, open, close, isOpen: () => !!shown };
+})();
+
+window.TimePicker = TimePicker;
 
 //#endregion
 

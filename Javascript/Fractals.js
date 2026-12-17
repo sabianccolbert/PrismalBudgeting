@@ -50,11 +50,12 @@ window.Fractals = (() => {
   let loading = null; // That request, while it's on its way
   let dayCache = new Map();
 
-  // How the calendar is read and saved. The Quick Calendar page swaps in its own (its key instead of a sign-in), where
-  // entries wait to be added and nothing else changes. save's sharesFrom: a new entry is shared with the people another
-  // of the account's entries is (a repeating entry's day changed by itself). A packed entry (more than a month back, see
-  // OLDER ENTRIES) comes back into the list before it's saved or deleted (live); archive reads packed ones, and restore
-  // brings one back.
+  // How the calendar is read and saved. The Quick Calendar page swaps in its own (its key instead of a sign-in): with
+  // Settings' Full Editing on (data.fullEdit, as it starts) its entries change as they do here, and with it off new
+  // ones wait to be added and nothing else changes (quickOnlyShows). save's sharesFrom: a new entry is shared with the
+  // people another of the account's entries is (a repeating entry's day changed by itself). A packed entry (more than a
+  // month back, see OLDER ENTRIES) comes back into the list before it's saved or deleted (live); archive reads packed
+  // ones, and restore brings one back.
   let store = {
     quick: false,
     load: () => call(`/api/fractals${iconsQuery()}`),
@@ -87,16 +88,22 @@ window.Fractals = (() => {
     }
   }
 
-  // What went wrong with a request, in words
+  // On the Quick Calendar page with Settings' Full Editing off: the entries already on the calendar only show there
+  const quickOnlyShows = () => store.quick && !(data && data.fullEdit);
+
+  // What went wrong with a request, in words: its own when it has them (the API's, or a Quick Calendar icon's page
+  // showing its copy, which never asks), then that the server couldn't be reached, then the fallback
   function problem(result, fallback) {
+    if (result.data && result.data.error) return result.data.error;
     if (result.status === 0) return "Couldn't reach the server. Please check your connection and try again.";
-    return (result.data && result.data.error) || fallback;
+    return fallback;
   }
 
   // A new copy of the calendar from the API (every route about it answers with one)
   function took(answer) {
     // (Shards come with a Quick Calendar icon's answers; one without them keeps the ones there)
     const shards = Array.isArray(answer.shards) ? answer.shards : data && Array.isArray(data.shards) ? data.shards : [];
+    const before = data;
     data = {
       fractals: answer.fractals,
       events: Array.isArray(answer.events) ? answer.events : [],
@@ -111,14 +118,29 @@ window.Fractals = (() => {
       // (A Quick Calendar icon's answer: its budget's linked fractals, Holidays, and order, see budgetSheets)
       sheets: answer.sheets && typeof answer.sheets === "object" ? answer.sheets : null,
       // (The Quick Calendar page's shards, see SHARDS)
-      shards
+      shards,
+      // (A Quick Calendar icon's answer: Settings' Full Editing is on, see quickOnlyShows)
+      fullEdit: answer.fullEdit === true
     };
-    // (Entries this read packed into their months, or other fractals shown (another budget): the packed months read
-    // before are out of date)
+    // (Entries this read packed into their months, or another device's read since, or other fractals shown (another
+    // budget): the packed months read before are out of date)
     const fractalIds = data.fractals.map(fractal => fractal.id).join();
-    if (answer.packed || fractalIds !== archiveFractals) forgetArchive(fractalIds);
+    if (answer.packed || packedSince(before, data) || fractalIds !== archiveFractals) forgetArchive(fractalIds);
     dayCache = new Map();
     document.dispatchEvent(new CustomEvent("fractals:changed"));
+  }
+
+  // Were entries packed since the copy before (by another device's read)? A fractal's packed months changed (how many
+  // entries they hold, or when they last changed), or an entry from before the days that can be packed left the list
+  // (one brought back here and changed, then packed again elsewhere, would be missing from its day, and one changed
+  // elsewhere would show as it was)
+  function packedSince(before, now) {
+    if (!before) return false;
+    const counts = (copy) => copy.fractals.map(fractal => `${fractal.id}:${fractal.packed || 0}:${fractal.packedAt || 0}`).join();
+    if (counts(before) !== counts(now)) return true;
+    const edge = plusDays(formatToYMD(today), -ARCHIVE_EDGE_DAYS);
+    const listed = new Set(now.events.map(event => event.id));
+    return before.events.some(event => event.end < edge && !listed.has(event.id));
   }
 
   // The calendar, from the API (again, when fresh); resolves to it, or null when it couldn't load
@@ -916,10 +938,11 @@ window.Fractals = (() => {
   // there has to stay in sight: another block's title (one starting while it's there), a title that runs down its block,
   // or another short block's reach. A taller one turns its title sideways, down the block, when the block is taller than
   // it is wide, or else lets it wrap onto the lines the block has. Past that, its title ends in "..." as always. Each block
-  // starts again from where layOut put it.
+  // starts again from where layOut put it. Not while a pinch squeezes the day's hours (--hourScale, Process Budget.js's
+  // PINCHING THE ZOOMED DAY), which changes their size on every frame: they're fitted again once they're back to it.
   function fitTitles(area) {
     const areaWidth = area.clientWidth;
-    if (!areaWidth) return;
+    if (!areaWidth || area.parentElement?.style.getPropertyValue("--hourScale")) return;
     const nodes = [...area.querySelectorAll(".timeBlock")];
     for (const node of nodes) {
       node.classList.remove("isReaching", "isUpright", "isWrapped");
@@ -2215,21 +2238,57 @@ window.Fractals = (() => {
   // "HH:MM" for some minutes after midnight
   const clock = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
-  // A time box (the device's own time picker)
+  // A time box, with the site's time picker (Dates.js TimePicker), always holding a time
   function timeBox(value, label) {
     const input = el("input", "textInput timeInput");
     input.type = "time";
     input.step = 300;
     input.value = value;
     input.setAttribute("aria-label", label);
+    window.TimePicker?.attach(input, { label, required: true });
     return input;
   }
 
-  // Where an entry is, as typed. value(): { text } or null.
-  function locationField(location) {
+  // Where an entry is, as typed. value(): { text } or null. maps: with Open In Maps under the box while it has a place
+  // (an entry's, not a shard's)
+  function locationField(location, { maps = false } = {}) {
     const field = BudgetUI.textField({ label: "Location", value: location ? location.text : "", placeholder: "An address or a place", optional: true, maxLength: LIMITS.location });
     field.input.autocomplete = "off";
-    return { el: field.el, value: () => (field.value() ? { text: field.value() } : null), set: (text) => { field.input.value = text; } };
+    const link = maps ? el("a", "mapsLink", "Open In Maps") : null;
+    const showLink = () => {
+      if (!link) return;
+      link.hidden = !field.value();
+      if (field.value()) pointToMaps(link, field.value());
+    };
+    if (link) {
+      field.input.after(link);
+      field.input.addEventListener("input", showLink);
+      showLink();
+    }
+    return { el: field.el, value: () => (field.value() ? { text: field.value() } : null), set: (text) => { field.input.value = text; showLink(); } };
+  }
+
+  // A link that opens a place in the device's maps app: Apple Maps on an iPhone, iPad, or Mac; on Android the phone's own
+  // (a geo: link, which asks which app when there's more than one); and on any other computer, which has none, Google Maps
+  // in a new tab. Only a link: the place's words go to the maps app or site when it's tapped, never from the site itself.
+  function mapsLink(place) {
+    return pointToMaps(BudgetUI.noTranslate(el("a", "mapsLink", place)), place);
+  }
+
+  // Point a link (mapsLink's, or Open In Maps under a Location box) at a place
+  function pointToMaps(link, place) {
+    const query = encodeURIComponent(place);
+    const agent = navigator.userAgent;
+    const appleMobile = /iPhone|iPad|iPod/.test(agent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (/Android/i.test(agent)) link.href = `geo:0,0?q=${query}`;
+    else link.href = appleMobile || /Macintosh/.test(agent) ? `https://maps.apple.com/?q=${query}` : `https://www.google.com/maps/search/?api=1&query=${query}`;
+    // (A phone's opens its maps app; a computer's in a new tab, keeping this one)
+    if (link.href.startsWith("https:") && !appleMobile) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    link.setAttribute("aria-label", link.textContent === place ? `${place}, open in maps` : `Open In Maps, ${place}`);
+    return link;
   }
 
   // Alerts: push notifications some minutes, days, weeks, or months before the entry starts, or after it starts (while it's
@@ -2425,7 +2484,7 @@ window.Fractals = (() => {
       value: event && TRAVEL_CHOICES.includes(event.travel) ? event.travel : 0,
       hint: "Shows dimmer above its time on a zoomed day."
     });
-    const location = locationField(event ? event.location : null);
+    const location = locationField(event ? event.location : null, { maps: true });
 
     const repeats = BudgetUI.checkboxField({ label: "Repeat", checked: event ? !!event.repeat : repeat });
     const count = el("input", "frequencyCount");
@@ -2650,7 +2709,7 @@ window.Fractals = (() => {
           panel.close();
           const on = moreDays.length > 0 ? ` on ${moreDays.length + 1} days` : "";
           if (result.problem) toast(result.problem, true);
-          else toast(store.quick ? `Added ${event.title}${on}. ${on ? "They join" : "It joins"} your calendar the next time Prismal Planning opens.` : `Added ${event.title}${on} to your calendar.`);
+          else toast(quickOnlyShows() ? `Added ${event.title}${on}. ${on ? "They join" : "It joins"} your calendar the next time Prismal Planning opens.` : `Added ${event.title}${on} to your calendar.`);
         });
       }
     });
@@ -2688,18 +2747,19 @@ window.Fractals = (() => {
     return saveOwnDay(event, day, { deleted: true });
   }
 
-  // A tapped entry's window. One shared with the account (or, on the Quick Calendar page, one already on the calendar)
-  // only shows; the account's own can be changed or deleted. A repeating one's change or Delete is for the tapped day, and
-  // Go To Recurring opens it on the Recurring Entries page, where it's changed every time (every: opened there; on the
-  // Quick Calendar page, which has no Recurring page, it still asks Just this day or Every time). It says it opened ("entry:opened"), so Home
-  // can give it ‹ and › to the entries around it. A meal opens the meal's own window (Kitchen UI.js).
+  // A tapped entry's window. One shared with the account (or, on the Quick Calendar page with Full Editing off, one
+  // already on the calendar) only shows; the account's own can be changed or deleted. A repeating one's change or
+  // Delete is for the tapped day, and Go To Recurring opens it on the Recurring Entries page, where it's changed every
+  // time (every: opened there; on the Quick Calendar page, which has no Recurring page, it still asks Just this day or
+  // Every time). It says it opened ("entry:opened"), so Home can give it ‹ and › to the entries around it. A meal opens
+  // the meal's own window (Kitchen UI.js).
   function openEvent(origin, event, day = event.start, { every = false } = {}) {
     if (event.meal && window.KitchenUI && window.Kitchen) {
       const meal = window.Kitchen.data().meals.find(item => item.id === event.meal);
       return meal ? window.KitchenUI.openMeal(origin, { meal, day: every ? null : day, ownDay: every ? null : event.ownDay || null }) : null;
     }
     // (A linked fractal's entry only shows, too: it comes from another calendar. So does a meal on a page without its window)
-    const locked = !event.owned || !!event.linked || !!event.meal || (store.quick && !event.waiting);
+    const locked = !event.owned || !!event.linked || !!event.meal || (quickOnlyShows() && !event.waiting);
     const panelApi = BudgetUI.openPanel({
       origin,
       size: "large",
@@ -2713,16 +2773,21 @@ window.Fractals = (() => {
         form.append(heading);
         if (locked) {
           const lines = [whenWords(event, day), zoneWords(event, day), repeatWords(event), event.location ? event.location.text : "", event.meal ? "Meals" : event.linked ? event.linked : event.owner ? `Shared by ${event.owner}` : (fractal ? fractal.name : "")];
-          for (const line of lines.filter(Boolean)) form.append(BudgetUI.noTranslate(el("p", "panelText", line)));
+          for (const line of lines.filter(Boolean)) {
+            const text = BudgetUI.noTranslate(el("p", "panelText"));
+            // (Its location a link to the device's maps app)
+            text.append(event.location && line === event.location.text ? mapsLink(line) : line);
+            form.append(text);
+          }
           if (event.notes) form.append(BudgetUI.noTranslate(el("p", "panelText eventNotes", event.notes)));
-          if (store.quick) form.append(el("p", "panelHint", "Sign in to Prismal Planning to change it."));
+          if (quickOnlyShows()) form.append(el("p", "panelHint", "Sign in to Prismal Planning to change it, or turn on Full Editing for Quick Calendar icons in Settings."));
           // (A calendar it can see but not change: shared with it, or a budget's, without Can Edit)
           else if (fractal && fractal.canChange === false) form.append(el("p", "panelHint", "You can see this calendar, but not change it. Ask its owner to turn on Can Edit for you."));
           if (event.meal) form.append(el("p", "panelHint", "It's a meal: change it on Home, or on the Recurring Entries page when it repeats."));
           else if (event.holiday) form.append(el("p", "panelHint", "It's one of the Holidays fractal's, so it can't be changed or taken out."));
           else if (event.linked) form.append(el("p", "panelHint", "It comes from a linked calendar, so it can't be changed here. Change it in that calendar, and it changes here the next time that's read (at most 15 minutes later)."));
           form.append(BudgetUI.buttonRow([
-            ...(event.owned || event.linked ? [] : [{ label: "Remove From My Calendar", kind: "danger", onClick: async () => {
+            ...(event.owned || event.linked || store.quick ? [] : [{ label: "Remove From My Calendar", kind: "danger", onClick: async () => {
               if (!window.confirm(`Take ${event.title} off your calendar? ${event.owner} can share it with you again.`)) return;
               panel.setBusy(true);
               const result = await change("decline", { event: event.id });
@@ -2834,22 +2899,26 @@ window.Fractals = (() => {
 
   // A calendar entry held down or right-clicked (node: its line or block, see tapped; point: where): Edit (its window), Move,
   // Copy, and Delete, each the way its window does them, as Undo steps. A repeating one's Move and Delete are for that day
-  // only, and Go To Recurring opens it on the Recurring Entries page, to change every time. One that can't be changed here (shared with the account, linked, a holiday, a meal, or
-  // on the Quick Calendar page) just opens, as a tap opens it.
+  // only, and Go To Recurring opens it on the Recurring Entries page, to change every time (on the Quick Calendar page,
+  // which has neither Undo nor that page, its Edit's Every time does). One that can't be changed here (shared with the
+  // account, linked, a holiday, a meal, or on the Quick Calendar page one waiting or any with Full Editing off) just opens,
+  // as a tap opens it. False when there's no entry to open.
   function quickMenu(node, point = null) {
     const found = tapped(node);
-    if (!found) return;
+    if (!found) return false;
     const { event, day } = found;
-    if (!event.owned || event.linked || event.meal || event.holiday || store.quick) return openEvent(node, event, day);
+    if (!event.owned || event.linked || event.meal || event.holiday || event.waiting || quickOnlyShows()) return openEvent(node, event, day);
     const repeating = !!event.repeat;
     const span = daysBetween(event.start, event.end);
     const when = showDay(dayOf(day));
+    const everyTime = store.quick ? "use Edit and pick Every time" : "use Go To Recurring";
     BudgetUI.quickMenu(node, [
       { label: "Edit", onClick: () => openEvent(node, event, day) },
       { label: "Move", onClick: () => {
         BudgetUI.openMoveTo(node, {
+          date: dayOf(day),
           hint: repeating
-            ? `${event.title} repeats (${repeatWords(event).toLowerCase()}). Only ${when}'s moves to the day you pick, at the same times. To move every one, use Go To Recurring.`
+            ? `${event.title} repeats (${repeatWords(event).toLowerCase()}). Only ${when}'s moves to the day you pick, at the same times. To move every one, ${everyTime}.`
             : `${event.title} moves to the day you pick, at the same times.`,
           move: (target) => {
             const to = formatToYMD(target);
@@ -2875,7 +2944,7 @@ window.Fractals = (() => {
           return undoable(`copied ${event.title} to ${showDay(target)} on your calendar`, () => saveEvent(null, event.fractal, { ...storedOf(event), start, end: plusDays(start, span), repeat: null, until: null, skip: [] }));
         }
       }) },
-      ...(repeating ? [{ label: "Go To Recurring", onClick: () => BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id }) }] : []),
+      ...(repeating && !store.quick ? [{ label: "Go To Recurring", onClick: () => BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id }) }] : []),
       { label: "Delete", danger: true, onClick: () => deleteFromMenu(node, event, day) }
     ], { label: `${event.title} on ${when}`, point });
   }
@@ -2893,11 +2962,13 @@ window.Fractals = (() => {
       if (!result.ok) return toast(result.message || "Couldn't delete it. Please try again.", true);
       toast(`Deleted ${event.title}${one ? ` on ${when}` : ""}.`);
     };
+    // (The Quick Calendar page has no Undo, and no Recurring Entries page: its Edit's Every time deletes every one)
+    const final = store.quick ? " This can't be undone." : "";
     if (!event.repeat) {
-      if (window.confirm(`Delete ${event.title}?`)) run(false);
+      if (window.confirm(`Delete ${event.title}?${final}`)) run(false);
       return;
     }
-    if (window.confirm(`Delete ${event.title} on ${when} only? (To delete every time, use Go To Recurring.)`)) run(true);
+    if (window.confirm(`Delete ${event.title} on ${when} only? (To delete every time, ${store.quick ? "use Edit and pick Every time" : "use Go To Recurring"}.)${final}`)) run(true);
   }
 
   //#endregion
@@ -3723,6 +3794,7 @@ window.Fractals = (() => {
     useStore(other) { store = { ...store, ...other }; },
     takeStep,
     isQuick: () => store.quick,
+    live,
     rememberIcon,
     ownIcons,
     view,

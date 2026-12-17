@@ -37,7 +37,7 @@
   padding: 4px;
   box-sizing: border-box;
 
-  /* Entries never wrap: a day cuts them off at its edges (a zoomed day lets them run past, over the dimmed page) */
+  /* Entries never wrap: a day cuts them off at its edges, with "..." (zoomed or magnified too) */
   white-space: nowrap;
   overflow: hidden;
 
@@ -61,8 +61,10 @@
   flex-shrink: 0;
 }
 
-/* A day that isn't zoomed (or magnified) cuts a line too long for it short, with "..." at its edge */
-.elastic-table td:not(.is-editing):not(.is-magnified) .cell-content > :not(.cell-action-btn):not(.cellView) {
+/* A day cuts a line too long for it short, with "..." at its edge: zoomed or magnified on a computer too, so nothing in
+   it runs over the days beside it (tapping a line shows it whole). A phone's zoomed day cuts its lines at the screen's
+   edge instead (below). */
+.elastic-table td:not(.is-fullZoom) .cell-content > :not(.cell-action-btn):not(.cellView) {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -79,7 +81,7 @@
   }
 }
 
-/* 2. The held day stays above the ones next to it, magnified with all of its text showing */
+/* 2. The held day stays above the ones next to it (solid: see below), magnified */
 .elastic-table td.is-magnified {
   z-index: 20;
 }
@@ -101,8 +103,7 @@
   filter: drop-shadow(0 8px 12px rgba(var(--SHADE_RGB), 0.6));
 }
 
-/* A zoomed day on a computer is as tall as its lines (at least as tall as the day), and its entries run past its
-   edges */
+/* A zoomed day on a computer is as tall as its lines (at least as tall as the day) */
 .elastic-table td.is-editing .cell-content {
   overflow: visible;
 }
@@ -217,7 +218,14 @@
   display: block;
 }
 
-.elastic-table td:not(.is-editing) {
+/* Two fingers on a phone's zoomed day are its own pinch, never the page's zoom (Process Budget.js's PINCHING THE ZOOMED
+   DAY). Its hours scroll sideways on their own, so they say it too. */
+.elastic-table td.ownsPinch:not(.isZoomClosing),
+.elastic-table td.ownsPinch:not(.isZoomClosing) .dayTimesScroll {
+  touch-action: pan-x pan-y;
+}
+
+.elastic-table td:not(.is-editing):not(.is-magnified) {
   z-index: 1;
 }
 
@@ -1164,6 +1172,11 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   color: var(--NEGATIVE_ON_RED);
 }
 
+/* A placeholder there: its yellow, or the theme's brighter one where its own is too dim for the day's color (Dark) */
+.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.isPlaceholder {
+  color: var(--PLACEHOLDER_ON_RED, var(--PLACEHOLDER_TEXT));
+}
+
 .lineEntry.isZero,
 .accountEntryLine.isZero {
   color: var(--ZERO_TEXT);
@@ -1177,10 +1190,84 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   text-underline-offset: 0.12em;
 }
 
-/* An entry whose reminders glow its day yellow, until its window's OK (and again from its next reminder): in italics,
-   so which one on a glowing day is asking is easy to see (Budget UI.js renderEntryLine) */
-.lineEntry.awaitsOk {
-  font-style: italic;
+/* A reminder square (Budget UI.js renderDayLine): before an entry's line on a zoomed day and in List Mode, while the
+   entry glows its day for its reminders (yellow with a black square; blue with a white one once tapped), before the
+   line's sprite and inside the day (one past its edge would be a tap on what's behind the day, closing it). A day
+   that isn't zoomed hides it (its glow says enough there). */
+.lineRow {
+  --SQUARE: 1.25em;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lineRow > .lineEntry {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* (Sized by its line's words: every button's own size, 5vmin, isn't the line's) */
+.reminderSquare {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--SQUARE);
+  height: var(--SQUARE);
+  margin: 0 0.15em 0 0;
+  padding: 0;
+  font-size: inherit;
+  background: none;
+  border: none;
+  border-radius: 0.2em;
+  box-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.12s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reminderSquare:hover {
+  transform: scale(1.12);
+  border: none;
+  box-shadow: none;
+}
+
+.reminderSquare:active {
+  transform: scale(0.92);
+}
+
+/* (A bigger spot to tap than the square itself, within the line's height and the day) */
+.reminderSquare::before {
+  content: "";
+  position: absolute;
+  inset: -0.2em -0.1em -0.2em -0.15em;
+}
+
+.reminderSquareImage {
+  display: block;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  object-fit: contain;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.reminderSquare:focus-visible {
+  outline: 2px solid var(--GLOW_EDGE);
+  outline-offset: 1px;
+}
+
+.elastic-table td:not(.is-editing) .reminderSquare {
+  display: none;
 }
 
 /* Calendar days: today glows (a blue-violet radial gradient from its center, a bright edge, and a glow around it),
@@ -1890,7 +1977,8 @@ button.dropdownBox:focus-visible {
   margin-top: 0.2em;
 }
 
-/* Toasts (e.g. a change that couldn't be saved yet), stacked at the bottom so two at once are both readable */
+/* Toasts (e.g. a change that couldn't be saved yet), stacked at the bottom so two at once are both readable. A tap
+   goes through one to whatever it's over, like a window's buttons. */
 .toastStack {
   position: fixed;
   left: 50%;
@@ -1910,7 +1998,7 @@ button.dropdownBox:focus-visible {
 .budgetToast {
   max-width: 90vw;
   box-sizing: border-box;
-  pointer-events: auto;
+  pointer-events: none;
   padding: 0.7em 1.2em;
   font-size: var(--UI_TEXT);
   color: var(--TEXT_BRIGHT);
@@ -2596,7 +2684,7 @@ button.dropdownBox:focus-visible {
   box-sizing: border-box;
   min-width: 0;
   padding: clamp(6px, 1.8vw, 20px);
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -2607,10 +2695,29 @@ button.dropdownBox:focus-visible {
    setCardWaves). Cards take turns among four shapes: the Lowest card's, a swell, ripples, and a sweep into the bottom
    right corner (the info cards beside the tabs, and Bob's card, have the sweep); a phone's narrow cards take the ripples
    and the sweep, lower. The sweep stays in the card's lower part and every wave is faint (Boot.js), so the words over
-   them stay readable in every theme (theme-sweep). */
+   them stay readable in every theme (theme-sweep). Every card has one: the page's buttons beside the tabs (Home's
+   Undo and New Entry), a Quick Budget icon's balances, and How It Works' sections too (and stylesheet.css's login and
+   Privacy Policy cards). */
 .budgetCard,
-.infoCard {
+.infoCard,
+.controlsCard {
   --CARD_WAVE: var(--CARD_WAVE_1);
+}
+
+.quickBalance {
+  --CARD_WAVE: var(--CARD_WAVE_3);
+  --CARD_WAVE_SIZE: 100% 24%;
+}
+
+/* (A long section's wave stays low, not 30% of it) */
+.guide > section,
+.guide > nav {
+  --CARD_WAVE: var(--CARD_WAVE_1);
+  --CARD_WAVE_SIZE: 100% min(30%, 160px);
+}
+
+.guide > section:nth-child(even) {
+  --CARD_WAVE: var(--CARD_WAVE_2);
 }
 
 .budgetCard:nth-child(4n+2) {
@@ -2813,13 +2920,26 @@ main > [data-page-info] {
     var(--GLASS);
 }
 
-/* Below $0 (today through Lowest's last day): the card turns red, like a day below $0 */
-.lowestCard.isNegative {
+/* Below $0 (today through Lowest's last day): the card turns red, like a day below $0, in every theme (:root puts it over
+   each theme's own Lowest wave in themes.css). Its glass stays under the red, as a day's does: in most dark themes the
+   red fades out halfway down. */
+:root .lowestCard.isNegative {
   border-color: var(--NEGATIVE_DAY_EDGE);
   background:
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(255, 70, 100, 0.16)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(200, 30, 80, 0.16)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--NEGATIVE_DAY_FILL);
+    var(--NEGATIVE_DAY_FILL),
+    var(--GLASS);
   box-shadow: var(--GLASS_SHADOW), 0 0 16px rgba(255, 40, 60, 0.35);
+}
+
+/* (On its red, the dim grey is too faint, as on a day below $0, and an amount below $0 takes the lighter red a day's
+   costs have there) */
+:root .lowestCard.isNegative .infoLabel {
+  color: var(--TEXT_BRIGHT);
+}
+
+:root .lowestCard.isNegative .negative {
+  color: var(--NEGATIVE_ON_RED);
 }
 
 .cardIcon.walletIcon {
@@ -3166,16 +3286,18 @@ main > [data-page-info] {
   border-radius: 50%;
 }
 
-/* Quick Budget glows: a blue-violet radial gradient from its center and a bright edge (a recommended button, .primary,
+/* Quick Budget (and the Lists page's Quick Lists) glows: a blue-violet radial gradient from its center and a bright edge (a recommended button, .primary,
    looks the same), and glows a little more under the pointer */
-.budgetButton.homeQuick {
+.budgetButton.homeQuick,
+.budgetButton.listsQuick {
   color: var(--PRIMARY_TEXT);
   background: var(--GLOW_FILL), var(--RECOMMENDED_FILL);
   border-color: var(--GLOW_EDGE);
   box-shadow: var(--GLOW_SHADOW);
 }
 
-.budgetButton.homeQuick:not(:disabled):hover {
+.budgetButton.homeQuick:not(:disabled):hover,
+.budgetButton.listsQuick:not(:disabled):hover {
   box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
 }
 
@@ -3347,7 +3469,7 @@ main > [data-page-info] {
 .quickBalance {
   padding: 0.7em 0.9em;
   text-align: center;
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -4064,6 +4186,18 @@ button.listDayAdd:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* (An entry with a reminder square: the square in the day's left margin, its words wrapping like the others') */
+.listDay > .lineRow {
+  margin: 0.15em 0.2em 0 0.6em;
+}
+
+.listDay > .lineRow > .lineEntry {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 .listDay > :is(.lineEntry, .lineInBank, .lineEvent) {
   cursor: pointer;
 }
@@ -4113,18 +4247,24 @@ button.listDayAdd:focus-visible {
   opacity: 0.85;
 }
 
-/* The Quick Calendar page's New Calendar Entry, with how many entries are waiting beside it */
+/* The Quick Calendar page's New Calendar Entry, with how many entries are waiting beside it (and Quick Lists' New Item,
+   with whose lists they are) */
 /* (As wide as the calendar's card under it, with gaps in vmin: in em they were the body's big size) */
-.controlsCard.quickCalendarControls {
+.controlsCard.quickCalendarControls,
+.controlsCard.quickListsControls {
   flex-wrap: wrap;
   gap: 1.2vmin 2vmin;
   width: var(--PAGE_WIDTH);
   margin: 0 auto clamp(8px, 2vmin, 18px);
 }
 
-.quickCalendarControls .panelHint {
+/* (Their notes in a set size, like a Snapshot icon's note: a hint's 0.85em of the page's big words would be huge) */
+.quickCalendarControls .panelHint,
+.quickListsControls .panelHint {
   flex: 1 1 16em;
   margin: 0;
+  font-size: clamp(12px, 2.4vmin, 16px);
+  line-height: 1.4;
 }
 
 /* The small calendar before an entry's words, drawn in the words' own color */
@@ -4542,6 +4682,21 @@ button.fractalColor.noColor {
   overflow-wrap: anywhere;
 }
 
+/* A calendar entry's place: a link to the device's maps app (Fractals.js mapsLink), and Open In Maps under its
+   Location box while it has one */
+.mapsLink {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
+.panelField .mapsLink {
+  align-self: flex-start;
+  margin: 0;
+  padding-bottom: 0;
+  font-size: 0.9em;
+}
+
 .budgetPanel .dateRow .timeInput {
   flex: 0 0 auto;
   width: auto;
@@ -4617,30 +4772,6 @@ button.fractalColor.noColor {
 
 .businessNoMoney .panelHint {
   margin: 0.25em 0 0;
-}
-
-/* Its day's glow: OK highlighted in the reminder yellow while the day glows, R once it's stopped */
-.reminderOkRow {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-}
-
-.reminderOkRow .panelHint {
-  margin: 0;
-}
-
-.budgetButton.reminderOk {
-  flex: 0 0 auto;
-  min-width: 3.2em;
-  margin: 0;
-}
-
-.budgetButton.reminderOk.isGlowing {
-  color: #1a1400; /* (The reminder yellow with dark words, in every theme) */
-  background: var(--REMIND_OK_FILL);
-  border-color: rgb(255, 236, 150);
-  box-shadow: 0 0 12px var(--REMIND_DAY_GLOW);
 }
 
 .shareRow {
@@ -4909,10 +5040,22 @@ button.fractalColor.noColor {
   text-shadow: var(--TITLE_GLOW);
 }
 
-.budgetCard p {
+.budgetCard p,
+.snapshotWhole p {
   margin: 0 0 0.6em;
   font-size: 1em;
   line-height: 1.4;
+}
+
+/* A window's words are its own size: a paragraph, label, or heading with no size of its own sized for the window (the
+   page's, like p's 6vmin and h3's 12vmin, are sized for a phone's width, and were huge on a computer). (:where keeps
+   these under any class's own size) */
+:where(.budgetPanel) :is(p, label) {
+  font-size: 1em;
+}
+
+:where(.budgetPanel) :is(h3, h4) {
+  font-size: 1.1em;
 }
 
 /* Inputs inside cards (the global input style is a big centered pill) */
@@ -5419,7 +5562,7 @@ nav.settingsJump li > a:focus-visible {
   }
 }
 
-/* Passkeys and Other Emails (Settings): each one's name and details, with its buttons beside it */
+/* Passkeys and every email of the account (Settings): each one's name and details, with its buttons beside it */
 .passkeyList,
 .sheetEmailList {
   margin: 0.8em 0 1em;
@@ -8168,7 +8311,7 @@ html.lightCards {
 .guide > nav {
   margin: 0 0 2.5vmin;
   padding: 1em 1.3em;
-  background: var(--GLASS);
+  background: var(--CARD_WAVE, none) var(--CARD_WAVE_AT, bottom) / var(--CARD_WAVE_SIZE, 100% 30%) no-repeat, var(--GLASS);
   border: 1px solid var(--GLASS_LINE);
   border-radius: var(--GLASS_RADIUS);
   box-shadow: var(--GLASS_SHADOW);
@@ -8632,6 +8775,21 @@ p.snapshotStartNote {
   border-top: none;
 }
 
+/* In Edit, a line's ≡ (smaller than a card's) moves it; the line being moved is lifted over the others (Snapshot Page.js
+   startLineDrag) */
+.snapshotLineHandle {
+  font-size: 1.1em;
+}
+
+.snapshotCompactLine.isDragging {
+  position: relative;
+  z-index: 2;
+  background: var(--GLASS);
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(var(--PICK_RGB), 0.5);
+  transition: none;
+}
+
 button.snapshotCompactOpen {
   display: flex;
   flex: 1 1 auto;
@@ -8686,8 +8844,9 @@ button.snapshotCompactOpen:focus-visible {
   padding: 0.4em;
 }
 
-/* A number card: the figure big, with its note under it */
-.budgetCard p.snapshotNumber {
+/* A number card: the figure big, with its note under it (in a card, or a Compacted card's line opened in its window:
+   Snapshot Page.js openWhole) */
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber {
   margin: 0.1em 0 0.2em;
   font-size: 2em;
   line-height: 1.15;
@@ -8696,20 +8855,20 @@ button.snapshotCompactOpen:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.budgetCard p.snapshotNumber.negative {
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber.negative {
   color: var(--NEGATIVE_TEXT);
 }
 
 /* A single wavelength near its max is orange, and past it red (Bob Page.js waveMaxStanding) */
-.budgetCard p.snapshotNumber.isWaveNear {
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber.isWaveNear {
   color: #ffb347;
 }
 
-.budgetCard p.snapshotNumber.isWaveOver {
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber.isWaveOver {
   color: var(--NEGATIVE_TEXT);
 }
 
-.budgetCard p.snapshotNote {
+:is(.budgetCard, .snapshotWhole) p.snapshotNote {
   font-size: 0.9em;
   color: var(--TEXT_DIM);
 }
@@ -8720,7 +8879,7 @@ button.snapshotCompactOpen:focus-visible {
   font-size: 0.9em;
 }
 
-.budgetCard p.snapshotText {
+:is(.budgetCard, .snapshotWhole) p.snapshotText {
   line-height: 1.45;
 }
 
@@ -9002,12 +9161,11 @@ button.snapshotChoice:focus-visible {
 
 /* A day with an entry that has reminders glows yellow (Calendar Page.js, remindedToday: from when they're set until its
    day passes, unless the entry's OK stopped it): a yellow edge and glow on any day, and a yellow fill on one that isn't
-   red or orange already (light cards' versions are at the end). The entry's OK button is the same yellow, solid. */
+   red or orange already (light cards' versions are at the end). */
 :root {
   --REMIND_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.5) 0%, rgba(200, 170, 0, 0) 55%);
   --REMIND_DAY_EDGE: rgba(255, 220, 60, 0.95);
   --REMIND_DAY_GLOW: rgba(255, 220, 60, 0.55);
-  --REMIND_OK_FILL: rgb(255, 220, 60);
 }
 
 .elastic-table td.isReminded:not(.is-fullZoom) .cell-content {
@@ -9680,6 +9838,44 @@ button.foodRemove {
   color: var(--TEXT_BRIGHT);
 }
 
+/* The cards in a group sit in from its heading's left edge (their right edges line up with it), along a faint line down
+   from the heading, so each group's cards read as its own */
+.settingsGroupFold {
+  --GROUP_INDENT: clamp(14px, 4vw, 34px);
+  position: relative;
+}
+
+.settingsGroupFold .budgetCard {
+  width: calc(min(94vw, 760px) - var(--GROUP_INDENT));
+  margin-left: calc((100% - min(94vw, 760px)) / 2 + var(--GROUP_INDENT));
+  margin-right: auto;
+}
+
+.settingsGroupFold:not(.isFolded)::before {
+  content: "";
+  position: absolute;
+  /* (Just under the heading: its words are clamp(15px, 2.8vmin, 20px), with 0.75em above and below them) */
+  top: calc(clamp(15px, 2.8vmin, 20px) * 3.1);
+  bottom: 2.5vmin;
+  left: calc((100% - min(94vw, 760px)) / 2 + var(--GROUP_INDENT) / 2 - 1px);
+  width: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, rgba(var(--GLOW_RGB), 0.55), rgba(var(--GLOW_RGB), 0.08));
+  pointer-events: none;
+}
+
+@media (min-width: 1100px) and (orientation: landscape) {
+  .wideColumn .settingsGroupFold .budgetCard {
+    width: auto;
+    margin-left: var(--GROUP_INDENT);
+    margin-right: 0;
+  }
+
+  .wideColumn .settingsGroupFold:not(.isFolded)::before {
+    left: calc(var(--GROUP_INDENT) / 2 - 1px);
+  }
+}
+
 .repeatsHeading {
   margin: 0 0 0.3em;
   font-size: 1.3em;
@@ -9733,9 +9929,9 @@ html.lightCards {
   --THREE_DAY_SOLID: linear-gradient(180deg, rgba(254, 226, 226, 0) 35%, #fee2e2 100%), linear-gradient(90deg, #fef3c7, #ffedd5);
 }
 
-/* An icon's page (Quick Budget, Quick Calendar, a Snapshot icon) showing what it had last, while the server's answer is on
-   its way or can't come (Process Budget.js showIconFreshness): its top card greyed, with "Loading..." or "No Internet"
-   over it */
+/* An icon's page (Quick Budget, Quick Calendar, Quick Lists, a Snapshot icon) showing what it had last, while the server's
+   answer is on its way or can't come (Process Budget.js showIconFreshness): its top card greyed, with "Loading..." or
+   "No Internet" over it (and Quick Lists' Groups card and lists greyed too: Quick Lists.js showCopy) */
 .isStale {
   flex-wrap: wrap;
 }
@@ -9756,10 +9952,11 @@ html.lightCards {
 }
 
 /*========================================*
- *  THE LISTS PAGE (Lists.js): Undo, Redo, and + in the top card, the Groups card under it, a card for each list, and
+ *  THE LISTS PAGE (Lists.js): Undo, Redo, +, and Quick Lists in the top card, the Groups card under it, a card for each list, and
  *  its items
  *========================================*/
-/* The top card's row: Undo and Redo, then + (New Item: Home's New Entry prism, smaller and without its name) */
+/* The top card's row: Undo and Redo, then + (New Item: Home's New Entry prism, smaller and without its name), and
+   Quick Lists at its right end, glowing like Home's Quick Budget */
 .listsToolbar {
   align-items: center;
 }
@@ -9779,6 +9976,10 @@ html.lightCards {
 
 .listsNewItem:disabled {
   opacity: 0.5;
+}
+
+.listsToolbar .listsQuick {
+  margin-left: auto;
 }
 
 .budgetCard.listsTools {

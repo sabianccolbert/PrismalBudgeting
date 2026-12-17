@@ -165,7 +165,9 @@ const BudgetUI = (() => {
       under.panel.inert = false;
       under.panel.classList.remove("isUnder");
       currentPanel = under;
-      if (api.origin && under.panel.contains(api.origin) && api.origin.isConnected) api.origin.focus({ preventScroll: true });
+      // (What opened it, in the window under it: found again by its id when that window drew it again meanwhile)
+      const origin = api.origin && (api.origin.isConnected ? api.origin : api.origin.id ? document.getElementById(api.origin.id) : null);
+      if (origin && under.panel.contains(origin)) origin.focus({ preventScroll: true });
       return;
     }
     // (Back to what opened it, so the Tab key and a screen reader carry on from there)
@@ -653,7 +655,7 @@ const BudgetUI = (() => {
     };
     const picker = segmented(options, value || (allowAuto ? "" : "❗️"), picked);
     picker.el.classList.toggle("businessTypes", extra.length > 0);
-    // (Auto's button, the first: autoAs says on it what Auto comes to, like "Auto (Regular)")
+    // (Auto's button, the first: autoAs shows on it what Auto comes to, like "Auto (❗️)")
     const autoButton = allowAuto ? picker.el.querySelector("button") : null;
     const hint = allowAuto ? "Auto matches an entry that's already there, or uses Regular." : "";
     el = field("Refraction Type", picker.el, { optional, hint });
@@ -687,11 +689,14 @@ const BudgetUI = (() => {
       setNoMoney(on) {
         if (noMoney) noMoney.input.checked = !!on;
       },
-      // Auto's button with the type it comes to ("❗️", "✖️", or "⭕️"), or just "Auto" (anything else: it can't tell)
+      // Auto's button with the type it comes to, by its symbol ("❗️", "✖️", or "⭕️"; a screen reader hears its name, like
+      // "Auto (Regular)"), or just "Auto" (anything else: it can't tell)
       autoAs(sprite) {
         if (!autoButton) return;
         const type = REFRACTION_TYPES.find(item => item.key === sprite);
-        autoButton.textContent = type ? `Auto (${type.label.replace(/^\S+\s+/, "")})` : "Auto";
+        autoButton.textContent = type ? `Auto (${type.key})` : "Auto";
+        if (type) autoButton.setAttribute("aria-label", `Auto (${type.label.replace(/^\S+\s+/, "")})`);
+        else autoButton.removeAttribute("aria-label");
       },
       set
     };
@@ -803,7 +808,7 @@ const BudgetUI = (() => {
       item("📤", "Distribution", "(Business Mode) an owner taking money out (a draw): In Bank and their capital go down, but it isn't an expense.");
       list.appendChild(element("li", "", "No money went through the business's account (the switch under these three): an owner gave the business something they own (an Asset gain and a Contribution), paid a business cost with their own money (a Hidden cost and a Contribution), or kept money a customer paid them (a Hidden gain and a Distribution), or an asset was written off (an Asset cost and a Hidden cost). In Bank stays the same."));
     }
-    if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one. Its button says which, like Auto (Regular).");
+    if (allowAuto) item("", "Auto", "uses the type of an entry with this title already on that day, or Regular if there isn't one. Its button shows which, like Auto (❗️) for Regular.");
     else list.appendChild(element("li", "", "Recurring entries show these behind a ✔️ (✔️ is Regular), and connected spreadsheets' entries behind a ➕."));
     return list;
   }
@@ -1444,30 +1449,61 @@ const BudgetUI = (() => {
       }
     };
   }
-  // An entry's OK for its day's glow (see REMINDER OKS in Process Budget.js), while its day glows for its reminders: OK
-  // (highlighted yellow) stops the glow until its next reminder, then R starts it again. Each tap is kept at once, on this
-  // device. null when its day has no glow to stop (no reminders, or a day that passed).
-  function reminderOkButton(date, title, sprite) {
-    if (typeof reminderGlow !== "function" || !reminderGlow(date, title, sprite)) return null;
-    const row = element("div", "panelField reminderOkRow");
-    const okButton = element("button", "budgetButton reminderOk");
-    okButton.type = "button";
-    const words = element("span", "panelHint");
-    const show = () => {
+  // An entry's reminder square, before its line on a zoomed day (and in List Mode), while its day glows for its reminders
+  // (REMINDER SQUARES in Process Budget.js): yellow with a black square while it glows, blue with a white square once
+  // it's tapped (seen). Every square on a day has to be tapped to stop its glow, any of them can be tapped again to start
+  // it again, and a reminder that comes on a later day starts it by itself. Each tap is kept at once, on this device.
+  const REMINDER_SQUARES = { glowing: "/Resources/Sprites/ReminderOn.webp", seen: "/Resources/Sprites/ReminderOff.webp" };
+  function reminderSquare(date, title, sprite) {
+    const button = element("button", "reminderSquare");
+    button.type = "button";
+    const picture = element("img", "reminderSquareImage");
+    picture.alt = "";
+    picture.draggable = false;
+    button.append(picture);
+    button.reminderOf = { date, title, sprite };
+    showReminderSquare(button);
+    button.addEventListener("click", (event) => {
+      // On a day sliding away or shrinking back, a tap is the day's, as on its entries: it zooms back in (Process Budget.js)
+      if (button.closest("td")?.classList.contains("isZoomClosing")) return;
+      event.preventDefault();
+      event.stopPropagation();
       const glow = reminderGlow(date, title, sprite);
-      const ok = !!glow && glow.ok;
-      okButton.textContent = ok ? "R" : "OK";
-      okButton.classList.toggle("isGlowing", !ok);
-      okButton.setAttribute("aria-label", ok ? "Glow its day again for its reminders" : "OK: stop its day's glow until its next reminder");
-      words.textContent = ok ? "Its day's glow is off until its next reminder. R turns it back on." : "Its day glows for its reminders. OK turns that off until the next one.";
-    };
-    okButton.addEventListener("click", () => {
-      const glow = reminderGlow(date, title, sprite);
-      setReminderOk(date, title, sprite, !(glow && glow.ok));
-      show();
+      if (!glow) return;
+      setReminderOk(date, title, sprite, !glow.ok, { squares: true });
     });
-    show();
-    row.append(okButton, words);
+    return button;
+  }
+
+  // A square as its entry's glow is now
+  function showReminderSquare(button) {
+    const { date, title, sprite } = button.reminderOf;
+    const glow = reminderGlow(date, title, sprite);
+    const seen = !!glow && glow.ok;
+    const path = REMINDER_SQUARES[seen ? "seen" : "glowing"];
+    const picture = button.firstElementChild;
+    const src = typeof assetUrl === "function" ? assetUrl(path) : path;
+    if (picture.getAttribute("src") !== src) picture.src = src;
+    button.classList.toggle("isSeen", seen);
+    button.setAttribute("aria-pressed", String(seen));
+    button.setAttribute("aria-label", `Reminder seen: ${title}`);
+    button.title = seen ? "Seen: tap to glow its day again" : "Tap once you've seen it";
+  }
+
+  // Every square on the page (or in root) as its entry's glow is now (after a tap, here or on another copy of the day)
+  function refreshReminderSquares(root = document) {
+    root.querySelectorAll(".reminderSquare").forEach(showReminderSquare);
+  }
+
+  // A day's line for the calendar and List Mode: its entry's line (renderEntryLine), in a row after its reminder square
+  // while its entry glows its day for its reminders
+  function renderDayLine(line, lineIndex, date) {
+    const el = renderEntryLine(line, lineIndex, date);
+    if (lineIndex === 0 || !(date instanceof Date) || typeof reminderGlow !== "function" || !el.classList.contains("lineEntry")) return el;
+    const read = readLine(line);
+    if (read.blank || read.system || read.title === "" || !reminderGlow(date, read.title, read.sprite)) return el;
+    const row = element("div", "lineRow");
+    row.append(reminderSquare(date, read.title, read.sprite), el);
     return row;
   }
 
@@ -2017,16 +2053,16 @@ const BudgetUI = (() => {
 
   // An entry's Move (its quick menu's): a small window asks for the day to move it to (and, for a repeating calendar entry,
   // scope: the segmented Just this day or Every time, which move(date) reads), then move(date) moves it ({ ok, message }),
-  // and both windows close. hint: what moving it does, in words. past: the day it's on is before today, which asks first
-  // (confirmPastMove).
-  function openMoveTo(origin, { hint, move, scope = null, past = false }) {
+  // and both windows close. hint: what moving it does, in words. date: the day it's on, where the picker starts (Move on
+  // that day just closes). past: the day it's on is before today, which asks first (confirmPastMove).
+  function openMoveTo(origin, { hint, move, date = null, scope = null, past = false }) {
     openPanel({
       origin,
       size: "small",
       stacked: true,
       title: "Move To Another Day",
       build(form, panel) {
-        const day = dateField({ label: "Move to" });
+        const day = dateField({ label: "Move to", date });
         form.append(element("p", "panelHint", hint), ...(scope ? [scope] : []), day.el, buttonRow([
           { label: "Move", kind: "primary", type: "submit" },
           { label: "Cancel", onClick: () => panel.close() }
@@ -2037,6 +2073,7 @@ const BudgetUI = (() => {
           const picked = day.value();
           if (picked === null) return panel.setError("Pick the day to move it to.");
           if (picked === undefined) return panel.setError(`That date isn't a real day. Use ${datePattern()}.`);
+          if (date && picked.getTime() === date.getTime()) return closeAllPanels();
           const go = async () => {
             panel.setBusy(true);
             const result = await move(picked);
@@ -2092,6 +2129,7 @@ const BudgetUI = (() => {
       { label: "Edit", onClick: () => openEntryOptions(target, line, date, { lineIndex, inHistory, stacked }) },
       { label: "Move", onClick: () => openMoveTo(target, {
         hint: `${shownLine(line)} moves from ${showDay(date)} to the day you pick, with its note and reminders, adding into an entry with the same title and type already there.`,
+        date,
         past: date < today,
         move: (to) => (to.getTime() === date.getTime() ? Promise.resolve({ ok: true }) : changeEntry({ title, sprite: refraction, date, action: "set", amount: "", moveDate: to }))
       }) },
@@ -2205,8 +2243,11 @@ const BudgetUI = (() => {
 
   // Holding a finger (or a pen) down on one of root's elements matching selector, without moving, or right-clicking one
   // (or the keyboard's menu key on it) calls open(element, point) for its quick menu. The tap that ends a long press
-  // doesn't also do what a tap does, and a phone's own long press (its contextmenu, after ours) doesn't open it twice.
-  function wireQuickMenus(root, selector, open) {
+  // doesn't also do what a tap does (unless open returned false: it opened nothing), and a phone's own long press (its
+  // contextmenu, after ours) doesn't open it twice. under(target, x, y), when given, finds an element the finger is over
+  // that takes no touches itself (a line on a calendar day that isn't zoomed: dayLineUnder). A hold on one is the menu's,
+  // never its card's Share (Layout.js takeHold).
+  function wireQuickMenus(root, selector, open, under = null) {
     if (!root) return;
     let press = null;
     let swallowClick = 0;
@@ -2214,17 +2255,22 @@ const BudgetUI = (() => {
       if (press) clearTimeout(press.timer);
       press = null;
     };
+    const heldOn = (event) => {
+      const hit = event.target.closest && event.target.closest(selector);
+      if (hit && root.contains(hit)) return hit;
+      return under ? under(event.target, event.clientX, event.clientY) : null;
+    };
     root.addEventListener("pointerdown", (event) => {
       if (event.pointerType === "mouse" || !event.isPrimary) return cancel();
-      const target = event.target.closest && event.target.closest(selector);
-      if (!target || !root.contains(target)) return;
+      const target = heldOn(event);
+      if (!target) return;
       cancel();
+      if (typeof window.takeHold === "function") window.takeHold(event);
       const started = { target, x: event.clientX, y: event.clientY, id: event.pointerId };
       started.timer = setTimeout(() => {
         press = null;
         if (!target.isConnected || (shownMenu && shownMenu.anchor === target)) return;
-        swallowClick = Date.now() + 900;
-        open(target, { x: started.x, y: started.y });
+        if (open(target, { x: started.x, y: started.y }) !== false) swallowClick = Date.now() + 900;
       }, LONG_PRESS_MS);
       press = started;
     }, { passive: true });
@@ -2243,8 +2289,8 @@ const BudgetUI = (() => {
       event.stopImmediatePropagation();
     }, true);
     root.addEventListener("contextmenu", (event) => {
-      const target = event.target.closest && event.target.closest(selector);
-      if (!target || !root.contains(target)) return;
+      const target = heldOn(event);
+      if (!target) return;
       event.preventDefault();
       cancel();
       if (shownMenu && shownMenu.anchor === target) return;
@@ -2252,6 +2298,33 @@ const BudgetUI = (() => {
       const fromKeys = event.button !== 2 && event.clientX === 0 && event.clientY === 0;
       open(target, fromKeys ? null : { x: event.clientX, y: event.clientY });
     });
+  }
+
+  const LINE_REACH = 6; // Pixels above or below a day's line a finger can be and still be on it (a fingertip is wider)
+
+  // wireQuickMenus' under for the calendar's table: on a day that isn't zoomed (whose lines take no touches: the day takes
+  // them, and a tap zooms it), the line matching selector that's nearest the finger, when that's within LINE_REACH and
+  // it's nearer than any other line (the day's date, or In Bank). The day's buttons (its view buttons and + and x, shown
+  // only once it's zoomed) aren't lines.
+  function dayLineUnder(selector) {
+    return (target, _x, y) => {
+      const td = target.closest && target.closest("td");
+      const content = td && !td.classList.contains("is-editing") ? td.querySelector(".cell-content") : null;
+      if (!content) return null;
+      let nearest = null;
+      let gap = LINE_REACH + 1;
+      for (const line of content.children) {
+        if (line.classList.contains("cell-action-btn") || line.classList.contains("cellView")) continue;
+        const box = line.getBoundingClientRect();
+        if (box.height === 0) continue;
+        const away = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0;
+        if (away < gap) {
+          nearest = line;
+          gap = away;
+        }
+      }
+      return nearest && nearest.matches(selector) ? nearest : null;
+    };
   }
 
   //#endregion
@@ -2322,8 +2395,8 @@ const BudgetUI = (() => {
           }
         );
         const moveTo = inHistory
-          ? dateField({ label: "Move to", optional: true, min: oldestHistoryDay(), hint: "Any day from History's first on, even one still to come: type it, or use the calendar button to pick one." })
-          : dateField({ label: "Move to", optional: true });
+          ? dateField({ label: "Move to", date, optional: true, min: oldestHistoryDay(), hint: "Any day from History's first on, even one still to come: type it, or use the calendar button to pick one." })
+          : dateField({ label: "Move to", date, optional: true });
 
         // Its title of its own (the Equity account stays after it), where it can change
         const { title: ownTitle, account: ownAccount } = splitAccount(title);
@@ -2348,8 +2421,6 @@ const BudgetUI = (() => {
         // Its reminder (for a day after today, see ENTRY REMINDERS): it follows Move to's day too
         const currentReminder = inHistory ? null : entryReminder(date, title, refraction);
         const reminder = reminderField({ days: currentReminder });
-        // (While its day glows for its reminders: OK, or R once tapped)
-        const glowOk = inHistory ? null : reminderOkButton(date, title, refraction);
         const showPlaceholder = () => {
           const move = moveTo.value();
           const target = move instanceof Date ? move : date;
@@ -2379,7 +2450,7 @@ const BudgetUI = (() => {
         const currentNote = entryNote(date, title, refraction);
         const note = noteField({ note: currentNote });
 
-        form.append(display, ...[accountNote, historyNote, titleBox?.el, titleNote].filter(Boolean), type.el, accountPicker.el, field("Change the amount", modeToggle.el), amount.el, moveTo.el, placeholder.el, reminder.el, ...(glowOk ? [glowOk] : []), purpose.el, business.el, buttonRow([
+        form.append(display, ...[accountNote, historyNote, titleBox?.el, titleNote].filter(Boolean), type.el, accountPicker.el, field("Change the amount", modeToggle.el), amount.el, moveTo.el, placeholder.el, reminder.el, purpose.el, business.el, buttonRow([
           { label: "Save", kind: "primary", type: "submit" },
           ...(fromRecurring ? [{ label: "Go To Recurring", onClick: () => goToRecurring(fromRecurring) }] : []),
           { label: "Delete", kind: "danger", onClick: deleteEntry },
@@ -3091,10 +3162,9 @@ const BudgetUI = (() => {
   // One line of a day cell: the date (as people read it: the caller passes it shown), a system line (In
   // Bank, Costs, Gains, in the day's own light grey), or an entry. Entries with a cost show red, a gain green, and $0.00 a
   // darker grey, and placeholders yellow whatever their amount (without their ⏳, which is only how they're stored).
-  // Given its day, an entry with a note is underlined, and one whose reminders glow its day until their OK is in italics
-  // (lineAwaitsOk). A browser translating the page leaves entries, amounts, and
-  // dates as they are (they're the person's own words and numbers); only the budget's own words, like In Bank, get
-  // translated.
+  // Given its day, an entry with a note is underlined (its reminder square is renderDayLine's). A browser translating the
+  // page leaves entries, amounts, and dates as they are (they're the person's own words and numbers); only the budget's
+  // own words, like In Bank, get translated.
   function renderEntryLine(line, lineIndex, date = null) {
     if (lineIndex === 0) return dateLine(line, date);
     const parts = getParts(line);
@@ -3123,7 +3193,6 @@ const BudgetUI = (() => {
     if (gone) el.classList.add("isGone");
     if (isPlaceholder(parts[0])) el.classList.add("isPlaceholder");
     if (date && lineHasNote(date, line)) el.classList.add("hasNote");
-    if (date && typeof lineAwaitsOk === "function" && lineAwaitsOk(date, line)) el.classList.add("awaitsOk");
     return el;
   }
 
@@ -3330,6 +3399,7 @@ const BudgetUI = (() => {
     quickMenu,
     closeQuickMenu,
     wireQuickMenus,
+    dayLineUnder,
     entryQuickMenu,
     businessField,
     REFRACTION_TYPES,
@@ -3395,6 +3465,8 @@ const BudgetUI = (() => {
     markTapAdded,
     endTapAdd,
     renderEntryLine,
+    renderDayLine,
+    refreshReminderSquares,
     amountClass,
     noTranslate,
     spanHeaderBar,

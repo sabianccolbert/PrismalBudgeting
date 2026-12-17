@@ -2,10 +2,10 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
+    <link rel="stylesheet" href="/stylesheet.css?v=ddb0b3286d">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=f0d80e82b6">
-    <link rel="stylesheet" href="/themes.css?v=99a757e39a">
+    <link rel="stylesheet" href="/budgetStyle.css?v=ef006dd7e2">
+    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
     <title>Prismal Planning - Equity</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -32,8 +32,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
 
 
-    <!-- Web App Manifest (Android Home Screen / PWA) -->
-    <link rel="manifest" href="/Favicon/site.webmanifest" />
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
   </head>
   <body>
     <canvas id="constellations"></canvas>
@@ -136,7 +136,7 @@
           <ul>
             <li>Tap Edit to add an account (New Account), drag accounts by their ≡ bar, or check accounts and delete them. Every budget has Savings and Cash: they can be renamed, but not deleted (they show a 🔒 in Edit).</li>
             <li>Savings is always there, so it can't be deleted (🔒), but you can rename it.</li>
-            <li><strong>+ Section</strong> (in Edit) puts a heading between accounts, like Recurring Entries' sections, and each heading shows its accounts' totals, today and in 6 months. Drag it by its ≡ like an account, or tap it to rename or delete it.</li>
+            <li><strong>+ Section</strong> (in Edit) puts a heading between accounts, like Recurring Entries' sections, and each heading shows its accounts' totals, today and in 6 months. In Edit, drag it by its ≡ like an account, tap its name to change it, or check it to delete it; out of Edit, a tap on it folds its accounts away or opens them.</li>
             <li>In an account's entries, hold an entry down (or right-click it) for a quick menu: Edit, Move, Copy, and Delete.</li>
             <li>Tap an account to rename it. Its entries (and tracker aliases, connected spreadsheets and calendars set up with its name, and goals for it) get the new name too. If that would make two recurring entries the same (the same title, refraction type, and account), it says which, so you can change one first. Deleting an account leaves its entries on your calendar, but they stop changing an account.</li>
           </ul>
