@@ -218,6 +218,13 @@
   display: block;
 }
 
+/* Two fingers on a phone's zoomed day are its own pinch, never the page's zoom (Process Budget.js's PINCHING THE ZOOMED
+   DAY). Its hours scroll sideways on their own, so they say it too. */
+.elastic-table td.ownsPinch:not(.isZoomClosing),
+.elastic-table td.ownsPinch:not(.isZoomClosing) .dayTimesScroll {
+  touch-action: pan-x pan-y;
+}
+
 .elastic-table td:not(.is-editing):not(.is-magnified) {
   z-index: 1;
 }
@@ -3279,16 +3286,18 @@ main > [data-page-info] {
   border-radius: 50%;
 }
 
-/* Quick Budget glows: a blue-violet radial gradient from its center and a bright edge (a recommended button, .primary,
+/* Quick Budget (and the Lists page's Quick Lists) glows: a blue-violet radial gradient from its center and a bright edge (a recommended button, .primary,
    looks the same), and glows a little more under the pointer */
-.budgetButton.homeQuick {
+.budgetButton.homeQuick,
+.budgetButton.listsQuick {
   color: var(--PRIMARY_TEXT);
   background: var(--GLOW_FILL), var(--RECOMMENDED_FILL);
   border-color: var(--GLOW_EDGE);
   box-shadow: var(--GLOW_SHADOW);
 }
 
-.budgetButton.homeQuick:not(:disabled):hover {
+.budgetButton.homeQuick:not(:disabled):hover,
+.budgetButton.listsQuick:not(:disabled):hover {
   box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
 }
 
@@ -9943,10 +9952,11 @@ html.lightCards {
 }
 
 /*========================================*
- *  THE LISTS PAGE (Lists.js): Undo, Redo, and + in the top card, the Groups card under it, a card for each list, and
+ *  THE LISTS PAGE (Lists.js): Undo, Redo, +, and Quick Lists in the top card, the Groups card under it, a card for each list, and
  *  its items
  *========================================*/
-/* The top card's row: Undo and Redo, then + (New Item: Home's New Entry prism, smaller and without its name) */
+/* The top card's row: Undo and Redo, then + (New Item: Home's New Entry prism, smaller and without its name), and
+   Quick Lists at its right end, glowing like Home's Quick Budget */
 .listsToolbar {
   align-items: center;
 }
@@ -9966,6 +9976,10 @@ html.lightCards {
 
 .listsNewItem:disabled {
   opacity: 0.5;
+}
+
+.listsToolbar .listsQuick {
+  margin-left: auto;
 }
 
 .budgetCard.listsTools {

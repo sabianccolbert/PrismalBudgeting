@@ -90,15 +90,20 @@ function freezeAndSaveStarfield() {
 // stays put on the page instead (pinned: part of the page, where the screen was), so the page can be scrolled and
 // pinch-zoomed with the window in it, the way the rest of the page is; when the last one closes, it follows the screen
 // again. Notes, the idle sign-out's countdown, and the version badge are in a second layer that always follows the
-// screen (NOTE_LAYER), so they're always in sight.
+// screen (NOTE_LAYER), so they're always in sight. The layers' own boxes are hidden, only what's in them shows
+// (stylesheet.css), and the notes are in a list with no size of its own (NOTE_LIST), the Messages region a screen reader
+// lists.
 const SCREEN_LAYER = document.createElement("div");
 SCREEN_LAYER.id = "screenLayer";
 const NOTE_LAYER = document.createElement("div");
 NOTE_LAYER.id = "noteLayer";
+const NOTE_LIST = document.createElement("div");
+NOTE_LIST.className = "noteList";
+NOTE_LAYER.append(NOTE_LIST);
 document.body.append(SCREEN_LAYER, NOTE_LAYER);
 // (Boot.js added the version badge before this ran)
 const VERSION_BADGE = document.getElementById("versionBadge");
-if (VERSION_BADGE) NOTE_LAYER.appendChild(VERSION_BADGE);
+if (VERSION_BADGE) NOTE_LIST.appendChild(VERSION_BADGE);
 let SCREEN = { x: 0, y: 0, width: 0, height: 0, scale: 1 }; // Where the screen is (page pixels) and its size (its own)
 const SCREEN_LISTENERS = new Set();
 let SCREEN_FRAME = 0;
@@ -225,7 +230,7 @@ window.addEventListener("resize", queueScreenLayer);
 window.ScreenLayer = {
   element: SCREEN_LAYER,
   // Notes (toasts) and other notices that always stay in sight
-  notes: NOTE_LAYER,
+  notes: NOTE_LIST,
   // The page's zoom when the layer was placed (1 when it isn't pinch-zoomed): a page pixel is this many of the layer's
   scale: () => SCREEN.scale,
   // The layer's size, in its own pixels
@@ -350,8 +355,9 @@ document.addEventListener("visibilitychange", () => {
 // kept too (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the
 // app while it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
 // (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15
-// minutes. Only in an app opened from the home screen (in a browser's tab, a page stays where it was left), and never
-// to or from the login page, where a passkey's or a password's sheet can come and go while signing in. Brought back
+// minutes. A sign-in that ends meanwhile takes it to its icon's page as well (signedOutToIconPage). Only in an app
+// opened from the home screen (in a browser's tab, a page stays where it was left), and never to or from the login
+// page, where a passkey's or a password's sheet can come and go while signing in. Brought back
 // from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from the icon,
 // it has none.
 const QUICK_APP_KEY = "prismal_quick_app";
@@ -426,6 +432,28 @@ function showQuickBack() {
   BACK.href = RETURN;
   BACK.hidden = false;
 }
+
+// A sign-in that ended while a page was open in a home screen icon's app (left 15 minutes idle, or ended by the server
+// or another window: Session.js, signedOutElsewhere) takes the app back to its icon's page, sliding right like any
+// sign-out, instead of to the login page. The page it was on is kept, so Quick Budget's Back (QUICK_RETURN_KEY) and
+// signing in again (prismal_return_to, Login.js returnPath) come back to it. Logout and Sign Out Everywhere, chosen on
+// the page, still go to the login page, as does everything outside an icon's app. Returns whether it went
+// (window.SIGNED_OUT_TO_ICON then, so the budget's loading doesn't send the page to the login page after it).
+function signedOutToIconPage() {
+  const QUICK = RUNNING_AS_APP ? readSession(QUICK_APP_KEY) : null;
+  const CHOSEN = ["logout", "everywhere"].includes(readSession("prismal_signed_out"));
+  if (!QUICK || ICON_PAGE || window.PAGE === "login" || CHOSEN) return false;
+  const HERE = location.pathname + location.search + location.hash;
+  writeSession(APP_LEFT_KEY, null);
+  writeSession(QUICK_RETURN_KEY, HERE);
+  writeSession("prismal_return_to", HERE);
+  dropAppPlace(QUICK);
+  window.SIGNED_OUT_TO_ICON = true;
+  if (typeof window.transitionTo === "function") window.transitionTo(QUICK, true, "right");
+  else location.replace(QUICK);
+  return true;
+}
+window.signedOutToIconPage = signedOutToIconPage;
 
 if (RUNNING_AS_APP) {
   if (ICON_PAGE) {
@@ -1227,7 +1255,7 @@ function showSavingNote(SHOW) {
     NOTE.className = "savingNote";
     NOTE.setAttribute("role", "status");
     NOTE.textContent = "Saving...";
-    NOTE_LAYER.appendChild(NOTE);
+    NOTE_LIST.appendChild(NOTE);
   }
   NOTE.hidden = !SHOW;
 }
@@ -1930,6 +1958,10 @@ document.addEventListener("contextmenu", (EVENT) => {
 // A touch held on a card (iPhones send no right-click for one). While it's held, the card's words can't be selected and
 // the browser's own menu doesn't open (.isHolding).
 let CARD_HOLD = null; // { id, x, y, timer, card }
+// A touch something on the card took for its own hold, though it landed on what has none (Budget UI.js wireQuickMenus:
+// an entry's line on a calendar day that isn't zoomed, which takes no touches, so the touch lands on its day)
+const TAKEN_HOLDS = new WeakSet();
+window.takeHold = (EVENT) => TAKEN_HOLDS.add(EVENT);
 // A hold that ends (let go, moved, or scrolled) opens nothing
 function endCardHold() {
   if (CARD_HOLD) {
@@ -1940,7 +1972,7 @@ function endCardHold() {
 }
 document.addEventListener("pointerdown", (EVENT) => {
   endCardHold();
-  if (EVENT.pointerType === "mouse" || !EVENT.isPrimary) return;
+  if (EVENT.pointerType === "mouse" || !EVENT.isPrimary || TAKEN_HOLDS.has(EVENT)) return;
   const CARD = shareableCard(EVENT.target);
   if (!CARD) return;
   CARD.classList.add("isHolding");
@@ -2121,8 +2153,8 @@ function setUpAccessibility() {
     document.body.prepend(SKIP);
   }
   document.getElementById("constellations")?.setAttribute("aria-hidden", "true");
-  NOTE_LAYER.setAttribute("role", "region");
-  NOTE_LAYER.setAttribute("aria-label", "Messages");
+  NOTE_LIST.setAttribute("role", "region");
+  NOTE_LIST.setAttribute("aria-label", "Messages");
   const HAS_HEADING = [...document.querySelectorAll("h1")].some(HEADING => HEADING.getClientRects().length > 0);
   const LOGO = HAS_HEADING ? null : document.querySelector("header .logo");
   if (LOGO) {

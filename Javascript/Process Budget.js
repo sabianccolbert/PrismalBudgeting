@@ -289,6 +289,8 @@ async function loadWorkspace() {
   const token = localStorage.getItem('prismal_jwt');
 
   if (!token && !SNAPSHOT_KEY) {
+    // (Signed out as it opened, in a home screen icon's app, it's on its way to the icon's page: Layout.js)
+    if (window.SIGNED_OUT_TO_ICON) return false;
     console.error("No active session found. Redirecting to login...");
     if (typeof window.transitionTo === 'function') {
       window.transitionTo("/login.html", true, "right");
@@ -3986,8 +3988,9 @@ function paymentDays(first, frequency, until) {
   }
 }
 
-// Paying off `owed` (above $0) with `payment` on each payment day from `first` (the last one only what's left), and
-// interest ({ rate, compound, every, day }, or null for none) counting from the day after `from`, through until (at
+// Paying off `owed` (above $0) with `payment` on each payment day from `first` (the last one only what's left; one on
+// `from` itself, today, counts), and interest ({ rate, compound, every, day }, or null for none) counting from the day
+// after `from`, through until (at
 // most PAYOFF_YEARS): { schedule: [{ date, payment, interest (added since the payment before), owed (after it) }],
 // paidOff (the last payment's day, or null: not by until, or never, when a year of payments still owes as much as at
 // the start), interest (all of it), paid (all of it) }
@@ -4001,7 +4004,8 @@ function payOff({ owed, interest, payment, frequency, first, from, until = addMo
   let addedSince = 0;
   let addedAll = 0;
   let paid = 0;
-  for (let day = addDays(from, 1); day <= until; day = addDays(day, 1)) {
+  // (From `from` for a payment that day: interest has none then)
+  for (let day = from; day <= until; day = addDays(day, 1)) {
     if (stepper) {
       const change = stepper.step(day, balance);
       balance = round(balance + change);
@@ -4047,7 +4051,8 @@ function paymentToPayOffBy(options, by) {
 }
 
 // Growing a balance toward `target` with `payment` added on each payment day from `first` (the last one only what's left
-// to reach it), and interest ({ rate, compound, every, day }, or null for none) counting from the day after `from`, through
+// to reach it; one on `from` itself, today, counts), and interest ({ rate, compound, every, day }, or null for none)
+// counting from the day after `from`, through
 // until (at most PAYOFF_YEARS). For what's saved (a savings account, In Bank), but a balance below $0 works too (a debt
 // climbing to a target of $0). { schedule: [{ date, payment, interest (added since the one before: above $0 earned), balance
 // (after it) }] (a day interest alone gets it there has a row with no payment), reached (the day it's at target or more,
@@ -4065,7 +4070,8 @@ function growTo({ balance, interest, payment, frequency, first, from, target = n
   let addedSince = 0;
   let addedAll = 0;
   let paid = 0;
-  for (let day = addDays(from, 1); day <= until; day = addDays(day, 1)) {
+  // (From `from` for a payment that day: interest has none then)
+  for (let day = from; day <= until; day = addDays(day, 1)) {
     if (stepper) {
       const change = stepper.step(day, now);
       now = round(now + change);
@@ -4144,14 +4150,14 @@ function accountReach(index, projection, { target = 0, extra = 0, frequency = "m
     return { start, reached: null, interest: round(interest) };
   };
   const now = run([]);
-  const extras = extra > 0 ? paymentDays(first, frequency, until).filter(day => day > today).map(date => ({ date, change: extra })) : [];
+  const extras = extra > 0 ? paymentDays(first, frequency, until).filter(day => day >= today).map(date => ({ date, change: extra })) : [];
   return { start: now.start, now: { reached: now.reached, interest: now.interest }, withExtra: extra > 0 ? run(extras) : null };
 }
 
 // In Bank's own pace up to `target` ($0 for one climbing back from below), the way accountReach works for an account
 // (In Bank has no interest): { start, now: { reached, interest: 0 }, withExtra }
 function inBankReach(projection, { target = 0, extra = 0, frequency = "monthly", first = addDays(today, 1) } = {}) {
-  const extraDays = extra > 0 ? paymentDays(first, frequency, projection.until).filter(day => day > today) : [];
+  const extraDays = extra > 0 ? paymentDays(first, frequency, projection.until).filter(day => day >= today) : [];
   const run = (more) => {
     let added = 0;
     let next = 0;
@@ -8767,9 +8773,10 @@ function readCalculatorResults() {
   return results;
 }
 
-// The spreadsheet's paycheck math, step for step (each step rounded to cents like payroll software)
+// The spreadsheet's paycheck math, step for step (each step rounded to cents like payroll software, a half cent up)
 function computePaycheck(inputs) {
-  const roundCurrency = (num) => Math.round(num * 100) / 100;
+  // (On the decimal amount: 4012.50 x 4.52% is 181.365, a half cent, though floating point has it just under)
+  const roundCurrency = (num) => Math.round(Number((num * 100).toPrecision(12))) / 100;
   // 1. Earnings
   const regPay = roundCurrency(inputs.regularHours * inputs.basePay);
   const otRate = roundCurrency(inputs.basePay * inputs.overtimeMultiplier);
@@ -8781,10 +8788,11 @@ function computePaycheck(inputs) {
   const ficaTaxablePay = grossPay - medicalDed;
   const retirementDed = roundCurrency((grossPay * (inputs.preTaxRetirementPercent / 100)) + inputs.preTaxRetirementFixed);
   const incomeTaxablePay = ficaTaxablePay - retirementDed;
-  // 3. Taxes: FICA on the FICA base, federal and state on the income tax base
-  const ficaTax = roundCurrency(ficaTaxablePay * (inputs.ficaPercent / 100));
-  const federalTax = roundCurrency(incomeTaxablePay * (inputs.federalPercent / 100));
-  const stateTax = roundCurrency(incomeTaxablePay * (inputs.statePercent / 100));
+  // 3. Taxes: FICA on the FICA base, federal and state on the income tax base (none on a base below $0, when pre-tax
+  // deductions are more than the pay)
+  const ficaTax = roundCurrency(Math.max(0, ficaTaxablePay) * (inputs.ficaPercent / 100));
+  const federalTax = roundCurrency(Math.max(0, incomeTaxablePay) * (inputs.federalPercent / 100));
+  const stateTax = roundCurrency(Math.max(0, incomeTaxablePay) * (inputs.statePercent / 100));
   const totalTaxes = roundCurrency(ficaTax + federalTax + stateTax);
   // 4. Post-tax deductions
   const postTaxDed = roundCurrency((grossPay * (inputs.postTaxPercent / 100)) + inputs.postTaxFixed);
@@ -9345,6 +9353,8 @@ function signedOutElsewhere() {
   if (typeof clearSignedInData === "function") clearSignedInData();
   else ["prismal_jwt", "prismal_username", "prismal_last_activity"].forEach(key => { try { localStorage.removeItem(key); } catch (e) {} });
   try { sessionStorage.setItem("prismal_signed_out", "expired"); } catch (e) {}
+  // (In a home screen icon's app, back to the icon's page: Layout.js signedOutToIconPage)
+  if (typeof window.signedOutToIconPage === "function" && window.signedOutToIconPage()) return;
   if (typeof window.transitionTo === "function") window.transitionTo("/login.html", true, "right");
   else window.location.replace("/login.html");
 }
@@ -10359,10 +10369,10 @@ window.updateGridCell = async function(gridName, row, col, textValue) {
 // here; History draws its table later (and again after a change), so Budget Pages.js wires each one it draws.
 
 // 1. TOUCH: TWO-FINGER PINCH ON A DAY, AND SWIPING BETWEEN ZOOMED DAYS
-// Two fingers on one day pinch, stretch, turn, and move just that day, which settles back when they let go. On a
-// phone's zoomed day, two fingers coming together shrink it the same way (PINCHING THE ZOOMED DAY, below). Two fingers
-// that start on different days (or off the days), or that move apart on a zoomed day, zoom the page itself, like
-// anywhere else on it (a zoomed day is part of the page, so it zooms with it).
+// Two fingers on one day pinch, stretch, turn, and move just that day, which settles back when they let go. Two fingers
+// on a phone's zoomed day are its own pinch (PINCHING THE ZOOMED DAY, below). Two fingers that start on different days
+// (or off the days) zoom the page itself, like anywhere else on it, and so do two on a zoomed day once the page is
+// zoomed in (a zoomed day is part of the page, so it zooms with it).
 
 let isTransforming = false;
 let targetEl = null;
@@ -10390,7 +10400,9 @@ let daySwipe = null; // { cell, x, y, atLeft, atRight, dragging, base, offset } 
 // shrinks. Let go while it's still at least DAY_PINCH_CLOSE of its size and it grows back, so closing it takes a clearly
 // deeper pinch than showing all 24 hours. Smaller than that, the page brightens more, and letting go closes the day (it
 // shrinks on back into its spot). A day whose hours fit already (or that has none) skips the squeeze. Fingers that start
-// by moving apart zoom the page instead (the browser's own zoom), and so does any pinch on a page that's zoomed in.
+// by moving apart change nothing until they come back together (one with no hours to squeeze grows a little). Two fingers
+// there are the day's from their first move, never the browser's zoom (markDayPinch): a browser that gets one move
+// keeps the whole pinch, zooming the page in once they spread again. On a page that's zoomed in, they're the browser's.
 const DAY_PINCH_CLOSE = 0.75;
 const DAY_PINCH_STRETCH = 0.3; // Moving apart again after coming together, the day grows only this share as much
 const DAY_PINCH_SETTLE_MS = 260;
@@ -10398,8 +10410,9 @@ const DAY_SQUEEZE_PINCH = 0.75; // How far apart the fingers are (of where they 
 // How far the fingers come together or move apart before it's clear whose pinch it is (they settle a little as they land)
 const DAY_PINCH_DECIDE_PX = 4;
 const DAY_SQUEEZE_ROOM_PX = 48; // Room left above and below the whole day's hours once they fit
-// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until it's clear the pinch is the day's), scale,
-// squeeze (see startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink) }
+// { cell, ids, dist, angle, x, y, cx, cy, base, shrinking (null until the fingers have moved past landing), scale,
+// squeeze (see startSqueeze), from ({ x, y, angle }: where the fingers were once the day started to shrink), next (what
+// the next frame draws: drawDayPinch), frame }
 let dayPinch = null;
 
 const wiredTables = new WeakSet();
@@ -10454,6 +10467,13 @@ function wireElasticTable(table) {
     endTransform(e);
   });
   table.addEventListener('click', zoomTappedDay);
+  // (Safari starts its own pinch before the second finger's touchstart: not on a zoomed day that keeps its pinch)
+  const keepGesture = (e) => {
+    const cell = activeEditCell;
+    if (cell?.classList.contains('ownsPinch') && !cell.classList.contains('isZoomClosing') && cell.contains(e.target)) e.preventDefault();
+  };
+  table.addEventListener('gesturestart', keepGesture);
+  table.addEventListener('gesturechange', keepGesture);
 }
 
 // The fingers let go: the day settles back
@@ -10568,7 +10588,7 @@ function noteDayPinch(e) {
   const t2 = e.touches[1];
   if (t1.target.closest?.('td') !== cell || t2.target.closest?.('td') !== cell) return;
   const center = getCenter(t1, t2);
-  dayPinch = { cell, ids: [t1.identifier, t2.identifier], dist: Math.max(getDistance(t1, t2), 1), angle: getAngle(t1, t2), x: center.x, y: center.y, cx: 0, cy: 0, base: '', shrinking: null, scale: 1, squeeze: null, from: null };
+  dayPinch = { cell, ids: [t1.identifier, t2.identifier], dist: Math.max(getDistance(t1, t2), 1), angle: getAngle(t1, t2), x: center.x, y: center.y, cx: 0, cy: 0, base: '', shrinking: null, scale: 1, squeeze: null, from: null, next: null, frame: 0 };
 }
 
 // The squeeze a pinch starts with: the day's times (each grid's --hourScale), how much of their height fits on the screen
@@ -10621,33 +10641,34 @@ const pinchedDay = (pinch, x, y, turn, scale) => `${pinch.base} translate(${x}px
 // would close it
 const pinchedBackdrop = (scale) => (scale < DAY_PINCH_CLOSE ? 0.25 : 0.55 + 0.45 * Math.min(1, (scale - DAY_PINCH_CLOSE) / (1 - DAY_PINCH_CLOSE)));
 
-// The two fingers moving. Once they've come together or moved apart by DAY_PINCH_DECIDE_PX, it's clear whose pinch it
-// is: together, the day's; apart, the page's (the browser zooms it). From then on the day follows them, even when the
-// browser won't let a move be stopped (a finger that landed first had started a scroll): fingers coming together can't
-// zoom out a page that isn't zoomed in (noteDayPinch leaves a zoomed-in page's pinch to it). Says whether the move was
-// the day's.
+// The two fingers moving: every move is the day's, stopped from the first, so the browser never takes the pinch over (a
+// browser that gets one move keeps the rest: see PINCHING THE ZOOMED DAY). Once they've come together or moved apart by
+// DAY_PINCH_DECIDE_PX (past their landing), the day follows them, even when the browser won't let a move be stopped (a
+// finger that landed first had started a scroll: markDayPinch's touch-action keeps the browser from zooming then). What
+// the move changes is drawn on the next frame (drawDayPinch), however many moves come before it. Says whether the move
+// was the day's.
 function followDayPinch(e) {
   const pinch = dayPinch;
   if (!pinch) return false;
   const t1 = touchById(e.touches, pinch.ids[0]);
   const t2 = touchById(e.touches, pinch.ids[1]);
-  if (pinch.shrinking === null) {
-    const change = t1 && t2 ? getDistance(t1, t2) - pinch.dist : 0;
-    if (!t1 || !t2 || pinch.cell !== activeEditCell || change > DAY_PINCH_DECIDE_PX) {
-      dayPinch = null;
-      return false;
-    }
-    if (change > -DAY_PINCH_DECIDE_PX) return false; // (Not clear yet)
-    startDayPinch(pinch);
+  if (pinch.shrinking === null && (!t1 || !t2 || pinch.cell !== activeEditCell)) {
+    dayPinch = null;
+    return false;
   }
   if (e.cancelable) e.preventDefault();
   if (!t1 || !t2 || pinch.cell !== activeEditCell) return true; // (Nothing to follow until it ends)
+  if (pinch.shrinking === null) {
+    if (Math.abs(getDistance(t1, t2) - pinch.dist) < DAY_PINCH_DECIDE_PX) return true; // (Still landing)
+    startDayPinch(pinch);
+  }
   const apart = Math.max(getDistance(t1, t2) / pinch.dist, 0.05);
   const center = getCenter(t1, t2);
   // First the hours squeeze, all the way by DAY_SQUEEZE_PINCH; the day itself shrinks only past that
   let scale = apart;
+  let size = 1;
   if (pinch.squeeze) {
-    squeezeHours(pinch.squeeze, 1 - Math.min(1, Math.max(0, (1 - apart) / (1 - DAY_SQUEEZE_PINCH))) * (1 - pinch.squeeze.fit));
+    size = 1 - Math.min(1, Math.max(0, (1 - apart) / (1 - DAY_SQUEEZE_PINCH))) * (1 - pinch.squeeze.fit);
     scale = Math.min(1, apart / DAY_SQUEEZE_PINCH);
   } else if (scale > 1) {
     scale = 1 + (scale - 1) * DAY_PINCH_STRETCH;
@@ -10655,21 +10676,43 @@ function followDayPinch(e) {
   pinch.scale = scale;
   if (pinch.squeeze && scale >= 1) {
     pinch.from = null;
-    pinch.cell.style.transform = pinch.base;
-    if (zoomBackdrop) zoomBackdrop.style.removeProperty('opacity');
+    queueDayPinch(pinch, { size, transform: pinch.base, dim: null });
     return true;
   }
   // (Moved and turned from where the fingers were once it started to shrink. Turned the short way, so growing back turns
   // it back the short way too.)
   if (!pinch.from) pinch.from = pinch.squeeze ? { x: center.x, y: center.y, angle: getAngle(t1, t2) } : { x: pinch.x, y: pinch.y, angle: pinch.angle };
   const turn = ((getAngle(t1, t2) - pinch.from.angle + 540) % 360) - 180;
-  pinch.cell.style.transform = pinchedDay(pinch, center.x - pinch.from.x, center.y - pinch.from.y, turn, scale);
-  if (zoomBackdrop) zoomBackdrop.style.opacity = String(pinchedBackdrop(scale));
+  queueDayPinch(pinch, { size, transform: pinchedDay(pinch, center.x - pinch.from.x, center.y - pinch.from.y, turn, scale), dim: String(pinchedBackdrop(scale)) });
   return true;
 }
 
+// What the pinch's next frame draws (the latest move's: the ones before it are never drawn)
+function queueDayPinch(pinch, next) {
+  pinch.next = next;
+  if (!pinch.frame) pinch.frame = requestAnimationFrame(() => {
+    pinch.frame = 0;
+    if (pinch.cell === activeEditCell) drawDayPinch(pinch);
+  });
+}
+
+// The pinched day as its latest move left it: its hours squeezed (with the page scrolled to keep the hour under the
+// fingers), the day moved, turned, and shrunk, and the page behind it dimmed that much less
+function drawDayPinch(pinch) {
+  const next = pinch.next;
+  if (!next) return;
+  pinch.next = null;
+  if (pinch.squeeze) squeezeHours(pinch.squeeze, next.size);
+  pinch.cell.style.transform = next.transform;
+  if (!zoomBackdrop) return;
+  if (next.dim === null) zoomBackdrop.style.removeProperty('opacity');
+  else zoomBackdrop.style.opacity = next.dim;
+}
+
 // The day's pinch begins: the day stops any growing in, sliding in, or growing back it was still doing, and the
-// fingers' starting point is measured from its top left corner (which its transform turns around, see fitZoomedDay)
+// fingers' starting point is measured from its top left corner (which its transform turns around, see fitZoomedDay).
+// The day and the page's dimming each get their own layer while it lasts, so following the fingers draws neither again
+// (the dimming covers the whole page).
 function startDayPinch(pinch) {
   const cell = pinch.cell;
   for (const animation of cell.getAnimations ? cell.getAnimations() : []) {
@@ -10682,6 +10725,7 @@ function startDayPinch(pinch) {
   pinch.cy = pinch.y - box.top;
   pinch.squeeze = startSqueeze(pinch);
   cell.style.willChange = 'transform';
+  if (zoomBackdrop) zoomBackdrop.style.willChange = 'opacity';
 }
 
 // A finger lifted (or the browser took the touch away: cancelled, which never closes it). Pinched smaller than
@@ -10693,7 +10737,14 @@ function finishDayPinch(e, cancelled = false) {
   dayPinch = null;
   if (!pinch.shrinking) return;
   const cell = pinch.cell;
+  if (pinch.frame) {
+    // (The last move, not drawn yet: it's where the day settles back or closes from)
+    cancelAnimationFrame(pinch.frame);
+    pinch.frame = 0;
+    if (cell === activeEditCell) drawDayPinch(pinch);
+  }
   cell.style.removeProperty('will-change');
+  if (zoomBackdrop) zoomBackdrop.style.removeProperty('will-change');
   const dim = zoomBackdrop ? zoomBackdrop.style.opacity : '';
   if (zoomBackdrop) zoomBackdrop.style.removeProperty('opacity');
   if (cell !== activeEditCell) {
@@ -10717,10 +10768,10 @@ function finishDayPinch(e, cancelled = false) {
 // 2. CLICK TO EDIT (PERSISTENT ZOOM)
 // A tapped day zooms in over a dimmed page and stays zoomed until its v, or anything outside it, is tapped; its +
 // opens New Entry on that day. It's part of the page: it opens where the screen is, then the page can be scrolled
-// and pinch-zoomed with it, the way the rest of the page is. Entries never wrap: a day cuts them off at its edge, with
-// "...". On a computer it doubles in size (scaled, see budgetStyle.css), as tall as its lines, its entries still cut off
-// at its edge (it moves left when it would run off the screen). On phones
-// (touch screens and narrow windows) every day zooms the same: as wide as most of the screen, as tall as its lines
+// and pinch-zoomed with it, the way the rest of the page is (on a phone, two fingers on the day are its own pinch
+// instead, unless the page was zoomed in already: PINCHING THE ZOOMED DAY). Entries never wrap: a day cuts them off
+// at its edge, with "...". On a computer it doubles in size (scaled, see budgetStyle.css), as tall as its lines, its
+// entries still cut off at its edge (it moves left when it would run off the screen). On phones (touch screens and narrow windows) every day zooms the same: as wide as most of the screen, as tall as its lines
 // (more lines than fit scroll), and an entry longer than the screen ends in "..." at its edge (tapping it shows it
 // whole). It's laid out at that size (--zoom times its own spacing, its text a bit less: --zoomText), not scaled up
 // from the tiny day, so everything in it stays sharp; a scale only runs while it grows out of the day and shrinks
@@ -10896,7 +10947,7 @@ function unzoomCell(cell) {
   // Straight back to the day: the day's own transform transition (budgetStyle.css) would otherwise slide it in
   // from the middle of the screen, where the zoomed layout was, after it had already shrunk into place
   cell.style.transition = 'none';
-  cell.classList.remove('is-editing', 'is-magnified', 'is-fullZoom', 'isZoomClosing', 'cellViewOwnRow');
+  cell.classList.remove('is-editing', 'is-magnified', 'is-fullZoom', 'isZoomClosing', 'cellViewOwnRow', 'ownsPinch');
   updateDayAccess(cell);
   for (const property of ZOOM_PROPERTIES) cell.style.removeProperty(property);
   if (animation) animation.cancel(); // It held its last frame until now (fill: forwards)
@@ -11302,6 +11353,7 @@ function fitZoomedDay(animate = false) {
   cell.style.setProperty('--zoom', String(scale));
   cell.style.setProperty('--zoomText', String(textScale));
   cell.style.setProperty('--pinch', String(pinch));
+  markDayPinch(cell);
   const padding = parseFloat(getComputedStyle(content).paddingRight) || 0;
   const linesHeight = dayLinesHeight(content) + 2 * padding;
   const height = Math.max(linesHeight, width * ZOOM_MIN_HEIGHT_SHARE);
@@ -11413,6 +11465,15 @@ function followPageUnzoom(cell) {
 // Is the page pinch-zoomed in?
 const pageZoomedIn = () => (window.visualViewport?.scale ?? 1) > 1.01;
 let pageUnzooming = false;
+
+// Two fingers on a phone's zoomed day are its own pinch (PINCHING THE ZOOMED DAY), so the browser is told not to zoom
+// the page from them (ownsPinch, budgetStyle.css), unless the page is zoomed in already: that pinch stays the browser's
+function markDayPinch(cell) {
+  cell.classList.toggle('ownsPinch', cell.classList.contains('is-fullZoom') && !pageZoomedIn());
+}
+window.visualViewport?.addEventListener('resize', () => {
+  if (activeEditCell) markDayPinch(activeEditCell);
+});
 
 // The page zooms back out to its normal size: for a moment its viewport can't be zoomed past its normal size, which some
 // browsers (like Chrome on Android) take as zooming it back out, and then it can be zoomed again. Resolves once it's back,

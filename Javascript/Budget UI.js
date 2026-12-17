@@ -2053,16 +2053,16 @@ const BudgetUI = (() => {
 
   // An entry's Move (its quick menu's): a small window asks for the day to move it to (and, for a repeating calendar entry,
   // scope: the segmented Just this day or Every time, which move(date) reads), then move(date) moves it ({ ok, message }),
-  // and both windows close. hint: what moving it does, in words. past: the day it's on is before today, which asks first
-  // (confirmPastMove).
-  function openMoveTo(origin, { hint, move, scope = null, past = false }) {
+  // and both windows close. hint: what moving it does, in words. date: the day it's on, where the picker starts (Move on
+  // that day just closes). past: the day it's on is before today, which asks first (confirmPastMove).
+  function openMoveTo(origin, { hint, move, date = null, scope = null, past = false }) {
     openPanel({
       origin,
       size: "small",
       stacked: true,
       title: "Move To Another Day",
       build(form, panel) {
-        const day = dateField({ label: "Move to" });
+        const day = dateField({ label: "Move to", date });
         form.append(element("p", "panelHint", hint), ...(scope ? [scope] : []), day.el, buttonRow([
           { label: "Move", kind: "primary", type: "submit" },
           { label: "Cancel", onClick: () => panel.close() }
@@ -2073,6 +2073,7 @@ const BudgetUI = (() => {
           const picked = day.value();
           if (picked === null) return panel.setError("Pick the day to move it to.");
           if (picked === undefined) return panel.setError(`That date isn't a real day. Use ${datePattern()}.`);
+          if (date && picked.getTime() === date.getTime()) return closeAllPanels();
           const go = async () => {
             panel.setBusy(true);
             const result = await move(picked);
@@ -2128,6 +2129,7 @@ const BudgetUI = (() => {
       { label: "Edit", onClick: () => openEntryOptions(target, line, date, { lineIndex, inHistory, stacked }) },
       { label: "Move", onClick: () => openMoveTo(target, {
         hint: `${shownLine(line)} moves from ${showDay(date)} to the day you pick, with its note and reminders, adding into an entry with the same title and type already there.`,
+        date,
         past: date < today,
         move: (to) => (to.getTime() === date.getTime() ? Promise.resolve({ ok: true }) : changeEntry({ title, sprite: refraction, date, action: "set", amount: "", moveDate: to }))
       }) },
@@ -2241,8 +2243,11 @@ const BudgetUI = (() => {
 
   // Holding a finger (or a pen) down on one of root's elements matching selector, without moving, or right-clicking one
   // (or the keyboard's menu key on it) calls open(element, point) for its quick menu. The tap that ends a long press
-  // doesn't also do what a tap does, and a phone's own long press (its contextmenu, after ours) doesn't open it twice.
-  function wireQuickMenus(root, selector, open) {
+  // doesn't also do what a tap does (unless open returned false: it opened nothing), and a phone's own long press (its
+  // contextmenu, after ours) doesn't open it twice. under(target, x, y), when given, finds an element the finger is over
+  // that takes no touches itself (a line on a calendar day that isn't zoomed: dayLineUnder). A hold on one is the menu's,
+  // never its card's Share (Layout.js takeHold).
+  function wireQuickMenus(root, selector, open, under = null) {
     if (!root) return;
     let press = null;
     let swallowClick = 0;
@@ -2250,17 +2255,22 @@ const BudgetUI = (() => {
       if (press) clearTimeout(press.timer);
       press = null;
     };
+    const heldOn = (event) => {
+      const hit = event.target.closest && event.target.closest(selector);
+      if (hit && root.contains(hit)) return hit;
+      return under ? under(event.target, event.clientX, event.clientY) : null;
+    };
     root.addEventListener("pointerdown", (event) => {
       if (event.pointerType === "mouse" || !event.isPrimary) return cancel();
-      const target = event.target.closest && event.target.closest(selector);
-      if (!target || !root.contains(target)) return;
+      const target = heldOn(event);
+      if (!target) return;
       cancel();
+      if (typeof window.takeHold === "function") window.takeHold(event);
       const started = { target, x: event.clientX, y: event.clientY, id: event.pointerId };
       started.timer = setTimeout(() => {
         press = null;
         if (!target.isConnected || (shownMenu && shownMenu.anchor === target)) return;
-        swallowClick = Date.now() + 900;
-        open(target, { x: started.x, y: started.y });
+        if (open(target, { x: started.x, y: started.y }) !== false) swallowClick = Date.now() + 900;
       }, LONG_PRESS_MS);
       press = started;
     }, { passive: true });
@@ -2279,8 +2289,8 @@ const BudgetUI = (() => {
       event.stopImmediatePropagation();
     }, true);
     root.addEventListener("contextmenu", (event) => {
-      const target = event.target.closest && event.target.closest(selector);
-      if (!target || !root.contains(target)) return;
+      const target = heldOn(event);
+      if (!target) return;
       event.preventDefault();
       cancel();
       if (shownMenu && shownMenu.anchor === target) return;
@@ -2288,6 +2298,33 @@ const BudgetUI = (() => {
       const fromKeys = event.button !== 2 && event.clientX === 0 && event.clientY === 0;
       open(target, fromKeys ? null : { x: event.clientX, y: event.clientY });
     });
+  }
+
+  const LINE_REACH = 6; // Pixels above or below a day's line a finger can be and still be on it (a fingertip is wider)
+
+  // wireQuickMenus' under for the calendar's table: on a day that isn't zoomed (whose lines take no touches: the day takes
+  // them, and a tap zooms it), the line matching selector that's nearest the finger, when that's within LINE_REACH and
+  // it's nearer than any other line (the day's date, or In Bank). The day's buttons (its view buttons and + and x, shown
+  // only once it's zoomed) aren't lines.
+  function dayLineUnder(selector) {
+    return (target, _x, y) => {
+      const td = target.closest && target.closest("td");
+      const content = td && !td.classList.contains("is-editing") ? td.querySelector(".cell-content") : null;
+      if (!content) return null;
+      let nearest = null;
+      let gap = LINE_REACH + 1;
+      for (const line of content.children) {
+        if (line.classList.contains("cell-action-btn") || line.classList.contains("cellView")) continue;
+        const box = line.getBoundingClientRect();
+        if (box.height === 0) continue;
+        const away = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0;
+        if (away < gap) {
+          nearest = line;
+          gap = away;
+        }
+      }
+      return nearest && nearest.matches(selector) ? nearest : null;
+    };
   }
 
   //#endregion
@@ -2358,8 +2395,8 @@ const BudgetUI = (() => {
           }
         );
         const moveTo = inHistory
-          ? dateField({ label: "Move to", optional: true, min: oldestHistoryDay(), hint: "Any day from History's first on, even one still to come: type it, or use the calendar button to pick one." })
-          : dateField({ label: "Move to", optional: true });
+          ? dateField({ label: "Move to", date, optional: true, min: oldestHistoryDay(), hint: "Any day from History's first on, even one still to come: type it, or use the calendar button to pick one." })
+          : dateField({ label: "Move to", date, optional: true });
 
         // Its title of its own (the Equity account stays after it), where it can change
         const { title: ownTitle, account: ownAccount } = splitAccount(title);
@@ -3362,6 +3399,7 @@ const BudgetUI = (() => {
     quickMenu,
     closeQuickMenu,
     wireQuickMenus,
+    dayLineUnder,
     entryQuickMenu,
     businessField,
     REFRACTION_TYPES,

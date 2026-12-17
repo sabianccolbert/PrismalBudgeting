@@ -7,6 +7,7 @@ const TIMEOUT_DURATION = IDLE_SIGN_OUT_MS; // 15 minutes (Layout.js)
 const WARNING_SECONDS = 60;               // The idle warning shows for the last minute
 let lastThrottleTime = 0;
 let idleWarning = null;
+const SIGNED_IN_ON_LOAD = !!localStorage.getItem('prismal_jwt'); // (Opened signed out, it's the login page: Boot.js)
 
 // 1. Still signed in? Signs out (and returns false) after 15 minutes without activity, or when another
 // tab signed out
@@ -38,9 +39,11 @@ function verifySession() {
 
 // Off to the login page, sliding right like any sign-out (Layout.js)
 // The page it was on is kept for this tab, so signing in again comes back to it (Login.js goToBudget): a Snapshot icon on
-// a home screen, opened after the sign-in ended, opens the Snapshot page again, not Home.
+// a home screen, opened after the sign-in ended, opens the Snapshot page again, not Home. In a home screen icon's app,
+// a sign-in that ended while the page was open goes back to the icon's page instead (Layout.js signedOutToIconPage).
 function toLoginPage() {
   try { sessionStorage.setItem('prismal_return_to', location.pathname + location.search + location.hash); } catch (e) {}
+  if (SIGNED_IN_ON_LOAD && typeof signedOutToIconPage === 'function' && signedOutToIconPage()) return;
   if (typeof transitionTo === 'function') transitionTo('/login.html', true, 'right');
   else window.location.replace('/login.html');
 }

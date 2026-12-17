@@ -256,6 +256,8 @@
       const line = event.target.closest(".fractalEvent");
       if (line) window.Fractals.openLine(line);
     });
+    // (An entry held down or right-clicked: its quick menu, as in the table)
+    BudgetUI.wireQuickMenus(list, ".fractalEvent", (target, point) => window.Fractals.quickMenu(target, point));
   }
 
   // The list, while List Mode is on (the table otherwise)
@@ -329,6 +331,13 @@
       event.preventDefault();
       BudgetUI.pickDate(new Date(time), td);
     }, true);
+    // An entry held down, or right-clicked, on a zoomed day or one that isn't (the line nearest the finger there): its
+    // quick menu, as on Home, with Full Editing (Fractals.quickMenu; with it off, or for one waiting, it opens as a tap
+    // opens it)
+    BudgetUI.wireQuickMenus(document.querySelector(".elastic-table"), ".fractalEvent", (target, point) => {
+      const td = target.closest("td");
+      return !td || td.classList.contains("isZoomClosing") ? false : window.Fractals.quickMenu(target, point);
+    }, BudgetUI.dayLineUnder(".fractalEvent"));
   }
 
   // The calendar's entries or the fractals checked changed: the days draw again (a zoomed one too, at its new size)
