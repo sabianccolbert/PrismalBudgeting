@@ -322,15 +322,7 @@
     });
     document.getElementById("addEventButton").addEventListener("click", (event) => window.Fractals.openNewEvent(event.currentTarget, { date: today }));
     // While a date box is waiting, tapping a day fills it in instead of zooming the day (like on Home)
-    document.querySelector(".elastic-table").addEventListener("click", (event) => {
-      if (!BudgetUI.datePickActive()) return;
-      const td = event.target.closest("td");
-      const time = td ? dayTime(td) : null;
-      if (time === null) return;
-      event.stopPropagation();
-      event.preventDefault();
-      BudgetUI.pickDate(new Date(time), td);
-    }, true);
+    document.querySelector(".elastic-table").addEventListener("click", BudgetUI.pickTappedDay, true);
     // An entry held down, or right-clicked, on a zoomed day or one that isn't (the line nearest the finger there): its
     // quick menu, as on Home, with Full Editing (Fractals.quickMenu; with it off, or for one waiting, it opens as a tap
     // opens it)

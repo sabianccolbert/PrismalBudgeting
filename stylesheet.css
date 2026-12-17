@@ -1134,7 +1134,10 @@ img.sprite {
    the screen, over the windows. Taps go through both, except on what's in them. Fixed boxes in them are placed in them,
    not on the page. The layers' own boxes are hidden, so only what's in them shows: a phone's browser took a touch under a
    layer that covers the screen for the layer's, which listens for none, and let nothing on the page stop that touch's
-   scroll or zoom. (The note layer's notes are in its .noteList, which has no size of its own.) */
+   scroll or zoom. (The note layer's notes are in its .noteList, which has no size of its own.) The screen layer is shown
+   again while a window is open in it (.isPinned), and the note layer while it holds a box that takes taps: an iPhone's
+   Safari (iOS 26.3.1) didn't draw a window opened in the screen layer while it was hidden, so the window waited unseen,
+   taking the taps on the calendar's days for its date box. */
 #screenLayer,
 #noteLayer {
   position: fixed;
@@ -1155,10 +1158,16 @@ img.sprite {
 
 #screenLayer.isPinned {
   position: absolute;
+  visibility: visible;
 }
 
 #noteLayer {
   z-index: 1600;
+}
+
+/* (Tap To Add's bar, an alarm, and the idle sign-out's warning) */
+#noteLayer:has(.tapAddBar, .alarmBox, .idleWarning) {
+  visibility: visible;
 }
 
 /* "Saving..." while a page that slid out waits for a change's save before it goes (Layout.js afterSaves): in the middle
