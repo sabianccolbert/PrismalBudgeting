@@ -90,20 +90,15 @@ function freezeAndSaveStarfield() {
 // stays put on the page instead (pinned: part of the page, where the screen was), so the page can be scrolled and
 // pinch-zoomed with the window in it, the way the rest of the page is; when the last one closes, it follows the screen
 // again. Notes, the idle sign-out's countdown, and the version badge are in a second layer that always follows the
-// screen (NOTE_LAYER), so they're always in sight. The layers' own boxes are hidden, only what's in them shows
-// (stylesheet.css), and the notes are in a list with no size of its own (NOTE_LIST), the Messages region a screen reader
-// lists.
+// screen (NOTE_LAYER), so they're always in sight.
 const SCREEN_LAYER = document.createElement("div");
 SCREEN_LAYER.id = "screenLayer";
 const NOTE_LAYER = document.createElement("div");
 NOTE_LAYER.id = "noteLayer";
-const NOTE_LIST = document.createElement("div");
-NOTE_LIST.className = "noteList";
-NOTE_LAYER.append(NOTE_LIST);
 document.body.append(SCREEN_LAYER, NOTE_LAYER);
 // (Boot.js added the version badge before this ran)
 const VERSION_BADGE = document.getElementById("versionBadge");
-if (VERSION_BADGE) NOTE_LIST.appendChild(VERSION_BADGE);
+if (VERSION_BADGE) NOTE_LAYER.appendChild(VERSION_BADGE);
 let SCREEN = { x: 0, y: 0, width: 0, height: 0, scale: 1 }; // Where the screen is (page pixels) and its size (its own)
 const SCREEN_LISTENERS = new Set();
 let SCREEN_FRAME = 0;
@@ -230,7 +225,7 @@ window.addEventListener("resize", queueScreenLayer);
 window.ScreenLayer = {
   element: SCREEN_LAYER,
   // Notes (toasts) and other notices that always stay in sight
-  notes: NOTE_LIST,
+  notes: NOTE_LAYER,
   // The page's zoom when the layer was placed (1 when it isn't pinch-zoomed): a page pixel is this many of the layer's
   scale: () => SCREEN.scale,
   // The layer's size, in its own pixels
@@ -347,19 +342,18 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* GROUP: A home screen icon's app stays where it was left, then comes back to its icon's page */
-// A Quick Budget, Quick Calendar, Quick Lists, or Snapshot icon on a phone's home screen opens as an app of its own
-// (the page's meta tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget
-// (signing in first). Left on another page, the app stays there while it's away less than APP_AWAY_MS (15 minutes, when
-// an idle sign-in ends), and after that goes back to its icon's page. The icon's page is kept in the app's session
-// storage (QUICK_APP_KEY); leaving the app hides its page without leaving it by a link, so the time it was hidden is
-// kept too (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the
-// app while it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
-// (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15
-// minutes. A sign-in that ends meanwhile takes it to its icon's page as well (signedOutToIconPage). Only in an app
-// opened from the home screen (in a browser's tab, a page stays where it was left), and never to or from the login
-// page, where a passkey's or a password's sheet can come and go while signing in. Brought back
-// from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from the icon,
-// it has none.
+// A Quick Budget, Quick Calendar, or Snapshot icon on a phone's home screen opens as an app of its own (the page's meta
+// tags), on its icon's page (its key in the address, ICON_PAGE). Its buttons can go on to the budget (signing in first).
+// Left on another page, the app stays there while it's away less than APP_AWAY_MS (15 minutes, when an idle sign-in
+// ends), and after that goes back to its icon's page. The icon's page is kept in the app's session storage
+// (QUICK_APP_KEY); leaving the app hides its page without leaving it by a link, so the time it was hidden is kept too
+// (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the app while
+// it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
+// (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15 minutes.
+// Only in an app opened from the home screen (in a browser's tab, a page stays where it was left), and never to or from
+// the login page, where a passkey's or a password's sheet can come and go while signing in.
+// Brought back from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from
+// the icon, it has none.
 const QUICK_APP_KEY = "prismal_quick_app";
 const APP_LEFT_KEY = "prismal_app_left";
 const QUICK_RETURN_KEY = "prismal_quick_return";
@@ -373,11 +367,10 @@ const writeSession = (KEY, VALUE) => {
     else sessionStorage.setItem(KEY, VALUE);
   } catch {}
 };
-// This page's address as an icon's own page (Quick Budget's, Quick Calendar's, Quick Lists', or a Snapshot icon's, with
-// its key), or null
+// This page's address as an icon's own page (Quick Budget's, Quick Calendar's, or a Snapshot icon's, with its key), or null
 const ICON_PAGE = (() => {
   const KEY = new URLSearchParams(location.search).get("key");
-  const FILE = { quick: "quick.html", quickcal: "quickcal.html", quicklists: "quicklists.html", snapshot: "snapshot.html" }[window.PAGE];
+  const FILE = { quick: "quick.html", quickcal: "quickcal.html", snapshot: "snapshot.html" }[window.PAGE];
   return KEY && FILE ? `/${FILE}?key=${encodeURIComponent(KEY)}` : null;
 })();
 
@@ -432,28 +425,6 @@ function showQuickBack() {
   BACK.href = RETURN;
   BACK.hidden = false;
 }
-
-// A sign-in that ended while a page was open in a home screen icon's app (left 15 minutes idle, or ended by the server
-// or another window: Session.js, signedOutElsewhere) takes the app back to its icon's page, sliding right like any
-// sign-out, instead of to the login page. The page it was on is kept, so Quick Budget's Back (QUICK_RETURN_KEY) and
-// signing in again (prismal_return_to, Login.js returnPath) come back to it. Logout and Sign Out Everywhere, chosen on
-// the page, still go to the login page, as does everything outside an icon's app. Returns whether it went
-// (window.SIGNED_OUT_TO_ICON then, so the budget's loading doesn't send the page to the login page after it).
-function signedOutToIconPage() {
-  const QUICK = RUNNING_AS_APP ? readSession(QUICK_APP_KEY) : null;
-  const CHOSEN = ["logout", "everywhere"].includes(readSession("prismal_signed_out"));
-  if (!QUICK || ICON_PAGE || window.PAGE === "login" || CHOSEN) return false;
-  const HERE = location.pathname + location.search + location.hash;
-  writeSession(APP_LEFT_KEY, null);
-  writeSession(QUICK_RETURN_KEY, HERE);
-  writeSession("prismal_return_to", HERE);
-  dropAppPlace(QUICK);
-  window.SIGNED_OUT_TO_ICON = true;
-  if (typeof window.transitionTo === "function") window.transitionTo(QUICK, true, "right");
-  else location.replace(QUICK);
-  return true;
-}
-window.signedOutToIconPage = signedOutToIconPage;
 
 if (RUNNING_AS_APP) {
   if (ICON_PAGE) {
@@ -612,7 +583,7 @@ const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 // (The tabs are Home and the account's three: Boot.js TAB_PAGES, and TABS below; the Menu's pages are the rest)
 const BUDGET_TABS = Array.isArray(window.TAB_PAGES) ? [...window.TAB_PAGES] : ["home", "recipes", "lists", "bob"];
 const MENU_PAGES = ["menu", ...(window.TAB_CHOICES || ["recipes", "lists", "bob", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"]).filter(PAGE => !BUDGET_TABS.includes(PAGE))];
-const SIDE_PAGES = ["quick", "quickcal", "quicklists", "privacy"];
+const SIDE_PAGES = ["quick", "quickcal", "privacy"];
 
 // The way from page FROM to page TO: "left", "right", "up", "down", "tab", or null (anything else: the page slides
 // down and out, and the next one up into view)
@@ -1255,7 +1226,7 @@ function showSavingNote(SHOW) {
     NOTE.className = "savingNote";
     NOTE.setAttribute("role", "status");
     NOTE.textContent = "Saving...";
-    NOTE_LIST.appendChild(NOTE);
+    NOTE_LAYER.appendChild(NOTE);
   }
   NOTE.hidden = !SHOW;
 }
@@ -1422,14 +1393,14 @@ document.addEventListener("focusin", warmLink);
 // looks the same, whether push notifications were turned off here on purpose (Notifications.js), and what Home's
 // calendar shows here: the budget, the calendar, or both, which Calendar Fractals are checked, whether a zoomed day
 // lists its calendar entries, and the Quick Calendar icons this device made or used (Fractals.js), whether Home's
-// calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), which Change Logs
-// rows it has seen (Home's count of other devices' edits, see markLogsSeen in Process Budget.js), and the Snapshot and
-// Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there).
+// calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), and which Change Logs
+// rows it has seen (Home's count of other devices' edits, see
+// markLogsSeen in Process Budget.js).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
-  "prismal_browser", "prismal_icon_theme", "prismal_quicklists_icons"];
+  "prismal_browser", "prismal_icon_theme"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));
@@ -1862,7 +1833,7 @@ function shareableCard(TARGET) {
   const OWN = TARGET.closest(OWN_PRESS);
   if (OWN && CARD.contains(OWN)) return null;
   if (CARD.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
-  if (window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || new URLSearchParams(location.search).has("key")) return null;
+  if (window.PAGE === "quick" || window.PAGE === "quickcal" || new URLSearchParams(location.search).has("key")) return null;
   return CARD;
 }
 
@@ -1958,10 +1929,6 @@ document.addEventListener("contextmenu", (EVENT) => {
 // A touch held on a card (iPhones send no right-click for one). While it's held, the card's words can't be selected and
 // the browser's own menu doesn't open (.isHolding).
 let CARD_HOLD = null; // { id, x, y, timer, card }
-// A touch something on the card took for its own hold, though it landed on what has none (Budget UI.js wireQuickMenus:
-// an entry's line on a calendar day that isn't zoomed, which takes no touches, so the touch lands on its day)
-const TAKEN_HOLDS = new WeakSet();
-window.takeHold = (EVENT) => TAKEN_HOLDS.add(EVENT);
 // A hold that ends (let go, moved, or scrolled) opens nothing
 function endCardHold() {
   if (CARD_HOLD) {
@@ -1972,7 +1939,7 @@ function endCardHold() {
 }
 document.addEventListener("pointerdown", (EVENT) => {
   endCardHold();
-  if (EVENT.pointerType === "mouse" || !EVENT.isPrimary || TAKEN_HOLDS.has(EVENT)) return;
+  if (EVENT.pointerType === "mouse" || !EVENT.isPrimary) return;
   const CARD = shareableCard(EVENT.target);
   if (!CARD) return;
   CARD.classList.add("isHolding");
@@ -2153,8 +2120,8 @@ function setUpAccessibility() {
     document.body.prepend(SKIP);
   }
   document.getElementById("constellations")?.setAttribute("aria-hidden", "true");
-  NOTE_LIST.setAttribute("role", "region");
-  NOTE_LIST.setAttribute("aria-label", "Messages");
+  NOTE_LAYER.setAttribute("role", "region");
+  NOTE_LAYER.setAttribute("aria-label", "Messages");
   const HAS_HEADING = [...document.querySelectorAll("h1")].some(HEADING => HEADING.getClientRects().length > 0);
   const LOGO = HAS_HEADING ? null : document.querySelector("header .logo");
   if (LOGO) {
@@ -2186,21 +2153,6 @@ document.addEventListener("keydown", (EVENT) => {
   NEXT.focus();
   NEXT.click();
 }, false);
-
-// A button, box, or switch turned off while its change saves lets go of the keyboard (the browser leaves it on the page
-// itself, so the next Tab starts over at the top): once it's turned on again, with the keyboard still nowhere, the
-// keyboard goes back to it. (Leaving it for nothing, a click on the page's background, forgets it.)
-let KEYBOARD_PLACE = null;
-document.addEventListener("focusin", (EVENT) => { KEYBOARD_PLACE = EVENT.target; });
-document.addEventListener("focusout", (EVENT) => {
-  if (!EVENT.relatedTarget && !EVENT.target.disabled) KEYBOARD_PLACE = null;
-});
-new MutationObserver((CHANGES) => {
-  const PLACE = KEYBOARD_PLACE;
-  if (!PLACE || PLACE.disabled || !PLACE.isConnected || !CHANGES.some(CHANGE => CHANGE.target === PLACE)) return;
-  if (document.activeElement && document.activeElement !== document.body) return;
-  PLACE.focus({ preventScroll: true });
-}).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
 /* #endregion ACCESSIBILITY */
 
 /*======================================================================
@@ -2477,10 +2429,7 @@ function arrangeMenuLinks() {
       LINK = tabsElement("a", "menuLink");
       LINK.href = INFO.href;
       LINK.dataset.tabPage = PAGE;
-      // (Bob's has his picture beside his name, like Taxes')
-      const NAME = tabsElement("span", INFO.picture ? "menuLinkName hasPicture" : "menuLinkName", INFO.picture ? "" : INFO.name);
-      if (INFO.picture) NAME.append(tabsImage(INFO.icon, "menuLinkPicture"), tabsElement("span", "", INFO.name));
-      LINK.append(NAME, tabsElement("span", "menuLinkAbout", INFO.about));
+      LINK.append(tabsElement("span", "menuLinkName", INFO.name), tabsElement("span", "menuLinkAbout", INFO.about));
       LINKS.insertBefore(LINK, SETTINGS);
     }
     if (!LINK) continue;

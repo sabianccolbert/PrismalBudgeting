@@ -2747,11 +2747,6 @@ function buildRowTable({ tableName, columns, rows, renderEntry, onEntryClick, ex
     const index = Number(tr.dataset.index);
 
     if (editing) {
-      // A section's name is changed only in Edit: a tap on it opens Change Section (its checkbox still picks it to delete)
-      if (tr.classList.contains("categoryRow") && !event.target.closest(".selectCell")) {
-        openCategoryPanel(tableName, tr, index, null);
-        return;
-      }
       // Tapping a row (or its checkbox) toggles it for deletion
       const checkbox = tr.querySelector(".selectRow");
       if (!checkbox) {
@@ -2762,8 +2757,7 @@ function buildRowTable({ tableName, columns, rows, renderEntry, onEntryClick, ex
       toggleSelected(index, checkbox.checked, tr);
       return;
     }
-    // (Out of Edit, a tap anywhere on a section's heading folds it or opens it, like its arrow)
-    if (tr.classList.contains("categoryRow")) tr.querySelector(".sectionFold")?.click();
+    if (tr.classList.contains("categoryRow")) openCategoryPanel(tableName, tr, index, null);
     else onEntryClick(index, tr);
   });
 
@@ -2783,8 +2777,7 @@ function buildRowTable({ tableName, columns, rows, renderEntry, onEntryClick, ex
 // Every section people add to a table (Recurring's, Equity's, the Kitchen's, and any other buildRowTable draws) folds:
 // an arrow at the start of its heading shuts the rows under it away (up to the next heading) and opens them again, and
 // this device remembers which are shut (foldedSections in Process Budget.js, which Snapshot's sections use too).
-// A tap on the rest of the heading does the same; its name is changed only in Edit (a tap on it there opens Change
-// Section). In Edit, every row shows.
+// Tapping the rest of the heading still opens Change Section. In Edit, every row shows.
 function wireSectionFolds(tableEl, tableName) {
   const rows = ROW_TABLES[tableName] ? ROW_TABLES[tableName].get() : [];
   const shut = new Set(foldedSections());

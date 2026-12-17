@@ -1446,7 +1446,7 @@ const Calendars = (() => {
     } else if (version.fedMode === "w4") {
       const tables = tableYear(FEDERAL_TABLES, year);
       // Bonuses are supplemental pay, withheld at the flat rate, on their share of the pay after pre-tax deductions
-      const supplemental = gross > 0 ? Math.max(0, Math.min(federalBase, check.bonuses * (gross - medical - retirement) / gross)) : 0;
+      const supplemental = gross > 0 ? Math.min(federalBase, check.bonuses * (gross - medical - retirement) / gross) : 0;
       const regular = Math.max(0, federalBase - supplemental);
       const allowance = version.fedStep2 ? 0 : (version.fedFiling === "married" ? tables.allowance.married : tables.allowance.other);
       const adjusted = Math.max(0, regular * periods + version.fedOtherIncome - version.fedDeductions - allowance);

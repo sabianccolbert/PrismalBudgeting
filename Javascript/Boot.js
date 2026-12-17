@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.17.2026.A";
+  const SITE_VERSION = "12.09.2026.C";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,42 +26,41 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "7aaddb3f3a",
-    "/Javascript/Budget Pages.js": "d3258e58c4",
-    "/Javascript/Budget Search.js": "7e85f6a904",
-    "/Javascript/Budget UI.js": "6b66baf5a2",
+    "/Javascript/Bob Page.js": "041b44afe1",
+    "/Javascript/Budget Pages.js": "b0c4ee5d06",
+    "/Javascript/Budget Search.js": "436d674aa8",
+    "/Javascript/Budget UI.js": "20087c0bd5",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "0ee657cd9b",
-    "/Javascript/Calendars Page.js": "901e9b3e3b",
-    "/Javascript/Calendars.js": "49bbd4110a",
-    "/Javascript/Dates.js": "2b5fffbfac",
+    "/Javascript/Calendar Page.js": "f561346946",
+    "/Javascript/Calendars Page.js": "d59c5d32cb",
+    "/Javascript/Calendars.js": "c1d2e79628",
+    "/Javascript/Dates.js": "27629606ee",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "4ef088be78",
+    "/Javascript/Fractals.js": "862d016c2c",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "43c4a983f7",
-    "/Javascript/Layout.js": "93b4f38906",
-    "/Javascript/Limits.js": "15b948250b",
-    "/Javascript/Line Graph.js": "ebf6039abd",
-    "/Javascript/Lists.js": "6eebfce1f4",
-    "/Javascript/Login.js": "a5be0673b4",
+    "/Javascript/Layout.js": "a1409e9a2c",
+    "/Javascript/Limits.js": "98c527b272",
+    "/Javascript/Line Graph.js": "a6cb081e64",
+    "/Javascript/Lists.js": "4ca51e5026",
+    "/Javascript/Login.js": "837d4ce2d3",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "3eaaae6bc1",
-    "/Javascript/Quick Calendar.js": "22e2066420",
+    "/Javascript/Process Budget.js": "5d9ad6f006",
+    "/Javascript/Quick Calendar.js": "542528f23c",
     "/Javascript/Quick Entry.js": "678918d7a8",
-    "/Javascript/Quick Icon.js": "b80838ad82",
-    "/Javascript/Quick Lists.js": "52171eff56",
+    "/Javascript/Quick Icon.js": "3b1c7a22ba",
     "/Javascript/Recipes Page.js": "d9b16e852c",
-    "/Javascript/Session.js": "e06dd781fd",
-    "/Javascript/Settings Page.js": "a4e448dde4",
+    "/Javascript/Session.js": "2ba7a04b3e",
+    "/Javascript/Settings Page.js": "ff47f106cb",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "1b7bf79a51",
+    "/Javascript/Snapshot Page.js": "9bf3151491",
     "/Javascript/Sounds.js": "21207f2cfd",
-    "/Javascript/Spreadsheets Page.js": "bd64c34f93",
+    "/Javascript/Spreadsheets Page.js": "facf75bb44",
     "/Javascript/Spreadsheets.js": "f7b459357f",
-    "/Javascript/Sprites.js": "f15a3ce58e",
+    "/Javascript/Sprites.js": "443e520ad5",
     "/Javascript/Starfield Setup.js": "65099e6c3d",
     "/Javascript/Taxes.js": "f93e2f7579",
     "/Resources/Bob.webp": "63c7f6554d",
@@ -103,13 +102,11 @@
     "/Resources/Sprites/Negative.webp": "4f6dda7720",
     "/Resources/Sprites/Recurring.webp": "6cb875e72a",
     "/Resources/Sprites/Regular.webp": "660dede305",
-    "/Resources/Sprites/ReminderOff.webp": "d9a869bf12",
-    "/Resources/Sprites/ReminderOn.webp": "3cb5a21cb4",
     "/Resources/Sprites/Spreadsheet.webp": "dc1ebacc81",
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
-    "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
+    "/Resources/Sprites/Transfers.webp": "6b8faabb44",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/themes.css": "2768af58a9"
+    "/themes.css": "99a757e39a"
   };
   // </stamp:files>
 
@@ -137,7 +134,6 @@
     if (p === "/snapshot") return "snapshot";
     if (p === "/quick") return "quick";
     if (p === "/quickcal") return "quickcal";
-    if (p === "/quicklists") return "quicklists";
     if (p === "/how-it-works") return "guide";
 
     // Menu pages (folder: /menu/)
@@ -186,9 +182,9 @@
   window.SNAPSHOT_KEY = SNAPSHOT_KEY;
   if (SNAPSHOT_KEY) document.documentElement.classList.add("snapshotKey");
 
-  // Pages that work without logging in (Quick Budget, Quick Calendar, and Quick Lists use the key in their links instead,
-  // and so does a Snapshot icon's; How It Works and the Not Found page are for anyone, search engines included)
-  const PUBLIC_PAGES = ["login", "privacy", "quick", "quickcal", "quicklists", "guide", "notfound"];
+  // Pages that work without logging in (Quick Budget and Quick Calendar use the key in their links instead, and so does
+  // a Snapshot icon's; How It Works and the Not Found page are for anyone, search engines included)
+  const PUBLIC_PAGES = ["login", "privacy", "quick", "quickcal", "guide", "notfound"];
 
   /* ===============================
    *  2) SITE DATA
@@ -352,7 +348,7 @@
   };
   // Which theme's stars each Stars choice borrows (dots: Professional's on light cards, Dark's on dark ones)
   const CUSTOM_STARS = { stars: "prismal", embers: "spooky", elements: "elements", bubbles: "poison", leaves: "fall", snow: "winter", ornaments: "festive", flowers: "floral", pixels: "digital", hearts: "love", clovers: "clovers", eggs: "playful", gears: "mechanical" };
-  const ICON_PAGE_KIND = PAGE === "quick" || PAGE === "quickcal" || PAGE === "quicklists" || !!SNAPSHOT_KEY;
+  const ICON_PAGE_KIND = PAGE === "quick" || PAGE === "quickcal" || !!SNAPSHOT_KEY;
   const THEMED = !IS_PUBLIC || ICON_PAGE_KIND;
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
   const THEME_ID = /^[a-z0-9]{8,16}$/;
@@ -374,12 +370,12 @@
     }
   }
 
-  // The look a link hands on (an icon page's Home, to the login page, and a Quick Budget, Quick Calendar, Quick Lists, or
-  // Snapshot icon's own address, for a phone whose home screen app keeps its own storage): { theme, custom (a Custom
-  // theme's parts) }, or null
+  // The look a link hands on (Quick Budget's and Quick Calendar's Home, to the login page, and a Quick Budget, Quick
+  // Calendar, or Snapshot icon's own address, for a phone whose home screen app keeps its own storage): { theme, custom (a
+  // Custom theme's parts) }, or null
   let lookGiven = null;
   function readLookGiven() {
-    if (PAGE !== "login" && PAGE !== "quick" && PAGE !== "quickcal" && PAGE !== "quicklists" && !SNAPSHOT_KEY) return null;
+    if (PAGE !== "login" && PAGE !== "quick" && PAGE !== "quickcal" && !SNAPSHOT_KEY) return null;
     const params = new URLSearchParams(location.search);
     const theme = params.get("look");
     if (!THEMES.includes(theme) || theme === "prismal") return null;
@@ -847,9 +843,9 @@
     "/Javascript/Analytics.js"
   ];
 
-  // Quick Budget, Quick Calendar, and Quick Lists borrow the budget helpers and forms without loading a budget (see Quick
-  // Entry.js, Quick Calendar.js, and Quick Lists.js)
-  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal", "quicklists"];
+  // Quick Budget and Quick Calendar borrow the budget helpers and forms without loading a budget (see Quick Entry.js
+  // and Quick Calendar.js)
+  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal"];
 
   // The script that draws each budget page (the menu data pages share Budget Pages.js)
   const PAGE_SCRIPTS = {
@@ -860,7 +856,6 @@
     bob: "/Javascript/Bob Page.js",
     quick: "/Javascript/Quick Entry.js",
     quickcal: "/Javascript/Quick Calendar.js",
-    quicklists: "/Javascript/Quick Lists.js",
     recipes: "/Javascript/Recipes Page.js",
     lists: "/Javascript/Lists.js",
     taxes: "/Javascript/Taxes.js"
@@ -880,9 +875,8 @@
     // (A Snapshot icon's page: this page, opened with its key)
     const keyed = page === "snapshot" && page === PAGE && !!SNAPSHOT_KEY;
     const isPublic = frontPage || PUBLIC_PAGES.includes(page) || keyed;
-    // Quick Budget's, Quick Calendar's, Quick Lists', and Snapshot icons' links carry their keys, so those pages never load
-    // analytics
-    const keyPage = page === "quick" || page === "quickcal" || page === "quicklists" || keyed;
+    // Quick Budget's, Quick Calendar's, and Snapshot icons' links carry their keys, so those pages never load analytics
+    const keyPage = page === "quick" || page === "quickcal" || keyed;
     // (Nor does the Taxes page, so nothing about anyone's taxes is ever in an analytics event)
     const scripts = GLOBAL_SCRIPTS.filter(src => !(keyPage || page === "taxes") || !src.endsWith("/Analytics.js"));
 
@@ -934,9 +928,8 @@
       if (page === "home" || page === "spreadsheets" || page === "settings" || page === "quickcal" || page === "snapshot" || page === "recurring" || page === "recipes") scripts.push("/Javascript/Fractals.js");
       // The kitchen's windows (a recipe, a meal, New Entry's Meal): where recipes and meals are added and changed
       if (page === "home" || page === "recipes" || page === "recurring" || page === "quickcal") scripts.push("/Javascript/Kitchen UI.js");
-      // Home screen icons' looks: the Customize window when Home, Snapshot, or the Lists page makes one, and on each
-      // icon's own page
-      if (page === "home" || page === "quick" || page === "quickcal" || page === "quicklists" || page === "snapshot" || page === "lists") scripts.push("/Javascript/Quick Icon.js");
+      // Home screen icons' looks: the Customize window when Home or Snapshot makes one, and on each icon's own page
+      if (page === "home" || page === "quick" || page === "quickcal" || page === "snapshot") scripts.push("/Javascript/Quick Icon.js");
       // The line graphs (Bob's page, the Accrual Calculator, and Snapshot)
       if (page === "bob" || page === "payments" || page === "calculator" || page === "snapshot") scripts.push("/Javascript/Line Graph.js");
       // Push notifications on this device: Settings turns them on and off, and Home asks once after a sign-in
@@ -950,8 +943,6 @@
       if (page === "recurring") scripts.push("/Javascript/Budget Pages.js", "/Javascript/Lists.js");
       // (Snapshot's List cards show the Shopping list's kitchen foods with it, on a signed-in page: an icon's reads no lists)
       if (page === "snapshot" && !keyed) scripts.push("/Javascript/Lists.js");
-      // (A Quick Lists icon's page draws and changes its lists with it)
-      if (page === "quicklists") scripts.push("/Javascript/Lists.js");
       if (page !== "recurring") scripts.push(PAGE_SCRIPTS[page] || "/Javascript/Budget Pages.js");
       // The Budgets, Calendars & Spreadsheets page's calendars
       if (page === "spreadsheets") scripts.push("/Javascript/Calendars Page.js");

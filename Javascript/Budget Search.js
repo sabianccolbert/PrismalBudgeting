@@ -54,7 +54,6 @@ function wireSearchScope(box, form, submitButton) {
     const input = BudgetUI.element("input", "dateInput timeInput");
     input.type = "time";
     input.setAttribute("aria-label", label);
-    window.TimePicker?.attach(input, { label }); // (The site's time picker: Dates.js)
     const wrap = BudgetUI.element("label", "searchTime");
     wrap.append(BudgetUI.element("span", "fieldLabel", label), input);
     times.appendChild(wrap);

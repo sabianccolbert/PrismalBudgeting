@@ -2,10 +2,10 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=ddb0b3286d">
+    <link rel="stylesheet" href="/stylesheet.css?v=6e3dee403e">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=ef006dd7e2">
-    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
+    <link rel="stylesheet" href="/budgetStyle.css?v=f0d80e82b6">
+    <link rel="stylesheet" href="/themes.css?v=99a757e39a">
     <title>Prismal Planning - Lists</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -32,8 +32,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
 
 
-    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
-         screen icons' pages are meant to be saved, each from its own link -->
+    <!-- Web App Manifest (Android Home Screen / PWA) -->
+    <link rel="manifest" href="/Favicon/site.webmanifest" />
   </head>
   <body>
     <canvas id="constellations"></canvas>
@@ -83,9 +83,6 @@
               <button id="undoButton" class="budgetButton homeUndo" type="button" disabled aria-label="Undo"><span class="buttonIcon iconUndo" aria-hidden="true"></span>Undo</button>
               <button id="redoButton" class="budgetButton homeRedo" type="button" disabled aria-label="Redo"><span class="buttonIcon iconRedo" aria-hidden="true"></span>Redo</button>
               <button id="newItemButton" class="newEntryButton listsNewItem" type="button" aria-label="New Item" title="New Item" disabled><span class="newEntryPrism" aria-hidden="true"><span class="newEntryRing"></span><span class="newEntryPlus">+</span></span></button>
-              <!-- Quick Lists: a no-login icon of these lists for the home screen (Lists.js openQuickListsSetup), shown once
-                   the budget is in, unless it can only be viewed -->
-              <button id="quickListsButton" class="budgetButton listsQuick" type="button" hidden><span class="buttonIcon iconQuick" aria-hidden="true"></span>Quick Lists</button>
             </div>
           </div>
         </div>
@@ -127,13 +124,6 @@
           <ul>
             <li>The Shopping list also shows, by itself, the Pantry's foods at or below their <strong>Low At</strong> (red at the left) and the foods the meals on your calendar's five weeks need more of (orange at the left). They come off once the Pantry has enough. Tap one to go to the Pantry.</li>
             <li>Each has a switch in Settings' Kitchen Settings card (this device's own, on to start).</li>
-          </ul>
-
-          <h4>Quick Lists</h4>
-          <ul>
-            <li><strong>Quick Lists</strong> (at the top, beside +) makes an icon for your phone's home screen that opens this budget's lists with no login. Pick how it looks, tap Set It Up, then follow the steps to add it.</li>
-            <li>The icon changes the lists like this page does, with no Undo. It never sees the budget's money, calendar, or Kitchen, and its Shopping list shows only the items on it.</li>
-            <li>Anyone holding the phone can open it, so only make one on a phone you keep locked. Settings' Signed-In Devices turns Quick Lists icons off, and so do a new password and Sign Out Everywhere.</li>
           </ul>
 
           <h4>Undo And Redo</h4>

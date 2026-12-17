@@ -950,7 +950,6 @@ function openCalendarPanel(id, origin) {
             input.dataset.key = key;
             input.value = typeof version[key] === "string" ? version[key] : "";
             input.setAttribute("aria-label", key === "nightFrom" ? "Night hours start" : "Night hours end");
-            window.TimePicker?.attach(input); // (The site's time picker: Dates.js)
             input.addEventListener("change", () => set(key, input.value));
             return input;
           };
@@ -1107,7 +1106,6 @@ function openCalendarPanel(id, origin) {
           input.type = "time";
           input.value = rule[key] || "";
           input.setAttribute("aria-label", label);
-          window.TimePicker?.attach(input, { label });
           input.addEventListener("change", () => { rule[key] = input.value; after(); });
           return input;
         };

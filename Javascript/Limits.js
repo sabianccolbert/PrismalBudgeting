@@ -135,7 +135,6 @@ const LIMITS = Object.freeze({
   quickIcons: 10,
   calendarIcons: 10,
   snapshotIcons: 10,
-  listIcons: 10,
   waitingEntries: 100,      // Entries waiting from icons, per budget (Quick Budget) or account (Quick Calendar)
   prisms: 30,
   shards: 30,
@@ -199,7 +198,6 @@ const Limits = (() => {
     calendarIcons: { what: "Quick Calendar icons", where: "your account", oldest: true },
     quickIcons: { what: "Quick Budget icons", where: "your account", oldest: true },
     snapshotIcons: { what: "Snapshot icons", where: "your account", oldest: true },
-    listIcons: { what: "Quick Lists icons", where: "your account", oldest: true },
     waitingEntries: {
       say: (count, limit) => (count >= limit
         ? `${limit} entries are waiting, the most that can. Open Prismal Planning to add them, then add more here.`
