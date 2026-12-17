@@ -938,10 +938,11 @@ window.Fractals = (() => {
   // there has to stay in sight: another block's title (one starting while it's there), a title that runs down its block,
   // or another short block's reach. A taller one turns its title sideways, down the block, when the block is taller than
   // it is wide, or else lets it wrap onto the lines the block has. Past that, its title ends in "..." as always. Each block
-  // starts again from where layOut put it.
+  // starts again from where layOut put it. Not while a pinch squeezes the day's hours (--hourScale, Process Budget.js's
+  // PINCHING THE ZOOMED DAY), which changes their size on every frame: they're fitted again once they're back to it.
   function fitTitles(area) {
     const areaWidth = area.clientWidth;
-    if (!areaWidth) return;
+    if (!areaWidth || area.parentElement?.style.getPropertyValue("--hourScale")) return;
     const nodes = [...area.querySelectorAll(".timeBlock")];
     for (const node of nodes) {
       node.classList.remove("isReaching", "isUpright", "isWrapped");
@@ -2898,22 +2899,26 @@ window.Fractals = (() => {
 
   // A calendar entry held down or right-clicked (node: its line or block, see tapped; point: where): Edit (its window), Move,
   // Copy, and Delete, each the way its window does them, as Undo steps. A repeating one's Move and Delete are for that day
-  // only, and Go To Recurring opens it on the Recurring Entries page, to change every time. One that can't be changed here (shared with the account, linked, a holiday, a meal, or
-  // on the Quick Calendar page) just opens, as a tap opens it.
+  // only, and Go To Recurring opens it on the Recurring Entries page, to change every time (on the Quick Calendar page,
+  // which has neither Undo nor that page, its Edit's Every time does). One that can't be changed here (shared with the
+  // account, linked, a holiday, a meal, or on the Quick Calendar page one waiting or any with Full Editing off) just opens,
+  // as a tap opens it. False when there's no entry to open.
   function quickMenu(node, point = null) {
     const found = tapped(node);
-    if (!found) return;
+    if (!found) return false;
     const { event, day } = found;
-    if (!event.owned || event.linked || event.meal || event.holiday || store.quick) return openEvent(node, event, day);
+    if (!event.owned || event.linked || event.meal || event.holiday || event.waiting || quickOnlyShows()) return openEvent(node, event, day);
     const repeating = !!event.repeat;
     const span = daysBetween(event.start, event.end);
     const when = showDay(dayOf(day));
+    const everyTime = store.quick ? "use Edit and pick Every time" : "use Go To Recurring";
     BudgetUI.quickMenu(node, [
       { label: "Edit", onClick: () => openEvent(node, event, day) },
       { label: "Move", onClick: () => {
         BudgetUI.openMoveTo(node, {
+          date: dayOf(day),
           hint: repeating
-            ? `${event.title} repeats (${repeatWords(event).toLowerCase()}). Only ${when}'s moves to the day you pick, at the same times. To move every one, use Go To Recurring.`
+            ? `${event.title} repeats (${repeatWords(event).toLowerCase()}). Only ${when}'s moves to the day you pick, at the same times. To move every one, ${everyTime}.`
             : `${event.title} moves to the day you pick, at the same times.`,
           move: (target) => {
             const to = formatToYMD(target);
@@ -2939,7 +2944,7 @@ window.Fractals = (() => {
           return undoable(`copied ${event.title} to ${showDay(target)} on your calendar`, () => saveEvent(null, event.fractal, { ...storedOf(event), start, end: plusDays(start, span), repeat: null, until: null, skip: [] }));
         }
       }) },
-      ...(repeating ? [{ label: "Go To Recurring", onClick: () => BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id }) }] : []),
+      ...(repeating && !store.quick ? [{ label: "Go To Recurring", onClick: () => BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id }) }] : []),
       { label: "Delete", danger: true, onClick: () => deleteFromMenu(node, event, day) }
     ], { label: `${event.title} on ${when}`, point });
   }
@@ -2957,11 +2962,13 @@ window.Fractals = (() => {
       if (!result.ok) return toast(result.message || "Couldn't delete it. Please try again.", true);
       toast(`Deleted ${event.title}${one ? ` on ${when}` : ""}.`);
     };
+    // (The Quick Calendar page has no Undo, and no Recurring Entries page: its Edit's Every time deletes every one)
+    const final = store.quick ? " This can't be undone." : "";
     if (!event.repeat) {
-      if (window.confirm(`Delete ${event.title}?`)) run(false);
+      if (window.confirm(`Delete ${event.title}?${final}`)) run(false);
       return;
     }
-    if (window.confirm(`Delete ${event.title} on ${when} only? (To delete every time, use Go To Recurring.)`)) run(true);
+    if (window.confirm(`Delete ${event.title} on ${when} only? (To delete every time, ${store.quick ? "use Edit and pick Every time" : "use Go To Recurring"}.)${final}`)) run(true);
   }
 
   //#endregion

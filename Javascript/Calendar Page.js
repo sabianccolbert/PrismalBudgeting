@@ -523,25 +523,28 @@ function wireCalendar() {
     else openEntryOptions(lineEl, Number(td.dataset.row), Number(td.dataset.col), Number(lineEl.dataset.line));
   });
 
-  // An entry on a zoomed day held down, or right-clicked: its quick menu (Edit, Move, Copy, Delete). A day the calendar was
-  // moved to (a guest day) is read the way a tap reads it.
-  BudgetUI.wireQuickMenus(calendarTable, ".lineEntry, .fractalEvent", (target, point) => {
+  // An entry held down, or right-clicked: its quick menu (Edit, Move, Copy, Delete), on a zoomed day or one that isn't
+  // (the line nearest the finger there: BudgetUI.dayLineUnder; the day doesn't zoom). A day the calendar was moved to (a
+  // guest day) is read the way a tap reads it.
+  const QUICK_LINES = ".lineEntry, .fractalEvent";
+  BudgetUI.wireQuickMenus(calendarTable, QUICK_LINES, (target, point) => {
     const td = target.closest("td");
-    if (!td || !td.classList.contains("is-editing") || td.classList.contains("isZoomClosing")) return;
+    if (!td || td.classList.contains("isZoomClosing")) return false;
     if (target.classList.contains("fractalEvent")) return window.Fractals?.quickMenu(target, point);
     const lineIndex = Number(target.dataset.line);
     if (td.dataset.row === undefined) {
       const time = dayTime(td);
       const day = time === null ? null : budgetDayAt(new Date(time));
       const line = day ? String(day.text).split("\n")[lineIndex] : "";
-      if (line) BudgetUI.entryQuickMenu(target, line, day.date, { lineIndex, inHistory: day.kind === "history", point });
-      return;
+      if (!line) return false;
+      return BudgetUI.entryQuickMenu(target, line, day.date, { lineIndex, inHistory: day.kind === "history", point });
     }
     const r = Number(td.dataset.row);
     const c = Number(td.dataset.col);
     const line = String(calendarData[r][c]).split("\n")[lineIndex];
-    if (line) BudgetUI.entryQuickMenu(target, line, gridDates[r][c], { lineIndex, point });
-  });
+    if (!line) return false;
+    return BudgetUI.entryQuickMenu(target, line, gridDates[r][c], { lineIndex, point });
+  }, BudgetUI.dayLineUnder(QUICK_LINES));
 }
 
 //#endregion

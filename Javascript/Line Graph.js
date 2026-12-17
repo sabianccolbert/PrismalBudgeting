@@ -65,10 +65,10 @@ window.LineGraph = (function () {
     return dateFormat() === "ymd" ? `${date.getFullYear()}-${month}` : `${month}/${date.getFullYear()}`;
   }
 
-  // Round numbers to mark from low to high: about count of them, one step apart
+  // Round numbers to mark from low to high: about count of them, one step apart (a cent at least, as they're shown)
   function niceTicks(low, high, count) {
     const span = high - low || Math.abs(high) || 1;
-    const rough = span / Math.max(1, count - 1);
+    const rough = Math.max(0.01, span / Math.max(1, count - 1));
     const power = 10 ** Math.floor(Math.log10(rough));
     const unit = [1, 2, 2.5, 5, 10].map(share => share * power).find(step => step >= rough) || 10 * power;
     const ticks = [];
