@@ -501,15 +501,7 @@ function wireCalendar() {
   if (!calendarTable) return;
 
   // While a date field is waiting, tapping a day fills it in instead of zooming the day
-  calendarTable.addEventListener("click", (event) => {
-    if (!BudgetUI.datePickActive()) return;
-    const td = event.target.closest("td");
-    const time = td ? dayTime(td) : null;
-    if (time === null) return;
-    event.stopPropagation();
-    event.preventDefault();
-    BudgetUI.pickDate(new Date(time), td);
-  }, true);
+  calendarTable.addEventListener("click", BudgetUI.pickTappedDay, true);
 
   // Tapping an entry inside a zoomed day opens its options (not while the day shrinks back: a tap then zooms it
   // in again, see Process Budget.js). A day the calendar was moved to works like one zoomed in as a guest.

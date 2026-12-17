@@ -194,6 +194,12 @@ const BudgetUI = (() => {
     while (currentPanel) closePanel(immediate);
   }
 
+  // Close the open panel when its date box is waiting for a day to be tapped (not Tap To Add's): a zoomed day's × closes
+  // it with the day (Process Budget.js), so nothing is left taking the calendar's taps
+  function closeWaitingPanel() {
+    if (!tapAdd && currentPanel && pickTarget && currentPanel.panel.contains(pickTarget)) closePanel();
+  }
+
   // Into the screen layer (Layout.js), or the page's <body> without one. notes: the layer for notes, which always stays on
   // the screen (Layout.js's ScreenLayer.notes)
   function onScreen(el, notes = false) {
@@ -2994,6 +3000,21 @@ const BudgetUI = (() => {
     return true;
   }
 
+  // A tap on a calendar's day while a date box waits for one (the table's click, heard before the day's): the day fills
+  // the box instead of zooming, opening an entry, or anything else. A zoomed day's own buttons (+, ×, and what the
+  // calendar shows) still do what they say, so the day can always be closed with a window open (Calendar Page.js and
+  // Quick Calendar.js), except in Tap To Add: there every tap on a day adds it, and a + would put a new New Entry in
+  // place of the one being made.
+  function pickTappedDay(event) {
+    if (!datePickActive() || (!tapAdd && event.target.closest(".cell-action-btn, .cellView"))) return;
+    const td = event.target.closest("td");
+    const time = td ? dayTime(td) : null;
+    if (time === null) return;
+    event.stopPropagation();
+    event.preventDefault();
+    pickDate(new Date(time), td);
+  }
+
   document.addEventListener("input", (event) => {
     if (event.target.matches && event.target.matches("input.dateInput")) event.target.dataset.touched = "1";
   });
@@ -3460,6 +3481,8 @@ const BudgetUI = (() => {
     datePickerButton,
     datePickActive,
     pickDate,
+    pickTappedDay,
+    closeWaitingPanel,
     moreDaysField,
     tapAddActive,
     markTapAdded,

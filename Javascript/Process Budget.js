@@ -11415,16 +11415,19 @@ document.addEventListener('budget:updated', () => {
   if (activeEditCell) refitZoomedDay();
 });
 
-// A tap on a table: its day zooms in, a zoomed day's v closes it, and its + opens New Entry on that day (Budget UI.js).
-// On a page that's pinch-zoomed in, the day is laid out on the part of the page on the screen (fitZoomedDay), so it never
-// lands off the screen, and the page zooms back out behind it where the browser lets a page do that (followPageUnzoom).
+// A tap on a table: its day zooms in, a zoomed day's × closes it (and a window waiting for a day to be tapped), and its
+// + opens New Entry on that day (Budget UI.js). On a page that's pinch-zoomed in, the day is laid out on the part of the
+// page on the screen (fitZoomedDay), so it never lands off the screen, and the page zooms back out behind it where the
+// browser lets a page do that (followPageUnzoom).
 function zoomTappedDay(e) {
   const action = e.target.closest('.cell-action-btn');
   if (action) {
     e.stopPropagation();
     const cell = action.closest('td');
-    if (!action.classList.contains('cellAdd')) closeZoomedDay();
-    else if (cell === activeEditCell && typeof BudgetUI !== 'undefined' && dayTime(cell) !== null) BudgetUI.openNewEntry(action, { date: new Date(dayTime(cell)) });
+    if (!action.classList.contains('cellAdd')) {
+      if (typeof BudgetUI !== 'undefined') BudgetUI.closeWaitingPanel();
+      closeZoomedDay();
+    } else if (cell === activeEditCell && typeof BudgetUI !== 'undefined' && dayTime(cell) !== null) BudgetUI.openNewEntry(action, { date: new Date(dayTime(cell)) });
     return;
   }
 

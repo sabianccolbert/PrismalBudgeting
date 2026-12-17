@@ -90,9 +90,9 @@ function freezeAndSaveStarfield() {
 // stays put on the page instead (pinned: part of the page, where the screen was), so the page can be scrolled and
 // pinch-zoomed with the window in it, the way the rest of the page is; when the last one closes, it follows the screen
 // again. Notes, the idle sign-out's countdown, and the version badge are in a second layer that always follows the
-// screen (NOTE_LAYER), so they're always in sight. The layers' own boxes are hidden, only what's in them shows
-// (stylesheet.css), and the notes are in a list with no size of its own (NOTE_LIST), the Messages region a screen reader
-// lists.
+// screen (NOTE_LAYER), so they're always in sight. The layers' own boxes are hidden, only what's in them shows (the
+// screen layer's only while no window is open, and the note layer's while nothing in it takes taps: stylesheet.css), and
+// the notes are in a list with no size of its own (NOTE_LIST), the Messages region a screen reader lists.
 const SCREEN_LAYER = document.createElement("div");
 SCREEN_LAYER.id = "screenLayer";
 const NOTE_LAYER = document.createElement("div");
