@@ -889,7 +889,7 @@ function calendarWaitingRow(waiting) {
 // showing). The day of the entry it moves to zooms in under it.
 
 // A day's entries in the order they show: [{ kind: "budget", date, line, lineIndex, inHistory } | { kind: "event",
-// date, event, day (the day that occurrence starts) }]
+// date, event, day (the day that occurrence starts, in its own time zone) }]
 function entriesInOrder(date) {
   const entries = [];
   const mode = window.Fractals.view();
@@ -902,7 +902,8 @@ function entriesInOrder(date) {
     });
   }
   if (mode !== "budget") {
-    for (const part of window.Fractals.eventsOn(date)) entries.push({ kind: "event", date, event: part.event, day: part.day });
+    // (Not the mark a deleted or moved day leaves, which has no window of its own)
+    for (const part of window.Fractals.eventsOn(date)) if (!part.gone) entries.push({ kind: "event", date, event: part.event, day: part.zoneDay || part.day });
   }
   return entries;
 }

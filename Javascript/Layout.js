@@ -355,16 +355,22 @@ document.addEventListener("visibilitychange", () => {
 // kept too (APP_LEFT_KEY, taken off when a link or the app itself leaves the page, pagehide). A phone that closed the
 // app while it was away opens it on its icon's page again: so where it was left, and when, are kept on the device too
 // (APP_PLACE_KEY: { home, page, at }, gone with signing out), and the icon's page goes back there inside the 15
-// minutes. A sign-in that ends meanwhile takes it to its icon's page as well (signedOutToIconPage). Only in an app
-// opened from the home screen (in a browser's tab, a page stays where it was left), and never to or from the login
-// page, where a passkey's or a password's sheet can come and go while signing in. Brought back
-// from another page, Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from the icon,
-// it has none.
+// minutes while it's still signed in. A sign-in that can't stay takes it to its icon's page as well, never to the login
+// page: Boot.js for a page opened signed out or with its sign-in over (signedOutPlace), and signedOutToIconPage for one
+// that ends while a page is open. The login page is only for signing in from the icon's page (its Home, and its sign-in
+// buttons: ICON_SIGN_IN_KEY, kept from the icon's page leaving until a page opens signed in) and for Logout and Sign Out
+// Everywhere, and the app goes back to its icon's page from there after 15 minutes away too. Only in an app opened from
+// the home screen (in a browser's tab, a page stays where it was left). The login page is never kept as where the app
+// was left, as a passkey's or a password's sheet can come and go while signing in. Brought back from another page,
+// Quick Budget's Back goes to it (QUICK_RETURN_KEY, see showQuickBack); opened fresh from the icon, it has none.
 const QUICK_APP_KEY = "prismal_quick_app";
 const APP_LEFT_KEY = "prismal_app_left";
 const QUICK_RETURN_KEY = "prismal_quick_return";
 const APP_PLACE_KEY = "prismal_app_place";
-const APP_AWAY_MS = 15 * 60 * 1000; // (IDLE_SIGN_OUT_MS's 15 minutes: that's declared further down, after this runs)
+const ICON_SIGN_IN_KEY = "prismal_icon_signin";
+// A sign-in lasts while it's used: 15 minutes without a tap, key, or scroll signs it out (Session.js)
+const IDLE_SIGN_OUT_MS = 15 * 60 * 1000;
+const APP_AWAY_MS = IDLE_SIGN_OUT_MS;
 const RUNNING_AS_APP = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const readSession = (KEY) => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
 const writeSession = (KEY, VALUE) => {
@@ -399,26 +405,28 @@ function dropAppPlace(home) {
   } catch {}
 }
 
-// The page this icon's app was left on in the last APP_AWAY_MS (or null), taken off as it's read
+// The page this icon's app was left on in the last APP_AWAY_MS (or null), taken off as it's read. Signed out meanwhile,
+// or with the sign-in over, it stays on the icon's page (that page would only come back here).
 function takeAppPlace(home) {
   let PLACE = null;
   try { PLACE = JSON.parse(localStorage.getItem(APP_PLACE_KEY)); } catch {}
   dropAppPlace(home);
   if (PLACE?.home !== home || typeof PLACE.page !== "string" || !PLACE.page.startsWith("/") || PLACE.page.startsWith("//")) return null;
-  if (PLACE.page.startsWith("/login") || !(Date.now() - Number(PLACE.at) < APP_AWAY_MS)) return null;
+  if (PLACE.page.startsWith("/login") || !(Date.now() - Number(PLACE.at) < APP_AWAY_MS) || !signedInNow()) return null;
   return PLACE.page;
 }
 
-// Back to the icon's page the app opened on, once it's been away from another page for APP_AWAY_MS (and has nothing
-// unsaved)
-function backToQuickEntry() {
+// Back to the icon's page the app opened on, once it's been away from another page, the login page too, for
+// APP_AWAY_MS (and has nothing unsaved). AT_LOAD: the page is only opening (the phone had closed it), so it hasn't slid
+// in and goes at once, as this file is still loading (transitionTo needs what's declared further down).
+function backToQuickEntry(AT_LOAD = false) {
   const LEFT = Number(readSession(APP_LEFT_KEY));
   writeSession(APP_LEFT_KEY, null);
   const QUICK = readSession(QUICK_APP_KEY);
-  if (!QUICK || !LEFT || Date.now() - LEFT < APP_AWAY_MS || ICON_PAGE || window.PAGE === "login" || hasChangesToSave()) return;
+  if (!QUICK || !LEFT || Date.now() - LEFT < APP_AWAY_MS || ICON_PAGE || hasChangesToSave()) return;
   dropAppPlace(QUICK);
   writeSession(QUICK_RETURN_KEY, location.pathname + location.search + location.hash);
-  if (typeof window.transitionTo === "function") window.transitionTo(QUICK, true);
+  if (!AT_LOAD && typeof window.transitionTo === "function") window.transitionTo(QUICK, true);
   else location.replace(QUICK);
 }
 
@@ -435,15 +443,16 @@ function showQuickBack() {
 
 // A sign-in that ended while a page was open in a home screen icon's app (left 15 minutes idle, or ended by the server
 // or another window: Session.js, signedOutElsewhere) takes the app back to its icon's page, sliding right like any
-// sign-out, instead of to the login page. The page it was on is kept, so Quick Budget's Back (QUICK_RETURN_KEY) and
-// signing in again (prismal_return_to, Login.js returnPath) come back to it. Logout and Sign Out Everywhere, chosen on
-// the page, still go to the login page, as does everything outside an icon's app. Returns whether it went
+// sign-out, instead of to the login page (Boot.js signedOutPlace, as for a page opened signed out). The page it was on
+// is kept, so Quick Budget's Back (QUICK_RETURN_KEY) and signing in again (prismal_return_to, Login.js returnPath) come
+// back to it. Logout and Sign Out Everywhere, chosen on the page, still go to the login page, as does a sign-in from
+// the icon's page that didn't take, and everything outside an icon's app. Returns whether it went
 // (window.SIGNED_OUT_TO_ICON then, so the budget's loading doesn't send the page to the login page after it).
 function signedOutToIconPage() {
-  const QUICK = RUNNING_AS_APP ? readSession(QUICK_APP_KEY) : null;
-  const CHOSEN = ["logout", "everywhere"].includes(readSession("prismal_signed_out"));
-  if (!QUICK || ICON_PAGE || window.PAGE === "login" || CHOSEN) return false;
+  const QUICK = typeof window.signedOutPlace === "function" ? window.signedOutPlace() : "/login.html";
+  if (QUICK === "/login.html" || ICON_PAGE || window.PAGE === "login") return false;
   const HERE = location.pathname + location.search + location.hash;
+  writeSession(QUICK_APP_KEY, QUICK);
   writeSession(APP_LEFT_KEY, null);
   writeSession(QUICK_RETURN_KEY, HERE);
   writeSession("prismal_return_to", HERE);
@@ -458,14 +467,19 @@ window.signedOutToIconPage = signedOutToIconPage;
 if (RUNNING_AS_APP) {
   if (ICON_PAGE) {
     // (Its key is all it needs.) Opened fresh by the phone, inside the 15 minutes after it was left on another page: back
-    // to that page.
+    // to that page. Otherwise a page it goes on to from here (its Home, signing in, the budget) is on the way to signing
+    // in, so that page's sign-in not taking goes to the login page, not back here (ICON_SIGN_IN_KEY); it's taken off as
+    // this page shows again.
     const FRESH = !readSession(QUICK_APP_KEY);
     writeSession(QUICK_APP_KEY, ICON_PAGE);
+    writeSession(ICON_SIGN_IN_KEY, null);
     const PLACE = FRESH ? takeAppPlace(ICON_PAGE) : null;
     if (PLACE) location.replace(PLACE);
     else {
       dropAppPlace(ICON_PAGE);
       onDOMReady(showQuickBack);
+      window.addEventListener("pagehide", () => writeSession(ICON_SIGN_IN_KEY, "1"));
+      window.addEventListener("pageshow", () => writeSession(ICON_SIGN_IN_KEY, null));
     }
   } else if (readSession(QUICK_APP_KEY)) {
     document.addEventListener("visibilitychange", () => {
@@ -479,7 +493,7 @@ if (RUNNING_AS_APP) {
       keepAppPlace();
     });
     // (Opened again on this page: the phone had closed the page while the app was away)
-    onDOMReady(backToQuickEntry);
+    onDOMReady(() => backToQuickEntry(true));
   }
 }
 
@@ -713,9 +727,6 @@ function signInBrowser() {
   return value;
 }
 */
-
-// A sign-in lasts while it's used: 15 minutes without a tap, key, or scroll signs it out (Session.js)
-const IDLE_SIGN_OUT_MS = 15 * 60 * 1000;
 
 // Is this browser signed in right now? A sign-in left idle longer than IDLE_SIGN_OUT_MS signs out as soon as a
 // signed-in page opens, so it doesn't count, and neither does one past the end its token gives (like Boot.js's
@@ -962,13 +973,21 @@ window.addEventListener("pageshow", (EVENT) => {
   const CONTAINER = getTransitionContainer();
   if (!CONTAINER) return;
 
-  // Back to a signed-in page after signing out (it came back from the back/forward cache): go to login (which slides
-  // in like any sign-out, and nothing slides this page out on the way). Back to the front page after signing in: the
-  // budget.
+  // Back to a signed-in page after signing out (it came back from the back/forward cache): go where Boot.js sends a
+  // page opened signed out (the login page, or an icon's app's own page, signedOutPlace), which slides in like any
+  // sign-out, and nothing slides this page out on the way. Back to the front page after signing in: the budget.
   if (!readStored("prismal_jwt") && !window.PUBLIC_PAGE) {
+    const PLACE = typeof window.signedOutPlace === "function" ? window.signedOutPlace() : "/login.html";
+    const HERE = location.pathname + location.search + location.hash;
     IS_TRANSITION_ACTIVE = true;
-    leaveNote("login", "right");
-    window.location.replace("/login.html");
+    writeSession("prismal_return_to", HERE);
+    if (PLACE !== "/login.html") {
+      writeSession(QUICK_APP_KEY, PLACE);
+      writeSession(QUICK_RETURN_KEY, HERE);
+      writeSession(APP_LEFT_KEY, null);
+    }
+    leaveNote(pageOf(PLACE) || "login", "right");
+    window.location.replace(PLACE);
     return;
   }
   if (window.FRONT_PAGE && readStored("prismal_jwt")) {
@@ -1460,6 +1479,21 @@ function signOut() {
   transitionTo("/login.html", true, "right");
 }
 
+// A sign-in that's over but not signed out yet is signed out as a page that works without it opens, the server's session
+// too: one left 15 minutes idle on every such page (the login page, an icon's page, where Boot.js sends a page opened
+// with it, and the rest), and one past the end its token gives on the login page only. (That end is read by this device's
+// clock, which can be off by a day, so opening How It Works never signs out over it: the next signed-in page asks the
+// server.) The login page then says why (Login.js SIGNED_OUT_REASONS). A signed-in page signs it out itself (Session.js).
+if (window.PUBLIC_PAGE && readStored("prismal_jwt") && !signedInNow()) {
+  const LAST = Number(readStored("prismal_last_activity") || 0);
+  const IDLE = LAST > 0 && Date.now() - LAST >= IDLE_SIGN_OUT_MS;
+  if (IDLE || window.PAGE === "login") {
+    endServerSession();
+    clearSignedInData();
+    writeSession("prismal_signed_out", IDLE ? "idle" : "expired");
+  }
+}
+
 /* GROUP: Alarms (a calendar entry's alert with its Alarm switch on) */
 // When an alarm's notification comes, the service worker (sw.js) tells every open page: it rings (Sounds.js) and shows a
 // box over the page with the alarm's title and Stop, until Stop is tapped or the notification is dismissed (on any
@@ -1690,7 +1724,7 @@ function onDOMReady(fn) {
 // scrolled while the help is open (in the screen layer, pinned to the page, it would only cover where the help opened).
 let OPEN_HELP = null;
 const HELP_BACKDROP = document.createElement("div");
-HELP_BACKDROP.className = "overlayBackdrop";
+HELP_BACKDROP.className = "overlayBackdrop helpBackdrop";
 HELP_BACKDROP.hidden = true;
 document.body.appendChild(HELP_BACKDROP);
 
@@ -1709,6 +1743,15 @@ function setupFloatingHelp(BUTTON, HELP) {
   HELP.helpButton = BUTTON;
   HELP.addEventListener("keydown", (EVENT) => keepTabInside(EVENT, HELP));
 }
+
+// A Help window a script makes (like a zoomed day's: Process Budget.js openDayHelp), floating like a page's. Its ? can be
+// drawn again while it's closed, so the button it zooms out of (and back into) is the one tapped this time.
+function openMadeHelp(HELP, BUTTON) {
+  if (!HELP.helpButton) setupFloatingHelp(BUTTON, HELP);
+  HELP.helpButton = BUTTON;
+  openHelp(HELP);
+}
+window.openMadeHelp = openMadeHelp;
 
 // Open a page's Help: it zooms out of its button, over a dimmed page
 function openHelp(HELP) {
@@ -1730,7 +1773,8 @@ function closeHelp(IMMEDIATE = false) {
   HELP_BACKDROP.hidden = true;
   HELP.helpButton.setAttribute("aria-expanded", "false");
   const HIDE = () => { HELP.hidden = true; };
-  if (IMMEDIATE) {
+  // (A button drawn again while it was open is gone: there's nothing to go back into)
+  if (IMMEDIATE || !HELP.helpButton.isConnected) {
     if (HELP.zoomAnimation) HELP.zoomAnimation.cancel();
     HELP.zoomAnimation = null;
     HIDE();

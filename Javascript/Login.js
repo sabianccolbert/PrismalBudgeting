@@ -1060,16 +1060,6 @@ async function registerWithProvider() {
 
 //#endregion
 
-// A sign-in that's over but not signed out yet (left 15 minutes idle, or past its end: Boot.js shows this page for it)
-// is signed out here, the server's session too, and the page says why
-if (readStored('prismal_jwt') && !signedInNow()) {
-  const lastActivity = Number(readStored('prismal_last_activity') || 0);
-  const idle = lastActivity > 0 && Date.now() - lastActivity >= IDLE_SIGN_OUT_MS;
-  endServerSession();
-  clearSignedInData();
-  try { sessionStorage.setItem('prismal_signed_out', idle ? 'idle' : 'expired'); } catch (e) {}
-}
-
 // On standby (APPLE, GOOGLE, AND MICROSOFT above): back from Apple, Google, or Microsoft, #signin=<code> or
 // #signin-error=<reason> (taken out of the address right away)
 // const providerReturn = new URLSearchParams(location.hash.slice(1));

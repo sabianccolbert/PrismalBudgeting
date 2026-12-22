@@ -2,9 +2,9 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=9f83b4f7de">
+    <link rel="stylesheet" href="/stylesheet.css?v=4f986c9d5a">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=ef006dd7e2">
+    <link rel="stylesheet" href="/budgetStyle.css?v=2b4a517b03">
     <link rel="stylesheet" href="/themes.css?v=2768af58a9">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -82,6 +82,7 @@
             <li><a href="#passwordHeading">Password</a></li>
             <li><a href="#passkeyHeading">Passkeys</a></li>
             <li><a href="#devicesHeading">Signed-In Devices</a></li>
+            <li><a href="#outsideHeading">Outside Apps</a></li>
             <li><a href="#privacyHeading">Your Data And Privacy</a></li>
             <li><a href="#deleteHeading">Delete Account</a></li>
             <li><a href="#updatesHeading">Updates</a></li>
@@ -304,7 +305,7 @@
               <section id="passwordCard" class="budgetCard settingsCard" data-fold aria-labelledby="passwordHeading">
                 <h3 id="passwordHeading">Password</h3>
                 <form id="passwordForm" class="settingsForm">
-                  <p class="panelHint">A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons. This device stays signed in.</p>
+                  <p class="panelHint">A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys. This device stays signed in.</p>
                   <!-- Lets password managers save the new password for the right account -->
                   <input id="passwordFormUsername" type="text" autocomplete="username" readonly hidden>
                   <label class="settingsField">
@@ -385,10 +386,55 @@
                 </label>
                 <p id="quickcalEditNote" class="panelHint"></p>
                 <h4 class="settingsSubheading">Sign Out Everywhere</h4>
-                <p>Lost a phone, or signed in on a computer that isn't yours? This signs out every device and browser, this one too, and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons. Your budget stays just as it is.</p>
+                <p>Lost a phone, or signed in on a computer that isn't yours? This signs out every device and browser, this one too, and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys. Your budget stays just as it is.</p>
                 <div class="panelButtons">
                   <button id="signOutEverywhereButton" type="button" class="budgetButton danger">Sign Out Everywhere</button>
                 </div>
+              </section>
+
+              <!-- Outside apps and agents: keys for the web API (How It Works: Outside Apps), each made for one budget with what
+                   it can do, shown once, and listed with Revoke (Settings Page.js) -->
+              <section id="outsideCard" class="budgetCard settingsCard" data-fold aria-labelledby="outsideHeading">
+                <h3 id="outsideHeading">Outside Apps</h3>
+                <p>Let another app, a script you write, or an agent you set up read your budget, calendar, and lists, and add to them, with a key you make here. A key reaches only your account, and of it only the budget you make it for and the calendars you see with that budget open. <a href="how-it-works.html#outside-apps">How It Works: Outside Apps</a> has what the app needs.</p>
+                <p id="outsideStatus"></p>
+                <ul id="outsideList" class="passkeyList" hidden></ul>
+                <div id="outsideNewKey" class="outsideNewKey" hidden>
+                  <p id="outsideNewKeyNote" tabindex="-1"></p>
+                  <input id="outsideKeyValue" class="linkInput" type="text" readonly aria-label="The new key" translate="no">
+                  <div class="panelButtons">
+                    <button id="outsideCopyButton" type="button" class="budgetButton primary">Copy Key</button>
+                    <button id="outsideDoneButton" type="button" class="budgetButton">Done</button>
+                  </div>
+                </div>
+                <form id="outsideForm" class="settingsForm" hidden>
+                  <h4 class="settingsSubheading">Make A Key</h4>
+                  <label class="settingsField">
+                    <span class="fieldLabel">Key name</span>
+                    <input id="outsideName" type="text" required autocomplete="off" placeholder="Like the app it's for">
+                  </label>
+                  <label id="outsideBudgetField" class="settingsField" hidden>
+                    <span class="fieldLabel">Budget</span>
+                    <select id="outsideBudget" class="selectInput"></select>
+                  </label>
+                  <label class="settingsField">
+                    <span class="fieldLabel">It can</span>
+                    <select id="outsideAccess" class="selectInput">
+                      <option value="read">Only read</option>
+                      <option value="add">Read and add</option>
+                      <option value="full">Read, add, change, and delete</option>
+                    </select>
+                  </label>
+                  <p id="outsideAccessNote" class="panelHint"></p>
+                  <label class="settingsField">
+                    <span class="fieldLabel">Your password</span>
+                    <input id="outsidePassword" type="password" required autocomplete="current-password">
+                  </label>
+                  <p id="outsideFormHint" class="panelHint"></p>
+                  <div class="panelButtons">
+                    <button id="outsideMakeButton" type="submit" class="budgetButton primary">Make Key</button>
+                  </div>
+                </form>
               </section>
 
               <section id="privacyCard" class="budgetCard settingsCard" data-fold aria-labelledby="privacyHeading">
@@ -430,6 +476,31 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261222">
+                  <h4 id="update20261222">12.22.2026.A</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>A paycheck from a connected calendar, a Calendar Fractal, or a spreadsheet that you move to another day keeps taking its paycheck's amount as shifts are added or changed, until you set or add to its amount yourself.</li>
+                    <li>Outside Apps, a new card in Settings: make a key that lets another app, a script you write, or an agent you set up read one of your budgets, its lists, and your calendar, and if you let it, add to them, change them, or delete from them. You pick what each key can do when you make it, it is shown only once, and Revoke stops it right away. Budget entries it adds wait on Home for you to add. How It Works has everything the app needs.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>A home screen icon (Quick Budget, Quick Calendar, Quick Lists, or Snapshot) goes straight back to its own page whenever you're signed out without choosing to: left idle, away a while, opened again by your phone, or refreshed. It goes to the login page only when you sign in from its page, or choose Logout or Sign Out Everywhere.</li>
+                    <li>Tapping a day while the page is zoomed in with two fingers zooms the page back out every time, not only sometimes, so the day's buttons and words are their usual size.</li>
+                    <li>A zoomed day's yellow reminder squares sit in the room before each entry instead of pushing it over, and they're hidden with the entries in the calendar's view and Kitchen Mode.</li>
+                    <li>A zoomed day has a new ? beside its + that shows what you can tap, swipe, and hold on that day.</li>
+                    <li>The date and time pickers each have a ? that shows how to use them.</li>
+                    <li>On a narrow phone, a zoomed day shows its whole date. Some days, like Wednesday, were cut short beside the day's buttons.</li>
+                    <li>A repeating calendar entry made in another time zone shows a day you changed by itself with that day's own title and time, and a day you deleted is marked on the right day.</li>
+                    <li>A calendar entry from another time zone, opened from Search or with a window's ‹ and ›, shows its own times in its window, so saving it no longer moves it.</li>
+                    <li>A repeating entry's day you deleted or moved is no longer listed as if it were on in Snapshot's cards, and a window's ‹ and › pass it by.</li>
+                    <li>With an Equity account picked in In Bank's place, each day shows that account's own balance however far ahead you move the calendar. Days past Lowest's last day all showed the same one.</li>
+                    <li>With two repeating entries of the same title and different types on one day, New Entry's Auto button now says the type your entry is really added to. It could name the other one.</li>
+                    <li>A window's ×, and an entry's ‹ and ›, are easier to tap on a phone.</li>
+                    <li>Picking a calendar's Default or Per Budget with the keyboard keeps your place in the list.</li>
+                    <li>The Privacy Policy says what is kept for an outside app's key and what an app with one can see and change, and the Terms say you're responsible for the outside apps you give a key to and what they do with it.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261217b">
                   <h4 id="update20261217b">12.17.2026.B</h4>
                   <p class="updatesKind">Smaller changes</p>
@@ -939,7 +1010,7 @@
         <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Settings Help</h3>
-          <p><strong>Go to</strong>, at the top, has a button for every card: tap one to jump straight to it. The cards are in three groups that fold open and shut (tap a group's title, then a card's: each starts shut, and Go To opens the ones around the card it goes to): <strong>Budget And Calendar</strong> (reminders and Kitchen), <strong>This Device</strong> (its theme, dates, sounds, and motion, which each device keeps for itself), and <strong>Your Account</strong> (your email, password, sign-in, devices, and data), then Updates.</p>
+          <p><strong>Go to</strong>, at the top, has a button for every card: tap one to jump straight to it. The cards are in three groups that fold open and shut (tap a group's title, then a card's: each starts shut, and Go To opens the ones around the card it goes to): <strong>Budget And Calendar</strong> (reminders and Kitchen), <strong>This Device</strong> (its theme, dates, sounds, and motion, which each device keeps for itself), and <strong>Your Account</strong> (your email, password, sign-in, devices, outside apps, and data), then Updates.</p>
 
           <h4>Reminders And Your Calendar</h4>
           <ul>
@@ -960,6 +1031,7 @@
             <li><strong>Full Editing on Quick Calendar icons</strong> (on to start) makes them work like a calendar app: what they add goes straight on your calendar, and the entries there can be changed and deleted, like on Home. Turn it off, and what they add waits to join your calendar until Prismal Planning opens, and the entries already on it only show there. Anyone with an icon's link can do what the icon can, so keep it to your own devices.</li>
             <li><strong>Birth Date:</strong> Prismal Planning is for people 18 and older. If you typed the wrong birth date when you signed up, fix it here: type it, or pick it with the calendar button.</li>
             <li>Change your password, add passkeys, turn off Quick Budget icons, sign out everywhere, download your data, or delete your account.</li>
+            <li><strong>Outside Apps:</strong> make a key for another app, a script, or an agent you set up, so it can use your budget, calendar, and lists. Name it, pick its budget (with more than one) and what it can do: only read, read and add, or read, add, change, and delete. Then copy the key into the app: it's shown only once. Budget entries it adds wait on Home under Quick Budget Entries To Add, for you to add or delete, and its calendar entries and list items are saved right away. Revoke stops a key at once, and so do a new password and Sign Out Everywhere. You can have up to 10, and we email you when one is made. How It Works: Outside Apps has what the app needs.</li>
             <li><strong>Upload A Backup:</strong> pick a file Download My Data saved (one with more than one budget asks which), and it goes into the budget that's open: for each part of the budget it has (History, Home's Calendar, Upcoming, Recurring Entries, Equity, Goals, Bob's Page, Business, Snapshot, Tracker, Connected Spreadsheets And Calendars, Linked Calendar Fractals, Paycheck Calculator, Notes, and Change Logs), pick one: <strong>Prefer Current Data</strong> keeps yours where the two clash (like an entry with the same title and type on the same day) and adds the rest from the backup; <strong>Prefer Uploaded Data</strong> does the same, but the backup's wins where they clash; <strong>Remove Current Data</strong> puts the backup's in place of yours. Parts the backup doesn't have stay as they are. Undo can't take it back, so the window offers Download My Data first.</li>
             <li><strong>Sounds:</strong> turn Music (a quiet bed of far-off twinkles, with a clearer few now and then) and Sound effects (a soft crystal sound for what you tap) on or off for this device. They mix with your own audio instead of stopping it.</li>
             <li><strong>Home screen icons' pictures</strong> aren't in Settings: each Quick Budget, Quick Calendar, Quick Lists, and Snapshot icon has its own, picked when it's made and changed with Customize at the bottom of its page.</li>

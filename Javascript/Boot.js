@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.17.2026.B";
+  const SITE_VERSION = "12.22.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -31,33 +31,33 @@
     "/Javascript/Budget Search.js": "7e85f6a904",
     "/Javascript/Budget UI.js": "de94df07f1",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "ad84f02ab5",
+    "/Javascript/Calendar Page.js": "a641c7fcb7",
     "/Javascript/Calendars Page.js": "901e9b3e3b",
     "/Javascript/Calendars.js": "49bbd4110a",
-    "/Javascript/Dates.js": "2b5fffbfac",
+    "/Javascript/Dates.js": "ad148fc45b",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "4ef088be78",
+    "/Javascript/Fractals.js": "bb0834b173",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "43c4a983f7",
-    "/Javascript/Layout.js": "a396de738f",
-    "/Javascript/Limits.js": "15b948250b",
+    "/Javascript/Layout.js": "12130973ec",
+    "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "ebf6039abd",
     "/Javascript/Lists.js": "6eebfce1f4",
-    "/Javascript/Login.js": "a5be0673b4",
+    "/Javascript/Login.js": "ff7457afc2",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "8ed18d79aa",
+    "/Javascript/Process Budget.js": "c452d0d696",
     "/Javascript/Quick Calendar.js": "241b019a63",
     "/Javascript/Quick Entry.js": "678918d7a8",
     "/Javascript/Quick Icon.js": "b80838ad82",
     "/Javascript/Quick Lists.js": "52171eff56",
     "/Javascript/Recipes Page.js": "d9b16e852c",
     "/Javascript/Session.js": "e06dd781fd",
-    "/Javascript/Settings Page.js": "a4e448dde4",
+    "/Javascript/Settings Page.js": "340b588849",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "1b7bf79a51",
+    "/Javascript/Snapshot Page.js": "7866839648",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "bd64c34f93",
     "/Javascript/Spreadsheets.js": "f7b459357f",
@@ -239,12 +239,18 @@
   };
 
   const isLoggedIn = !!(storage && storage.getItem("prismal_jwt"));
-  // A sign-in that's over but not signed out yet: left 15 minutes without activity (Session.js signs it out once a
-  // signed-in page opens), or past the end its token gives. The login page shows for it instead of sending it Home.
-  const signInOver = (() => {
+  // A sign-in that's over but not signed out yet: left 15 minutes without activity (idleOver: Session.js signs it out once
+  // a signed-in page opens), or past the end its token gives. The login page shows for it instead of sending it Home.
+  // (The token's end is read by this device's clock, which can be off by a day: a signed-in page leaves that one to the
+  // server, whose answer signs the page out, Process Budget.js signedOutElsewhere.)
+  const idleOver = (() => {
     if (!isLoggedIn) return false;
     const lastActivity = Number(storage.getItem("prismal_last_activity") || 0);
-    if (lastActivity && Date.now() - lastActivity >= 15 * 60 * 1000) return true;
+    return !!lastActivity && Date.now() - lastActivity >= 15 * 60 * 1000;
+  })();
+  const signInOver = (() => {
+    if (!isLoggedIn) return false;
+    if (idleOver) return true;
     try {
       const claims = JSON.parse(atob(storage.getItem("prismal_jwt").split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
       return typeof claims.exp === "number" && claims.exp * 1000 <= Date.now();
@@ -286,12 +292,60 @@
   const pageParams = new URLSearchParams(location.search);
   const isEmailLink = PAGE === "login" && (pageParams.has("reset") || pageParams.has("verify") || pageParams.has("sheet-email") || hasResetCode);
 
-  // If they are not logged in, and not already on a page that works without it, redirect them. Signing in comes back to
-  // this page (kept for this tab: Login.js goToBudget), like the Snapshot page opened from a home screen icon.
-  if (!isLoggedIn && !IS_PUBLIC) {
-    try { sessionStorage.setItem("prismal_return_to", location.pathname + location.search + location.hash); } catch (e) {}
-    window.location.replace("/login.html");
+  // Where a page goes when it can't stay signed in (signed out, or its sign-in over): the login page, or in a home screen
+  // icon's app (Quick Budget's, Quick Calendar's, Quick Lists', or a Snapshot icon's: Layout.js), straight back to the
+  // icon's page the app opened on. There the app goes to the login page only after a sign-out chosen on the page (Logout,
+  // Sign Out Everywhere), and on the way from the icon's page to signing in (ICON_SIGN_IN_KEY: set as the icon's page is
+  // left, and taken off by the next page that opens signed in, below, or the icon's page showing again). Worked out when
+  // it's asked: Layout.js asks too, for a page signed out while it's open.
+  const ICON_SIGN_IN_KEY = "prismal_icon_signin";
+  const RUNNING_AS_APP = !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  // (An icon's page's own address, with its key and nothing else: Layout.js ICON_PAGE)
+  const isIconPage = (path) => typeof path === "string" && /^\/(quick|quickcal|quicklists|snapshot)\.html\?key=[A-Za-z0-9%_.!~*'()-]+$/.test(path);
+  function iconAppHome() {
+    if (!RUNNING_AS_APP) return null;
+    let home = null;
+    try { home = sessionStorage.getItem("prismal_quick_app"); } catch (e) {}
+    // (A phone that closed the app took the app's session along: the icon's page is kept with where it was left too)
+    if (!home && storage) {
+      try { home = (JSON.parse(storage.getItem("prismal_app_place")) || {}).home; } catch (e) {}
+    }
+    return isIconPage(home) ? home : null;
+  }
+  function signedOutPlace() {
+    const home = iconAppHome();
+    let why = null;
+    let toSignIn = false;
+    try {
+      why = sessionStorage.getItem("prismal_signed_out");
+      toSignIn = !!sessionStorage.getItem(ICON_SIGN_IN_KEY);
+    } catch (e) {}
+    return home && !toSignIn && why !== "logout" && why !== "everywhere" ? home : "/login.html";
+  }
+  window.signedOutPlace = signedOutPlace;
+
+  // A page that can't stay signed in, and doesn't work without it, goes there before anything on it runs. Signing in
+  // comes back to it (kept for this tab: Login.js goToBudget), like the Snapshot page opened from a home screen icon, and
+  // so does Quick Budget's Back. A sign-in left idle is signed out where it lands (Layout.js: the server's session too).
+  if ((!isLoggedIn || idleOver) && !IS_PUBLIC) {
+    const here = location.pathname + location.search + location.hash;
+    const place = signedOutPlace();
+    try {
+      sessionStorage.setItem("prismal_return_to", here);
+      if (place !== "/login.html") {
+        // (The icon's page then knows its app, even one the phone opened again without its session, so it doesn't take
+        // the app back here)
+        sessionStorage.setItem("prismal_quick_app", place);
+        sessionStorage.setItem("prismal_quick_return", here);
+        sessionStorage.removeItem("prismal_app_left");
+      }
+    } catch (e) {}
+    window.location.replace(place);
     return;
+  }
+  // (Opened signed in, it isn't on the way to signing in: from here, a sign-in that ends goes back to the icon's page)
+  if (isLoggedIn && !signInOver) {
+    try { sessionStorage.removeItem(ICON_SIGN_IN_KEY); } catch (e) {}
   }
   if (isLoggedIn && PAGE === "login" && !isEmailLink && !signInOver) {
     window.location.replace("/index.html");

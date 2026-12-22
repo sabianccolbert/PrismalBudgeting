@@ -289,8 +289,9 @@ async function loadWorkspace() {
   const token = localStorage.getItem('prismal_jwt');
 
   if (!token && !SNAPSHOT_KEY) {
-    // (Signed out as it opened, in a home screen icon's app, it's on its way to the icon's page: Layout.js)
-    if (window.SIGNED_OUT_TO_ICON) return false;
+    // (Signed out as it opened, in a home screen icon's app, it's on its way to the icon's page, or goes there now:
+    // Layout.js)
+    if (window.SIGNED_OUT_TO_ICON || window.signedOutToIconPage?.()) return false;
     console.error("No active session found. Redirecting to login...");
     if (typeof window.transitionTo === 'function') {
       window.transitionTo("/login.html", true, "right");
@@ -2337,6 +2338,7 @@ function refreshBudgetData() {
   writeSheetEntries();
   releaseEndedTemps();
   releaseSheetTemps();
+  followMovedEntries();
   if (deleteExpiredRecurrings()) recurringEdited = true;
   organizeCellEntries();
   resolvePercentEntries();
@@ -2435,6 +2437,11 @@ function unique(entry) {
     let matched = scheduledHit(title, dateObj, getSpecialType(outData.oldSprite), entryMark(outData.oldSprite) || null);
     if (matched) source = matched;
   }
+  // A connected spreadsheet's or calendar's entry that was moved keeps its own day's amount (see MOVED ENTRIES): any change
+  // to it ends that, unless it's only moved again or made a placeholder (step 7 puts it back), and so does another entry
+  // going into it
+  const followed = takeFollow(dateObj, title, sprite);
+  if (dateMove.getTime() !== dateObj.getTime()) takeFollow(dateMove, title, sprite);
   let targetIncomingSpecial = getSpecialType(sprite);
   // A % amount is its percent of the Equity account's balance on the day it goes on
   if (percent !== null) {
@@ -2557,6 +2564,8 @@ function unique(entry) {
           finalPercent = null;
         } else if (isOriginalVirginRecurring) {
           moveSprite = targetIncomingSpecial + virginMark;
+        } else if (followed) {
+          moveSprite = targetIncomingSpecial + SHEET_MARK;
         }
       } else {
         if (isOriginalVirginRecurring || (isExisting && hasOriginalCheckmark)) {
@@ -2570,6 +2579,13 @@ function unique(entry) {
       // 7. Inject combined result back into target date
       injectOrDefer("set", dateMove, moveAmt, title, moveSprite, {}, placeholder);
       landed = { into: !!landed?.into, amount: moveAmt, sprite: moveSprite, percent: finalPercent, placeholder: writtenPlaceholder(placeholder, dateMove) };
+      // (Only moved, its amount left as it was, and on its own there, or onto its own day's $0.00: it keeps taking its own
+      // day's amount)
+      const ownDay = followed || (isOriginalVirginRecurring && source.mark === SHEET_MARK && dateMove.getTime() !== dateObj.getTime() ? dateObj : null);
+      const alone = !landed.into || (moveIsExisting && moveOutData.oldAmt === 0);
+      if (ownDay && alone && action === "set" && rawAmtString === "" && percent === null && finalPercent === null && dateMove >= today && entryMark(moveSprite) === SHEET_MARK) {
+        notesData.follows[entryNoteKey(dateMove, title, moveSprite)] = `${formatToYMD(ownDay)}|${moveAmt}`;
+      }
       if (landed.placeholder) formEntryRow[3] += " (Placeholder)";
       let gridStartMs = gridStartDate.getTime();
       if ((isExisting || moveIsExisting || !notFound) && (dateObj.getTime() < gridStartMs || dateMove.getTime() < gridStartMs)) {
@@ -2805,11 +2821,16 @@ function entryOnDay(title, sprite, date) {
     cell = spot ? historyData[spot.r][spot.c] : "";
   }
   if (cell !== null) {
-    for (const text of String(cell).split("\n").slice(1)) {
-      const line = readLine(text);
-      if (line.title && matches(line.sprite, line.title)) return { amount: line.amount, sprite: line.sprite };
+    // (Auto can find more than one. unique() puts the entry into one of the day's own first, or one changed for its day,
+    // and of those that land there by themselves, into the first scheduledHit finds, wherever its line is)
+    const found = String(cell).split("\n").slice(1).map(text => readLine(text)).filter(line => line.title && matches(line.sprite, line.title));
+    let line = found.find(({ sprite: there }) => !there.startsWith(RECURRING_MARK) && !there.startsWith(SHEET_MARK));
+    if (!line && found.length > 1) {
+      const first = scheduledHit(title, date, special);
+      line = first ? found.find(({ sprite: there }) => getSpecialType(there) === getSpecialType(first.sprite)) : null;
     }
-    return null;
+    line = line || found[0];
+    return line ? { amount: line.amount, sprite: line.sprite } : null;
   }
   // After the calendar: Upcoming, then what lands there by itself (unless a temp in Upcoming already stands in for it)
   for (const row of futureData.slice(1)) {
@@ -5489,14 +5510,14 @@ function businessFigures(from, to) {
 // recurring entry's own (notesData.recurringPurposes, keyed like its note): see WAVELENGTH PLANNING.
 
 const NOTE_TYPES = { "❗️": "regular", "✖️": "hidden", "⭕️": "transfer" };
-const NOTE_PARTS = ["entries", "recurring", "reminders", "purposes", "recurringPurposes", "recurringReminders", "gone"];
+const NOTE_PARTS = ["entries", "recurring", "reminders", "purposes", "recurringPurposes", "recurringReminders", "gone", "follows"];
 const MAX_NOTES_BYTES = LIMITS.notesBytes;         // Every note together (a little under MAX_TABLE_BYTES)
 const MAX_UNDO_NOTE_CHARS = LIMITS.undoNoteChars; // A change's notes kept for Undo in this tab (more than that, Undo leaves them be)
 const NOTES_FULL = "Your notes are full (about 1.8 MB of them together). Make some shorter, or delete some, first.";
 
 // No notes yet
 function emptyNotes() {
-  return { version: 1, entries: {}, recurring: {}, reminders: {}, purposes: {}, recurringPurposes: {}, recurringReminders: {}, gone: {} };
+  return { version: 1, entries: {}, recurring: {}, reminders: {}, purposes: {}, recurringPurposes: {}, recurringReminders: {}, gone: {}, follows: {} };
 }
 
 // The stored notes, checked (none stored is none)
@@ -5517,6 +5538,9 @@ function normalizeApiNotes(stored) {
       } else if (part === "gone") {
         // (A recurring entry's day deleted or moved by itself: "deleted", or the day it moved to)
         if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && (value === "deleted" || /^\d{4}-\d{2}-\d{2}$/.test(String(value)))) notes.gone[key] = value;
+      } else if (part === "follows") {
+        // (A spreadsheet's or calendar's entry moved by itself: its own day and the amount it was last given)
+        if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && /^\d{4}-\d{2}-\d{2}\|-?\d+(\.\d{1,2})?$/.test(String(value))) notes.follows[key] = value;
       } else if (part === "purposes" || part === "recurringPurposes") {
         const known = typeof value === "string" && (value === "none" || WAVELENGTH_ID.test(value));
         if (known && (part === "recurringPurposes" || /^\d{4}-\d{2}-\d{2}\|/.test(key))) notes[part][key] = value;
@@ -5803,7 +5827,7 @@ function dropStrayNotes() {
 }
 
 // A day's notes, for Undo and Redo (see captureEntryDays): { key: note }, its entries' reminders among them as "r:" and
-// their key (see putStepNotes)
+// their key, and their own wavelengths as "p:" (see putStepNotes)
 function dayNotes(date) {
   const notes = {};
   const prefix = `${formatToYMD(date)}|`;
@@ -7387,6 +7411,52 @@ function releaseSheetTemps() {
   }
 }
 
+// MOVED ENTRIES: a connected spreadsheet's or calendar's entry (like a paycheck worked out from shifts) moved to another
+// day with its amount left as it was keeps taking the amount its own day has (a shift added there, say), until its
+// amount is set. notesData.follows: { "YYYY-MM-DD|title as compared|type" (the day it's on now): "YYYY-MM-DD|amount"
+// (its own day, and the amount it was last given) }. unique() keeps that as it moves the entry, and anything else done
+// to it ends it (its amount set or added to, deleted, its type changed, or another entry going into it); so does its
+// day passing, its amount changed some other way, or the spreadsheet or calendar letting go of its title (it's a plain
+// entry then, see releaseSheetTemps). While its own day has none (it's off, or doesn't have that day now), it keeps the
+// amount it has.
+function followMovedEntries() {
+  if (!notesData || !notesData.follows) return;
+  for (const [key, value] of Object.entries(notesData.follows)) {
+    const date = createSafeMidnight(key.slice(0, 10), true);
+    const end = key.lastIndexOf("|");
+    const clean = key.slice(11, end);
+    const special = Object.keys(NOTE_TYPES).find(type => NOTE_TYPES[type] === key.slice(end + 1)) || "❗️";
+    const [fromDay, was] = String(value).split("|");
+    const there = !isNaN(date.getTime()) && date >= today ? entryOnDay(clean, special, date) : null;
+    // (Still the moved entry, as it was last given: a temp, not one just as it landed)
+    const still = there && entryMark(there.sprite) === SHEET_MARK && !String(there.sprite).startsWith(SHEET_MARK) && percentOf(there.sprite) === null &&
+      Math.round(there.amount * 100) === Math.round(Number(was) * 100);
+    if (!still) {
+      delete notesData.follows[key];
+      continue;
+    }
+    const from = createSafeMidnight(fromDay, true);
+    const own = isNaN(from.getTime()) ? null : sheetEntriesByDay(from, from).get(from.getTime())?.get(`${clean}|${special}`);
+    if (!own || own.percent !== null) continue;
+    const amount = Math.round(landingAmount(own, from) * 100) / 100;
+    if (Math.round(amount * 100) === Math.round(there.amount * 100)) continue;
+    injectOrDefer("set", date, amount, own.title, there.sprite);
+    notesData.follows[key] = `${fromDay}|${amount}`;
+  }
+}
+
+// A moved entry's own day, taken off as a change to it starts (see MOVED ENTRIES; unique() puts it back when it's only
+// moved): its own day (a Date), or null for an entry that isn't one
+function takeFollow(date, title, sprite) {
+  if (!notesData || !notesData.follows) return null;
+  const key = entryNoteKey(date, title, sprite);
+  const value = notesData.follows[key];
+  if (value === undefined) return null;
+  delete notesData.follows[key];
+  const from = createSafeMidnight(String(value).slice(0, 10), true);
+  return isNaN(from.getTime()) ? null : from;
+}
+
 // How a spreadsheet's entries ([[MM/DD/YYYY, type, amount, title]]) land from today on, for Settings:
 // { landing: how many, keptOff: the ones a recurring entry keeps off (same title, type, and day), like
 // ["Rent on 10/20"] }
@@ -8149,31 +8219,34 @@ function setShownAccount(name) {
   document.dispatchEvent(new CustomEvent("shownaccount:changed"));
 }
 
-// The picked account's projection through Lowest's last day: { name, index, until, projected }, or null for Default
-function shownProjected() {
+// The picked account's projection, through Lowest's last day and any later day asked for (the calendar moved ahead shows
+// days past it): { name, index, today, projected }, or null for Default
+function shownProjected(through = null) {
   const name = shownAccountName();
   if (!name) return null;
-  const until = lookAheadEnd();
-  if (!shownProjection || shownProjection.name !== name || shownProjection.until.getTime() !== until.getTime()) {
+  const end = lookAheadEnd();
+  const further = through !== null && through > end;
+  const needs = further ? through : end;
+  if (!shownProjection || shownProjection.name !== name || shownProjection.today !== today.getTime() || shownProjection.projected.until < needs) {
     // (The change's own projection, shared with the Lowest card and Bob's cards: see keptProjection)
-    const projected = projectionReaching(until, 0);
+    const projected = projectionReaching(needs, further ? LOWEST_BETWEEN_EXTRA : 0);
     const summary = projected.summaries.find(item => item.name === name);
     if (!summary) return null;
-    shownProjection = { name, index: summary.index, until, projected };
+    shownProjection = { name, index: summary.index, today: today.getTime(), projected };
   }
   return shownProjection;
 }
 
 // The picked account's balance at the end of a day, or null for Default
 function shownBalanceOn(date) {
-  const shown = shownProjected();
+  const shown = shownProjected(date);
   return shown ? shown.projected.accountOn(shown.index, date) : null;
 }
 
 // The picked account's lowest balance from one day through another (Lowest's last day to start), and its day: { amount,
 // date }, or null for Default
 function shownLowest(from = today, to = lookAheadEnd()) {
-  const shown = shownProjected();
+  const shown = shownProjected(to);
   if (!shown) return null;
   let lowest = null;
   for (let day = from; day <= to; day = addDays(day, 1)) {
@@ -10845,22 +10918,86 @@ function updateDayAccess(cell) {
   });
 }
 
-// A zoomed day's round buttons in its top right corner, for Home's days and History's: + (New Entry on that day) and ×
-// (close). On Home, the day also gets what the calendar shows (cellViewButtons), on the same row, between its date and them
-// (first, so the Tab key reaches them in the order they're seen).
+// A zoomed day's round buttons in its top right corner, for Home's days and History's: ? (its Help, openDayHelp), +
+// (New Entry on that day), and × (close). On Home, the day also gets what the calendar shows (cellViewButtons), on the
+// same row, between its date and them (first, so the Tab key reaches them in the order they're seen).
 function zoomDayButtons() {
   const buttons = document.createDocumentFragment();
   const view = cellViewButtons();
   if (view) buttons.appendChild(view);
-  for (const [kind, text, label] of [['cellAdd', '+', 'New entry on this day'], ['cellClose', '×', 'Close day']]) {
+  for (const [kind, text, label] of [['cellHelp', '?', 'Zoomed day help'], ['cellAdd', '+', 'New entry on this day'], ['cellClose', '×', 'Close day']]) {
     const button = document.createElement('button');
     button.className = `cell-action-btn ${kind}`;
     button.type = 'button';
     button.textContent = text;
     button.setAttribute('aria-label', label);
+    if (kind === 'cellHelp') {
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-expanded', 'false');
+    }
     buttons.appendChild(button);
   }
   return buttons;
+}
+
+// A zoomed day's ?: a Help window on what the day does, floating over it (Layout.js openMadeHelp). It's written for the
+// day it opens from (dayHelpItems), so it's filled in again each time.
+let dayHelp = null;
+function openDayHelp(button, cell) {
+  if (typeof window.openMadeHelp !== 'function') return;
+  if (!dayHelp) {
+    dayHelp = document.createElement('section');
+    dayHelp.className = 'budgetCard helpView';
+    dayHelp.setAttribute('aria-labelledby', 'dayHelpTitle');
+    dayHelp.hidden = true;
+    const title = document.createElement('h3');
+    title.id = 'dayHelpTitle';
+    title.textContent = 'Zoomed Day Help';
+    dayHelp.words = document.createElement('div');
+    dayHelp.append(title, dayHelp.words);
+  }
+  const list = document.createElement('ul');
+  for (const [lead, words] of dayHelpItems(cell)) {
+    const item = document.createElement('li');
+    const strong = document.createElement('strong');
+    strong.textContent = lead;
+    item.append(strong, words);
+    list.appendChild(item);
+  }
+  const more = document.createElement('p');
+  more.textContent = "The page's Help, at the bottom of the page, has more.";
+  dayHelp.words.replaceChildren(list, more);
+  window.openMadeHelp(dayHelp, button);
+}
+
+// What a zoomed day's Help says, [lead, the rest] for each line: only what this day has, on this page (Home, or the
+// Quick Calendar page, whose changes need Full Editing on), with what the calendar shows now, on this device
+function dayHelpItems(cell) {
+  const fractals = window.Fractals;
+  const quick = !!fractals?.isQuick?.();
+  const shows = fractals?.view?.() || 'budget';
+  const money = !quick && shows !== 'calendar';
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  const editing = quick ? ' (with Full Editing on)' : '';
+  const inHistory = cell.dataset.row === undefined && cell.dataset.kind !== 'calendar';
+  const items = [
+    touch ? ['Swipe it', ' left or right for the next day or the day before.'] : ['→ and ←', ' go to the next day and the day before.'],
+    ['+', ` adds an entry on this day, and × closes it (so does a tap outside it${touch ? '' : ', or Escape'}).`]
+  ];
+  if (cell.querySelector('.cellView')) {
+    items.push(['The checks', ` beside the date turn the whole calendar's budget entries ($), calendar entries (the small calendar)${window.Kitchen ? ', and meals' : ''} on or off.`]);
+  }
+  items.push(
+    ['Tap an entry', ` to see all of it (a long title ends in "..."), and to change it, move it, copy it, or delete it${editing}.`],
+    ['Hold an entry down', ` (or right-click it) for its quick menu: Edit, Move, Copy, and Delete${editing}.`]
+  );
+  if (money && !inHistory) items.push(['In Bank', ': tap it and type what your bank says for this day. The difference goes on the day as a Catchup entry, and the days after it follow.']);
+  if (money && cell.querySelector('.reminderSquare')) items.push(['A yellow square', " before an entry is its reminder: tap it once you've seen it (it turns blue), and the day stops glowing on this device."]);
+  if (money) items.push(['Colors', ': a cost is red, a gain green, a $0.00 entry grey, and a placeholder yellow. An entry with a note is underlined.']);
+  if (fractals && shows !== 'budget') items.push(['Calendar entries', ' sit beside the hours, each as long as it lasts, side by side when they overlap.']);
+  if (touch) items.push(['Pinch it', ' with two fingers to shrink it and see the calendar behind it, then let go, and it grows back. Pinched small, until the page behind it brightens, it closes as you let go.']);
+  else items.push(['With a keyboard', ', Tab goes through its entries, and Enter or Space opens one.']);
+  return items;
 }
 
 // The calendar header's three buttons, again on a zoomed day (Home only, where the calendar can show the budget, its
@@ -10947,7 +11084,7 @@ function unzoomCell(cell) {
   // Straight back to the day: the day's own transform transition (budgetStyle.css) would otherwise slide it in
   // from the middle of the screen, where the zoomed layout was, after it had already shrunk into place
   cell.style.transition = 'none';
-  cell.classList.remove('is-editing', 'is-magnified', 'is-fullZoom', 'isZoomClosing', 'cellViewOwnRow', 'ownsPinch');
+  cell.classList.remove('is-editing', 'is-magnified', 'is-fullZoom', 'isZoomClosing', 'cellViewOwnRow', 'dayDateShort', 'ownsPinch');
   updateDayAccess(cell);
   for (const property of ZOOM_PROPERTIES) cell.style.removeProperty(property);
   if (animation) animation.cancel(); // It held its last frame until now (fill: forwards)
@@ -11228,7 +11365,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!activeEditCell || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.budgetPanel')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.budgetPanel, .helpView:not([hidden])')) return;
   e.preventDefault();
   slideToDay(e.key === 'ArrowRight' ? 1 : -1);
 });
@@ -11266,8 +11403,8 @@ function dayLinesHeight(content) {
 }
 
 // A computer's zoomed day too narrow for its date beside its view buttons (cellViewButtons: the date line would end in
-// "...", in a window under about 1,200 pixels wide) gives them a row of their own, the round buttons' row, with the date
-// under them (budgetStyle.css .cellViewOwnRow)
+// "...", in a window under about 1,250 pixels wide, or a tall one) gives them a row of their own, the round buttons'
+// row, with the date under them (budgetStyle.css .cellViewOwnRow)
 function placeCellView(cell) {
   cell.classList.remove('cellViewOwnRow');
   const date = cell.querySelector('.cell-content > .lineDate');
@@ -11356,14 +11493,32 @@ function fitZoomedDay(animate = false) {
   markDayPinch(cell);
   const padding = parseFloat(getComputedStyle(content).paddingRight) || 0;
   const linesHeight = dayLinesHeight(content) + 2 * padding;
-  const height = Math.max(linesHeight, width * ZOOM_MIN_HEIGHT_SHARE);
   const left = (viewWidth - width) / 2;
   const edge = viewHeight * ZOOM_EDGE_SHARE;
-  const top = height + 2 * edge <= viewHeight ? (viewHeight - height) / 2 : edge;
-  const contentHeight = Math.max(viewHeight, top + height + edge);
-  cell.zoomBox = { x: left, y: top, width, height };
-  for (const [name, pixels] of [['--dayX', left], ['--dayY', top], ['--dayW', width], ['--dayH', height], ['--viewW', viewWidth], ['--viewH', contentHeight]]) {
-    cell.style.setProperty(name, `${pixels}px`);
+  let contentHeight = viewHeight;
+  // The day's box, over: how much taller than its lines (its view buttons' own row)
+  const placeDay = (over = 0) => {
+    const height = Math.max(linesHeight + over, width * ZOOM_MIN_HEIGHT_SHARE);
+    const top = height + 2 * edge <= viewHeight ? (viewHeight - height) / 2 : edge;
+    contentHeight = Math.max(viewHeight, top + height + edge);
+    cell.zoomBox = { x: left, y: top, width, height };
+    for (const [name, pixels] of [['--dayX', left], ['--dayY', top], ['--dayW', width], ['--dayH', height], ['--viewW', viewWidth], ['--viewH', contentHeight]]) {
+      cell.style.setProperty(name, `${pixels}px`);
+    }
+  };
+  cell.classList.remove('dayDateShort', 'cellViewOwnRow');
+  placeDay();
+  // (A date that doesn't fit beside the day's buttons with its day of the week in full has it short, "Thu":
+  // budgetStyle.css .dayDateShort. On the narrowest phones that doesn't fit beside the view buttons either: they get the
+  // left of the round buttons' row, and the date the row under it, as on a narrow computer window's day, placeCellView)
+  const date = content.querySelector(':scope > .lineDate');
+  const tooWide = () => !!date && date.scrollWidth > date.clientWidth + 1;
+  if (tooWide()) cell.classList.add('dayDateShort');
+  if (tooWide() && cell.querySelector('.cellView')) {
+    cell.classList.remove('dayDateShort');
+    cell.classList.add('cellViewOwnRow');
+    if (tooWide()) cell.classList.add('dayDateShort');
+    placeDay(parseFloat(getComputedStyle(date).marginTop) || 0);
   }
   // (Its content's bottom on the page: the page grows to it, see zoomedDayBottom)
   cell.zoomReach = zoomAnchor.y + contentHeight;
@@ -11424,7 +11579,9 @@ function zoomTappedDay(e) {
   if (action) {
     e.stopPropagation();
     const cell = action.closest('td');
-    if (!action.classList.contains('cellAdd')) {
+    if (action.classList.contains('cellHelp')) {
+      if (cell === activeEditCell) openDayHelp(action, cell);
+    } else if (!action.classList.contains('cellAdd')) {
       if (typeof BudgetUI !== 'undefined') BudgetUI.closeWaitingPanel();
       closeZoomedDay();
     } else if (cell === activeEditCell && typeof BudgetUI !== 'undefined' && dayTime(cell) !== null) BudgetUI.openNewEntry(action, { date: new Date(dayTime(cell)) });
@@ -11478,39 +11635,55 @@ window.visualViewport?.addEventListener('resize', () => {
   if (activeEditCell) markDayPinch(activeEditCell);
 });
 
-// The page zooms back out to its normal size: for a moment its viewport can't be zoomed past its normal size, which some
-// browsers (like Chrome on Android) take as zooming it back out, and then it can be zoomed again. Resolves once it's back,
-// or when it hasn't started zooming out after UNZOOM_START_MS (a browser that leaves it, like Safari or a computer's), or
-// after UNZOOM_MAX_MS at most.
-const UNZOOM_START_MS = 200;
-const UNZOOM_MAX_MS = 700;
+// The page zooms back out to its normal size: for a moment its viewport can't be zoomed past its normal size, which
+// browsers that allow it (like Chrome on Android) take as zooming it back out, and then it can be zoomed again. The
+// browser only sees that as it draws the page, and a phone still laying out the day just zoomed can take a while to
+// draw, so the wait for it starts two frames later: UNZOOM_START_MS for it to start zooming out (a browser that leaves
+// it never does). It also only acts on it when the page's own size changes, which zooming a day does on some pages and
+// not on others, so the page is a pixel taller until then. Once it has, the page waits for the rest, however slowly it goes, until it's back
+// at its normal size or hasn't moved for UNZOOM_STILL_MS. UNZOOM_MAX_MS at most, in case no frame is drawn at all (the
+// app put away). Put back any sooner, the browser leaves the page zoomed, or zoomed partway.
+const UNZOOM_START_MS = 450;
+const UNZOOM_STILL_MS = 300;
+const UNZOOM_MAX_MS = 2500;
 function unzoomPage() {
   const view = window.visualViewport;
   const meta = document.querySelector('meta[name="viewport"]');
   if (!view || !meta || !pageZoomedIn()) return Promise.resolve();
   const content = meta.getAttribute('content') || '';
+  const margin = document.body.style.marginBottom;
   const started = performance.now();
   return new Promise((resolve) => {
     let timer = 0;
     let done = false;
+    let moving = false;
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       view.removeEventListener('resize', check);
       meta.setAttribute('content', content);
+      document.body.style.marginBottom = margin;
       // (Then a frame for the page to lay itself out at its new size)
       requestAnimationFrame(() => resolve());
+    };
+    const waitFor = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(finish, Math.max(0, Math.min(ms, started + UNZOOM_MAX_MS - performance.now())));
     };
     // It's zooming out: wait for the rest
     const check = () => {
       if (!pageZoomedIn()) return finish();
-      clearTimeout(timer);
-      timer = setTimeout(finish, Math.max(0, started + UNZOOM_MAX_MS - performance.now()));
+      moving = true;
+      waitFor(UNZOOM_STILL_MS);
     };
     view.addEventListener('resize', check);
     meta.setAttribute('content', `${content}, maximum-scale=1`);
-    timer = setTimeout(finish, UNZOOM_START_MS);
+    document.body.style.marginBottom = `${(parseFloat(getComputedStyle(document.body).marginBottom) || 0) + 1}px`;
+    waitFor(UNZOOM_MAX_MS);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!done && !moving) waitFor(UNZOOM_START_MS);
+    }));
   });
 }
 
@@ -11520,6 +11693,7 @@ document.addEventListener('click', (e) => {
   if (!window.editingCell || !activeEditCell) return;
   if (activeEditCell.contains(e.target) && !missesZoomedDay(e)) return;
   if (e.target.closest('.budgetPanel, .datePicker, .timePicker')) return; // Working in an entry's panel (or its pickers) keeps its day zoomed
+  if (e.target.closest('.helpView, .helpBackdrop')) return; // (And so does reading its Help)
   closeZoomedDay();
 });
 
@@ -11664,7 +11838,7 @@ function stepThroughHistory(direction) {
   if (step.calendar) throw new BudgetInputError("That's a change to your calendar: Undo on Home or the Kitchen tab takes it back.");
   const from = direction === "undo" ? "after" : "before";
   const to = direction === "undo" ? "before" : "after";
-  const changed = step.days.find(day => JSON.stringify(dayEntries(createSafeMidnight(day.date))) !== JSON.stringify(day[from]));
+  const changed = step.days.find(day => dayChangedSince(day, from));
   // (The kitchen's lists are kept as changes: Undo puts back what they had before, Redo what they had after)
   const kitchen = (step.kitchen || []).map(change => (direction === "undo" ? change : invertRowsChange(change)));
   const staleList = kitchen.find(rowsChangeStale);
@@ -11674,10 +11848,8 @@ function stepThroughHistory(direction) {
   }
   // (A change made in History keeps the accounts' balances, undone or redone too)
   const balances = step.keepBalances ? accountBalancesToday() : null;
-  for (const day of step.days) {
-    setDayEntries(createSafeMidnight(day.date), day[to]);
-    if (day.notes) putStepNotes(day.notes[to]);
-  }
+  putStepDays(step.days, to);
+  for (const day of step.days) if (day.notes) putStepNotes(day.notes[to]);
   if (step.equity) accountsData.equity = JSON.parse(step.equity[to]);
   kitchen.forEach(applyRowsChange);
   formEntryRow[3] = step.label;
@@ -11718,7 +11890,7 @@ function captureEntryDays(dates) {
     const day = createSafeMidnight(date);
     if (isNaN(day.getTime())) continue;
     const key = formatToMMDDYYYY(day);
-    if (!days.some(known => known.date === key)) days.push({ date: key, lines: dayEntries(day), notes: dayNotes(day) });
+    if (!days.some(known => known.date === key)) days.push({ date: key, lines: dayEntries(day), notes: dayNotes(day), follows: dayFollows(day) });
   }
   return { days, equity: JSON.stringify(accountsData?.equity ?? null) };
 }
@@ -11731,9 +11903,9 @@ function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null,
   const days = before.days
     .map((day, i) => {
       const notes = notesChange(day.notes, after.days[i].notes);
-      return { date: day.date, before: day.lines, after: after.days[i].lines, ...(notes ? { notes } : {}) };
+      return { date: day.date, before: day.lines, after: after.days[i].lines, ...bothFollows(day.follows, after.days[i].follows), ...(notes ? { notes } : {}) };
     })
-    .filter(day => JSON.stringify(day.before) !== JSON.stringify(day.after) || day.notes);
+    .filter(day => JSON.stringify(day.before) !== JSON.stringify(day.after) || comparableLines(day.before, day.follows?.before) !== comparableLines(day.after, day.follows?.after) || day.notes);
   // A day that isn't in the budget (before History starts) can't be put back
   if (days.some(day => day.before === null || day.after === null)) return null;
   const equity = before.equity !== after.equity ? { before: before.equity, after: after.equity } : null;
@@ -11780,6 +11952,51 @@ function setDayEntries(date, lines) {
       return [parts.slice(2).join(" "), parts[1], formatToMMDDYYYY(date), parts[0]];
     });
     futureData.splice(1, futureData.length - 1, ...kept, ...added);
+  }
+}
+
+// A day's entries that follow their own day (see MOVED ENTRIES), kept in an Undo step or a Change Logs record beside its
+// lines: { key: value } as in notesData.follows. notes: a copy of the notes from before a change to read instead.
+function dayFollows(date, notes = notesData) {
+  const prefix = `${formatToYMD(date)}|`;
+  return Object.fromEntries(Object.entries(notes?.follows || {}).filter(([key]) => key.startsWith(prefix)));
+}
+
+// ...from before a change and after it, for its day: { follows: { before, after } }, or nothing when it had none
+function bothFollows(before, after) {
+  return Object.keys(before).length + Object.keys(after).length > 0 ? { follows: { before, after } } : {};
+}
+
+// Has a day changed since a step or a record left it (side: "after", or "before" for Redo)? A moved entry that follows
+// its own day is compared by that day, not its amount: a read changing that isn't a change to the entry. (Once its day
+// has passed it follows nothing, and its amount is compared like any entry's.)
+function dayChangedSince(day, side) {
+  const date = createSafeMidnight(day.date, true);
+  const now = dayEntries(date);
+  if (now === null) return true;
+  return comparableLines(now, dayFollows(date)) !== comparableLines(day[side], day.follows?.[side]) && comparableLines(now) !== comparableLines(day[side]);
+}
+
+// Put a step's or a record's days back as they were on one side of it ("before" or "after"). A moved entry that followed
+// its own day follows it again, with the amount it has by now, not the one from back then.
+function putStepDays(days, side) {
+  const latest = new Map(Object.entries(notesData?.follows || {}).map(([key, value]) => [value.slice(0, 10) + key.slice(10), value]));
+  for (const day of days) {
+    const date = createSafeMidnight(day.date, true);
+    const follows = {};
+    const lines = day[side].map((line) => {
+      const [sprite, , ...title] = getParts(line);
+      const key = entryNoteKey(date, title.join(" "), sprite);
+      const kept = day.follows?.[side]?.[key];
+      if (kept === undefined) return line;
+      follows[key] = latest.get(kept.slice(0, 10) + key.slice(10)) ?? kept;
+      return [sprite, formatMoney(Number(follows[key].slice(11))), ...title].join(" ");
+    });
+    if (notesData) {
+      for (const key of Object.keys(dayFollows(date))) delete notesData.follows[key];
+      Object.assign(notesData.follows, follows);
+    }
+    setDayEntries(date, lines);
   }
 }
 
@@ -11931,11 +12148,15 @@ const RECORD_VALUES = {
 };
 
 // A day's entry lines as a change compares them: a % entry by its percent, not what it comes to (that's worked out again
-// whenever a balance changes, which isn't a change to the entry)
-function comparableLines(lines) {
+// whenever a balance changes, which isn't a change to the entry), and one that follows its own day (follows: the day's,
+// dayFollows) by that day
+function comparableLines(lines, follows = {}) {
+  const day = Object.keys(follows)[0]?.slice(0, 10);
   return JSON.stringify((lines || []).map(line => {
-    const parts = getParts(line);
-    return percentOf(parts[0]) === null ? line : [parts[0], ...parts.slice(2)].join(" ");
+    const [sprite, , ...title] = getParts(line);
+    if (percentOf(sprite) !== null) return [sprite, ...title].join(" ");
+    const own = day ? follows[dayNoteKey(day, title.join(" "), sprite)] : undefined;
+    return own === undefined ? line : [sprite, own.slice(0, 10), ...title].join(" ");
   }));
 }
 
@@ -11952,7 +12173,8 @@ function storedSize(text) {
 }
 
 // What a change did (snapshot: snapshotTables from before it; changedTables: the names of the tables it changed, see
-// markChangedTables), or null when it changed nothing it can take back: { id, days: [{ date, before, after }], rows: [{
+// markChangedTables), or null when it changed nothing it can take back: { id, days: [{ date, before, after, follows
+// (only when an entry there follows its own day: bothFollows) }], rows: [{
 // table, removed: [{ at, row }], added: [{ at, row }], order: { before, after } (keys, when only the order changed) }],
 // values: [{ part, before, after }], notes: [{ part, key, before, after }], undid (for an Undo from Change Logs: the
 // id of the record it undid) }
@@ -11985,11 +12207,13 @@ function changeRecord(snapshot, changedTables, undid = null, compared = null) {
     }
   }
   if (changed("future")) [...before.future.slice(1), ...futureData.slice(1)].forEach(row => addDate(createSafeMidnight(row[2], true)));
+  const notesBefore = changed("notes") ? JSON.parse(snapshot.notes) : notesData;
   for (const date of [...dates.values()].sort((a, b) => a - b)) {
     const was = dayEntries(date, before);
     const now = dayEntries(date);
-    if (was === null || now === null || comparableLines(was) === comparableLines(now)) continue;
-    record.days.push({ date: formatToMMDDYYYY(date), before: was, after: now });
+    const { follows } = bothFollows(dayFollows(date, notesBefore), dayFollows(date));
+    if (was === null || now === null || comparableLines(was, follows?.before) === comparableLines(now, follows?.after)) continue;
+    record.days.push({ date: formatToMMDDYYYY(date), before: was, after: now, ...(follows ? { follows } : {}) });
   }
 
   // Row tables (and lists kept in a table: Equity's accounts, the kitchen's)
@@ -12024,10 +12248,9 @@ function changeRecord(snapshot, changedTables, undid = null, compared = null) {
     if (was !== JSON.stringify(get())) record.values.push({ part, before: JSON.parse(was), after: get() });
   }
 
-  // Notes (and entries' reminders, kept with them)
+  // Notes (and entries' reminders, kept with them; what a moved entry follows is with its day's lines)
   if (changed("notes")) {
-    const notesBefore = JSON.parse(snapshot.notes);
-    for (const part of NOTE_PARTS) {
+    for (const part of NOTE_PARTS.filter(name => name !== "follows")) {
       const was = notesBefore?.[part] || {};
       const now = notesData?.[part] || {};
       for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) {
@@ -12219,8 +12442,7 @@ function undoLogRow(id) {
 // What changed since a record's change, in words (like "10/05", "your Recurring Entries"), or "" when nothing did
 function staleRecordPart(record) {
   for (const day of record.days) {
-    const now = dayEntries(createSafeMidnight(day.date, true));
-    if (now === null || comparableLines(now) !== comparableLines(day.after)) return showDay(createSafeMidnight(day.date, true));
+    if (dayChangedSince(day, "after")) return showDay(createSafeMidnight(day.date, true));
   }
   for (const change of record.rows) {
     if (rowsChangeStale(change)) return ROWS_IN_WORDS[change.table];
@@ -12237,7 +12459,7 @@ function staleRecordPart(record) {
 
 // Put back what was there before a record's change
 function applyRecord(record) {
-  for (const day of record.days) setDayEntries(createSafeMidnight(day.date, true), day.before);
+  putStepDays(record.days, "before");
   for (const change of record.rows) applyRowsChange(change);
   for (const value of record.values) RECORD_VALUES[value.part][1](value.before === null ? null : JSON.parse(JSON.stringify(value.before)));
   for (const note of record.notes) putNote(note.part, note.key, note.before);

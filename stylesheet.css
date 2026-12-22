@@ -1952,6 +1952,60 @@ button.pickDay[aria-expanded="true"] {
   margin-right: auto;
 }
 
+/* A picker's ? (Dates.js pickerHelp), first at the left, round and as tall as the foot's other buttons (with no Clear,
+   it keeps the left to itself), and the short how-to it shows at the bottom (scrolling when the screen is short for it:
+   Dates.js fitPicker) */
+.pickerFoot .pickerHelpButton {
+  flex: 0 0 auto;
+  align-self: center;
+  box-sizing: border-box;
+  width: 2.1em;
+  height: 2.1em;
+  padding: 0;
+  font-size: 0.95em;
+  line-height: 1;
+  color: var(--BASE_COLOR);
+  background: var(--GLASS_BUTTON);
+  border: 1.5px solid var(--GLASS_LINE_BRIGHT);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.pickerFoot .pickerHelpButton:hover,
+.pickerFoot .pickerHelpButton:focus-visible,
+.pickerFoot .pickerHelpButton[aria-expanded="true"] {
+  color: var(--TEXT_HOT);
+  box-shadow: 0 0 8px rgba(var(--PICK_RGB), 0.55);
+}
+
+.pickerFoot:not(:has(.pickerClear)) .pickerHelpButton {
+  margin-right: auto;
+}
+
+.pickerHelp {
+  box-sizing: border-box;
+  overflow-y: auto;
+  margin: 0.6em 0 0;
+  padding: 0.5em 0.75em;
+  font-size: 0.85em;
+  line-height: 1.4;
+  text-align: left;
+  background: rgba(var(--INSET_RGB), 0.35);
+  border: 1px solid var(--GLASS_LINE);
+  border-radius: 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pickerHelp ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.pickerHelp li + li {
+  margin-top: 0.3em;
+}
+
 /* The time picker (Dates.js TimePicker), in the date picker's window: the hour and the minutes at its top with a colon
    between, each a glass tile that a slide up or down moves, and a round wheel of numbers under each */
 /* (A little wider than the date picker, for its two wheels) */
