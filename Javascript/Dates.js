@@ -501,6 +501,47 @@ const Repeats = (() => {
   return { occurrenceDay, firstOccurrenceFrom, occurrences, nextDay, ownView, plusDays, daysBetween };
 })();
 
+// A picker's ? (at the left of its foot), for how to use it: a short list at its bottom, until it's tapped again. label:
+// what the button says it's for. items: the list's lines. place: the picker's own place, run again as it grows or shrinks.
+let pickerHelpCount = 0;
+function pickerHelp(label, items, place) {
+  const id = `pickerHelp${++pickerHelpCount}`;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "pickerHelpButton";
+  button.textContent = "?";
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", id);
+  const help = document.createElement("div");
+  help.className = "pickerHelp";
+  help.id = id;
+  help.hidden = true;
+  const list = document.createElement("ul");
+  for (const words of items) {
+    const item = document.createElement("li");
+    item.textContent = words;
+    list.append(item);
+  }
+  help.append(list);
+  button.addEventListener("click", () => {
+    help.hidden = !help.hidden;
+    button.setAttribute("aria-expanded", String(!help.hidden));
+    place();
+  });
+  return { button, help };
+}
+
+// A picker's how-to, while it shows, scrolls inside it when the picker would otherwise be taller than the screen (each
+// picker's place, before it finds its spot). area: the screen's size. margin: what the picker keeps from its edges.
+function fitPickerHelp(el, area, margin) {
+  const help = el.querySelector(".pickerHelp");
+  if (!help || help.hidden) return;
+  help.style.maxHeight = "";
+  const over = el.offsetHeight - (area.height - 2 * margin);
+  if (over > 0) help.style.maxHeight = `${Math.max(48, help.offsetHeight - over)}px`;
+}
+
 const DatePicker = (() => {
   const MONTH_LABELS = MONTH_NAMES.map(name => name[0].toUpperCase() + name.slice(1));
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -598,7 +639,16 @@ const DatePicker = (() => {
 
     const foot = make("div", "pickerFoot");
     const now = midnight(new Date());
-    if (options.today !== false && (!min || now >= min) && (!max || now <= max)) {
+    const hasToday = options.today !== false && (!min || now >= min) && (!max || now <= max);
+    const help = pickerHelp("How to pick a date", [
+      "‹ and › go to the month before and the next one. Tap the month or the year to pick another from its list, or type it.",
+      `Tap a day to pick it${min || max ? " (a faded one can't be picked here)" : ""}.`,
+      `${hasToday ? "Today picks today, and " : ""}Clear empties the date box. Close, a tap outside, or Escape leaves it as it was.`,
+      "With a keyboard, the arrow keys go a day or a week, Page Up and Page Down a month, Home and End to the week's ends, and Enter picks the day.",
+      "You can type the date in its box instead."
+    ], place);
+    foot.append(help.button);
+    if (hasToday) {
       const todayButton = make("button", "budgetButton", "Today");
       todayButton.type = "button";
       todayButton.addEventListener("click", () => choose(now));
@@ -613,7 +663,7 @@ const DatePicker = (() => {
     closeButton.addEventListener("click", () => close());
     foot.append(closeButton);
 
-    el.append(head, weekdays, grid, foot);
+    el.append(head, weekdays, grid, foot, help.help);
     (window.ScreenLayer ? window.ScreenLayer.element : document.body).append(el);
     opener.setAttribute("aria-expanded", "true");
     showMonth(shown.view.year, shown.view.month);
@@ -853,6 +903,7 @@ const DatePicker = (() => {
     const layer = window.ScreenLayer;
     const anchor = input.closest(".dateRow") || input;
     const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
+    fitPickerHelp(el, area, MARGIN);
     const rect = layer ? layer.rectOf(anchor) : anchor.getBoundingClientRect();
     const box = { width: el.offsetWidth, height: el.offsetHeight };
     const left = Math.min(Math.max(rect.left, MARGIN), Math.max(MARGIN, area.width - box.width - MARGIN));
@@ -988,6 +1039,15 @@ const TimePicker = (() => {
     }
 
     const foot = make("div", "pickerFoot");
+    const help = pickerHelp("How to pick a time", [
+      "Tap or slide a finger on a wheel to pick the hour, then the minutes.",
+      shown.twelve ? "AM and PM, under the wheels, pick the half of the day." : "The hour wheel's outside ring is 00 to 11, and its inside ring 12 to 23.",
+      "Or slide up or down on the hour or the minutes at the top (or turn a mouse's wheel over them) to move it one at a time.",
+      ...(shown.step > 1 ? [`The minutes go by ${shown.step}.`] : []),
+      `${input.timePicker.required ? "" : "Clear empties the time box. "}What's picked goes in the box right away: Done, a tap outside, or Escape keeps it.`,
+      "With a keyboard, the arrow keys, Page Up and Page Down, and Home and End move the hour or the minutes, and Tab goes between them."
+    ], place);
+    foot.append(help.button);
     if (!input.timePicker.required) {
       const clearButton = make("button", "budgetButton pickerClear", "Clear");
       clearButton.type = "button";
@@ -1001,7 +1061,7 @@ const TimePicker = (() => {
       input.focus({ preventScroll: true });
     });
     foot.append(doneButton);
-    el.append(foot);
+    el.append(foot, help.help);
 
     (window.ScreenLayer ? window.ScreenLayer.element : document.body).append(el);
     show();
@@ -1209,6 +1269,7 @@ const TimePicker = (() => {
     const { el, input } = shown;
     const layer = window.ScreenLayer;
     const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
+    fitPickerHelp(el, area, MARGIN);
     const rect = layer ? layer.rectOf(input) : input.getBoundingClientRect();
     const box = { width: el.offsetWidth, height: el.offsetHeight };
     const left = Math.min(Math.max(rect.left, MARGIN), Math.max(MARGIN, area.width - box.width - MARGIN));

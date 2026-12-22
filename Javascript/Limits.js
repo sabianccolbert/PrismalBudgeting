@@ -142,6 +142,8 @@ const LIMITS = Object.freeze({
   pushDevices: 10,
   passkeys: 20,
   passkeyName: 40,
+  outsideKeys: 10,          // Keys for outside apps and agents (Settings' Outside Apps), per account
+  outsideKeyName: 40,
   sessions: 20,
   customThemes: 20,         // Custom themes kept with an account (the API keeps the same)
   themeName: 40,

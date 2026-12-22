@@ -25,6 +25,8 @@ let otherEmails = null;      // From the API: [{ email, verified }], the account
 let passkeyInfo = null;      // From the API: { on, userHandle, passkeys: [{ id, name, site, synced, createdAt, lastUsedAt }] }
 let passkeyLoadStatus = 0;   // The list's HTTP status, when it didn't load (404: the API doesn't have passkeys yet)
 let passkeyAdd = null;       // { options, at }: a password-checked challenge, kept so trying again starts right away
+let outsideKeys = null;      // From the API: [{ id, name, access, budget, madeAt, lastUsedAt }], outside apps' keys (null until they load)
+let outsideLoadStatus = 0;   // The keys' HTTP status, when they didn't load
 // On standby (APPLE, GOOGLE, AND MICROSOFT):
 // let signIns = null;       // From the API: { providers: [{ id, name }], connected: [{ provider, name, email, since }], hasPassword, passkeys }
 
@@ -85,11 +87,12 @@ document.getElementById("updatesVersion").textContent = window.SITE_VERSION || "
 window.workspaceReady.then(async (loaded) => {
   // Account settings don't need the budget, so they show even when it didn't load
   // (On standby: a fifth, budgetApi("/api/oauth/connected") as signInResult, see APPLE, GOOGLE, AND MICROSOFT)
-  const [reminders, accountResult, passkeyResult, emailsResult] = await Promise.all([
+  const [reminders, accountResult, passkeyResult, emailsResult, outsideResult] = await Promise.all([
     loaded ? budgetApi("/api/notify/settings") : null,
     budgetApi("/api/account"),
     budgetApi("/api/passkey/list"),
-    budgetApi("/api/sheets/emails")
+    budgetApi("/api/sheets/emails"),
+    budgetApi("/api/outside")
   ]);
   const accountLoaded = accountResult.ok && !!accountResult.data;
   if (accountLoaded) {
@@ -99,10 +102,13 @@ window.workspaceReady.then(async (loaded) => {
     if (passkeyResult.ok && passkeyResult.data) passkeyInfo = passkeyResult.data;
     else passkeyLoadStatus = passkeyResult.status;
     if (emailsResult.ok && emailsResult.data) otherEmails = emailsResult.data.emails;
+    if (outsideResult.ok && outsideResult.data && Array.isArray(outsideResult.data.keys)) outsideKeys = outsideResult.data.keys;
+    else outsideLoadStatus = outsideResult.status;
     // if (signInResult.ok && signInResult.data) signIns = signInResult.data; (On standby)
     wireAccount();
     renderAccount();
     renderPasskeys();
+    renderOutside();
     // renderSignIns(); (On standby)
     document.getElementById("accountView").hidden = false;
     // await signInReturn(); (On standby)
@@ -145,8 +151,10 @@ async function loadBudgets() {
   document.addEventListener("budgets:changed", async () => {
     budgetList = await Budgets.list();
     renderReminderBudget();
+    renderOutsideBudgets();
   });
   renderReminderBudget();
+  renderOutsideBudgets();
 }
 
 // Signed-In Devices' line about Quick Calendar icons. It needs the server, so it shows once the calendar is in.
@@ -1165,6 +1173,11 @@ function wireAccount() {
   document.getElementById("passwordForm").addEventListener("submit", changePassword);
   document.getElementById("passkeyForm").addEventListener("submit", addPasskey);
   document.getElementById("signOutEverywhereButton").addEventListener("click", signOutEverywhere);
+  document.getElementById("outsideForm").addEventListener("submit", makeOutsideKey);
+  document.getElementById("outsideBudget").addEventListener("change", renderOutsideAccess);
+  document.getElementById("outsideAccess").addEventListener("change", renderOutsideAccess);
+  document.getElementById("outsideCopyButton").addEventListener("click", copyOutsideKey);
+  document.getElementById("outsideDoneButton").addEventListener("click", closeNewKey);
   document.getElementById("downloadDataButton").addEventListener("click", downloadMyData);
   document.getElementById("uploadBackupButton").addEventListener("click", () => document.getElementById("uploadBackupFile").click());
   document.getElementById("uploadBackupFile").addEventListener("change", readBackupFile);
@@ -1203,7 +1216,7 @@ function renderAccount() {
 }
 
 // A new password: the other devices are signed out and Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons
-// stop; this one gets a new session
+// and outside apps' keys stop; this one gets a new session
 async function changePassword(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -1240,6 +1253,8 @@ async function changePassword(event) {
   // (Every home screen icon stopped with the old password: Quick Calendar's count comes with the calendar, read again)
   const calendar = window.Fractals.data();
   const hadIcons = (account.quickIcons || 0) + (account.snapshotIcons || 0) + (account.listIcons || 0) + (calendar ? calendar.icons || 0 : 0) > 0;
+  const hadKeys = !!outsideKeys && outsideKeys.length > 0;
+  if (outsideKeys) outsideKeys = [];
   const first = account.hasPassword === false;
   account.quickIcons = 0;
   account.snapshotIcons = 0;
@@ -1250,10 +1265,12 @@ async function changePassword(event) {
   // if (signIns) signIns.hasPassword = true;
   form.reset();
   renderAccount();
+  renderOutside();
   if (calendar) window.Fractals.load(true);
   // renderSignIns(); (On standby)
   const noted = account.email && account.canEmail ? " We emailed you a note about it." : "";
-  BudgetUI.showToast(`${first ? "Password set" : "Password changed"}. Your other devices were signed out${hadIcons ? ", and your home screen icons were turned off" : ""}.${noted}`);
+  const stopped = [hadIcons ? "your home screen icons" : "", hadKeys ? "your outside apps' keys" : ""].filter(Boolean).join(" and ");
+  BudgetUI.showToast(`${first ? "Password set" : "Password changed"}. Your other devices were signed out${stopped ? `, and ${stopped} were turned off` : ""}.${noted}`);
 }
 
 // Change Email (needs the password): the new one takes the Default's place and gets a link to verify it
@@ -1394,7 +1411,7 @@ let confirmTimer = 0;
 function renderPasswordless() {
   if (!account) return;
   const noPassword = account.hasPassword === false;
-  for (const id of ["emailPassword", "currentPassword", "passkeyPassword", "deletePassword"]) {
+  for (const id of ["emailPassword", "currentPassword", "passkeyPassword", "outsidePassword", "deletePassword"]) {
     const input = document.getElementById(id);
     input.required = !noPassword;
     input.closest(".settingsField").hidden = noPassword;
@@ -1402,8 +1419,8 @@ function renderPasswordless() {
   const passwordButton = document.querySelector("#passwordForm button[type=submit]");
   passwordButton.textContent = noPassword ? "Set Password" : "Change Password";
   document.querySelector("#passwordForm .panelHint").textContent = noPassword
-    ? "Your account doesn't have a password yet. Set one to sign in with your username or email too. It signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons."
-    : "A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons. This device stays signed in.";
+    ? "Your account doesn't have a password yet. Set one to sign in with your username or email too. It signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys."
+    : "A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys. This device stays signed in.";
 
   clearTimeout(confirmTimer);
   const card = document.getElementById("confirmYou");
@@ -1411,7 +1428,7 @@ function renderPasswordless() {
   card.hidden = !noPassword || Date.now() < until;
   if (noPassword && Date.now() < until) confirmTimer = setTimeout(renderPasswordless, until - Date.now() + 500);
   if (card.hidden) return;
-  document.getElementById("confirmYouStatus").textContent = "Changing your email, setting a password, adding a passkey, or deleting your account needs a sign-in from the last 10 minutes. Sign out and sign in again, then do it here.";
+  document.getElementById("confirmYouStatus").textContent = "Changing your email, setting a password, adding a passkey, making a key for an outside app, or deleting your account needs a sign-in from the last 10 minutes. Sign out and sign in again, then do it here.";
   // On standby (APPLE, GOOGLE, AND MICROSOFT): with one connected, the words end "Sign in again to confirm it's you, then
   // do it here." over a Confirm With button for each
   // const connected = signIns ? signIns.connected : [];
@@ -1848,9 +1865,9 @@ function focusIconRow(row) {
 }
 
 // Every device and browser (this one too) is signed out, and Quick Budget, Quick Calendar, Quick Lists, and Snapshot
-// icons stop
+// icons and outside apps' keys stop
 async function signOutEverywhere(event) {
-  if (!window.confirm("Sign out every device and browser, this one too? Your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons will stop working, and you'll sign in again here.")) return;
+  if (!window.confirm("Sign out every device and browser, this one too? Your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys will stop working, and you'll sign in again here.")) return;
   const button = event.currentTarget;
   button.disabled = true;
   const result = await budgetApi("/api/account/sign-out-everywhere", {});
@@ -2197,6 +2214,162 @@ async function removePasskey(passkey) {
 // A stored time (ms) -> "Oct 5, 2026"
 function formatDay(time) {
   return new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+//#endregion
+
+// =====================================================================
+// #region OUTSIDE APPS (keys for the web API; How It Works: Outside Apps)
+// =====================================================================
+// A key lets another app, a script, or an agent someone sets up use one budget, and the calendars seen with it, through
+// /api/v1/ (outside.js in the API). Each one is made here with the password, for the budget picked and with what it can
+// do, and shown only that once (the server keeps only its hash). The list has each one's name, what it can do, its
+// budget, and when it was made and last used, with Revoke. A new password and Sign Out Everywhere stop them all.
+
+// What a key can do, as the rest of a sentence ("It can only read")
+const OUTSIDE_CAN = { read: "only read", add: "read and add", full: "read, add, change, and delete" };
+const OUTSIDE_ACCESS_NOTES = {
+  read: "It can read the budget's days and accounts, the entries waiting on Home, the calendars you see with the budget open, and its lists.",
+  add: "It can read, and add budget entries, calendar entries, and list items. Budget entries it adds wait on Home for you to add or delete.",
+  full: "It can read and add, change and delete calendar entries and list items, and change or delete the budget entries it added while they still wait on Home."
+};
+
+// The keys, and the form that makes one (once the account and its keys are in)
+function renderOutside() {
+  const status = document.getElementById("outsideStatus");
+  const list = document.getElementById("outsideList");
+  const form = document.getElementById("outsideForm");
+  list.replaceChildren();
+  if (!outsideKeys) {
+    status.textContent = outsideLoadStatus === 404
+      ? "Outside apps aren't set up on the server yet."
+      : "Couldn't load your keys. Please refresh to try again.";
+    list.hidden = true;
+    form.hidden = true;
+    return;
+  }
+  const count = outsideKeys.length;
+  status.textContent = count === 0 ? "No keys yet." : count === 1 ? "1 key works right now." : `${count} keys work right now.`;
+  list.hidden = count === 0;
+  outsideKeys.forEach(key => list.append(outsideItem(key)));
+  form.hidden = false;
+  document.getElementById("outsideName").maxLength = LIMITS.outsideKeyName;
+  const noted = account && account.email && account.canEmail ? " We email you a note whenever one is made." : "";
+  document.getElementById("outsideFormHint").textContent = count >= LIMITS.outsideKeys
+    ? `You have ${LIMITS.outsideKeys} keys, the most there can be: making another stops the oldest one, "${outsideKeys[count - 1].name}".${noted}`
+    : `You can have up to ${LIMITS.outsideKeys}.${noted}`;
+  renderOutsideBudgets();
+}
+
+// One key: its name, what it can do, its budget, when it was made and last used, and Revoke
+function outsideItem(key) {
+  const item = BudgetUI.element("li", "passkeyItem");
+  const about = BudgetUI.element("div", "passkeyAbout");
+  const details = [`Can ${OUTSIDE_CAN[key.access] || OUTSIDE_CAN.read}`];
+  if (key.budget) details.push(`in ${key.budget}`);
+  details.push(`made ${formatDay(key.madeAt)}`, key.lastUsedAt ? `last used ${formatDay(key.lastUsedAt)}` : "not used yet");
+  about.append(BudgetUI.element("strong", "", key.name), BudgetUI.element("span", "panelHint", details.join(" · ")));
+  item.append(about, settingsButton("Revoke", "danger", () => revokeOutsideKey(key)));
+  return item;
+}
+
+// With more than one budget, which one a new key is for (the one that's open, to start, then the last one picked)
+function renderOutsideBudgets() {
+  const select = document.getElementById("outsideBudget");
+  const budgets = budgetList ? budgetList.budgets : [];
+  const kept = select.value || String(budgetList ? budgetList.current : "");
+  document.getElementById("outsideBudgetField").hidden = budgets.length < 2;
+  select.replaceChildren(...budgets.map(budget => new Option(budget.owned ? budget.name : `${budget.name} (from ${budget.owner})`, String(budget.id))));
+  if (budgets.some(budget => String(budget.id) === kept)) select.value = kept;
+  renderOutsideAccess();
+}
+
+// The budget picked (or the only one), or null before the list is in (the server makes it for the first budget then)
+function outsideBudget() {
+  const value = document.getElementById("outsideBudget").value;
+  return (budgetList && budgetList.budgets.find(budget => String(budget.id) === value)) || null;
+}
+
+// What the access picked lets the key do. A budget shared to look at (no Can Edit) only gets a key that reads.
+function renderOutsideAccess() {
+  const access = document.getElementById("outsideAccess");
+  const budget = outsideBudget();
+  const lookOnly = !!budget && budget.canEdit === false;
+  for (const option of access.options) option.disabled = lookOnly && option.value !== "read";
+  if (lookOnly) access.value = "read";
+  document.getElementById("outsideAccessNote").textContent = lookOnly
+    ? `${budget.name} was shared with you to look at, so a key for it can only read. ${OUTSIDE_ACCESS_NOTES.read}`
+    : OUTSIDE_ACCESS_NOTES[access.value] || OUTSIDE_ACCESS_NOTES.read;
+}
+
+// Make A Key: with the password (an account without one needs a recent sign-in: Confirm It's You), then shown once
+async function makeOutsideKey(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = document.getElementById("outsideName").value.trim();
+  const access = document.getElementById("outsideAccess").value;
+  const budget = outsideBudget();
+  if (outsideKeys.length >= LIMITS.outsideKeys
+    && !window.confirm(`You have ${LIMITS.outsideKeys} keys, the most there can be. Making another stops the oldest one, "${outsideKeys[outsideKeys.length - 1].name}", right away. Make it?`)) return;
+  setFormBusy(form, true);
+  const result = await budgetApi(budget ? `/api/outside/key?budget=${budget.id}` : "/api/outside/key", { name, access, password: document.getElementById("outsidePassword").value });
+  setFormBusy(form, false);
+  if (!result.ok || !result.data || !result.data.key) {
+    BudgetUI.showToast(accountError(result, "Couldn't make the key. Please try again."), true);
+    return;
+  }
+  outsideKeys = result.data.keys;
+  document.getElementById("outsideName").value = "";
+  document.getElementById("outsidePassword").value = "";
+  document.getElementById("outsideAccess").value = "read"; // (The next one starts at the least it can do again)
+  renderOutside();
+  showNewKey(result.data.key, (outsideKeys[0] && outsideKeys[0].name) || name, access, budget);
+  const noted = account.email && account.canEmail ? " We emailed you a note about it." : "";
+  BudgetUI.showToast(`Key made. Copy it now: it's shown only this once.${noted}`);
+}
+
+// The new key, shown until Done (or the page is left), with Copy Key
+function showNewKey(key, name, access, budget) {
+  const where = budget ? ` in ${budget.name}` : "";
+  const note = document.getElementById("outsideNewKeyNote");
+  note.textContent = `Here's the key for "${name}". Copy it into the app now: it's shown only this once. Anyone who has it can ${OUTSIDE_CAN[access]}${where}, so keep it as safe as a password.`;
+  document.getElementById("outsideKeyValue").value = key;
+  document.getElementById("outsideNewKey").hidden = false;
+  note.focus({ preventScroll: true });
+  note.scrollIntoView({ block: "center", behavior: window.lessMotion() ? "auto" : "smooth" });
+}
+
+// Copy Key (or select it where copying isn't allowed)
+async function copyOutsideKey() {
+  const input = document.getElementById("outsideKeyValue");
+  try {
+    await navigator.clipboard.writeText(input.value);
+    BudgetUI.showToast("Key copied.");
+  } catch (err) {
+    input.select();
+    BudgetUI.showToast("Copy the selected key.", true);
+  }
+}
+
+// Done: the key is gone from the page
+function closeNewKey() {
+  document.getElementById("outsideKeyValue").value = "";
+  document.getElementById("outsideNewKey").hidden = true;
+  document.getElementById("outsideName").focus({ preventScroll: true });
+}
+
+// Revoke a key (after asking): the app with it stops reaching the account right away
+async function revokeOutsideKey(key) {
+  if (!window.confirm(`Revoke the key "${key.name}"? The app or agent using it stops reaching your account right away.`)) return;
+  document.querySelectorAll("#outsideList button").forEach(button => { button.disabled = true; });
+  const result = await budgetApi("/api/outside/revoke", { id: key.id });
+  if (result.ok && result.data) {
+    outsideKeys = result.data.keys;
+    BudgetUI.showToast(`Key revoked: ${key.name}.`);
+  } else {
+    BudgetUI.showToast(accountError(result, "Couldn't revoke the key. Please try again."), true);
+  }
+  renderOutside();
 }
 
 //#endregion

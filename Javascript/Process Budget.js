@@ -289,8 +289,9 @@ async function loadWorkspace() {
   const token = localStorage.getItem('prismal_jwt');
 
   if (!token && !SNAPSHOT_KEY) {
-    // (Signed out as it opened, in a home screen icon's app, it's on its way to the icon's page: Layout.js)
-    if (window.SIGNED_OUT_TO_ICON) return false;
+    // (Signed out as it opened, in a home screen icon's app, it's on its way to the icon's page, or goes there now:
+    // Layout.js)
+    if (window.SIGNED_OUT_TO_ICON || window.signedOutToIconPage?.()) return false;
     console.error("No active session found. Redirecting to login...");
     if (typeof window.transitionTo === 'function') {
       window.transitionTo("/login.html", true, "right");
@@ -2337,6 +2338,7 @@ function refreshBudgetData() {
   writeSheetEntries();
   releaseEndedTemps();
   releaseSheetTemps();
+  followMovedEntries();
   if (deleteExpiredRecurrings()) recurringEdited = true;
   organizeCellEntries();
   resolvePercentEntries();
@@ -2435,6 +2437,11 @@ function unique(entry) {
     let matched = scheduledHit(title, dateObj, getSpecialType(outData.oldSprite), entryMark(outData.oldSprite) || null);
     if (matched) source = matched;
   }
+  // A connected spreadsheet's or calendar's entry that was moved keeps its own day's amount (see MOVED ENTRIES): any change
+  // to it ends that, unless it's only moved again or made a placeholder (step 7 puts it back), and so does another entry
+  // going into it
+  const followed = takeFollow(dateObj, title, sprite);
+  if (dateMove.getTime() !== dateObj.getTime()) takeFollow(dateMove, title, sprite);
   let targetIncomingSpecial = getSpecialType(sprite);
   // A % amount is its percent of the Equity account's balance on the day it goes on
   if (percent !== null) {
@@ -2557,6 +2564,8 @@ function unique(entry) {
           finalPercent = null;
         } else if (isOriginalVirginRecurring) {
           moveSprite = targetIncomingSpecial + virginMark;
+        } else if (followed) {
+          moveSprite = targetIncomingSpecial + SHEET_MARK;
         }
       } else {
         if (isOriginalVirginRecurring || (isExisting && hasOriginalCheckmark)) {
@@ -2570,6 +2579,13 @@ function unique(entry) {
       // 7. Inject combined result back into target date
       injectOrDefer("set", dateMove, moveAmt, title, moveSprite, {}, placeholder);
       landed = { into: !!landed?.into, amount: moveAmt, sprite: moveSprite, percent: finalPercent, placeholder: writtenPlaceholder(placeholder, dateMove) };
+      // (Only moved, its amount left as it was, and on its own there, or onto its own day's $0.00: it keeps taking its own
+      // day's amount)
+      const ownDay = followed || (isOriginalVirginRecurring && source.mark === SHEET_MARK && dateMove.getTime() !== dateObj.getTime() ? dateObj : null);
+      const alone = !landed.into || (moveIsExisting && moveOutData.oldAmt === 0);
+      if (ownDay && alone && action === "set" && rawAmtString === "" && percent === null && finalPercent === null && dateMove >= today && entryMark(moveSprite) === SHEET_MARK) {
+        notesData.follows[entryNoteKey(dateMove, title, moveSprite)] = `${formatToYMD(ownDay)}|${moveAmt}`;
+      }
       if (landed.placeholder) formEntryRow[3] += " (Placeholder)";
       let gridStartMs = gridStartDate.getTime();
       if ((isExisting || moveIsExisting || !notFound) && (dateObj.getTime() < gridStartMs || dateMove.getTime() < gridStartMs)) {
@@ -5489,14 +5505,14 @@ function businessFigures(from, to) {
 // recurring entry's own (notesData.recurringPurposes, keyed like its note): see WAVELENGTH PLANNING.
 
 const NOTE_TYPES = { "❗️": "regular", "✖️": "hidden", "⭕️": "transfer" };
-const NOTE_PARTS = ["entries", "recurring", "reminders", "purposes", "recurringPurposes", "recurringReminders", "gone"];
+const NOTE_PARTS = ["entries", "recurring", "reminders", "purposes", "recurringPurposes", "recurringReminders", "gone", "follows"];
 const MAX_NOTES_BYTES = LIMITS.notesBytes;         // Every note together (a little under MAX_TABLE_BYTES)
 const MAX_UNDO_NOTE_CHARS = LIMITS.undoNoteChars; // A change's notes kept for Undo in this tab (more than that, Undo leaves them be)
 const NOTES_FULL = "Your notes are full (about 1.8 MB of them together). Make some shorter, or delete some, first.";
 
 // No notes yet
 function emptyNotes() {
-  return { version: 1, entries: {}, recurring: {}, reminders: {}, purposes: {}, recurringPurposes: {}, recurringReminders: {}, gone: {} };
+  return { version: 1, entries: {}, recurring: {}, reminders: {}, purposes: {}, recurringPurposes: {}, recurringReminders: {}, gone: {}, follows: {} };
 }
 
 // The stored notes, checked (none stored is none)
@@ -5517,6 +5533,9 @@ function normalizeApiNotes(stored) {
       } else if (part === "gone") {
         // (A recurring entry's day deleted or moved by itself: "deleted", or the day it moved to)
         if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && (value === "deleted" || /^\d{4}-\d{2}-\d{2}$/.test(String(value)))) notes.gone[key] = value;
+      } else if (part === "follows") {
+        // (A spreadsheet's or calendar's entry moved by itself: its own day and the amount it was last given)
+        if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && /^\d{4}-\d{2}-\d{2}\|-?\d+(\.\d{1,2})?$/.test(String(value))) notes.follows[key] = value;
       } else if (part === "purposes" || part === "recurringPurposes") {
         const known = typeof value === "string" && (value === "none" || WAVELENGTH_ID.test(value));
         if (known && (part === "recurringPurposes" || /^\d{4}-\d{2}-\d{2}\|/.test(key))) notes[part][key] = value;
@@ -5803,13 +5822,14 @@ function dropStrayNotes() {
 }
 
 // A day's notes, for Undo and Redo (see captureEntryDays): { key: note }, its entries' reminders among them as "r:" and
-// their key (see putStepNotes)
+// their key, their own wavelengths as "p:", and a moved entry's own day as "f:" (see putStepNotes)
 function dayNotes(date) {
   const notes = {};
   const prefix = `${formatToYMD(date)}|`;
   for (const [key, text] of Object.entries(notesData?.entries || {})) if (key.startsWith(prefix)) notes[key] = text;
   for (const [key, text] of Object.entries(notesData?.reminders || {})) if (key.startsWith(prefix)) notes[`r:${key}`] = text;
   for (const [key, text] of Object.entries(notesData?.purposes || {})) if (key.startsWith(prefix)) notes[`p:${key}`] = text;
+  for (const [key, text] of Object.entries(notesData?.follows || {})) if (key.startsWith(prefix)) notes[`f:${key}`] = text;
   return notes;
 }
 
@@ -5837,6 +5857,7 @@ function putStepNotes(notes) {
   for (const [key, text] of Object.entries(notes || {})) {
     if (key.startsWith("r:")) putNote("reminders", key.slice(2), text);
     else if (key.startsWith("p:")) putNote("purposes", key.slice(2), text);
+    else if (key.startsWith("f:")) putNote("follows", key.slice(2), text);
     else putNote("entries", key, text);
   }
 }
@@ -7385,6 +7406,52 @@ function releaseSheetTemps() {
     if (parseAmount(row[1]) === 0) futureData.splice(f, 1);
     else row[3] = rebasedSprite(String(row[3]), getSpecialType(String(row[3])));
   }
+}
+
+// MOVED ENTRIES: a connected spreadsheet's or calendar's entry (like a paycheck worked out from shifts) moved to another
+// day with its amount left as it was keeps taking the amount its own day has (a shift added there, say), until its
+// amount is set. notesData.follows: { "YYYY-MM-DD|title as compared|type" (the day it's on now): "YYYY-MM-DD|amount"
+// (its own day, and the amount it was last given) }. unique() keeps that as it moves the entry, and anything else done
+// to it ends it (its amount set or added to, deleted, its type changed, or another entry going into it); so does its
+// day passing, its amount changed some other way, or the spreadsheet or calendar letting go of its title (it's a plain
+// entry then, see releaseSheetTemps). While its own day has none (it's off, or doesn't have that day now), it keeps the
+// amount it has.
+function followMovedEntries() {
+  if (!notesData || !notesData.follows) return;
+  for (const [key, value] of Object.entries(notesData.follows)) {
+    const date = createSafeMidnight(key.slice(0, 10), true);
+    const end = key.lastIndexOf("|");
+    const clean = key.slice(11, end);
+    const special = Object.keys(NOTE_TYPES).find(type => NOTE_TYPES[type] === key.slice(end + 1)) || "❗️";
+    const [fromDay, was] = String(value).split("|");
+    const there = !isNaN(date.getTime()) && date >= today ? entryOnDay(clean, special, date) : null;
+    // (Still the moved entry, as it was last given: a temp, not one just as it landed)
+    const still = there && entryMark(there.sprite) === SHEET_MARK && !String(there.sprite).startsWith(SHEET_MARK) && percentOf(there.sprite) === null &&
+      Math.round(there.amount * 100) === Math.round(Number(was) * 100);
+    if (!still) {
+      delete notesData.follows[key];
+      continue;
+    }
+    const from = createSafeMidnight(fromDay, true);
+    const own = isNaN(from.getTime()) ? null : sheetEntriesByDay(from, from).get(from.getTime())?.get(`${clean}|${special}`);
+    if (!own || own.percent !== null) continue;
+    const amount = Math.round(landingAmount(own, from) * 100) / 100;
+    if (Math.round(amount * 100) === Math.round(there.amount * 100)) continue;
+    injectOrDefer("set", date, amount, own.title, there.sprite);
+    notesData.follows[key] = `${fromDay}|${amount}`;
+  }
+}
+
+// A moved entry's own day, taken off as a change to it starts (see MOVED ENTRIES; unique() puts it back when it's only
+// moved): its own day (a Date), or null for an entry that isn't one
+function takeFollow(date, title, sprite) {
+  if (!notesData || !notesData.follows) return null;
+  const key = entryNoteKey(date, title, sprite);
+  const value = notesData.follows[key];
+  if (value === undefined) return null;
+  delete notesData.follows[key];
+  const from = createSafeMidnight(String(value).slice(0, 10), true);
+  return isNaN(from.getTime()) ? null : from;
 }
 
 // How a spreadsheet's entries ([[MM/DD/YYYY, type, amount, title]]) land from today on, for Settings:
@@ -10845,22 +10912,86 @@ function updateDayAccess(cell) {
   });
 }
 
-// A zoomed day's round buttons in its top right corner, for Home's days and History's: + (New Entry on that day) and ×
-// (close). On Home, the day also gets what the calendar shows (cellViewButtons), on the same row, between its date and them
-// (first, so the Tab key reaches them in the order they're seen).
+// A zoomed day's round buttons in its top right corner, for Home's days and History's: ? (its Help, openDayHelp), +
+// (New Entry on that day), and × (close). On Home, the day also gets what the calendar shows (cellViewButtons), on the
+// same row, between its date and them (first, so the Tab key reaches them in the order they're seen).
 function zoomDayButtons() {
   const buttons = document.createDocumentFragment();
   const view = cellViewButtons();
   if (view) buttons.appendChild(view);
-  for (const [kind, text, label] of [['cellAdd', '+', 'New entry on this day'], ['cellClose', '×', 'Close day']]) {
+  for (const [kind, text, label] of [['cellHelp', '?', 'Zoomed day help'], ['cellAdd', '+', 'New entry on this day'], ['cellClose', '×', 'Close day']]) {
     const button = document.createElement('button');
     button.className = `cell-action-btn ${kind}`;
     button.type = 'button';
     button.textContent = text;
     button.setAttribute('aria-label', label);
+    if (kind === 'cellHelp') {
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-expanded', 'false');
+    }
     buttons.appendChild(button);
   }
   return buttons;
+}
+
+// A zoomed day's ?: a Help window on what the day does, floating over it (Layout.js openMadeHelp). It's written for the
+// day it opens from (dayHelpItems), so it's filled in again each time.
+let dayHelp = null;
+function openDayHelp(button, cell) {
+  if (typeof window.openMadeHelp !== 'function') return;
+  if (!dayHelp) {
+    dayHelp = document.createElement('section');
+    dayHelp.className = 'budgetCard helpView';
+    dayHelp.setAttribute('aria-labelledby', 'dayHelpTitle');
+    dayHelp.hidden = true;
+    const title = document.createElement('h3');
+    title.id = 'dayHelpTitle';
+    title.textContent = 'Zoomed Day Help';
+    dayHelp.words = document.createElement('div');
+    dayHelp.append(title, dayHelp.words);
+  }
+  const list = document.createElement('ul');
+  for (const [lead, words] of dayHelpItems(cell)) {
+    const item = document.createElement('li');
+    const strong = document.createElement('strong');
+    strong.textContent = lead;
+    item.append(strong, words);
+    list.appendChild(item);
+  }
+  const more = document.createElement('p');
+  more.textContent = "The page's Help, at the bottom of the page, has more.";
+  dayHelp.words.replaceChildren(list, more);
+  window.openMadeHelp(dayHelp, button);
+}
+
+// What a zoomed day's Help says, [lead, the rest] for each line: only what this day has, on this page (Home, or the
+// Quick Calendar page, whose changes need Full Editing on), with what the calendar shows now, on this device
+function dayHelpItems(cell) {
+  const fractals = window.Fractals;
+  const quick = !!fractals?.isQuick?.();
+  const shows = fractals?.view?.() || 'budget';
+  const money = !quick && shows !== 'calendar';
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  const editing = quick ? ' (with Full Editing on)' : '';
+  const inHistory = cell.dataset.row === undefined && cell.dataset.kind !== 'calendar';
+  const items = [
+    touch ? ['Swipe it', ' left or right for the next day or the day before.'] : ['→ and ←', ' go to the next day and the day before.'],
+    ['+', ` adds an entry on this day, and × closes it (so does a tap outside it${touch ? '' : ', or Escape'}).`]
+  ];
+  if (cell.querySelector('.cellView')) {
+    items.push(['The checks', ` beside the date turn the whole calendar's budget entries ($), calendar entries (the small calendar)${window.Kitchen ? ', and meals' : ''} on or off.`]);
+  }
+  items.push(
+    ['Tap an entry', ` to see all of it (a long title ends in "..."), and to change it, move it, copy it, or delete it${editing}.`],
+    ['Hold an entry down', ` (or right-click it) for its quick menu: Edit, Move, Copy, and Delete${editing}.`]
+  );
+  if (money && !inHistory) items.push(['In Bank', ': tap it and type what your bank says for this day. The difference goes on the day as a Catchup entry, and the days after it follow.']);
+  if (money && cell.querySelector('.reminderSquare')) items.push(['A yellow square', " before an entry is its reminder: tap it once you've seen it (it turns blue), and the day stops glowing on this device."]);
+  if (money) items.push(['Colors', ': a cost is red, a gain green, a $0.00 entry grey, and a placeholder yellow. An entry with a note is underlined.']);
+  if (fractals && shows !== 'budget') items.push(['Calendar entries', ' sit beside the hours, each as long as it lasts, side by side when they overlap.']);
+  if (touch) items.push(['Pinch it', ' with two fingers to shrink it and see the calendar behind it, then let go, and it grows back. Pinched small, until the page behind it brightens, it closes as you let go.']);
+  else items.push(['With a keyboard', ', Tab goes through its entries, and Enter or Space opens one.']);
+  return items;
 }
 
 // The calendar header's three buttons, again on a zoomed day (Home only, where the calendar can show the budget, its
@@ -10947,7 +11078,7 @@ function unzoomCell(cell) {
   // Straight back to the day: the day's own transform transition (budgetStyle.css) would otherwise slide it in
   // from the middle of the screen, where the zoomed layout was, after it had already shrunk into place
   cell.style.transition = 'none';
-  cell.classList.remove('is-editing', 'is-magnified', 'is-fullZoom', 'isZoomClosing', 'cellViewOwnRow', 'ownsPinch');
+  cell.classList.remove('is-editing', 'is-magnified', 'is-fullZoom', 'isZoomClosing', 'cellViewOwnRow', 'dayDateShort', 'ownsPinch');
   updateDayAccess(cell);
   for (const property of ZOOM_PROPERTIES) cell.style.removeProperty(property);
   if (animation) animation.cancel(); // It held its last frame until now (fill: forwards)
@@ -11228,7 +11359,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!activeEditCell || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.budgetPanel')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.budgetPanel, .helpView:not([hidden])')) return;
   e.preventDefault();
   slideToDay(e.key === 'ArrowRight' ? 1 : -1);
 });
@@ -11365,6 +11496,11 @@ function fitZoomedDay(animate = false) {
   for (const [name, pixels] of [['--dayX', left], ['--dayY', top], ['--dayW', width], ['--dayH', height], ['--viewW', viewWidth], ['--viewH', contentHeight]]) {
     cell.style.setProperty(name, `${pixels}px`);
   }
+  // (A date that doesn't fit beside the day's buttons with its day of the week in full has it short, "Thu":
+  // budgetStyle.css .dayDateShort)
+  cell.classList.remove('dayDateShort');
+  const date = content.querySelector(':scope > .lineDate');
+  if (date && date.scrollWidth > date.clientWidth + 1) cell.classList.add('dayDateShort');
   // (Its content's bottom on the page: the page grows to it, see zoomedDayBottom)
   cell.zoomReach = zoomAnchor.y + contentHeight;
   window.ScreenLayer?.fitPage();
@@ -11424,7 +11560,9 @@ function zoomTappedDay(e) {
   if (action) {
     e.stopPropagation();
     const cell = action.closest('td');
-    if (!action.classList.contains('cellAdd')) {
+    if (action.classList.contains('cellHelp')) {
+      if (cell === activeEditCell) openDayHelp(action, cell);
+    } else if (!action.classList.contains('cellAdd')) {
       if (typeof BudgetUI !== 'undefined') BudgetUI.closeWaitingPanel();
       closeZoomedDay();
     } else if (cell === activeEditCell && typeof BudgetUI !== 'undefined' && dayTime(cell) !== null) BudgetUI.openNewEntry(action, { date: new Date(dayTime(cell)) });
@@ -11478,12 +11616,16 @@ window.visualViewport?.addEventListener('resize', () => {
   if (activeEditCell) markDayPinch(activeEditCell);
 });
 
-// The page zooms back out to its normal size: for a moment its viewport can't be zoomed past its normal size, which some
-// browsers (like Chrome on Android) take as zooming it back out, and then it can be zoomed again. Resolves once it's back,
-// or when it hasn't started zooming out after UNZOOM_START_MS (a browser that leaves it, like Safari or a computer's), or
-// after UNZOOM_MAX_MS at most.
-const UNZOOM_START_MS = 200;
-const UNZOOM_MAX_MS = 700;
+// The page zooms back out to its normal size: for a moment its viewport can't be zoomed past its normal size, which
+// browsers that allow it (like Chrome on Android) take as zooming it back out, and then it can be zoomed again. The
+// browser only sees that as it draws the page, and a phone still laying out the day just zoomed can take a while to
+// draw, so the wait for it starts two frames later: UNZOOM_START_MS for it to start zooming out (a browser that leaves
+// it, like a computer's, never does). Once it has, the page waits for the rest, however slowly it goes, until it's back
+// at its normal size or hasn't moved for UNZOOM_STILL_MS. UNZOOM_MAX_MS at most, in case no frame is drawn at all (the
+// app put away). Put back any sooner, the browser leaves the page zoomed, or zoomed partway.
+const UNZOOM_START_MS = 450;
+const UNZOOM_STILL_MS = 300;
+const UNZOOM_MAX_MS = 2500;
 function unzoomPage() {
   const view = window.visualViewport;
   const meta = document.querySelector('meta[name="viewport"]');
@@ -11493,6 +11635,7 @@ function unzoomPage() {
   return new Promise((resolve) => {
     let timer = 0;
     let done = false;
+    let moving = false;
     const finish = () => {
       if (done) return;
       done = true;
@@ -11502,15 +11645,22 @@ function unzoomPage() {
       // (Then a frame for the page to lay itself out at its new size)
       requestAnimationFrame(() => resolve());
     };
+    const waitFor = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(finish, Math.max(0, Math.min(ms, started + UNZOOM_MAX_MS - performance.now())));
+    };
     // It's zooming out: wait for the rest
     const check = () => {
       if (!pageZoomedIn()) return finish();
-      clearTimeout(timer);
-      timer = setTimeout(finish, Math.max(0, started + UNZOOM_MAX_MS - performance.now()));
+      moving = true;
+      waitFor(UNZOOM_STILL_MS);
     };
     view.addEventListener('resize', check);
     meta.setAttribute('content', `${content}, maximum-scale=1`);
-    timer = setTimeout(finish, UNZOOM_START_MS);
+    waitFor(UNZOOM_MAX_MS);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!done && !moving) waitFor(UNZOOM_START_MS);
+    }));
   });
 }
 
@@ -11520,6 +11670,7 @@ document.addEventListener('click', (e) => {
   if (!window.editingCell || !activeEditCell) return;
   if (activeEditCell.contains(e.target) && !missesZoomedDay(e)) return;
   if (e.target.closest('.budgetPanel, .datePicker, .timePicker')) return; // Working in an entry's panel (or its pickers) keeps its day zoomed
+  if (e.target.closest('.helpView, .helpBackdrop')) return; // (And so does reading its Help)
   closeZoomedDay();
 });
 

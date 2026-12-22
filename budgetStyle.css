@@ -259,8 +259,8 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   transform-origin: right center;
 }
 
-/* A zoomed day's round buttons in its top right corner: × (close) in the corner, and + (New Entry on that day) to its
-   left, each a glass circle like the site's other buttons. Their sizes are divided by the day's zoom, so on screen
+/* A zoomed day's round buttons in its top right corner: × (close) in the corner, + (New Entry on that day) to its
+   left, and ? (the day's Help) left of that, each a glass circle like the site's other buttons. Their sizes are divided by the day's zoom, so on screen
    they're the same however far the day is zoomed: --DAY_BUTTON_SPOT across, with a --DAY_BUTTON_SIZE mark,
    --DAY_BUTTON_INSET from the corner and from each other. */
 :root {
@@ -304,6 +304,11 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   right: calc((2 * var(--DAY_BUTTON_INSET) + var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
 }
 
+.cell-action-btn.cellHelp {
+  right: calc((3 * var(--DAY_BUTTON_INSET) + 2 * var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
+  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.85 / var(--zoom, 1));
+}
+
 .cell-action-btn:hover,
 .cell-action-btn:focus-visible {
   transform: scale(1.08);
@@ -334,8 +339,13 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   left: calc(var(--dayX, 0px) + var(--dayW, 100%) - 2 * (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
 }
 
+.elastic-table td.is-fullZoom .cell-action-btn.cellHelp {
+  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - 3 * (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.85 / var(--pinch, 1));
+}
+
 /* On Home, what the calendar shows (the header's three buttons again: Process Budget.js cellViewButtons), on the zoomed
-   day's first row, to the left of its + (so its date, these, and the round buttons line up). Sized like the round
+   day's first row, to the left of its ? (so its date, these, and the round buttons line up). Sized like the round
    buttons, divided by the day's zoom. Its date line stops short of them, ending in "..." on a narrow phone. */
 :root {
   --DAY_VIEW_WIDTH: 84px;
@@ -344,7 +354,7 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
 .cellView {
   position: absolute;
   top: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
-  right: calc((3 * var(--DAY_BUTTON_INSET) + 2 * var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
+  right: calc((4 * var(--DAY_BUTTON_INSET) + 3 * var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
   z-index: 5;
   display: flex;
   box-sizing: border-box;
@@ -405,7 +415,7 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
 }
 
 .elastic-table td.is-editing:has(.cellView) .cell-content > .lineDate {
-  padding-right: calc((var(--DAY_VIEW_WIDTH) + 2 * var(--DAY_BUTTON_SPOT) + 3 * var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
+  padding-right: calc((var(--DAY_VIEW_WIDTH) + 3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
 }
 
 /* A computer's zoomed day is the day itself, doubled, so beside these there's only room for the short day of the week
@@ -440,7 +450,7 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
 
 .elastic-table td.is-fullZoom .cellView {
   top: calc(var(--dayY, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
-  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (2 * var(--DAY_BUTTON_SPOT) + 3 * var(--DAY_BUTTON_INSET) + var(--DAY_VIEW_WIDTH)) / var(--pinch, 1));
+  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET) + var(--DAY_VIEW_WIDTH)) / var(--pinch, 1));
   right: auto;
   width: calc(var(--DAY_VIEW_WIDTH) / var(--pinch, 1));
   height: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
@@ -456,9 +466,24 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   border-left-width: calc(1px / var(--pinch, 1));
 }
 
+/* (A phone's date stops short of the round buttons, and of the view checks where the day has them) */
 .elastic-table td.is-fullZoom.is-editing .cell-content > .lineDate {
-  padding-right: calc((var(--DAY_VIEW_WIDTH) + 2 * var(--DAY_BUTTON_SPOT) + 3 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+  padding-right: calc((3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
   box-sizing: border-box;
+}
+
+.elastic-table td.is-fullZoom.is-editing:has(.cellView) .cell-content > .lineDate {
+  padding-right: calc((var(--DAY_VIEW_WIDTH) + 3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+}
+
+/* A phone's zoomed day whose date doesn't fit beside its buttons with its day of the week in full has it short ("Thu"),
+   like a computer's (Process Budget.js fitZoomedDay) */
+.elastic-table td.is-editing.dayDateShort .lineWeekdayFull {
+  display: none;
+}
+
+.elastic-table td.is-editing.dayDateShort .lineWeekday:not(.lineWeekdayFull) {
+  display: inline;
 }
 
 /* A phone's zoomed day: its date is on the buttons' line, as tall as they are and as far from the day's top, so its middle
@@ -1193,12 +1218,30 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
 /* A reminder square (Budget UI.js renderDayLine): before an entry's line on a zoomed day and in List Mode, while the
    entry glows its day for its reminders (yellow with a black square; blue with a white one once tapped), before the
    line's sprite and inside the day (one past its edge would be a tap on what's behind the day, closing it). A day
-   that isn't zoomed hides it (its glow says enough there). */
+   that isn't zoomed hides it (its glow says enough there). On a day it's in the room left of the line, so the line
+   starts where the day's other lines do: a phone's zoomed day has that room, and a computer's makes it (below). */
 .lineRow {
-  --SQUARE: 1.25em;
+  --SQUARE: 1.1em;
   display: flex;
   align-items: center;
   min-width: 0;
+}
+
+/* (Out of the line's way: placed where the row starts, centered on it, then moved left by its own size. The row itself
+   isn't positioned, so its cut-off at the day's edge doesn't cut the square off.) */
+.elastic-table .lineRow > .reminderSquare {
+  position: absolute;
+  margin: 0 0 0 calc(-1 * var(--SQUARE) - 0.08em);
+}
+
+/* A computer's zoomed day has a few pixels left of its lines, so one with a square makes room for it */
+.elastic-table td.is-editing:not(.is-fullZoom) .cell-content:has(> .lineRow) {
+  padding-left: calc(4px + 1.15em);
+}
+
+/* A phone's zoomed day: the room left of its lines, made a little wider when that's smaller than the square */
+.elastic-table td.is-editing.is-fullZoom .cell-content:has(> .lineRow) {
+  padding-left: calc(var(--dayX, 0px) + max(4px * var(--zoomText, 1), 1.3em));
 }
 
 .lineRow > .lineEntry {
@@ -4208,8 +4251,9 @@ button.listDayAdd:focus-visible {
   font-size: 0.9em;
 }
 
-/* With only the calendar's entries showing, the budget's lines are put away, like on the table */
-.calendarCard[data-view="calendar"] .calendarList :is(.lineSystem, .lineEntry) {
+/* With only the calendar's entries showing, the budget's lines are put away, like on the table (their reminder squares
+   too) */
+.calendarCard[data-view="calendar"] .calendarList :is(.lineSystem, .lineEntry, .lineRow) {
   display: none;
 }
 
@@ -4218,8 +4262,9 @@ button.listDayAdd:focus-visible {
   opacity: 0.58;
 }
 
-/* What the calendar shows: with only the calendar's entries, the budget's lines are put away (a day keeps its date) */
-.calendarCard[data-view="calendar"] .elastic-table :is(.lineSystem, .lineEntry) {
+/* What the calendar shows: with only the calendar's entries, or only the Kitchen's meals, the budget's lines are put
+   away, with their reminder squares (a day keeps its date) */
+.calendarCard[data-view="calendar"] .elastic-table :is(.lineSystem, .lineEntry, .lineRow) {
   display: none;
 }
 
