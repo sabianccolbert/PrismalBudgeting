@@ -1954,7 +1954,7 @@ button.pickDay[aria-expanded="true"] {
 
 /* A picker's ? (Dates.js pickerHelp), first at the left, round and as tall as the foot's other buttons (with no Clear,
    it keeps the left to itself), and the short how-to it shows at the bottom (scrolling when the screen is short for it:
-   Dates.js fitPickerHelp) */
+   Dates.js fitPicker) */
 .pickerFoot .pickerHelpButton {
   flex: 0 0 auto;
   align-self: center;

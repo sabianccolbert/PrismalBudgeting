@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.17.2026.B";
+  const SITE_VERSION = "12.22.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -31,24 +31,24 @@
     "/Javascript/Budget Search.js": "7e85f6a904",
     "/Javascript/Budget UI.js": "de94df07f1",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "ad84f02ab5",
+    "/Javascript/Calendar Page.js": "a641c7fcb7",
     "/Javascript/Calendars Page.js": "901e9b3e3b",
     "/Javascript/Calendars.js": "49bbd4110a",
-    "/Javascript/Dates.js": "fb1b3abaf8",
+    "/Javascript/Dates.js": "ad148fc45b",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "4ef088be78",
+    "/Javascript/Fractals.js": "bb0834b173",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "43c4a983f7",
-    "/Javascript/Layout.js": "5b8ab415f8",
+    "/Javascript/Layout.js": "12130973ec",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "ebf6039abd",
     "/Javascript/Lists.js": "6eebfce1f4",
     "/Javascript/Login.js": "ff7457afc2",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "af2bfc5e80",
+    "/Javascript/Process Budget.js": "c452d0d696",
     "/Javascript/Quick Calendar.js": "241b019a63",
     "/Javascript/Quick Entry.js": "678918d7a8",
     "/Javascript/Quick Icon.js": "b80838ad82",
@@ -57,7 +57,7 @@
     "/Javascript/Session.js": "e06dd781fd",
     "/Javascript/Settings Page.js": "340b588849",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "1b7bf79a51",
+    "/Javascript/Snapshot Page.js": "7866839648",
     "/Javascript/Sounds.js": "21207f2cfd",
     "/Javascript/Spreadsheets Page.js": "bd64c34f93",
     "/Javascript/Spreadsheets.js": "f7b459357f",

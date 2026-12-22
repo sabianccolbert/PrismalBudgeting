@@ -1479,16 +1479,19 @@ function signOut() {
   transitionTo("/login.html", true, "right");
 }
 
-// A sign-in that's over but not signed out yet (left 15 minutes idle, or past its end) is signed out as a page that
-// works without it opens, the server's session too: the login page, an icon's page (where Boot.js sends a page opened
-// with it), and the rest. The login page then says why (Login.js SIGNED_OUT_REASONS). A signed-in page signs it out
-// itself (Session.js).
+// A sign-in that's over but not signed out yet is signed out as a page that works without it opens, the server's session
+// too: one left 15 minutes idle on every such page (the login page, an icon's page, where Boot.js sends a page opened
+// with it, and the rest), and one past the end its token gives on the login page only. (That end is read by this device's
+// clock, which can be off by a day, so opening How It Works never signs out over it: the next signed-in page asks the
+// server.) The login page then says why (Login.js SIGNED_OUT_REASONS). A signed-in page signs it out itself (Session.js).
 if (window.PUBLIC_PAGE && readStored("prismal_jwt") && !signedInNow()) {
   const LAST = Number(readStored("prismal_last_activity") || 0);
   const IDLE = LAST > 0 && Date.now() - LAST >= IDLE_SIGN_OUT_MS;
-  endServerSession();
-  clearSignedInData();
-  writeSession("prismal_signed_out", IDLE ? "idle" : "expired");
+  if (IDLE || window.PAGE === "login") {
+    endServerSession();
+    clearSignedInData();
+    writeSession("prismal_signed_out", IDLE ? "idle" : "expired");
+  }
 }
 
 /* GROUP: Alarms (a calendar entry's alert with its Alarm switch on) */

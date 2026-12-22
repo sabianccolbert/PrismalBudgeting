@@ -406,20 +406,34 @@ window.Fractals = (() => {
   // An entry's occurrences from one day through another, as this device shows them. One with times kept in another time
   // zone (made in one, and this device is in another: Dates.js Zones) is shown at this device's time, each occurrence on
   // its own (so a change of clocks in either zone moves it as it should), on the days that come to here: [{ event (a copy
-  // with this device's times, and shownFrom, its own zone), day, last, zoneDay (its day in its own zone, which taps and
-  // changes go by) }]. Any other is as occurrences gives it.
+  // with this device's times, shownFrom, its own zone, and zoneDay), day, last, zoneDay (its day in its own zone, which
+  // taps and changes go by) }]. A repeating one's day of its own goes by that day's own title and times, and a deleted or
+  // moved day's mark is on the day it would have been here. Any other is as occurrences gives it.
+  const isTimed = (entry) => !entry.allDay && !!entry.startTime;
   function shownOccurrences(event, from, to, marks = false) {
-    if (event.allDay || !event.startTime || !Zones.differs(event.zone)) return occurrences(event, from, to, { marks });
+    const own = event.repeat && event.own ? event.own : null;
+    if ((!isTimed(event) && !own) || !Zones.differs(event.zone)) return occurrences(event, from, to, { marks });
+    const here = (ymd, time) => Zones.toDevice(ymd, minutesOf(time), event.zone);
     const shown = [];
     for (const occurrence of occurrences(event, plusDays(from, -1), plusDays(to, 1), { marks })) {
       if (occurrence.gone) {
-        if (occurrence.day >= from && occurrence.day <= to) shown.push(occurrence);
+        const kept = own[occurrence.day];
+        const day = isTimed(event) ? here(occurrence.day, event.startTime).ymd : occurrence.day;
+        const gone = kept.start && isTimed(kept) ? here(kept.start, kept.startTime).ymd : occurrence.gone;
+        // (One that moved only in its own zone's days is still on the same day here)
+        if (day >= from && day <= to && gone !== day) shown.push({ ...occurrence, day, last: day, gone });
         continue;
       }
-      const start = Zones.toDevice(occurrence.day, minutesOf(event.startTime), event.zone);
-      const end = Zones.toDevice(occurrence.last, minutesOf(event.endTime), event.zone);
+      const one = occurrence.event;
+      if (!isTimed(one)) {
+        if (occurrence.last >= from && occurrence.day <= to) shown.push(occurrence);
+        continue;
+      }
+      const start = here(occurrence.day, one.startTime);
+      const end = here(occurrence.last, one.endTime);
       if (end.ymd < from || start.ymd > to) continue;
-      shown.push({ event: { ...event, startTime: clock(start.minutes), endTime: clock(end.minutes), shownFrom: event.zone }, day: start.ymd, last: end.ymd, zoneDay: occurrence.day, ...(occurrence.changed ? { changed: true } : {}) });
+      const zoneDay = occurrence.day;
+      shown.push({ event: { ...one, startTime: clock(start.minutes), endTime: clock(end.minutes), shownFrom: event.zone, zoneDay }, day: start.ymd, last: end.ymd, zoneDay, ...(occurrence.changed ? { changed: true } : {}) });
     }
     return shown;
   }
@@ -1086,14 +1100,18 @@ window.Fractals = (() => {
     });
   }
 
-  // The entry a tapped line or block is: { event, day }, or null (a linked fractal's, Holidays', or a meal, from the days
-  // drawn)
-  function tapped(node) {
-    const event = (data && data.events.find(item => item.id === node.dataset.event)) || archived.get(node.dataset.event) || linkedEvents.get(node.dataset.event) || mealEvents.get(node.dataset.event);
+  // An entry as it's kept, by its id (a linked fractal's, Holidays', or a meal, from the days drawn), or null. own: a
+  // repeating one's day changed by itself (the day it would have landed), which is as that day is now.
+  function keptEvent(id, own) {
+    const event = (data && data.events.find(item => item.id === id)) || archived.get(id) || linkedEvents.get(id) || mealEvents.get(id);
     if (!event) return null;
-    // (A repeating one's day changed by itself opens as it is now)
-    const own = node.dataset.own;
-    return { event: own && event.own && event.own[own] ? ownView(event, own) : event, day: node.dataset.day };
+    return own && event.own && event.own[own] ? ownView(event, own) : event;
+  }
+
+  // The entry a tapped line or block is: { event, day }, or null
+  function tapped(node) {
+    const event = keptEvent(node.dataset.event, node.dataset.own);
+    return event ? { event, day: node.dataset.day } : null;
   }
 
   // Home's List Mode (Calendar Page.js): a day's calendar entries as lines, each a stop for the Tab key (none while the
@@ -2754,6 +2772,12 @@ window.Fractals = (() => {
   // Every time). It says it opened ("entry:opened"), so Home can give it ‹ and › to the entries around it. A meal opens
   // the meal's own window (Kitchen UI.js).
   function openEvent(origin, event, day = event.start, { every = false } = {}) {
+    // (Shown here at this device's times, from Search or a window's ‹ and ›: it opens as it's kept, on its own zone's day,
+    // like a tapped one, so its form never takes the times here for its own)
+    if (event.shownFrom) {
+      day = event.zoneDay;
+      event = keptEvent(event.id, event.ownDay) || event;
+    }
     if (event.meal && window.KitchenUI && window.Kitchen) {
       const meal = window.Kitchen.data().meals.find(item => item.id === event.meal);
       return meal ? window.KitchenUI.openMeal(origin, { meal, day: every ? null : day, ownDay: every ? null : event.ownDay || null }) : null;
@@ -3155,6 +3179,11 @@ window.Fractals = (() => {
       if (to > addDays(from, HOURS_MOST_DAYS - 1)) to = addDays(from, HOURS_MOST_DAYS - 1);
       return { from: formatToYMD(from), to: formatToYMD(to) };
     };
+    // (A change made with the keyboard draws the list again, or turns its control off while it saves: the same control of
+    // the same fractal gets the keyboard back. focused: whether it had it as it was used)
+    const focusAgain = (focused, id, control) => {
+      if (focused) container.querySelector(`[data-fractal="${CSS.escape(String(id))}"] ${control}`)?.focus({ preventScroll: true });
+    };
     // (The two days' boxes stay where they are while the list is drawn again, so one being typed in keeps its focus)
     const draw = () => {
       if (!data) {
@@ -3187,14 +3216,17 @@ window.Fractals = (() => {
         const defaultButton = button(isDefault ? "Default ✓" : "Default", isDefault ? "primary" : "", async (event) => {
           if (isDefault) return toast(`${fractal.name} is already where new entries start.`);
           const pressed = event.currentTarget;
+          const focused = document.activeElement === pressed;
           pressed.disabled = true;
           const result = await change("default", { id: fractal.id });
+          if (!result.ok || result.data?.error) pressed.disabled = false;
+          focusAgain(focused, fractal.id, ".fractalDefault");
           if (!result.ok || result.data?.error) {
-            pressed.disabled = false;
             return toast(result.data?.error || problem(result, "Couldn't change the default. Please try again."), true);
           }
           toast(`New calendar entries start in ${fractal.name} now.`);
         }, isDefault ? `${fractal.name} is the default: new entries start in it` : `Make ${fractal.name} the default, where new entries start`);
+        defaultButton.classList.add("fractalDefault");
         defaultButton.setAttribute("aria-pressed", String(isDefault));
         if (managing) buttons.append(defaultButton, button("Edit", "", (event) => openFractal(event.currentTarget, fractal), `Edit ${fractal.name}`));
         buttons.append(button("Export", "", (event) => openExport(event.currentTarget, fractal), `Export ${fractal.name} as a file`),
@@ -3204,12 +3236,14 @@ window.Fractals = (() => {
         perBudget.input.setAttribute("aria-label", `Per Budget: ${fractal.name}`);
         perBudget.input.addEventListener("change", async () => {
           const on = perBudget.input.checked;
+          const focused = document.activeElement === perBudget.input;
           perBudget.input.disabled = true;
           const result = await setPerBudget(fractal, on);
           if (!result.ok) {
             perBudget.input.checked = !on;
             perBudget.input.disabled = false;
           }
+          focusAgain(focused, fractal.id, ".budgetOpen input");
         });
         about.append(perBudget.el);
         item.append(about, buttons);

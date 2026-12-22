@@ -528,18 +528,33 @@ function pickerHelp(label, items, place) {
     help.hidden = !help.hidden;
     button.setAttribute("aria-expanded", String(!help.hidden));
     place();
+    // (In a picker that scrolls, down to it)
+    if (!help.hidden) help.parentElement.scrollTop = help.offsetTop;
   });
   return { button, help };
 }
 
-// A picker's how-to, while it shows, scrolls inside it when the picker would otherwise be taller than the screen (each
-// picker's place, before it finds its spot). area: the screen's size. margin: what the picker keeps from its edges.
-function fitPickerHelp(el, area, margin) {
-  const help = el.querySelector(".pickerHelp");
-  if (!help || help.hidden) return;
-  help.style.maxHeight = "";
-  const over = el.offsetHeight - (area.height - 2 * margin);
-  if (over > 0) help.style.maxHeight = `${Math.max(48, help.offsetHeight - over)}px`;
+// A picker taller than the screen (each picker's place, before it finds its spot): its how-to, while it shows, scrolls
+// inside it, and one that's too tall even so (a phone turned sideways) scrolls itself, so its buttons can be reached.
+// area: the screen's size. margin: what the picker keeps from its edges.
+function fitPicker(el, area, margin) {
+  const room = Math.max(120, area.height - 2 * margin);
+  const help = el.querySelector(".pickerHelp:not([hidden])");
+  // (Measured at its whole height, which would lose where each was scrolled to)
+  const scrolled = [el.scrollTop, help ? help.scrollTop : 0];
+  el.style.maxHeight = "";
+  el.style.overflowY = "";
+  if (help) {
+    help.style.maxHeight = "";
+    const over = el.offsetHeight - room;
+    if (over > 0) help.style.maxHeight = `${Math.max(48, help.offsetHeight - over)}px`;
+  }
+  if (el.offsetHeight > room + 1) {
+    el.style.maxHeight = `${room}px`;
+    el.style.overflowY = "auto";
+  }
+  el.scrollTop = scrolled[0];
+  if (help) help.scrollTop = scrolled[1];
 }
 
 const DatePicker = (() => {
@@ -903,7 +918,7 @@ const DatePicker = (() => {
     const layer = window.ScreenLayer;
     const anchor = input.closest(".dateRow") || input;
     const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
-    fitPickerHelp(el, area, MARGIN);
+    fitPicker(el, area, MARGIN);
     const rect = layer ? layer.rectOf(anchor) : anchor.getBoundingClientRect();
     const box = { width: el.offsetWidth, height: el.offsetHeight };
     const left = Math.min(Math.max(rect.left, MARGIN), Math.max(MARGIN, area.width - box.width - MARGIN));
@@ -1269,7 +1284,7 @@ const TimePicker = (() => {
     const { el, input } = shown;
     const layer = window.ScreenLayer;
     const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
-    fitPickerHelp(el, area, MARGIN);
+    fitPicker(el, area, MARGIN);
     const rect = layer ? layer.rectOf(input) : input.getBoundingClientRect();
     const box = { width: el.offsetWidth, height: el.offsetHeight };
     const left = Math.min(Math.max(rect.left, MARGIN), Math.max(MARGIN, area.width - box.width - MARGIN));

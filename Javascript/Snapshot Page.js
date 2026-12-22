@@ -258,9 +258,11 @@
   }
 
   // A day's entries, as list lines (its budget lines, without In Bank, Gains, and Costs)
-  function entryItems(text) {
-    return String(text ?? "").split("\n").slice(1).map(line => readLine(line)).filter(line => !line.blank && !line.system && line.title)
-      .map(line => ({ text: `${line.sprite} ${line.title}`, figure: formatMoney(line.amount), amount: line.amount }));
+  function entryItems(text, date) {
+    return String(text ?? "").split("\n").slice(1).map(line => ({ ...readLine(line), gone: goneWords(date, line) })).filter(line => !line.blank && !line.system && line.title)
+      .map(line => (line.gone
+        ? { text: `${line.sprite} ${line.gone} • ${line.title}`, figure: "" }
+        : { text: `${line.sprite} ${line.title}`, figure: formatMoney(line.amount), amount: line.amount }));
   }
 
   // A Bob card (Bob Page.js CARDS), drawn the way his page draws it, with what it keeps (like its date boxes) over it. Like
@@ -416,7 +418,7 @@
       title: () => "Today's Entries",
       render(body, ref, keep) {
         const spot = calendarSpot(today);
-        listBody(body, spot ? entryItems(calendarData[spot.r][spot.c]) : [], "Nothing on today yet.", keep);
+        listBody(body, spot ? entryItems(calendarData[spot.r][spot.c], today) : [], "Nothing on today yet.", keep);
       }
     },
     "home.upcoming": {
@@ -657,7 +659,8 @@
     const items = [];
     for (let day = from; day <= to; day = addDays(day, 1)) {
       for (const part of window.Fractals.eventsOn(day)) {
-        if (fractalId && part.event.fractal !== fractalId) continue;
+        // (A repeating entry's deleted or moved day isn't on this one anymore)
+        if (part.gone || (fractalId && part.event.fractal !== fractalId)) continue;
         items.push({ text: `${from.getTime() === to.getTime() ? "" : `${showDay(day)} `}${window.Fractals.partWords(part, false)}: ${part.event.title}`, figure: "" });
       }
     }

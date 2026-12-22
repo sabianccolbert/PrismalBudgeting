@@ -476,6 +476,17 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   padding-right: calc((var(--DAY_VIEW_WIDTH) + 3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
 }
 
+/* (The narrowest phones, where not even the short date fits beside them: the view buttons at the left of the round
+   buttons' row, and the date under it. Process Budget.js fitZoomedDay) */
+.elastic-table td.is-fullZoom.is-editing.cellViewOwnRow .cellView {
+  left: calc(var(--dayX, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
+}
+
+.elastic-table td.is-fullZoom.is-editing.cellViewOwnRow:has(.cellView) .cell-content > .lineDate {
+  padding-right: 0;
+  margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+}
+
 /* A phone's zoomed day whose date doesn't fit beside its buttons with its day of the week in full has it short ("Thu"),
    like a computer's (Process Budget.js fitZoomedDay) */
 .elastic-table td.is-editing.dayDateShort .lineWeekdayFull {
@@ -1611,6 +1622,22 @@ body.tapAdding .calendarList .listDay {
   z-index: 4;
   float: right;
   margin: 0.55em 0.55em 0 0.3em;
+}
+
+/* (A tap anywhere from it to the window's corner is its, and a little above and below ‹ and › is theirs: on a phone the
+   marks alone are smaller than a finger needs) */
+.panelCorner > .panelClose {
+  position: relative;
+}
+
+.panelCorner > .panelClose::after {
+  content: "";
+  position: absolute;
+  inset: -0.34em -0.34em -0.34em 0;
+}
+
+.panelCorner > .panelStep::after {
+  right: 0;
 }
 
 .panelBody {
@@ -4831,6 +4858,7 @@ button.fractalColor.noColor {
 
 /* The ‹ and › beside an entry window's ×: the entry before, and the next */
 .panelCorner .panelStep {
+  min-width: max(1.1em, 25px);
   margin-right: 0.15em;
 }
 
