@@ -11620,7 +11620,8 @@ window.visualViewport?.addEventListener('resize', () => {
 // browsers that allow it (like Chrome on Android) take as zooming it back out, and then it can be zoomed again. The
 // browser only sees that as it draws the page, and a phone still laying out the day just zoomed can take a while to
 // draw, so the wait for it starts two frames later: UNZOOM_START_MS for it to start zooming out (a browser that leaves
-// it, like a computer's, never does). Once it has, the page waits for the rest, however slowly it goes, until it's back
+// it never does). It also only acts on it when the page's own size changes, which zooming a day does on some pages and
+// not on others, so the page is a pixel taller until then. Once it has, the page waits for the rest, however slowly it goes, until it's back
 // at its normal size or hasn't moved for UNZOOM_STILL_MS. UNZOOM_MAX_MS at most, in case no frame is drawn at all (the
 // app put away). Put back any sooner, the browser leaves the page zoomed, or zoomed partway.
 const UNZOOM_START_MS = 450;
@@ -11631,6 +11632,7 @@ function unzoomPage() {
   const meta = document.querySelector('meta[name="viewport"]');
   if (!view || !meta || !pageZoomedIn()) return Promise.resolve();
   const content = meta.getAttribute('content') || '';
+  const margin = document.body.style.marginBottom;
   const started = performance.now();
   return new Promise((resolve) => {
     let timer = 0;
@@ -11642,6 +11644,7 @@ function unzoomPage() {
       clearTimeout(timer);
       view.removeEventListener('resize', check);
       meta.setAttribute('content', content);
+      document.body.style.marginBottom = margin;
       // (Then a frame for the page to lay itself out at its new size)
       requestAnimationFrame(() => resolve());
     };
@@ -11657,6 +11660,7 @@ function unzoomPage() {
     };
     view.addEventListener('resize', check);
     meta.setAttribute('content', `${content}, maximum-scale=1`);
+    document.body.style.marginBottom = `${(parseFloat(getComputedStyle(document.body).marginBottom) || 0) + 1}px`;
     waitFor(UNZOOM_MAX_MS);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!done && !moving) waitFor(UNZOOM_START_MS);
