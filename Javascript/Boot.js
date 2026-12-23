@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.22.2026.A";
+  const SITE_VERSION = "12.23.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -29,26 +29,26 @@
     "/Javascript/Bob Page.js": "7aaddb3f3a",
     "/Javascript/Budget Pages.js": "d3258e58c4",
     "/Javascript/Budget Search.js": "7e85f6a904",
-    "/Javascript/Budget UI.js": "de94df07f1",
+    "/Javascript/Budget UI.js": "dacabc6b05",
     "/Javascript/Budgets.js": "5c83c4ed05",
     "/Javascript/Calendar Page.js": "a641c7fcb7",
-    "/Javascript/Calendars Page.js": "901e9b3e3b",
+    "/Javascript/Calendars Page.js": "beb596e689",
     "/Javascript/Calendars.js": "49bbd4110a",
-    "/Javascript/Dates.js": "ad148fc45b",
+    "/Javascript/Dates.js": "be6e679877",
     "/Javascript/Debug.js": "8ebdd719db",
     "/Javascript/Fractals.js": "bb0834b173",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
-    "/Javascript/Kitchen.js": "43c4a983f7",
-    "/Javascript/Layout.js": "12130973ec",
+    "/Javascript/Kitchen.js": "44e33e7b59",
+    "/Javascript/Layout.js": "e79b1dc850",
     "/Javascript/Limits.js": "c0541342a4",
-    "/Javascript/Line Graph.js": "ebf6039abd",
+    "/Javascript/Line Graph.js": "3461525a0a",
     "/Javascript/Lists.js": "6eebfce1f4",
     "/Javascript/Login.js": "ff7457afc2",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "c452d0d696",
+    "/Javascript/Process Budget.js": "71faa840b9",
     "/Javascript/Quick Calendar.js": "241b019a63",
     "/Javascript/Quick Entry.js": "678918d7a8",
     "/Javascript/Quick Icon.js": "b80838ad82",

@@ -72,7 +72,9 @@ window.LineGraph = (function () {
     const power = 10 ** Math.floor(Math.log10(rough));
     const unit = [1, 2, 2.5, 5, 10].map(share => share * power).find(step => step >= rough) || 10 * power;
     const ticks = [];
-    for (let tick = Math.floor(low / unit) * unit; tick <= high + unit * 0.999; tick += unit) ticks.push(Math.round(tick * 100) / 100);
+    const first = Math.floor(low / unit + 1e-9);
+    const last = Math.max(first + 1, Math.ceil(high / unit - 1e-9));
+    for (let step = first; step <= last; step++) ticks.push(Math.round(step * unit * 100) / 100);
     return ticks;
   }
 

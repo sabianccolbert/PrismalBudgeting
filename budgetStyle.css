@@ -6448,6 +6448,7 @@ html.lessMotion .sheetForm.isOpening {
   margin: 0;
   padding: 0.5em 0.9em;
   text-align: left;
+  white-space: normal; /* (Its money line is wider than a phone) */
   border-radius: 12px;
 }
 
@@ -6474,6 +6475,10 @@ html.lessMotion .sheetForm.isOpening {
 .calendarShiftKind {
   font-size: 0.85em;
   opacity: 0.8;
+}
+
+.calendarPaycheckMoney > span {
+  white-space: nowrap;
 }
 
 .calendarPaycheckTake {
