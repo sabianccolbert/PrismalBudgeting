@@ -120,20 +120,28 @@ async function checkQuickKey() {
 function useCheck(data) {
   // This device's own icon (where the page shares the budget's storage): the budget adds its entries when it opens here
   rememberQuickIcon(quickKey);
-  if ("theme" in data) window.Themes?.fromIcon(data.theme); // (The theme its browser last sent it: Boot.js)
+  if ("theme" in data) window.Themes?.fromIcon(data.theme, data.look); // (The theme its browser last sent it, or its own: Boot.js)
   quickUsername = data.username;
   quickBudget = typeof data.budget === "string" && data.budget ? data.budget : null;
   quickWavelengths = Array.isArray(data.wavelengths) && data.wavelengths.length > 0 ? data.wavelengths : null;
   showQuickAnswer(data);
   // This icon's own look, in the links a phone reads when the page is added to its home screen, and its Customize button
-  if (!quickLookWired) window.QuickIcon?.wirePage({ kind: "quick", look: data.look, send: (look) => quickApi("/api/quick/look", { key: quickKey, look }) });
-  quickLookWired = true;
+  const look = JSON.stringify(data.look ?? null);
+  if (look !== quickLookWired) {
+    window.QuickIcon?.wirePage({
+      kind: "quick",
+      look: data.look,
+      send: (picked) => quickApi("/api/quick/look", { key: quickKey, look: picked }),
+      kept: (saved) => { quickLookWired = JSON.stringify(saved); keepIconLook("quick", quickKey, saved); }
+    });
+  }
+  quickLookWired = look;
   // Prisms need the server, so they show once the key is known to work
   quickPrisms = Array.isArray(data.prisms) ? data.prisms : [];
   document.getElementById("prismSection").hidden = false;
   renderPrisms();
 }
-let quickLookWired = false;
+let quickLookWired = ""; // (The look the page has, as the check gave it)
 
 // While the page shows what it found last (the server's answer is on its way, or can't come), nothing on it can be
 // changed: the form, the prisms, Undo and Redo, and Waiting are held back, and the top card (the balances, or the form

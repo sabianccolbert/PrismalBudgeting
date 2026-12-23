@@ -185,6 +185,12 @@ function showClockTime(date) {
   return twelveHourClock() ? `${((hour + 11) % 12) + 1}:${minute} ${hour < 12 ? "AM" : "PM"}` : `${String(hour).padStart(2, "0")}:${minute}`;
 }
 
+// A stored time of day ("18:35"), the same way: "6:35 PM" or "18:35"
+function showTimeOfDay(hhmm) {
+  const [hour, minute] = String(hhmm).split(":").map(Number);
+  return showClockTime(new Date(2000, 0, 1, hour, minute || 0));
+}
+
 // A day as people read it: "10/05/2026", "05/10/2026", or "2026-10-05"
 function showDate(date) {
   if (!(date instanceof Date) || isNaN(date.getTime())) return "";

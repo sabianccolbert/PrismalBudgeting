@@ -1119,6 +1119,11 @@ img.sprite {
   transform: none;
 }
 
+/* An icon with punctuation touching it: never apart on two lines (Sprites.js) */
+.spriteHold {
+  white-space: nowrap;
+}
+
 /* One that couldn't load is just its emoji again, in line with the text */
 .sprite.missingImage {
   display: inline;

@@ -78,9 +78,19 @@
   // A load's answer: the lists, the budget's name, and whether this icon can change them
   function tookLoad(data) {
     answer = { budget: typeof data.budget === "string" ? data.budget : "", canEdit: data.canEdit === true, lists: data.lists, revision: data.revision, look: data.look || null, theme: data.theme ?? null };
-    if ("theme" in data) window.Themes?.fromIcon(data.theme); // (The theme its browser last sent it: Boot.js)
+    if ("theme" in data) window.Themes?.fromIcon(data.theme, data.look); // (The theme its browser last sent it, or its own: Boot.js)
     took(data.lists, data.revision);
     showCanEdit();
+  }
+
+  // The icon's look, for its page's links and its Customize button (Quick Icon.js)
+  function wireLook(look) {
+    window.QuickIcon?.wirePage({
+      kind: "lists",
+      look,
+      send: (picked) => call("look", { look: picked }),
+      kept: (saved) => { answer = { ...answer, look: saved }; keepIconLook(KIND, key, saved); }
+    });
   }
 
   // Whose lists they are, and whether this icon can change them (New Item only when it can)
@@ -246,7 +256,7 @@
     asked.then((result) => {
       if (loaded(result)) {
         tookLoad(result.data);
-        window.QuickIcon?.wirePage({ kind: "lists", look: result.data.look, send: (picked) => call("look", { look: picked }) });
+        wireLook(result.data.look);
         showCopy("fresh");
         return;
       }
@@ -262,7 +272,7 @@
     controls.hidden = false;
     // This icon's own look (a list until another is picked), in the links a phone reads when the page is added to its
     // home screen, and its Customize button
-    window.QuickIcon?.wirePage({ kind: "lists", look: data.look, send: (picked) => call("look", { look: picked }) });
+    wireLook(data.look);
     // (This device's own: Settings sends it this browser's theme)
     rememberListsIcon(key);
     document.getElementById("newItemButton").addEventListener("click", (event) => Lists.openItem(event.currentTarget, { group: Lists.shownGroup().id }));

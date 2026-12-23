@@ -1336,10 +1336,10 @@ function ruleSummary(rule, index) {
   return `Rule ${index + 1}: ${rule.contains || "(no words yet)"}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
 }
 
-// "Rule 1: Weekends (Sat, Sun, all day, +$2.00/hr)"
+// "Rule 1: Weekends (Sun, Sat, all day, +$2.00/hr)"
 function timeRuleSummary(rule, index) {
   const days = rule.days.length === 7 ? "every day" : rule.days.length === 0 ? "no days yet" : rule.days.map(day => WEEKDAY_NAMES[day].slice(0, 3)).join(", ");
-  const hours = rule.startTime || rule.endTime ? `${rule.startTime || "00:00"} to ${rule.endTime || "24:00"}` : "all day";
+  const hours = rule.startTime || rule.endTime ? `${showTimeOfDay(rule.startTime || "00:00")} to ${showTimeOfDay(rule.endTime || "00:00")}` : "all day";
   const parts = [days, hours];
   if (typeof rule.rate === "number") parts.push(`${formatMoney(rule.rate)}/hr`);
   if (typeof rule.extraHour === "number" && rule.extraHour) parts.push(`+${formatMoney(rule.extraHour)}/hr`);

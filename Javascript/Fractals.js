@@ -145,15 +145,28 @@ window.Fractals = (() => {
   }
 
   // The calendar, from the API (again, when fresh); resolves to it, or null when it couldn't load
-  function load(fresh = false) {
+  // (One that a change here overtook isn't used: it may be from before the change, whose own answer is the newer copy)
+  let changesMade = 0;
+  let lastLoaded = "";
+  function load(fresh = false, onlyIfNew = false) {
     if (data && !fresh) return Promise.resolve(data);
     if (loading) return loading;
+    const changesBefore = changesMade;
     loading = store.load().then((result) => {
-      if (result.ok && result.data && Array.isArray(result.data.fractals)) took(result.data);
+      if (!result.ok || !result.data || !Array.isArray(result.data.fractals) || (data && changesMade !== changesBefore)) return data;
+      const text = JSON.stringify(result.data);
+      if (!data || !onlyIfNew || text !== lastLoaded) took(result.data);
+      lastLoaded = text;
       return data;
     }).finally(() => { loading = null; });
     return loading;
   }
+
+  // The calendar read again while its page stays open: nothing is drawn again unless something changed
+  const look = () => load(true, true);
+
+  // Is a calendar here, or one entry, shared with another account (from either side)?
+  const withOthers = () => !!data && [...data.fractals, ...data.events].some(item => item.sharedBy || item.fractal === SHARED || (Array.isArray(item.people) && item.people.length > 0));
 
   // A change to the calendar: the answer is the calendar as it is now. Resolves to the request's result.
   async function change(route, body) {
@@ -163,8 +176,11 @@ window.Fractals = (() => {
       if (stopped) return stopped;
     }
     const before = data ? counts(data) : null;
+    changesMade++;
     const result = await call(`/api/fractals/${route}`, body);
     if (result.ok && result.data && Array.isArray(result.data.fractals)) {
+      changesMade++;
+      lastLoaded = "";
       took(result.data);
       if (before) nearLimits(before, counts(data));
     }
@@ -3321,7 +3337,7 @@ window.Fractals = (() => {
         item.prepend(handle);
         list.append(item);
       });
-      for (const invitation of data.invitations) list.append(invitationItem(invitation));
+      list.append(...data.fractalInvitations.map(fractalInvitationItem), ...data.invitations.map(invitationItem));
       const drawn = container.querySelector(":scope > .fractalManagerList");
       if (drawn) drawn.replaceWith(list);
       else container.append(list);
@@ -3831,6 +3847,8 @@ window.Fractals = (() => {
   return {
     SHARED,
     load,
+    look,
+    withOthers,
     change,
     call,
     took,
@@ -3884,7 +3902,6 @@ window.Fractals = (() => {
     tryLink,
     swatch,
     occurrences,
-    occurrencesBetween,
-    nameOf
+    occurrencesBetween
   };
 })();

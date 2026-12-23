@@ -1,11 +1,13 @@
 // Quick Icon: how each home screen icon looks (Quick Budget, Quick Calendar, Quick Lists, and Snapshot's no-login icon).
 // Each icon keeps its own look with its key on the server (the API's icons.js): { colors (a theme's name, or "custom" for
 // this device's Custom theme), icon (one of ICONS), emoji, picture (the finished icon as a PNG's data address, or a
-// JPEG's for an uploaded image, "" for the site's own) }.
-// The Customize window (openEditor) picks it: first when an icon is made (Home's Quick Budget and Quick Calendar buttons,
-// the Lists page's Quick Lists button, Snapshot's Add To Home Screen), then from the Customize button at the bottom of the
-// icon's own page. That page puts the picture in its icon links (apply), so a phone saves it when the page is added to its
-// home screen; an icon that's already there keeps the look it was added with.
+// JPEG's for an uploaded image, "" for the site's own), theme (the icon's own, { theme, custom }, or none: its page follows
+// its device's) }.
+// The window that picks its picture (openEditor) comes first when an icon is made (Home's Quick Budget and Quick Calendar
+// buttons, the Lists page's Quick Lists button, Snapshot's Add To Home Screen). The icon's page puts the picture in its icon
+// links (apply), so a phone saves it when the page is added to its home screen. An icon that's already there keeps the
+// picture it was added with, and no page can change it, so Customize at the bottom of the icon's own page (openPageTheme)
+// has what does change there: the theme that page shows (Boot.js Themes.keepIconOwn).
 
 (function () {
   const SIZE = 180; // Pixels on a side: what a phone's home screen asks for
@@ -39,7 +41,8 @@
       colors: colors === "custom" && window.Themes && !Themes.custom() && !given.picture ? "prismal" : colors,
       icon: ICONS.includes(given.icon) ? given.icon : defaultLook(kind).icon,
       emoji: typeof given.emoji === "string" ? firstCharacter(given.emoji) : "",
-      picture: IMAGE_DATA.test(given.picture || "") ? given.picture : ""
+      picture: IMAGE_DATA.test(given.picture || "") ? given.picture : "",
+      theme: window.Themes ? Themes.readLook(given.theme) : null
     };
   }
 
@@ -342,10 +345,88 @@
     return tidied;
   }
 
-  // The Customize window: a preview of the icon beside a few words, then its Colors (one for each theme, and this device's
-  // Custom one) and its Icon (with the emoji's box or the image's button while one of those is picked). saveLabel's button
-  // calls onSave(look), which resolves to { ok, message }; the window closes once it's ok. Starts from look, or the kind's
-  // own, so a new icon can be accepted as it is.
+  const nameOf = (theme) => theme.charAt(0).toUpperCase() + theme.slice(1);
+  // Buttons with a swatch over a name, one picked at a time: a theme's colors for the picture, or a theme for the page.
+  // choices: [{ key, name, swatch (a theme's name), custom (a Custom theme's parts, for its swatch) }]
+  function swatchChoices({ label, choices, picked, onPick }) {
+    const list = BudgetUI.element("div", "choiceList themeChoices quickIconColors");
+    list.setAttribute("role", "radiogroup");
+    list.setAttribute("aria-label", label);
+    list.append(...choices.map(({ key, name, swatch: colors, custom }) => {
+      const button = BudgetUI.element("button", "budgetButton choice themeChoice");
+      button.type = "button";
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-checked", String(key === picked));
+      const swatch = BudgetUI.element("span", "themeSwatch");
+      swatch.dataset.swatch = colors;
+      if (custom) swatch.style.background = `linear-gradient(135deg, ${custom.background} 0%, ${custom.cards} 40%, ${custom.glow} 75%, ${custom.chosen} 100%)`;
+      button.append(swatch, BudgetUI.element("span", "choiceName", name));
+      button.addEventListener("click", () => {
+        list.querySelectorAll(".themeChoice").forEach(other => other.setAttribute("aria-checked", String(other === button)));
+        onPick(key);
+      });
+      return button;
+    }));
+    return list;
+  }
+
+  // Customize on an icon's own page: the theme that page shows, by itself. Automatic follows its device's, as every icon does
+  // until one is picked here. A theme tapped shows behind the window at once, until it closes. onSave gets { theme, custom }
+  // (null for Automatic), and resolves to { ok, message }; the window closes once it's ok.
+  function openPageTheme({ origin, kind, own, onSave }) {
+    const follows = Themes.iconFollows();
+    const custom = Themes.custom() || own?.custom || follows.custom || null;
+    let picked = own;
+    BudgetUI.openPanel({
+      origin,
+      size: "large",
+      title: "Customize This Icon",
+      build(form, panel) {
+        const themes = swatchChoices({
+          label: "This icon's theme",
+          picked: own ? own.theme : "",
+          choices: [
+            { key: "", name: "Automatic", swatch: follows.theme, custom: follows.custom },
+            ...Themes.list.filter(theme => theme !== "custom" || custom).map(theme => ({ key: theme, name: nameOf(theme), swatch: theme, custom: theme === "custom" ? custom : null }))
+          ],
+          onPick(theme) {
+            picked = !theme ? null : theme === "custom" ? { theme, custom } : { theme };
+            const shows = picked || follows;
+            Themes.preview(shows.theme === "custom" ? shows.custom : shows.theme);
+          }
+        });
+        form.append(
+          BudgetUI.element("p", "panelHint", `Pick how this ${(KINDS[kind] || KINDS.quick).name} icon's page looks. Only this icon changes, wherever it's opened. Automatic follows the theme picked in Settings.`),
+          BudgetUI.field("Theme", themes),
+          BudgetUI.element("p", "panelHint", "Its picture on your home screen can't be changed from here: a phone keeps the one the icon was added with. For another picture, make a new icon."),
+          BudgetUI.buttonRow([
+            { label: "Save", kind: "primary", type: "submit" },
+            { label: "Cancel", onClick: () => panel.close() }
+          ])
+        );
+        // (Closed, by Save or without it: the page shows what it keeps)
+        new MutationObserver((changes, watching) => {
+          if (!panel.panel.classList.contains("isClosing")) return;
+          watching.disconnect();
+          Themes.endPreview();
+        }).observe(panel.panel, { attributes: true, attributeFilter: ["class"] });
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          panel.setError("");
+          panel.setBusy(true);
+          const result = await onSave(picked);
+          panel.setBusy(false);
+          if (!result.ok) return panel.setError(result.message);
+          panel.close();
+        });
+      }
+    });
+  }
+
+  // A new icon's window: a preview of the icon beside a few words, then its Icon (with the emoji's box or the image's button
+  // while one of those is picked) and its Colors (one for each theme, and this device's Custom one). saveLabel's button
+  // calls onSave(look), which resolves to { ok, message }; the window closes once it's ok. Starts from the kind's own look,
+  // so a new icon can be accepted as it is.
   function openEditor({ origin, kind = "quick", look = null, title = "Customize", intro = "", saveLabel = "Save", onSave }) {
     const name = (KINDS[kind] || KINDS.quick).name;
     let chosen = tidy(look, kind);
@@ -380,25 +461,15 @@
         const custom = window.Themes ? Themes.custom() : null;
         const lostCustom = chosen.colors === "custom" && !custom; // (Drawn in another device's Custom colors)
         if (lostCustom) chosen.colors = "prismal";
-        const colorChoices = BudgetUI.element("div", "choiceList themeChoices quickIconColors");
-        colorChoices.setAttribute("role", "radiogroup");
-        colorChoices.setAttribute("aria-label", "The icon's colors");
-        colorChoices.append(...Themes.list.filter(theme => theme !== "custom" || custom).map((theme) => {
-          const button = BudgetUI.element("button", "budgetButton choice themeChoice");
-          button.type = "button";
-          button.setAttribute("role", "radio");
-          button.setAttribute("aria-checked", String(theme === chosen.colors));
-          const swatch = BudgetUI.element("span", "themeSwatch");
-          swatch.dataset.swatch = theme;
-          if (theme === "custom") swatch.style.background = `linear-gradient(135deg, ${custom.background} 0%, ${custom.cards} 40%, ${custom.glow} 75%, ${custom.chosen} 100%)`;
-          button.append(swatch, BudgetUI.element("span", "choiceName", theme.charAt(0).toUpperCase() + theme.slice(1)));
-          button.addEventListener("click", () => {
+        const colorChoices = swatchChoices({
+          label: "The icon's colors",
+          picked: chosen.colors,
+          choices: Themes.list.filter(theme => theme !== "custom" || custom).map(theme => ({ key: theme, name: nameOf(theme), swatch: theme, custom: theme === "custom" ? custom : null })),
+          onPick(theme) {
             chosen.colors = theme;
-            colorChoices.querySelectorAll(".themeChoice").forEach(other => other.setAttribute("aria-checked", String(other === button)));
             redraw();
-          });
-          return button;
-        }));
+          }
+        });
 
         // Icon: what's on it
         const emoji = BudgetUI.textField({ label: "Emoji", value: chosen.emoji, placeholder: "Type one, like 🍕", maxLength: LIMITS.emoji });
@@ -437,7 +508,7 @@
         const colorField = BudgetUI.field("Colors", colorChoices);
         const top = BudgetUI.element("div", "quickIconTop");
         const words = BudgetUI.element("div", "quickIconWords");
-        words.append(BudgetUI.element("p", "panelHint", intro || `How this ${name} icon looks on a home screen. It's kept with this icon, so each icon you make can look different. An icon already on a home screen keeps the look it had when it was added: add it again for the new one.`));
+        words.append(BudgetUI.element("p", "panelHint", intro || `How this ${name} icon looks on a home screen. A phone keeps the picture it's added with.`));
         top.append(preview, words);
         form.append(top, BudgetUI.field("Icon", icons.el), colorField, emoji.el, upload, BudgetUI.buttonRow([
           { label: saveLabel, kind: "primary", type: "submit" },
@@ -461,30 +532,33 @@
     });
   }
 
-  let pageLook = null; // (The look the icon's page has now, for its Customize window)
+  let pageLook = null; // (The look the icon's page has now: its Customize window changes only the theme in it)
 
   // An icon's own page, once its key checks out: its look in its links, and its Customize button (#customizeIcon) shown.
   // The button opens the window and saves with send(look), a request with the icon's key that resolves to { ok, status,
-  // data: { look } or { error } }. Called again (the page checked its key again), it only takes the newer look.
-  async function wirePage({ kind, look, send }) {
+  // data: { look } or { error } }, then kept(look) puts it in what the page keeps for the next time it opens (keepIconCopy).
+  // Called again (the page checked its key again), it only takes the newer look.
+  async function wirePage({ kind, look, send, kept }) {
     pageLook = await show(look, kind);
     const button = document.getElementById("customizeIcon");
     if (!button || !button.hidden) return;
     button.hidden = false;
-    button.addEventListener("click", () => openEditor({
+    button.addEventListener("click", () => openPageTheme({
       origin: button,
       kind,
-      look: pageLook,
-      title: "Customize This Icon",
-      saveLabel: "Save",
-      onSave: async (chosen) => {
+      own: pageLook.theme,
+      onSave: async (theme) => {
+        const chosen = { ...pageLook, theme };
         const result = await send(chosen);
         if (!result.ok) {
           const message = result.status === 0 ? "Couldn't reach the server. Please try again." : (result.data && result.data.error) || "Couldn't save it. Please try again.";
           return { ok: false, message };
         }
-        pageLook = await show(result.data && result.data.look ? result.data.look : chosen, kind);
-        BudgetUI.showToast("Saved with this icon. One already on your home screen keeps its old look until it's added again.");
+        const saved = result.data && result.data.look ? result.data.look : chosen;
+        pageLook = await show(saved, kind);
+        Themes.keepIconOwn(pageLook.theme);
+        kept?.(saved);
+        BudgetUI.showToast(pageLook.theme ? "Saved. This icon has its own theme now." : "Saved. This icon follows the theme in Settings.");
         return { ok: true };
       }
     }));

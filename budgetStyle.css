@@ -1534,7 +1534,7 @@ body.tapAdding .calendarList .listDay {
 .budgetPanel.large.floating {
   position: absolute;
   z-index: 1300;
-  top: max(2vh, env(safe-area-inset-top, 0px));
+  top: calc(var(--SCREEN_DOWN, 0px) + max(2vh, env(safe-area-inset-top, 0px)));
   left: 0;
   right: 0;
   margin: 0 auto;
@@ -2156,7 +2156,7 @@ button.dropdownBox:focus-visible {
 .searchBar {
   position: absolute;
   z-index: 1300;
-  top: max(2vh, env(safe-area-inset-top, 0px));
+  top: calc(var(--SCREEN_DOWN, 0px) + max(2vh, env(safe-area-inset-top, 0px)));
   left: 0;
   right: 0;
   box-sizing: border-box;
@@ -6493,6 +6493,25 @@ html.lessMotion .sheetForm.isOpening {
   border-radius: 8px;
 }
 
+/* A calendar file to upload (Fractals.js): as wide as its window, its button like the site's */
+.fractalUploadFile {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.35em;
+  font-size: var(--UI_TEXT);
+}
+
+.fractalUploadFile::file-selector-button {
+  margin-right: 0.7em;
+  padding: 0.35em 0.9em;
+  font: inherit;
+  color: var(--TEXT_BRIGHT);
+  background: var(--GLASS);
+  border: 1px solid var(--GLASS_LINE_BRIGHT);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
 /* A panel opened over another one: the one under it waits, dimmed */
 .budgetPanel.isUnder {
   filter: brightness(0.55);
@@ -6500,7 +6519,7 @@ html.lessMotion .sheetForm.isOpening {
 
 .budgetPanel.large.floating.stacked {
   z-index: 1310;
-  top: calc(max(2vh, env(safe-area-inset-top, 0px)) + 1.2em);
+  top: calc(var(--SCREEN_DOWN, 0px) + max(2vh, env(safe-area-inset-top, 0px)) + 1.2em);
 }
 
 /* Settings' birth date: its box and calendar button, as wide as a date needs */
@@ -6538,7 +6557,7 @@ footer.hasHelp > hr {
 .budgetCard.helpView {
   position: absolute;
   z-index: 1500;
-  top: max(3vh, env(safe-area-inset-top, 0px));
+  top: calc(var(--SCREEN_DOWN, 0px) + max(3vh, env(safe-area-inset-top, 0px)));
   left: 0;
   right: 0;
   margin: 0 auto;
@@ -8475,6 +8494,13 @@ html.lightCards {
   overflow-x: auto;
   overflow-y: hidden;
   margin: 0 0 1em;
+}
+
+/* While the page slides in or out, they don't scroll. Each part that scrolls by itself splits a page this long into
+   more layers, and Chrome and Edge took seconds to draw each step of the slide (Layout.js gives html .canScroll). */
+.otherJs:not(.canScroll) .guide pre,
+.otherJs:not(.canScroll) .guide .tableScroll {
+  overflow-x: hidden;
 }
 
 .guide table {

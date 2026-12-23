@@ -214,6 +214,11 @@ function keepIconCopy(kind, key, data) {
     localStorage.setItem(name, text);
   } catch (e) {}
 }
+// (A look saved in the page's Customize goes in its copy too, so the next time it opens it starts with that one)
+function keepIconLook(kind, key, look) {
+  const copy = readIconCopy(kind, key);
+  if (copy) keepIconCopy(kind, key, { ...copy, look });
+}
 function forgetIconCopy(kind, key) {
   try { localStorage.removeItem(iconCopyName(kind, key)); } catch (e) {}
 }
@@ -352,10 +357,12 @@ async function loadWorkspace() {
 // The budget the server sent (data: what /api/data/load answers, or a Snapshot icon's copy of it), read in and brought up
 // to date: the daily update, everything worked out again, and what changed saved. true once it's in.
 async function useLoadedBudget(data, requestedAt) {
+  // (An answer that isn't a budget would read as an empty one, and saving that would take the real one's place)
+  if (!data || !Number.isInteger(data.revision)) throw new Error("The server's answer isn't a budget");
   isDailyUpdate = true;
   if (SNAPSHOT_KEY) {
     window.snapshotLook = data.look || null; // (The icon's own look, for its page: Quick Icon.js)
-    if ("theme" in data) window.Themes?.fromIcon(data.theme); // (The theme its browser last sent it: Boot.js)
+    if ("theme" in data) window.Themes?.fromIcon(data.theme, data.look); // (The theme its browser last sent it, or its own: Boot.js)
   } else if ("tabs" in data) {
     window.PageTabs?.take(data.tabs); // (The account's tabs: Layout.js TABS)
   }
@@ -1055,7 +1062,7 @@ function addCalendarEntry(entry) {
   return runBudgetAction("", () => {
     addEntryNow(entry);
     return {};
-  }, { label: `added ${capitalize(String(entry.title || "").trim())} (${entryAmountWords(entry)}) on ${showDay(createSafeMidnight(entry.date || today))}`, dates: [entry.date || today] });
+  }, { label: `added ${capitalize(String(entry.title || "").trim())} (${entryAmountWords(entry)}) on ${showDay(createSafeMidnight(entry.date || today))}`, dates: [entry.date || today], again: true });
 }
 
 // The same entry on several days (New Entry's More Start Days): entries as addCalendarEntry takes them, one for each day,
@@ -1074,7 +1081,7 @@ function addCalendarEntries(entries) {
     formEntryRow[4] = `On: ${days.slice(0, 7).map(showDate).join(", ")}${days.length > 7 ? ` and ${days.length - 7} more` : ""}`;
     formEntryRow[6] = first[3];
     return {};
-  }, { label: `added ${capitalize(String(entries[0].title || "").trim())} (${entryAmountWords(entries[0])}) on ${days.length} days`, dates: days });
+  }, { label: `added ${capitalize(String(entries[0].title || "").trim())} (${entryAmountWords(entries[0])}) on ${days.length} days`, dates: days, again: true });
 }
 
 // Within a change: one new entry, as addCalendarEntry takes it (with its purpose, business category, note, and reminders)
@@ -1106,7 +1113,15 @@ const entryAmountWords = (entry) => (typeof entry.percent === "number" ? showPer
 // addCalendarEntry), note (its own, see ENTRY NOTES; left out, it keeps the one it has), reminder (its reminders' days
 // before its day, or null for none, see ENTRY REMINDERS; left out, it keeps the one it has) }. Can be undone.
 function changeCalendarEntry(change) {
-  return runBudgetAction("", () => keepEntryDetails(entryChange(change), change), { label: describeEntryChange(change), dates: [change.date, change.moveDate].filter(Boolean) });
+  return runBudgetAction("", () => keepEntryDetails(entryChange(change), change), { label: describeEntryChange(change), dates: [change.date, change.moveDate].filter(Boolean), again: stillThere(change) });
+}
+
+// For making a change to an entry again when someone else saved first (makeChangesAgain): is the entry it changes still there,
+// if it was when the change was asked for? (Set puts a missing entry back, which would undo someone else's Delete.)
+function stillThere({ title, sprite, date }) {
+  const there = () => !!entryOnDay(title, sprite, createSafeMidnight(date));
+  const wasThere = workspaceLoaded && there();
+  return () => !wasThere || there();
 }
 
 // What an entry change did, in words for its Change Logs row: what it was and is now (only what changed), or that it was
@@ -1238,7 +1253,7 @@ function landsByItself(title, sprite, date) {
 // itself leaves a $0.00 temp), then goes on as the new one, adding into an entry already there with that title and type
 // (a day has one of each). Can be undone in one step.
 function changeEntryKind(change) {
-  return runBudgetAction("", () => keepEntryDetails(entryKindChange(change), change), { label: describeKindChange(change), dates: [change.date, change.moveDate].filter(Boolean) });
+  return runBudgetAction("", () => keepEntryDetails(entryKindChange(change), change), { label: describeKindChange(change), dates: [change.date, change.moveDate].filter(Boolean), again: stillThere(change) });
 }
 
 // changeEntryKind's change itself: off as it was, then on as the new one (a new title of its own too, where it can have
@@ -1718,7 +1733,7 @@ function saveAccount(fields, index = null) {
 // Resolves with result.search. It looks through the calendar as it was before the change started, since
 // every change first takes the recurring entries off the calendar (to write them again after).
 function searchBudget(query) {
-  return runBudgetAction("🔎 Search", (before) => ({ search: search(query, JSON.parse(before.calendar)) }));
+  return runBudgetAction("🔎 Search", (before) => ({ search: search(query, JSON.parse(before.calendar)) }), { again: true });
 }
 
 // Paycheck Calculator. values: { [input key]: number } for every CALCULATOR_INPUTS key. Resolves with result.paycheck.
@@ -1988,7 +2003,9 @@ function historyHasDay(date) {
 // Queue one change through the full budget flow. change(before) gets the tables as they were before it
 // (snapshotTables), and can return afterRefresh, which runs once everything is worked out again. undo: { label, dates,
 // keepBalances, withAccounts } makes it a step Undo can take back (calendar and quick entries, History's changes, which
-// keep the accounts' balances, and an account's balance typed again, whose row goes back too; see UNDO + REDO)
+// keep the accounts' balances, and an account's balance typed again, whose row goes back too; see UNDO + REDO). Its
+// again: true has the change made again by itself when someone else saved first, or a function that says whether it still
+// can be, on the newest budget (see makeChangesAgain); again with no label is no step for Undo
 function runBudgetAction(logType, change, undo = null) {
   const requestedAt = performance.now(); // The change log's start: when the change was asked for
   // (A window's Save that asked for it: the window closes once it's made, BudgetUI.changeMade)
@@ -2030,9 +2047,16 @@ function whenChangesSaved(maxMs) {
   });
 }
 
+// The changes made here since the server last had everything, oldest first: { logType, change, undo, undoable (it has a
+// step in Undo), tries, mark (its Change Logs row's, logMark) }, and the revision they were made on. null once something
+// else isn't saved either, like a change that can't be made again (makeChangesAgain).
+let unsavedChanges = [];
+let unsavedSince = null;
+const CHANGE_TRIES = 3; // How many times one change is made in all, when others keep saving first
+
 // The page shows a change right away (it's saved right after), and its change log row says how long that
-// took: from when it was asked for to when the page had drawn it.
-async function processBudgetAction(logType, change, undo = null, requestedAt = performance.now(), asker = null) {
+// took: from when it was asked for to when the page had drawn it. tries: which try this is (makeChangesAgain)
+async function processBudgetAction(logType, change, options = null, requestedAt = performance.now(), asker = null, tries = 1) {
   if (!workspaceLoaded) return { ok: false, message: "Your budget hasn't finished loading yet." };
   if (SNAPSHOT_KEY) return { ok: false, message: "This icon only shows your Snapshot. Open Prismal Planning to change anything." };
   if (budgetViewOnly()) return { ok: false, message: VIEW_ONLY_WORDS };
@@ -2044,6 +2068,11 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
     return { ok: false, message: "A new day started, so your budget is reloading." };
   }
 
+  if (unsavedChanges && !unsavedChanges.length) {
+    if (hasUnsavedChanges()) unsavedChanges = null;
+    else unsavedSince = dataRevision;
+  }
+  const undo = options && options.label ? options : null;
   const snapshot = snapshotTables();
   const undoBefore = undo ? captureEntryDays(undo.dates) : null;
   const countsBefore = budgetCounts();
@@ -2080,7 +2109,8 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
   // What it did, for its Change Logs row's Undo (see CHANGE LOG UNDO)
   const record = notFound || NO_LOG_UNDO.includes(formEntryRow[2]) ? null : changeRecord(snapshot, changedTables, result.undid, compared);
   delete result.undid;
-  if (result.newUndoStep) rememberUndoStep(result.newUndoStep);
+  const undoable = !!result.newUndoStep;
+  if (undoable) rememberUndoStep(result.newUndoStep);
   if (result.historyStep) moveHistoryStep(result.historyStep.direction);
   delete result.newUndoStep;
   // A quick entry leaves the API's queue in the same request that saves the table it landed in
@@ -2099,9 +2129,47 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
   // (The window that asked for it closes now, without waiting for the server to have it: BudgetUI.submit)
   if (asker) BudgetUI.changeMade(asker, !!notFound || result.ok === false);
   finishChangeLog(record); // (Saved with the rest, just below)
-  const saved = await saveChanges();
+  const item = changedTables.size > 0 ? { logType, change, undo: options, undoable, tries, mark: logMark(logsData[1]) } : null;
+  if (item && unsavedChanges) unsavedChanges = options?.again ? [...unsavedChanges, item] : null;
+  let saved = await saveChanges(true);
+  if (budgetConflict) {
+    const redone = await makeChangesAgain(item);
+    if (redone?.has(item)) return redone.get(item);
+    saved = !!redone;
+  }
   if (!searched) queueReminderPlanSync();
   return { ok: true, saved, notFound, ...result };
+}
+
+// Someone else (or another device) saved the budget since this page had it, so a save from here was refused (within a
+// change, or a retry). The changes it held are made again, in order, on the newest budget, so nobody has to type them
+// twice: only ones that find what they change by its title and day, or its id (undo.again). With any other among them (a
+// table's row, known by its place), the page reloads instead, and says why. A change that's in the newest budget after all
+// (its Change Logs row is: its save went through, but the answer was lost, and it was sent again) isn't made twice. A Map
+// of what each one made again came to, or null when the page is reloading. mine: the one whose caller says what went wrong
+// itself; any other that couldn't be made says so here.
+async function makeChangesAgain(mine = null) {
+  const items = unsavedChanges;
+  const rowsLike = (mark) => logsData.slice(1).filter(row => logMark(row) === mark).length;
+  // (Refused whole, that is: parts of a save that went in, a table at a time, would be there twice)
+  const whole = !!items && dataRevision === unsavedSince && !unsavableTables.has("logs") && items.every(item => item.tries < CHANGE_TRIES);
+  const here = whole ? items.map(item => rowsLike(item.mark)) : [];
+  if (!whole || !(await takeNewestBudget())) {
+    reloadForNewerBudget();
+    return null;
+  }
+  const left = items.filter((item, i) => rowsLike(item.mark) < here[i]);
+  left.filter(item => item.undoable).forEach(() => dropHistoryStep("undo"));
+  notifyBudgetChanged();
+  const redone = new Map();
+  for (const item of left) {
+    const fits = typeof item.undo.again !== "function" || item.undo.again();
+    let result = fits ? await processBudgetAction(item.logType, item.change, item.undo, performance.now(), null, item.tries + 1) : null;
+    if (!result || (result.ok && result.notFound)) result = { ok: false, message: "Someone else just changed or deleted that, so your change wasn't made." };
+    redone.set(item, result);
+    if (!result.ok && item !== mine && typeof BudgetUI !== "undefined") BudgetUI.showToast(result.message, true);
+  }
+  return redone;
 }
 
 // Tell the page that budget data changed (pages re-render on this). tables: the names of the tables a change changed (a
@@ -9348,8 +9416,9 @@ function currentTimeZone() {
 // Save every table that changed, together: the API keeps all of them or none, so a change that touches several is never
 // kept by halves. A save carries the budget's revision this page holds, and the API refuses one from an older copy (the
 // budget was saved on another device or tab since): then nothing more is sent, and the page reloads with the newest
-// budget instead of saving over it.
-async function saveChanges() {
+// budget instead of saving over it. again: the caller sees to that itself (budgetConflict says it happened, and
+// makeChangesAgain what to do).
+async function saveChanges(again = false) {
   // (A Snapshot icon, and someone who can only look at the budget, only look: what its page works out stays on the page)
   if (SNAPSHOT_KEY || budgetViewOnly()) {
     for (const table of Object.values(BUDGET_TABLES)) table.saved();
@@ -9360,7 +9429,8 @@ async function saveChanges() {
     return await saveChangedTables();
   } finally {
     savingNow = false;
-    if (budgetConflict) reloadForNewerBudget();
+    if (!hasUnsavedChanges()) unsavedChanges = [];
+    if (budgetConflict && !again) reloadForNewerBudget();
     changesEnded();
   }
 }
@@ -9404,12 +9474,18 @@ async function saveChangedTables() {
   // (A 401 signs the page out: see budgetApi)
   async function postUpdate(endpoint, payload) {
     const result = await budgetApi(endpoint, dataRevision === null ? payload : { ...payload, revision: dataRevision }, true);
+    // (One that says all's well without the save's revision isn't the API's: something between them answered)
+    if (result.ok && !(result.data && Number.isInteger(result.data.revision))) return postFailed(result);
     if (result.status === 0) unreachable = saveUnanswered = true;
     if (result.ok) saveUnanswered = false;
     if (result.status === 409 && result.data && result.data.conflict) budgetConflict = true;
-    if (result.ok && result.data && Number.isInteger(result.data.revision)) dataRevision = result.data.revision;
+    if (result.ok) dataRevision = result.data.revision;
     return result;
   }
+  const postFailed = (result) => {
+    unreachable = saveUnanswered = true;
+    return { ...result, ok: false, status: 0 };
+  };
 
   // Quick entries stored in the calendar, History, or Upcoming go with it, so the API drops them from its queue in the
   // same save
@@ -9453,7 +9529,8 @@ const SAVE_WAIT_MS = 30000;
 // One request to the API with the login token: a POST of JSON when there's a payload, a GET otherwise. One about the
 // budget (BUDGET_ROUTES) names the one this page has open. Resolves to { ok, status, data } and never throws (status 0 =
 // the server couldn't be reached, or a save got no answer in time: SAVE). A 401 means the session ended on the server,
-// so the page signs out (see signedOutElsewhere); a budget that's gone opens the account's own (see budgetIsGone).
+// so the page signs out (see signedOutElsewhere); a budget that's gone opens the account's own (see budgetIsGone); and a
+// save refused because this account can only look at the budget now loads the page again (reloadForNewerBudget).
 const KEEPALIVE_BYTES = 60000; // (Bytes: browsers keep at most 64 KB of these going at once)
 // A request still on its way when the page is left is cut off by the browser: no failure anyone needs to hear about. The
 // page is leaving while a link's slide out runs (Layout.js IS_TRANSITION_ACTIVE), and has left once it's been hidden or
@@ -9487,6 +9564,8 @@ async function budgetApi(endpoint, payload, save = false) {
     // (An account near one of the API's limits, like its test notifications: see Limits.fromApi)
     if (data && data.limitNote) Limits.fromApi(data.limitNote);
     if (res.status === 401) signedOutElsewhere();
+    // (Can Edit was turned off since this page loaded: what it couldn't save never will be)
+    if (save && res.status === 403 && data && data.viewOnly) reloadForNewerBudget("refused");
     if (res.status === 404 && data && data.budgetGone && BUDGET_ROUTES.test(endpoint)) {
       workspaceLoaded = false;
       if (window.Budgets) window.Budgets.gone();
@@ -10959,15 +11038,16 @@ function finishDayPinch(e, cancelled = false) {
 // and pinch-zoomed with it, the way the rest of the page is (on a phone, two fingers on the day are its own pinch
 // instead, unless the page was zoomed in already: PINCHING THE ZOOMED DAY). Entries never wrap: a day cuts them off
 // at its edge, with "...". On a computer it doubles in size (scaled, see budgetStyle.css), as tall as its lines, its
-// entries still cut off at its edge (it moves left when it would run off the screen). On phones (touch screens and narrow windows) every day zooms the same: as wide as most of the screen, as tall as its lines
-// (more lines than fit scroll), and an entry longer than the screen ends in "..." at its edge (tapping it shows it
-// whole). It's laid out at that size (--zoom times its own spacing, its text a bit less: --zoomText), not scaled up
-// from the tiny day, so everything in it stays sharp; a scale only runs while it grows out of the day and shrinks
-// back into it.
+// entries still cut off at its edge (it moves left when it would run off the screen). On phones (touch screens, and
+// narrow or short windows, where a doubled day's words would still be tiny) every day zooms the same: as wide as most
+// of the screen, as tall as its lines (more lines than fit scroll), and an entry longer than the screen ends in "..."
+// at its edge (tapping it shows it whole). It's laid out at that size (--zoom times its own spacing, its text a bit
+// less: --zoomText), not scaled up from the tiny day, so everything in it stays sharp; a scale only runs while it grows
+// out of the day and shrinks back into it.
 
 window.editingCell = false;
 let activeEditCell = null;
-const fullZoomQuery = window.matchMedia("(max-width: 760px), (pointer: coarse)");
+const fullZoomQuery = window.matchMedia("(max-width: 760px), (max-height: 560px), (pointer: coarse)");
 // Less motion, please? (The device asks, or Settings' Reduced Motion switch for animations is on: Boot.js; a page
 // without Boot.js asks the device)
 const reducedMotion = () => (window.lessMotion ? window.lessMotion() : window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -12613,7 +12693,8 @@ function retryUnsavedChanges() {
   if (!workspaceLoaded || budgetConflict || !hasUnsavedChanges()) return;
   const run = budgetQueue.then(async () => {
     if (!workspaceLoaded || !hasUnsavedChanges()) return;
-    if (!(await saveChanges())) return;
+    if (!(await saveChanges(true)) && !(budgetConflict && await makeChangesAgain())) return;
+    if (hasUnsavedChanges()) return;
     if (pendingProcessedDate && await saveProcessedDate(pendingProcessedDate)) pendingProcessedDate = null;
     if (typeof BudgetUI !== "undefined") BudgetUI.showToast("Your changes are saved now.");
   });
@@ -12621,13 +12702,13 @@ function retryUnsavedChanges() {
 }
 
 // This page's copy is out of date (the budget was saved on another device or tab), so it reloads
-// rather than save over the newer one. The page says why after it reloads.
+// rather than save over the newer one. The page says why after it reloads (notice: a BUDGET_NOTICES name).
 let reloadingBudget = false;
-function reloadForNewerBudget() {
+function reloadForNewerBudget(notice = saveUnanswered ? "maybe" : "conflict") {
   if (reloadingBudget) return;
   reloadingBudget = true;
   workspaceLoaded = false; // Nothing more is saved, and leaving doesn't ask about unsaved changes
-  rememberBudgetNotice(saveUnanswered ? "maybe" : "conflict");
+  rememberBudgetNotice(notice);
   window.location.reload();
 }
 
@@ -12636,6 +12717,12 @@ const BUDGET_NOTICES = {
   // (The refused save was a second try, and the first one's answer never came: it may be what changed the budget)
   maybe: ["Your connection was lost while your last change was being saved, so this page reloaded with the newest version. Check your last change, and make it again if it isn't there.", true],
   gone: ["The budget this page had open was deleted, or isn't shared with you anymore, so another of your budgets opened instead.", true],
+  // (Can Edit turned off or on by the budget's owner while the page was open; refused: in the middle of a change)
+  refused: ["Your last change wasn't saved: this budget's owner turned off Can Edit for you, so you can only look at it now.", true],
+  viewOnly: ["This budget's owner turned off Can Edit for you, so you can only look at it now.", true],
+  canEdit: ["This budget's owner turned on Can Edit for you, so you can change it now.", false],
+  // (Another tab signed in to another account: Session.js openAsOtherAccount)
+  account: ["This browser is signed in to another account now, so this page opened again as that account.", true],
   businessOn: ["Business Mode is on for this budget: its Business page is in the Menu, and Bob has a Business card.", false],
   businessOff: ["Business Mode is off for this budget.", false]
 };
@@ -12744,6 +12831,10 @@ async function liveCheck() {
       budgetInfo.shared = result.data.shared;
       if (window.Budgets) window.Budgets.sharedNow(result.data.shared);
     }
+    // (Its owner turned Can Edit off or on for this account: the page opens again the way it is for them now)
+    if (budgetInfo && typeof result.data.canEdit === "boolean" && result.data.canEdit === budgetViewOnly() && !savingNow && !hasUnsavedChanges() && !liveUpdateWaits()) {
+      return reloadForNewerBudget(result.data.canEdit ? "canEdit" : "viewOnly");
+    }
     // (A save from this page while the answer was on its way moved the revision on itself: that's not a change from
     // somewhere else)
     if (dataRevision !== known) return;
@@ -12783,6 +12874,47 @@ async function liveCheckSnapshot() {
 }
 let loadedInPlaceAt = -1; // When loadInPlace last brought the server's budget in (performance.now())
 
+// A loaded budget (data: what /api/data/load answers) in place of the one on this page, with everything worked out again.
+// false when it couldn't be: the page keeps the one it had.
+function putInPlace(data) {
+  const snapshot = snapshotTables();
+  const kept = { revision: dataRevision, quick: quickSignature, unsavable: unsavableTables };
+  try {
+    readLoadedTables(data);
+    countOwnQuickEntries(data.quick_entries);
+    stripRecurringEntries();
+    refreshBudgetData();
+  } catch (err) {
+    restoreTables(snapshot);
+    ({ revision: dataRevision, quick: quickSignature, unsavable: unsavableTables } = kept);
+    console.error("The budget couldn't be loaded again here:", err);
+    return false;
+  }
+  // This page has what the server has (anything worked out differently here is saved with the next change)
+  for (const table of Object.values(BUDGET_TABLES)) table.saved();
+  unsavedChanges = [];
+  return true;
+}
+
+// The newest budget in place of this page's, after a save was refused (makeChangesAgain): whether it could be
+async function takeNewestBudget() {
+  let data;
+  try {
+    const response = await fetchBudget();
+    if (!response.ok) return false;
+    data = await response.json();
+  } catch (e) {
+    return false;
+  }
+  // (Brought up to date through another day than this page's: it has to load again for that)
+  const processed = data.last_processed_date ? createSafeMidnight(data.last_processed_date) : null;
+  if (!Number.isInteger(data.revision) || !processed || processed.getTime() !== today.getTime() || !putInPlace(data)) return false;
+  budgetConflict = false;
+  saveUnanswered = false;
+  liveLoadOwed = true; // (The next check brings in the quick entries that came with it)
+  return true;
+}
+
 // The budget loads again from the server, in place: its tables, everything worked out again, and the page redrawn
 // (budget:updated). This device's own quick entries are added after it, the same as when the page opened. A budget whose
 // daily update was done through another day than this page's (a day behind, or a device a day ahead) reloads the page
@@ -12821,21 +12953,7 @@ function loadInPlace() {
       window.location.reload();
       return null;
     }
-    const snapshot = snapshotTables();
-    const kept = { revision: dataRevision, quick: quickSignature, unsavable: unsavableTables };
-    try {
-      readLoadedTables(data);
-      countOwnQuickEntries(data.quick_entries);
-      stripRecurringEntries();
-      refreshBudgetData();
-    } catch (err) {
-      restoreTables(snapshot);
-      ({ revision: dataRevision, quick: quickSignature, unsavable: unsavableTables } = kept);
-      console.error("The budget couldn't be loaded again here:", err);
-      return null;
-    }
-    // This page has what the server has (anything worked out differently here is saved with the next change)
-    for (const table of Object.values(BUDGET_TABLES)) table.saved();
+    if (!putInPlace(data)) return null;
     liveLoadOwed = false;
     loadedInPlaceAt = performance.now();
     lastActiveDay = latestActiveDay(lastDailyUpdate, data.quick_entries);

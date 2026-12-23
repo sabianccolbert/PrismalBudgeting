@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.23.2026.A";
+  const SITE_VERSION = "12.23.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,43 +26,43 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "7aaddb3f3a",
+    "/Javascript/Bob Page.js": "2690777577",
     "/Javascript/Budget Pages.js": "8310780f2a",
     "/Javascript/Budget Search.js": "7e85f6a904",
     "/Javascript/Budget UI.js": "379901bc76",
     "/Javascript/Budgets.js": "5c83c4ed05",
-    "/Javascript/Calendar Page.js": "a641c7fcb7",
-    "/Javascript/Calendars Page.js": "beb596e689",
-    "/Javascript/Calendars.js": "49bbd4110a",
-    "/Javascript/Dates.js": "be6e679877",
+    "/Javascript/Calendar Page.js": "8bfbaaa527",
+    "/Javascript/Calendars Page.js": "9fca52a3d5",
+    "/Javascript/Calendars.js": "d8672d28b5",
+    "/Javascript/Dates.js": "a760e1a728",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "06aa0747e0",
+    "/Javascript/Fractals.js": "9489d45f51",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
     "/Javascript/Kitchen.js": "44e33e7b59",
-    "/Javascript/Layout.js": "e79b1dc850",
+    "/Javascript/Layout.js": "f7fa244d51",
     "/Javascript/Limits.js": "c0541342a4",
-    "/Javascript/Line Graph.js": "3461525a0a",
-    "/Javascript/Lists.js": "d4567dba8e",
+    "/Javascript/Line Graph.js": "6d82de57dd",
+    "/Javascript/Lists.js": "820fe09b49",
     "/Javascript/Login.js": "e8482074c7",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "ac69bd54c1",
-    "/Javascript/Quick Calendar.js": "241b019a63",
-    "/Javascript/Quick Entry.js": "678918d7a8",
-    "/Javascript/Quick Icon.js": "b80838ad82",
-    "/Javascript/Quick Lists.js": "52171eff56",
+    "/Javascript/Process Budget.js": "044bf4c405",
+    "/Javascript/Quick Calendar.js": "cfe82c0a68",
+    "/Javascript/Quick Entry.js": "becfc07377",
+    "/Javascript/Quick Icon.js": "f48f8a3538",
+    "/Javascript/Quick Lists.js": "c6765d9b76",
     "/Javascript/Recipes Page.js": "d9b16e852c",
-    "/Javascript/Session.js": "e06dd781fd",
-    "/Javascript/Settings Page.js": "340b588849",
+    "/Javascript/Session.js": "b069540388",
+    "/Javascript/Settings Page.js": "ca236cbf75",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "7866839648",
-    "/Javascript/Sounds.js": "21207f2cfd",
-    "/Javascript/Spreadsheets Page.js": "bd64c34f93",
+    "/Javascript/Snapshot Page.js": "ea3a0c237d",
+    "/Javascript/Sounds.js": "8bfdf488a6",
+    "/Javascript/Spreadsheets Page.js": "246f0c1a7a",
     "/Javascript/Spreadsheets.js": "f7b459357f",
-    "/Javascript/Sprites.js": "f15a3ce58e",
-    "/Javascript/Starfield Setup.js": "65099e6c3d",
+    "/Javascript/Sprites.js": "2ed59ae624",
+    "/Javascript/Starfield Setup.js": "01d4122a3f",
     "/Javascript/Taxes.js": "f93e2f7579",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
@@ -414,6 +414,9 @@
   // theme the browser last sent an icon whose home screen app keeps its own storage (see iconPageLook)
   const BROWSER_KEY = "prismal_browser";
   const ICON_THEME_KEY = "prismal_icon_theme";
+  // The icons with a theme of their own (picked in their page's Customize: Quick Icon.js), as this browser last knew them,
+  // so a page opens in it: { an icon's name here (iconName): { theme, custom } }. The server keeps it with the icon's look.
+  const OWN_THEMES_KEY = "prismal_icon_own_themes";
   if (isLoggedIn && !IS_PUBLIC) {
     try { storage.setItem(BROWSER_KEY, "1"); } catch (e) {}
   }
@@ -473,8 +476,29 @@
       return null;
     }
   }
-  // The look an icon's page shows instead of this storage's own theme (see above), or null
+  // This page's icon, by a short hash of its key (the key itself is never kept). Icons on one device share its storage.
+  const iconName = (() => {
+    const key = ICON_PAGE_KIND ? new URLSearchParams(location.search).get("key") || "" : "";
+    let hash = 0x811c9dc5;
+    for (const letter of key) hash = Math.imul(hash ^ letter.charCodeAt(0), 0x01000193);
+    return key ? `${PAGE}-${(hash >>> 0).toString(36)}` : "";
+  })();
+  // Every icon's own theme this browser knows, and this page's icon's (null when it follows the device's)
+  function ownThemes() {
+    try {
+      const kept = JSON.parse(storage.getItem(OWN_THEMES_KEY) || "{}");
+      return kept && typeof kept === "object" && !Array.isArray(kept) ? kept : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  const ownIconLook = () => (iconName ? readLook(ownThemes()[iconName]) : null);
+  // The look an icon's page shows instead of this storage's own theme (see above), or null: the icon's own comes first
   function iconPageLook() {
+    return ownIconLook() || followedLook();
+  }
+  // The same for an icon with no theme of its own: null follows this storage's theme
+  function followedLook() {
     if (!ICON_PAGE_KIND || keepsTheme() || sharesBrowser()) return null;
     return storedIconLook() || lookGiven;
   }
@@ -754,14 +778,36 @@
     },
     // The starfield's look on this page (Starfield Setup.js): { name, colors }
     starLook: () => shownLook,
-    // An icon's page: the theme its browser last sent the icon (null for none), which it shows when it can't follow that
-    // browser's own (see iconPageLook), and keeps for the next time it opens
-    fromIcon(given) {
+    // An icon's page, once its check or load answers: the theme its browser last sent the icon (null for none), which it
+    // shows when it can't follow that browser's own (see iconPageLook), and keeps for the next time it opens; and the
+    // icon's look, whose own theme (if it has one) comes before both
+    fromIcon(given, iconLook) {
+      this.keepIconOwn(iconLook?.theme);
       if (!ICON_PAGE_KIND || keepsTheme() || sharesBrowser()) return;
       const look = readLook(given);
       try {
         if (look) storage.setItem(ICON_THEME_KEY, JSON.stringify(look));
         else storage.removeItem(ICON_THEME_KEY);
+      } catch (e) {}
+      applyTheme();
+    },
+    // An icon's own theme (Quick Icon.js): one tidied ({ theme, custom }, or null when it isn't one), what its page shows
+    // without one, and this page's icon's kept here (null: none, so it follows the device's) once the server has it
+    readLook,
+    iconFollows() {
+      const followed = followedLook() || { theme: savedTheme() };
+      return followed.theme === "custom" ? { theme: "custom", custom: followed.custom || savedCustom() || tidyCustom(null) } : followed;
+    },
+    keepIconOwn(given) {
+      if (!iconName) return;
+      const own = readLook(given);
+      const kept = ownThemes();
+      if (JSON.stringify(kept[iconName] ?? null) === JSON.stringify(own)) return;
+      if (own) kept[iconName] = own;
+      else delete kept[iconName];
+      try {
+        if (Object.keys(kept).length > 0) storage.setItem(OWN_THEMES_KEY, JSON.stringify(kept));
+        else storage.removeItem(OWN_THEMES_KEY);
       } catch (e) {}
       applyTheme();
     },
@@ -815,7 +861,7 @@
 
   // Another tab on this device changed the theme or Reduced Motion: this one follows
   window.addEventListener("storage", (event) => {
-    if (event.key === THEME_KEY || event.key === CUSTOM_KEY) applyTheme();
+    if (event.key === THEME_KEY || event.key === CUSTOM_KEY || event.key === OWN_THEMES_KEY) applyTheme();
     if (event.key === STILL_STARS_KEY || event.key === LESS_MOTION_KEY) applyMotion();
   });
 
@@ -988,8 +1034,8 @@
       if (page === "home" || page === "spreadsheets" || page === "settings" || page === "quickcal" || page === "snapshot" || page === "recurring" || page === "recipes") scripts.push("/Javascript/Fractals.js");
       // The kitchen's windows (a recipe, a meal, New Entry's Meal): where recipes and meals are added and changed
       if (page === "home" || page === "recipes" || page === "recurring" || page === "quickcal") scripts.push("/Javascript/Kitchen UI.js");
-      // Home screen icons' looks: the Customize window when Home, Snapshot, or the Lists page makes one, and on each
-      // icon's own page
+      // Home screen icons' looks: the window for the picture when Home, Snapshot, or the Lists page makes one, and
+      // Customize on each icon's own page (its theme)
       if (page === "home" || page === "quick" || page === "quickcal" || page === "quicklists" || page === "snapshot" || page === "lists") scripts.push("/Javascript/Quick Icon.js");
       // The line graphs (Bob's page, the Accrual Calculator, and Snapshot)
       if (page === "bob" || page === "payments" || page === "calculator" || page === "snapshot") scripts.push("/Javascript/Line Graph.js");

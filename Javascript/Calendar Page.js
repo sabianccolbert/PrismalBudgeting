@@ -100,6 +100,15 @@ document.addEventListener("visibilitychange", () => {
   if (workspaceLoaded && document.visibilityState === "visible") window.Fractals.load(true);
 });
 
+// With a budget, a calendar, or an entry shared, what someone else changes on the calendar shows within a minute while
+// Home stays on the screen (the budget itself is checked more often, see liveCheck in Process Budget.js, and waits the
+// same way)
+const CALENDAR_LOOK_MS = 60000;
+setInterval(() => {
+  if (!workspaceLoaded || document.visibilityState !== "visible" || liveUpdateWaits()) return;
+  if (budgetIsShared() || window.Fractals.withOthers()) window.Fractals.look();
+}, CALENDAR_LOOK_MS);
+
 // Draw everything on Home from the budget
 function renderHome() {
   renderGettingStarted();
@@ -1160,15 +1169,15 @@ function renderBobWarnings() {
 
 // (New Entry is BudgetUI.openNewEntry: a zoomed day's + opens it too)
 
-// What a new icon looks like comes first (Quick Icon.js's Customize window, starting from the kind's own, so Next keeps it
-// as it is), then what the icon can do, which makes it with that look
+// What a new icon looks like comes first (Quick Icon.js's window for its picture, starting from the kind's own, so Next
+// keeps it as it is), then what the icon can do, which makes it with that look
 function customizeNewIcon(origin, kind, title, next) {
   QuickIcon.openEditor({
     origin,
     kind,
     title,
     saveLabel: "Next",
-    intro: "First, how the icon looks on your home screen. Tap Next to keep this one, or pick its picture and colors. Customize, at the bottom of the icon's own page, changes it later.",
+    intro: "First, how the icon looks on your home screen. Tap Next to keep this one, or pick its picture and colors. A phone keeps the picture an icon is added with, so for another one later, make a new icon.",
     onSave: (look) => {
       next(look);
       return { ok: true, keepOpen: true }; // (The next window takes this one's place)

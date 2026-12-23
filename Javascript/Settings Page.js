@@ -94,14 +94,14 @@ window.workspaceReady.then(async (loaded) => {
     budgetApi("/api/sheets/emails"),
     budgetApi("/api/outside")
   ]);
-  const accountLoaded = accountResult.ok && !!accountResult.data;
+  const accountLoaded = accountResult.ok && !!accountResult.data?.username;
   if (accountLoaded) {
     account = accountResult.data;
     adoptDeviceTheme(account.themes);
     wireTabs(account.tabs);
-    if (passkeyResult.ok && passkeyResult.data) passkeyInfo = passkeyResult.data;
+    if (passkeyResult.ok && Array.isArray(passkeyResult.data?.passkeys)) passkeyInfo = passkeyResult.data;
     else passkeyLoadStatus = passkeyResult.status;
-    if (emailsResult.ok && emailsResult.data) otherEmails = emailsResult.data.emails;
+    if (emailsResult.ok && Array.isArray(emailsResult.data?.emails)) otherEmails = emailsResult.data.emails;
     if (outsideResult.ok && outsideResult.data && Array.isArray(outsideResult.data.keys)) outsideKeys = outsideResult.data.keys;
     else outsideLoadStatus = outsideResult.status;
     // if (signInResult.ok && signInResult.data) signIns = signInResult.data; (On standby)
@@ -116,7 +116,7 @@ window.workspaceReady.then(async (loaded) => {
     if (location.hash === "#email") window.showSpot(document.getElementById("email"));
   }
 
-  const remindersLoaded = !!reminders && reminders.ok && !!reminders.data;
+  const remindersLoaded = !!reminders && reminders.ok && !!reminders.data?.push;
   const missing = [];
   if (!loaded) missing.push("your budget data");
   else if (!remindersLoaded) missing.push("your reminder settings");
@@ -249,7 +249,7 @@ function wireReminderTime() {
 async function saveReminderTime(time) {
   if (time === reminderSettings.time) return;
   if (!TIME_PATTERN.test(time)) {
-    BudgetUI.showToast("Pick a time like 8:00 AM.", true);
+    BudgetUI.showToast(`Pick a time like ${showTimeOfDay("08:00")}.`, true);
     renderReminderTime();
     return;
   }
@@ -259,7 +259,7 @@ async function saveReminderTime(time) {
   input.disabled = false;
   if (result.ok && result.data) {
     reminderSettings = result.data;
-    BudgetUI.showToast(`Reminder time set to ${formatTime12(time)}.`);
+    BudgetUI.showToast(`Reminder time set to ${showTimeOfDay(time)}.`);
   } else {
     BudgetUI.showToast("Couldn't save the reminder time. Please try again.", true);
   }
@@ -425,12 +425,6 @@ function renderRecipesCard() {
   note.textContent = delivered
     ? "These are your account's, the same as the Reminders card's switches for them."
     : "These are your account's, the same as the Reminders card's switches for them. They come once notifications are on for this device, or the calendar link is (the Reminders card).";
-}
-
-// "08:00" -> "8:00 AM"
-function formatTime12(hhmm) {
-  const [hour, minute] = hhmm.split(":").map(Number);
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
 
 //#endregion
@@ -1700,7 +1694,7 @@ document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState !== "visible" || !otherEmails || !otherEmails.some(entry => !entry.verified)) return;
   const waiting = new Set(otherEmails.filter(entry => !entry.verified).map(entry => entry.email));
   const result = await budgetApi("/api/sheets/emails");
-  if (!result.ok || !result.data) return;
+  if (!result.ok || !Array.isArray(result.data?.emails)) return;
   otherEmails = result.data.emails;
   renderEmails();
   const confirmed = otherEmails.filter(entry => entry.verified && waiting.has(entry.email)).map(entry => entry.email);

@@ -1,13 +1,15 @@
 // Session: keeps a signed-in page signed in only while it's used. Every signed-in page loads this (public
 // pages and the login page don't). After 15 minutes without a tap, key, or scroll, the page signs out (the
 // server's session ends too) and the login page says why; the last minute shows a countdown first. Signing
-// out in another tab signs this one out the next time it checks.
+// out in another tab signs this one out the next time it checks, and signing in to another account there opens
+// this page again as that account.
 
 const TIMEOUT_DURATION = IDLE_SIGN_OUT_MS; // 15 minutes (Layout.js)
 const WARNING_SECONDS = 60;               // The idle warning shows for the last minute
 let lastThrottleTime = 0;
 let idleWarning = null;
 const SIGNED_IN_ON_LOAD = !!localStorage.getItem('prismal_jwt'); // (Opened signed out, it's the login page: Boot.js)
+const ACCOUNT_ON_LOAD = localStorage.getItem('prismal_username');
 
 // 1. Still signed in? Signs out (and returns false) after 15 minutes without activity, or when another
 // tab signed out
@@ -17,7 +19,14 @@ function verifySession() {
 
   // If not logged in, send to login page
   if (!token) {
+    if (typeof clearTabData === 'function') clearTabData();
     toLoginPage();
+    return false;
+  }
+
+  // Another tab signed in to another account: what's on this page isn't that account's
+  if (localStorage.getItem('prismal_username') !== ACCOUNT_ON_LOAD) {
+    openAsOtherAccount();
     return false;
   }
 
@@ -46,6 +55,18 @@ function toLoginPage() {
   if (SIGNED_IN_ON_LOAD && typeof signedOutToIconPage === 'function' && signedOutToIconPage()) return;
   if (typeof transitionTo === 'function') transitionTo('/login.html', true, 'right');
   else window.location.replace('/login.html');
+}
+
+// The page opens again as the account this browser is signed in to now, and says so. Nothing more is saved from it, and
+// what this tab kept for the account before (its Undo list, its open budget) goes, as signing out does.
+let openingAgain = false;
+function openAsOtherAccount() {
+  if (openingAgain) return;
+  openingAgain = true;
+  if (typeof workspaceLoaded !== 'undefined') workspaceLoaded = false;
+  if (typeof clearTabData === 'function') clearTabData();
+  try { sessionStorage.setItem('prismal_budget_notice', 'account'); } catch (e) {}
+  window.location.reload();
 }
 
 // 2. A tap, key, scroll, or mouse move counts as activity. Checked and saved at most every 5 seconds
@@ -99,6 +120,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pageshow', verifySession);
+window.addEventListener('storage', (event) => { if (event.key === 'prismal_username' && event.newValue) verifySession(); });
 
 // 7. Active check every 30 seconds while page stays open, and the idle warning every second
 setInterval(verifySession, 30000);
