@@ -48,7 +48,7 @@
     "/Javascript/Login.js": "e8482074c7",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "81b0991748",
+    "/Javascript/Process Budget.js": "6c0cd45665",
     "/Javascript/Quick Calendar.js": "241b019a63",
     "/Javascript/Quick Entry.js": "678918d7a8",
     "/Javascript/Quick Icon.js": "b80838ad82",

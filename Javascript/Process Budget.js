@@ -4391,6 +4391,8 @@ function accountEntry(fields, index, calendar = calendarData) {
 // Within a change: what an account's typed balance is off by (off), on today as a Hidden entry titled Catchup for it, the
 // way In Bank's Catchup makes up a day's (Budget UI.js openInBankOptions). It adds into one already there today, and one
 // that comes to $0.00 goes. The change's own Change Logs row stays the account's. Gives back what it put on (off, or 0).
+// It counts in the tracker (and Business Mode's revenue and expenses) on purpose, like any Hidden entry: the money really
+// was spent or gained at some point, even if nobody wrote down when.
 function catchUpAccount(name, off) {
   if (off === 0) return 0;
   const title = withAccount(CATCHUP_TITLE, name);
