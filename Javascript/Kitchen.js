@@ -491,12 +491,7 @@ window.Kitchen = (() => {
       const at = kitchenData.recipes.findIndex(item => item.id === id);
       if (at === -1) throw new BudgetInputError("That recipe isn't there anymore.");
       const gone = kitchenData.recipes[at];
-      kitchenData.meals = kitchenData.meals.map((meal) => {
-        if (meal.recipe !== id) return meal;
-        const own = { ...meal, title: gone.title, foods: JSON.parse(JSON.stringify(gone.foods)), notes: gone.notes };
-        delete own.recipe;
-        return own;
-      });
+      kitchenData.meals = kitchenData.meals.map(meal => mealOnItsOwn(meal, new Map([[id, gone]])));
       kitchenData.recipes.splice(at, 1);
       formEntryRow[3] = `Deleted: ${gone.title}`;
       return {};
@@ -569,11 +564,13 @@ window.Kitchen = (() => {
       if (index !== null && !list[index]) throw new BudgetInputError("That food isn't in your list anymore.");
       if (index === null && list.length >= MAX_FOOD_ROWS) throw new BudgetInputError(`Your list can have up to ${MAX_FOOD_ROWS} foods. Delete some first.`);
       const row = [foodName(fields.name), kitchenText(fields.unit, MAX_FOOD_UNIT), []];
+      // (A name of only punctuation compares as nothing, so it's never kept)
       const own = nameKey(row[0]);
+      if (!own) throw new BudgetInputError("Give the food a name, like Eggs or Flour.");
       for (const alias of fields.aliases || []) {
         const text = kitchenText(alias, MAX_FOOD_NAME);
         const key = nameKey(text);
-        if (!text || key === own || row[2].some(known => nameKey(known) === key)) continue;
+        if (!key || key === own || row[2].some(known => nameKey(known) === key)) continue;
         row[2].push(text);
       }
       if (row[2].length > MAX_FOOD_ALIASES) throw new BudgetInputError(`A food can have up to ${MAX_FOOD_ALIASES} other names.`);

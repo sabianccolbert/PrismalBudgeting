@@ -534,6 +534,14 @@ function pickerHelp(label, items, place) {
   return { button, help };
 }
 
+// The screen a picker is placed on, in the screen layer's own pixels (Layout.js): its size, and its top, which stays where
+// it was when the picker opened (shown.down), so the picker scrolls with the page instead of following the screen
+function pickerArea(shown) {
+  const area = window.ScreenLayer ? window.ScreenLayer.size() : { top: 0, width: document.documentElement.clientWidth, height: window.innerHeight };
+  shown.down ??= area.top;
+  return { ...area, top: shown.down };
+}
+
 // A picker taller than the screen (each picker's place, before it finds its spot): its how-to, while it shows, scrolls
 // inside it, and one that's too tall even so (a phone turned sideways) scrolls itself, so its buttons can be reached.
 // area: the screen's size. margin: what the picker keeps from its edges.
@@ -917,14 +925,14 @@ const DatePicker = (() => {
     const { el, input } = shown;
     const layer = window.ScreenLayer;
     const anchor = input.closest(".dateRow") || input;
-    const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
+    const area = pickerArea(shown);
     fitPicker(el, area, MARGIN);
     const rect = layer ? layer.rectOf(anchor) : anchor.getBoundingClientRect();
     const box = { width: el.offsetWidth, height: el.offsetHeight };
     const left = Math.min(Math.max(rect.left, MARGIN), Math.max(MARGIN, area.width - box.width - MARGIN));
     let top = rect.bottom + 6;
-    if (top + box.height > area.height - MARGIN) {
-      top = rect.top - box.height - 6 >= MARGIN ? rect.top - box.height - 6 : Math.max(MARGIN, area.height - box.height - MARGIN);
+    if (top + box.height > area.top + area.height - MARGIN) {
+      top = rect.top - box.height - 6 >= area.top + MARGIN ? rect.top - box.height - 6 : area.top + Math.max(MARGIN, area.height - box.height - MARGIN);
     }
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
@@ -947,7 +955,10 @@ const DatePicker = (() => {
   // Leaving the page closes it right away (see FloatingWindows in Layout.js); the screen moving, or the page (or the panel
   // the box is in) scrolling, keeps it by its box
   window.FloatingWindows?.closeOnPageExit(() => close(true));
-  window.ScreenLayer?.onChange(place);
+  window.ScreenLayer?.onChange(() => {
+    if (shown) shown.down = undefined;
+    place();
+  });
   document.addEventListener("scroll", (event) => {
     if (shown && !shown.el.contains(event.target)) place();
   }, { capture: true, passive: true });
@@ -1283,14 +1294,14 @@ const TimePicker = (() => {
     if (!shown) return;
     const { el, input } = shown;
     const layer = window.ScreenLayer;
-    const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
+    const area = pickerArea(shown);
     fitPicker(el, area, MARGIN);
     const rect = layer ? layer.rectOf(input) : input.getBoundingClientRect();
     const box = { width: el.offsetWidth, height: el.offsetHeight };
     const left = Math.min(Math.max(rect.left, MARGIN), Math.max(MARGIN, area.width - box.width - MARGIN));
     let top = rect.bottom + 6;
-    if (top + box.height > area.height - MARGIN) {
-      top = rect.top - box.height - 6 >= MARGIN ? rect.top - box.height - 6 : Math.max(MARGIN, area.height - box.height - MARGIN);
+    if (top + box.height > area.top + area.height - MARGIN) {
+      top = rect.top - box.height - 6 >= area.top + MARGIN ? rect.top - box.height - 6 : area.top + Math.max(MARGIN, area.height - box.height - MARGIN);
     }
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
@@ -1308,7 +1319,10 @@ const TimePicker = (() => {
     input.focus({ preventScroll: true });
   }, true);
   window.FloatingWindows?.closeOnPageExit(() => close(true));
-  window.ScreenLayer?.onChange(place);
+  window.ScreenLayer?.onChange(() => {
+    if (shown) shown.down = undefined;
+    place();
+  });
   document.addEventListener("scroll", (event) => {
     if (shown && !shown.el.contains(event.target)) place();
   }, { capture: true, passive: true });

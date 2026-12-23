@@ -214,7 +214,7 @@ const BudgetUI = (() => {
   function positionNear(panel, origin) {
     const margin = 8;
     const layer = window.ScreenLayer;
-    const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
+    const area = layer ? layer.size() : { top: 0, width: document.documentElement.clientWidth, height: window.innerHeight };
     const box = { left: panel.offsetLeft, top: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight };
     // (An origin that's gone, like a redrawn day's entry, leaves the panel where it is, kept on the screen)
     const rect = !origin || !origin.isConnected ? { ...box, bottom: box.top - margin, top: box.top - margin, width: box.width }
@@ -222,8 +222,8 @@ const BudgetUI = (() => {
     let left = rect.left + rect.width / 2 - box.width / 2;
     left = Math.max(margin, Math.min(left, area.width - box.width - margin));
     let top = rect.bottom + margin;
-    if (top + box.height > area.height - margin) {
-      top = rect.top - box.height - margin > margin ? rect.top - box.height - margin : Math.max(margin, area.height - box.height - margin);
+    if (top + box.height > area.top + area.height - margin) {
+      top = rect.top - box.height - margin > area.top + margin ? rect.top - box.height - margin : area.top + Math.max(margin, area.height - box.height - margin);
     }
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
@@ -2186,7 +2186,7 @@ const BudgetUI = (() => {
     onScreen(menu);
     // Where it goes: at the press (in the screen layer's own pixels), kept on the screen
     const layer = window.ScreenLayer;
-    const area = layer ? layer.size() : { width: document.documentElement.clientWidth, height: window.innerHeight };
+    const area = layer ? layer.size() : { top: 0, width: document.documentElement.clientWidth, height: window.innerHeight };
     const scale = layer ? layer.scale() : 1;
     const layerBox = layer ? layer.element.getBoundingClientRect() : { left: 0, top: 0 };
     const anchorBox = layer ? layer.rectOf(anchor) : anchor.getBoundingClientRect();
@@ -2195,7 +2195,7 @@ const BudgetUI = (() => {
     const over = point ? at.y : anchorBox.top;
     const margin = 8;
     menu.style.left = `${Math.max(margin, Math.min(at.x, area.width - menu.offsetWidth - margin))}px`;
-    menu.style.top = `${at.y + menu.offsetHeight + margin > area.height ? Math.max(margin, over - menu.offsetHeight) : at.y}px`;
+    menu.style.top = `${at.y + menu.offsetHeight + margin > area.top + area.height ? Math.max(area.top + margin, over - menu.offsetHeight) : at.y}px`;
 
     const outside = (event) => {
       if (!menu.contains(event.target)) close(false);

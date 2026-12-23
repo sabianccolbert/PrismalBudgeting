@@ -84,15 +84,16 @@ function freezeAndSaveStarfield() {
 /* GROUP: The screen layer */
 // Floating windows (panels, Search, Help, the date picker) live in one layer over the part of the page that's on the
 // screen, at its normal size: the browser's visual viewport, which moves and shrinks when the page is pinch-zoomed or a
-// phone's keyboard is up. (position: fixed on its own sticks to the page's full-size layout viewport instead, which left
-// them in odd spots then.) The layer's own pixels are the screen's, so a window opens at its own size however the page is
-// zoomed. While nothing is open in it, it follows the visual viewport (placeScreenLayer). Once a window opens, the layer
-// stays put on the page instead (pinned: part of the page, where the screen was), so the page can be scrolled and
-// pinch-zoomed with the window in it, the way the rest of the page is; when the last one closes, it follows the screen
-// again. Notes, the idle sign-out's countdown, and the version badge are in a second layer that always follows the
-// screen (NOTE_LAYER), so they're always in sight. The layers' own boxes are hidden, only what's in them shows (the
-// screen layer's only while no window is open, and the note layer's while nothing in it takes taps: stylesheet.css), and
-// the notes are in a list with no size of its own (NOTE_LIST), the Messages region a screen reader lists.
+// phone's keyboard is up. (position: fixed on its own sticks to the page's full-size layout viewport instead, which
+// left them in odd spots then.) The layer's own pixels are the screen's, so a window opens at its own size however the
+// page is zoomed. While nothing is open in it, it follows the visual viewport (placeScreenLayer). Once a window opens,
+// the layer stays put on the page instead (pinned: part of the page, where the screen was), so the page can be scrolled
+// and pinch-zoomed with the window in it, the way the rest of the page is; when the last one closes, it follows the
+// screen again. A pinned layer changes only with the page's width, like a phone turned on its side (turnPinnedLayer).
+// Notes, the idle sign-out's countdown, and the version badge are in a second layer that always follows the screen
+// (NOTE_LAYER), so they're always in sight. The layers' own boxes are hidden, only what's in them shows (the screen
+// layer's only while no window is open, and the note layer's while nothing in it takes taps: stylesheet.css), and the
+// notes are in a list with no size of its own (NOTE_LIST), the Messages region a screen reader lists.
 const SCREEN_LAYER = document.createElement("div");
 SCREEN_LAYER.id = "screenLayer";
 const NOTE_LAYER = document.createElement("div");
@@ -108,6 +109,9 @@ let SCREEN = { x: 0, y: 0, width: 0, height: 0, scale: 1 }; // Where the screen 
 const SCREEN_LISTENERS = new Set();
 let SCREEN_FRAME = 0;
 let SCREEN_PINNED = false; // A window is open: the layer stays put on the page
+// Where it's pinned: its corner on the page, its width, the page's zoom then (the layer's own pixels to one of the
+// page's, however the page is zoomed since), and the page's width
+let PINNED = { left: 0, top: 0, width: 0, scale: 1, across: 0 };
 
 // Put a layer over the visual viewport (fixed, or PAGE: pinned to the page where the screen is). Pinned, it's placed
 // with left and top instead of moved, and scaled only when the page is zoomed: Safari places a window's sticky ×
@@ -137,11 +141,42 @@ function placeScreenLayer(FORCE = false) {
   if (!FORCE && Object.keys(NEXT).every(KEY => Math.abs(NEXT[KEY] - SCREEN[KEY]) < 0.01)) return;
   SCREEN = NEXT;
   coverScreen(NOTE_LAYER);
-  if (SCREEN_PINNED) return;
-  coverScreen(SCREEN_LAYER);
+  if (!SCREEN_PINNED) coverScreen(SCREEN_LAYER);
+  else if (!turnPinnedLayer()) return;
   SCREEN_LISTENERS.forEach((LISTENER) => {
     try { LISTENER(); } catch (ERROR) { console.warn("Couldn't follow the screen:", ERROR); }
   });
+}
+
+// The top of the screen, down the page
+function screenTop() {
+  return window.visualViewport ? window.visualViewport.pageTop : window.scrollY;
+}
+
+// The page changed width under a pinned layer (a phone turned on its side or back, a computer's window made narrower or
+// wider): the layer takes the screen's new size, so its windows are laid out for it instead of hanging off its side. It
+// stays as far down the page as it was, unless that leaves its windows off the screen (the page under it was laid out
+// again too). A height change alone, like a phone's keyboard or its toolbar sliding away, changes nothing. Returns
+// whether the width changed.
+function turnPinnedLayer() {
+  const ACROSS = document.documentElement.clientWidth;
+  // (The screen's own width can come a moment after the page's. A few pixels are only a zoom's rounding)
+  if (Math.abs(ACROSS - PINNED.across) < 1 && Math.abs(SCREEN.width - PINNED.width) < 4) return false;
+  PINNED.across = ACROSS;
+  PINNED.width = SCREEN.width;
+  PINNED.left = Math.max(0, Math.min(PINNED.left, ACROSS - SCREEN.width / PINNED.scale));
+  SCREEN_LAYER.style.width = `${SCREEN.width}px`;
+  SCREEN_LAYER.style.height = `${SCREEN.height}px`;
+  SCREEN_LAYER.style.left = `${PINNED.left}px`;
+  const TOP = screenTop() - window.scrollY; // (The screen's, in the page's viewport, where the boxes below are)
+  const BOTTOM = TOP + SCREEN.height / SCREEN.scale;
+  const BOXES = [...SCREEN_LAYER.children].map(CHILD => CHILD.getBoundingClientRect()).filter(BOX => BOX.height > 0);
+  if (BOXES.length && !BOXES.some(BOX => BOX.bottom > TOP && BOX.top < BOTTOM)) {
+    PINNED.top = screenTop();
+    SCREEN_LAYER.style.top = `${PINNED.top}px`;
+  }
+  fitPageSoon();
+  return true;
 }
 
 // Once per frame, however often the screen moves
@@ -161,8 +196,13 @@ function pinScreenLayer() {
   if (PIN === SCREEN_PINNED) return;
   SCREEN_PINNED = PIN;
   SCREEN_LAYER.classList.toggle("isPinned", PIN);
+  // (Its place first: following the screen again, it's put back over it right here)
+  if (PIN) PINNED = { left: window.visualViewport ? window.visualViewport.pageLeft : window.scrollX, top: screenTop(), width: 0, scale: 1, across: document.documentElement.clientWidth };
   placeScreenLayer(true);
-  if (PIN) coverScreen(SCREEN_LAYER, true);
+  if (!PIN) return;
+  PINNED.width = SCREEN.width;
+  PINNED.scale = SCREEN.scale;
+  coverScreen(SCREEN_LAYER, true);
 }
 
 /* GROUP: A window or a zoomed day longer than the page */
@@ -232,20 +272,23 @@ window.ScreenLayer = {
   // Notes (toasts) and other notices that always stay in sight
   notes: NOTE_LIST,
   // The page's zoom when the layer was placed (1 when it isn't pinch-zoomed): a page pixel is this many of the layer's
-  scale: () => SCREEN.scale,
-  // The layer's size, in its own pixels
-  size: () => ({ width: SCREEN.width, height: SCREEN.height }),
+  scale: () => (SCREEN_PINNED ? PINNED.scale : SCREEN.scale),
+  // The screen's size, and how far down the layer it is now (a pinned layer's page may have been scrolled since), in the
+  // layer's own pixels
+  size: () => ({ top: SCREEN_PINNED ? (screenTop() - PINNED.top) * PINNED.scale : 0, width: SCREEN.width, height: SCREEN.height }),
   // Where an element is, in the layer's own pixels: { left, top, right, bottom, width, height } (from where the layer is
   // now, which a pinned layer's scroll moves)
   rectOf(EL) {
     const BOX = EL.getBoundingClientRect();
     const LAYER = SCREEN_LAYER.getBoundingClientRect();
-    const LEFT = (BOX.left - LAYER.left) * SCREEN.scale;
-    const TOP = (BOX.top - LAYER.top) * SCREEN.scale;
-    return { left: LEFT, top: TOP, right: LEFT + BOX.width * SCREEN.scale, bottom: TOP + BOX.height * SCREEN.scale, width: BOX.width * SCREEN.scale, height: BOX.height * SCREEN.scale };
+    const SCALE = this.scale();
+    const LEFT = (BOX.left - LAYER.left) * SCALE;
+    const TOP = (BOX.top - LAYER.top) * SCALE;
+    return { left: LEFT, top: TOP, right: LEFT + BOX.width * SCALE, bottom: TOP + BOX.height * SCALE, width: BOX.width * SCALE, height: BOX.height * SCALE };
   },
   // LISTENER runs after the screen moved or changed size while the layer follows it (the page was zoomed or scrolled
-  // while zoomed, or a keyboard came up), so something placed by its box can be placed again
+  // while zoomed, or a keyboard came up), or a pinned layer's page changed width, so something placed by its box can be
+  // placed again
   onChange(LISTENER) {
     SCREEN_LISTENERS.add(LISTENER);
   },

@@ -139,6 +139,7 @@ let pendingProcessedDate = null; // Set by performDailyUpdate, saved after the d
 let lastActiveDay = null;        // The latest day the budget was used: brought up to date, or a quick entry made
 let dataRevision = null;         // The budget's revision this page holds (see saveChanges); null until it loads
 let budgetConflict = false;      // A save was refused: the budget was saved somewhere else since this page loaded
+let saveUnanswered = false;      // The last save got no answer: it may have been kept or not
 let savingNow = false;
 
 // Set when a budget opens for the first time (an account's first sign-in, or a new budget), to that budget's number: Home
@@ -546,9 +547,7 @@ function latestActiveDay(lastUpdate, queue) {
 
 // The first day after the full catch-up: a month after the budget was last used (the 31st's month ends early)
 function fullCatchUpEnd(activeDay) {
-  const end = new Date(activeDay.getFullYear(), activeDay.getMonth() + FULL_CATCH_UP_MONTHS, 1);
-  end.setDate(Math.min(activeDay.getDate(), new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate()));
-  return end;
+  return addMonths(activeDay, FULL_CATCH_UP_MONTHS);
 }
 
 /*
@@ -1449,19 +1448,50 @@ function accountBalancesToday() {
 // After a change to History (worked out again: refreshBudgetData), each Equity account's balance today goes back to what
 // it was (balances, from accountBalancesToday): its starting amount moves by the difference, so its entries stay as they
 // are. An account with interest or escrow whose interest or escrow that would change (an entry moved after it started
-// counting) starts counting again from today instead, like typing its balance does (accountEntry).
+// counting) starts counting again from today instead, like typing its balance does (accountEntry). % entries come to a
+// percent of those balances, so with any in the budget everything is worked out once more from the balances put back
+// (and today's % entries are in today's balance, so it's looked at again after, a few times at most).
 function keepAccountBalances(balances) {
+  for (let tries = 0; putBalancesBack(balances) && hasPercentEntries() && tries < 4; tries++) {
+    stripRecurringEntries();
+    refreshBudgetData();
+  }
+}
+
+// What a dollar more in each Equity account this morning is in its balance today (its row's index -> 1 and today's
+// entries that are a percent of it), for the accounts with any
+function balanceShares() {
+  const shares = new Map();
+  const spot = calendarSpot(today);
+  if (!spot || !hasPercentEntries()) return shares;
+  const mornings = percentBases?.byDay.get(today.getTime());
+  for (const { account, change, sprite, title } of accountLineChanges(calendarData[spot.r][spot.c])) {
+    const percent = percentOf(sprite);
+    const base = percent === null ? null : percentBaseFor(sprite, title);
+    if (percent === null || base?.of === "recurring" || (base && cleanString(base.name) !== account.clean)) continue;
+    // (A percent of a balance below $0 is worked out from its size: it grows as the balance goes down)
+    const way = Math.sign(change) * ((mornings?.get(account.index) ?? 0) < 0 ? -1 : 1);
+    shares.set(account.index, (shares.get(account.index) ?? 1) + way * Math.abs(percent) / 100);
+  }
+  return shares;
+}
+
+// Each account's balance today put back to what it was (keepAccountBalances). Returns whether any had moved.
+function putBalancesBack(balances) {
   let moved = false;
+  const shares = balanceShares();
   for (const summary of accountSummaries()) {
     const target = balances.get(summary.index);
     if (target === undefined || Math.abs(summary.today - target) < 0.005) continue;
     const row = accountsData.list[summary.index];
-    const start = Math.round((summary.start - (summary.today - target)) * 100) / 100;
+    const share = shares.get(summary.index) ?? 1;
+    const off = (summary.today - target) / (Math.abs(share) < 0.01 ? 1 : share);
+    const start = Math.round((summary.start - off) * 100) / 100;
     row[3] = start ? formatMoney(start) : "";
     moved = true;
     if (!summary.interest && !summary.escrow) continue;
     const after = accountSummaries().find(account => account.index === summary.index);
-    if (after && Math.abs(after.today - target) >= 0.005) {
+    if (after && Math.abs(after.today - (summary.today - off)) >= 0.005) {
       const rebased = Math.round((target - after.entriesToday) * 100) / 100;
       row[3] = rebased ? formatMoney(rebased) : "";
       // (The stretch of interest today is in still counts from its start: see interestPeriodStart)
@@ -1473,7 +1503,12 @@ function keepAccountBalances(balances) {
       if (after.escrow) row[14] = after.escrowDue > 0 ? formatMoney(after.escrowDue) : "";
     }
   }
-  if (moved) updateAccountBalances();
+  // (The tracker's Interest row counts the interest worked out with them)
+  if (moved) {
+    updateAccountBalances();
+    updateTrackerTab();
+  }
+  return moved;
 }
 
 // "deleted Coffee on 10/05", for Undo and Redo
@@ -5834,6 +5869,7 @@ function dayNotes(date) {
   for (const [key, text] of Object.entries(notesData?.entries || {})) if (key.startsWith(prefix)) notes[key] = text;
   for (const [key, text] of Object.entries(notesData?.reminders || {})) if (key.startsWith(prefix)) notes[`r:${key}`] = text;
   for (const [key, text] of Object.entries(notesData?.purposes || {})) if (key.startsWith(prefix)) notes[`p:${key}`] = text;
+  for (const [key, text] of Object.entries(notesData?.gone || {})) if (key.startsWith(prefix)) notes[`g:${key}`] = text;
   return notes;
 }
 
@@ -5861,6 +5897,7 @@ function putStepNotes(notes) {
   for (const [key, text] of Object.entries(notes || {})) {
     if (key.startsWith("r:")) putNote("reminders", key.slice(2), text);
     else if (key.startsWith("p:")) putNote("purposes", key.slice(2), text);
+    else if (key.startsWith("g:")) putNote("gone", key.slice(2), text);
     else putNote("entries", key, text);
   }
 }
@@ -6474,13 +6511,8 @@ function backupPlans(backup) {
     const recipePool = new Map([...theirs.recipes, ...kitchenData.recipes].map(recipe => [recipe.id, recipe]));
     const settle = () => {
       const kept = new Set(kitchenData.recipes.map(recipe => recipe.id));
-      kitchenData.meals = kitchenData.meals.map((meal) => {
-        if (!meal.recipe || kept.has(meal.recipe)) return meal;
-        const recipe = recipePool.get(meal.recipe);
-        const rest = { ...meal };
-        delete rest.recipe;
-        return { ...rest, title: recipe?.title || "Meal", foods: JSON.parse(JSON.stringify(recipe?.foods || [])), notes: recipe?.notes || "" };
-      });
+      const gone = new Map([...recipePool].filter(([id]) => !kept.has(id)));
+      kitchenData.meals = kitchenData.meals.map(meal => mealOnItsOwn(meal, gone));
       if (theirs.usedThrough > kitchenData.usedThrough) kitchenData.usedThrough = theirs.usedThrough;
     };
     // (A list can have a thing twice, like a food in the Pantry: each one's key counts which of its kind it is, so two
@@ -9278,9 +9310,10 @@ function currentTimeZone() {
 
 //#endregion
 
-// Save every table that changed. Each save carries the budget's revision this page holds, and the API
-// refuses one from an older copy (the budget was saved on another device or tab since): then nothing
-// more is sent, and the page reloads with the newest budget instead of saving over it.
+// Save every table that changed, together: the API keeps all of them or none, so a change that touches several is never
+// kept by halves. A save carries the budget's revision this page holds, and the API refuses one from an older copy (the
+// budget was saved on another device or tab since): then nothing more is sent, and the page reloads with the newest
+// budget instead of saving over it.
 async function saveChanges() {
   // (A Snapshot icon, and someone who can only look at the budget, only look: what its page works out stays on the page)
   if (SNAPSHOT_KEY || budgetViewOnly()) {
@@ -9328,7 +9361,7 @@ async function saveChangedTables() {
     }
     // Nothing more is sent once a save was refused (a newer copy elsewhere), the session ended, or the server couldn't be
     // reached
-    const ok = !budgetConflict && !signingOut && !unreachable && await postUpdate(endpoint, payload);
+    const ok = !budgetConflict && !signingOut && !unreachable && (await postUpdate(endpoint, payload)).ok;
     if (!ok && critical) allSaved = false;
     return ok;
   }
@@ -9336,23 +9369,42 @@ async function saveChangedTables() {
   // (A 401 signs the page out: see budgetApi)
   async function postUpdate(endpoint, payload) {
     const result = await budgetApi(endpoint, dataRevision === null ? payload : { ...payload, revision: dataRevision }, true);
-    if (result.status === 0) unreachable = true;
+    if (result.status === 0) unreachable = saveUnanswered = true;
+    if (result.ok) saveUnanswered = false;
     if (result.status === 409 && result.data && result.data.conflict) budgetConflict = true;
     if (result.ok && result.data && Number.isInteger(result.data.revision)) dataRevision = result.data.revision;
-    return result.ok;
+    return result;
   }
 
-  // Every table that changed, in BUDGET_TABLES' order. Quick entries stored in the calendar, History, or
-  // Upcoming go with it, so the API drops them from its queue in the same save. Change Logs aren't critical: a
-  // failed log save doesn't hold back the daily update's date.
-  for (const [table, { get, edited, saved }] of Object.entries(BUDGET_TABLES)) {
-    if (!edited()) continue;
+  // Quick entries stored in the calendar, History, or Upcoming go with it, so the API drops them from its queue in the
+  // same save
+  const partOf = (table) => {
     const done = [...(quickEntryAcks[table] || [])];
-    const data = get();
-    const ok = await sendUpdate(`/api/data/update-${table}`, done.length > 0 ? { data, quickEntriesDone: done } : { data }, table !== "logs");
-    if (!ok) continue;
-    saved();
+    const data = BUDGET_TABLES[table].get();
+    return done.length > 0 ? { data, quickEntriesDone: done } : { data };
+  };
+  const savedPart = (table, { quickEntriesDone: done = [] }) => {
+    BUDGET_TABLES[table].saved();
     if (done.length > 0) quickEntryAcks[table] = quickEntryAcks[table].filter(id => !done.includes(id));
+  };
+
+  // Every table that changed goes in one save
+  const together = Object.keys(BUDGET_TABLES).filter(table => BUDGET_TABLES[table].edited() && !unsavableTables.has(table));
+  if (together.length > 1) {
+    const parts = Object.fromEntries(together.map(table => [table, partOf(table)]));
+    const answer = await postUpdate("/api/data/update-tables", { tables: parts });
+    if (answer.ok) for (const table of together) savedPart(table, parts[table]);
+    // (One the API can't take whole, like more than one save can hold, goes a table at a time below. Anything else waits
+    // for the next try, still whole.)
+    else if (answer.status !== 400 && answer.status !== 413) return false;
+  }
+
+  // A table that changed alone, or what's left, a table at a time in BUDGET_TABLES' order. Change Logs aren't critical:
+  // a failed log save doesn't hold back the daily update's date.
+  for (const [table, { edited }] of Object.entries(BUDGET_TABLES)) {
+    if (!edited()) continue;
+    const part = partOf(table);
+    if (await sendUpdate(`/api/data/update-${table}`, part, table !== "logs")) savedPart(table, part);
   }
   return allSaved;
 }
@@ -9437,6 +9489,36 @@ function signedOutElsewhere() {
 // =====================================================================
 // #region OTHER HELPERS
 // =====================================================================
+
+// A meal whose recipe goes (recipes: the ones going, id -> recipe) as a meal of its own, with what the recipe had; a
+// repeating one's days changed by themselves too, each of which can follow a recipe. Any other meal is as it was.
+function mealOnItsOwn(meal, recipes) {
+  const letGo = (item) => {
+    const recipe = item.recipe ? recipes.get(item.recipe) : null;
+    if (!recipe) return item;
+    const own = { ...item, title: recipe.title, foods: JSON.parse(JSON.stringify(recipe.foods)), notes: recipe.notes };
+    delete own.recipe;
+    return own;
+  };
+  const kept = letGo(meal);
+  if (!kept.own) return kept;
+  return { ...kept, own: Object.fromEntries(Object.entries(kept.own).map(([day, item]) => [day, letGo(item)])) };
+}
+
+// Undo and Redo of the kitchen's lists: work puts them back. A recipe that goes leaves the meals that follow it with what
+// it had, as deleting it does (mealOnItsOwn); false when a meal it put back follows a recipe deleted since, whose foods
+// the meal never had itself.
+function takeKitchenBack(work) {
+  const before = new Map((kitchenData?.recipes || []).map(recipe => [recipe.id, recipe]));
+  work();
+  if (!kitchenData) return true;
+  const kept = new Set(kitchenData.recipes.map(recipe => recipe.id));
+  const gone = new Map([...before].filter(([id]) => !kept.has(id)));
+  if (gone.size > 0) kitchenData.meals = kitchenData.meals.map(meal => mealOnItsOwn(meal, gone));
+  const follows = (meal) => [meal, ...Object.values(meal.own || {})].map(item => item.recipe).filter(Boolean);
+  return kitchenData.meals.every(meal => follows(meal).every(id => kept.has(id)));
+}
+const RECIPE_GONE = "the recipe a meal of it follows was deleted since";
 
 // Rebuild a stored table as rows of strings, keeping EVERY row and column that was saved.
 // Accepts a 2D array (normal) or a flat array (chunked into shape.cols per row).
@@ -9558,20 +9640,18 @@ function normalizeApiGrid(rawData, rows, cols) {
   return grid;
 }
 
-// The calendar's 35 days, 5 rows of Sunday through Saturday, starting with the budget's week (today)
+// The calendar's 35 days, 5 rows of Sunday through Saturday, starting with the budget's week (today). Each is its own day's
+// midnight (addDays): where a clock change skips a Sunday's midnight (Chile, Lebanon, the Azores), that day starts at
+// 1:00, and the days after it don't.
 function getGridDates() {
   let now = createSafeMidnight(today ? new Date(today.getTime()) : new Date());
-  let dayOfWeek = now.getDay(); // 0 is Sunday
-  let startDate = new Date(now);
-  startDate.setDate(now.getDate() - dayOfWeek);
+  let startDate = addDays(now, -now.getDay()); // (getDay: 0 is Sunday)
 
   let datesArray = [];
   for (let r = 0; r < CALENDAR_ROWS; r++) {
     let row = [];
     for (let c = 0; c < 7; c++) {
-      let cellDate = new Date(startDate);
-      cellDate.setDate(startDate.getDate() + (r * 7 + c));
-      row.push(cellDate);
+      row.push(addDays(startDate, r * 7 + c));
     }
     datesArray.push(row);
   }
@@ -11846,12 +11926,18 @@ function stepThroughHistory(direction) {
     const what = changed ? showDay(createSafeMidnight(changed.date)) : staleList ? ROWS_IN_WORDS[staleList.table] : "your Equity accounts";
     throw new StaleHistoryError(`That (${step.label}) can't be ${direction === "undo" ? "undone" : "redone"} anymore, because ${what} changed since.`, direction);
   }
-  // (A change made in History keeps the accounts' balances, undone or redone too)
-  const balances = step.keepBalances ? accountBalancesToday() : null;
+  // (A change made in History keeps the accounts' balances, undone or redone too: with the accounts as the change left
+  // them, their rows from the other side of it do that)
+  const accounts = !step.accounts ? null : direction === "undo" ? step.accounts : invertRowsChange(step.accounts);
+  const rowsBack = accounts && !rowsChangeStale(accounts);
+  const balances = step.keepBalances && !rowsBack ? accountBalancesToday() : null;
   putStepDays(step.days, to);
   for (const day of step.days) if (day.notes) putStepNotes(day.notes[to]);
   if (step.equity) accountsData.equity = JSON.parse(step.equity[to]);
-  kitchen.forEach(applyRowsChange);
+  if (!takeKitchenBack(() => kitchen.forEach(applyRowsChange))) {
+    throw new StaleHistoryError(`That (${step.label}) can't be ${direction === "undo" ? "undone" : "redone"} anymore, because ${RECIPE_GONE}.`, direction);
+  }
+  if (rowsBack) applyRowsChange(accounts);
   formEntryRow[3] = step.label;
   formEntryRow[4] = step.days.length > 0 ? "Days: " + step.days.map(day => showStoredDate(day.date)).join(", ") : "";
   return { historyStep: { direction, label: step.label }, ...(balances ? { afterRefresh: () => keepAccountBalances(balances) } : {}) };
@@ -11892,7 +11978,7 @@ function captureEntryDays(dates) {
     const key = formatToMMDDYYYY(day);
     if (!days.some(known => known.date === key)) days.push({ date: key, lines: dayEntries(day), notes: dayNotes(day), follows: dayFollows(day) });
   }
-  return { days, equity: JSON.stringify(accountsData?.equity ?? null) };
+  return { days, equity: JSON.stringify(accountsData?.equity ?? null), accounts: (accountsData?.list || []).map(row => [...row]) };
 }
 
 // A change's step: the days whose entries (or notes, see notesChange) it changed, before and after (null when there's
@@ -11913,7 +11999,9 @@ function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null,
   const was = kitchenBefore && kitchenData && JSON.stringify(kitchenData) !== kitchenBefore ? JSON.parse(kitchenBefore) : null;
   const kitchen = was ? KITCHEN_LISTS.map(part => compareRows(compared, part, kitchenPartRows(was, part), kitchenPartRows(kitchenData, part))).filter(Boolean) : [];
   if (days.length === 0 && !equity && kitchen.length === 0) return null;
-  return { label, days, equity, ...(kitchen.length > 0 ? { kitchen } : {}), ...(keepBalances ? { keepBalances } : {}) };
+  // (Keeping the balances moves an account's starting amount, or starts its interest over: what its row was goes back too)
+  const accounts = keepBalances ? rowsChange("accounts", before.accounts, accountsData.list) : null;
+  return { label, days, equity, ...(kitchen.length > 0 ? { kitchen } : {}), ...(keepBalances ? { keepBalances } : {}), ...(accounts ? { accounts } : {}) };
 }
 
 // A day's own entry lines, in order, from the calendar, History, or Upcoming; null when the day isn't in
@@ -12074,7 +12162,9 @@ const RECORD_ROWS = {
     set: (rows) => { trackerData = rows; },
     key: (row) => JSON.stringify([row[0], String(row[0]).trim() === "-" ? row[1] : "", TRACKER_AUTO_ROWS.includes(cleanString(row[0])) ? "" : row[4], row[5] ?? ""])
   },
-  accounts: { table: "accounts", pick: (stored) => stored.list, headerRows: 1, get: () => accountsData.list, set: (rows) => { accountsData.list = rows; }, key: (row) => JSON.stringify(Array.from({ length: TABLE_SHAPES.accounts.cols }, (_, i) => (i === 1 ? "" : row[i] ?? ""))) },
+  accounts: { table: "accounts", pick: (stored) => stored.list, headerRows: 1, get: () => accountsData.list, set: (rows) => { accountsData.list = rows; }, 
+    // (An account's [1] is its balance, worked out again on every change; a section's is its name)
+    key: (row) => JSON.stringify(Array.from({ length: TABLE_SHAPES.accounts.cols }, (_, i) => (i === 1 && String(row[0]).trim() !== "-" ? "" : row[i] ?? ""))) },
   // The kitchen's lists, each like a table of its own (a recipe or a meal is one row): Home's Undo keeps them this way too.
   // A row's key has an object's keys in order, so a recipe or a meal read back from a save (which writes them in its own
   // order) is the same row.
@@ -12423,7 +12513,7 @@ function undoLogRow(id) {
     const what = `${String(row[2]).trim()} (${String(row[0]).trim()})`;
     const stale = staleRecordPart(record);
     if (stale) throw new BudgetInputError(`That change (${what}) can't be undone anymore, because ${stale} changed since.`);
-    applyRecord(record);
+    if (!takeKitchenBack(() => applyRecord(record))) throw new BudgetInputError(`That change (${what}) can't be undone anymore, because ${RECIPE_GONE}.`);
     record.undone = true;
     row[LOG_UNDO_COLUMN] = JSON.stringify(record);
     const first = record.undid ? logsData.slice(1).find(item => logRecord(item)?.id === record.undid) : null;
@@ -12449,7 +12539,8 @@ function staleRecordPart(record) {
   }
   const parts = { goals: "your Goals", bob: "Bob's page", snapshot: "your Snapshot page", equity: "your Equity accounts", sheets: "your connected spreadsheets and calendars", calculator: "the calculators", mealsColor: "the Meals fractal's color" };
   for (const value of record.values) {
-    if (JSON.stringify(RECORD_VALUES[value.part][0]()) !== JSON.stringify(value.after)) return parts[value.part];
+    // (A load can put a part's own parts in another order, which isn't a change)
+    if (sortedKeysJson(RECORD_VALUES[value.part][0]()) !== sortedKeysJson(value.after)) return parts[value.part];
   }
   for (const note of record.notes) {
     if (noteText(note.part, note.key) !== note.after) return "a note";
@@ -12496,12 +12587,14 @@ function reloadForNewerBudget() {
   if (reloadingBudget) return;
   reloadingBudget = true;
   workspaceLoaded = false; // Nothing more is saved, and leaving doesn't ask about unsaved changes
-  rememberBudgetNotice("conflict");
+  rememberBudgetNotice(saveUnanswered ? "maybe" : "conflict");
   window.location.reload();
 }
 
 const BUDGET_NOTICES = {
   conflict: ["Your budget was changed on another device or tab, so this page reloaded with the newest version. Your last change wasn't saved, so please make it again.", true],
+  // (The refused save was a second try, and the first one's answer never came: it may be what changed the budget)
+  maybe: ["Your connection was lost while your last change was being saved, so this page reloaded with the newest version. Check your last change, and make it again if it isn't there.", true],
   gone: ["The budget this page had open was deleted, or isn't shared with you anymore, so another of your budgets opened instead.", true],
   businessOn: ["Business Mode is on for this budget: its Business page is in the Menu, and Bob has a Business card.", false],
   businessOff: ["Business Mode is off for this budget.", false]

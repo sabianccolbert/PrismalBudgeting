@@ -1503,8 +1503,10 @@ function openPaychecks(id, origin) {
           const middle = BudgetUI.noTranslate(BudgetUI.element("span", "calendarPaycheckHours", hoursWords(paycheck.hours)));
           const pretax = paycheck.medical + paycheck.retirement;
           const taxes = paycheck.fica + paycheck.federal + paycheck.state;
-          const bottom = BudgetUI.noTranslate(BudgetUI.element("span", "calendarPaycheckMoney",
-            `Gross ${formatMoney(paycheck.gross)}, pre-tax ${formatMoney(-pretax)}, taxes ${formatMoney(-taxes)}, post-tax ${formatMoney(-paycheck.post)}`));
+          const bottom = BudgetUI.noTranslate(BudgetUI.element("span", "calendarPaycheckMoney"));
+          // (Each in a piece of its own, so a line on a phone never ends between a minus and its amount)
+          const amounts = [`Gross ${formatMoney(paycheck.gross)},`, `pre-tax ${formatMoney(-pretax)},`, `taxes ${formatMoney(-taxes)},`, `post-tax ${formatMoney(-paycheck.post)}`];
+          amounts.forEach((words, i) => bottom.append(i ? " " : "", BudgetUI.element("span", "", words)));
           const takeHome = BudgetUI.noTranslate(BudgetUI.element("span", "calendarPaycheckTake positive", `${formatMoney(paycheck.takeHome)} take home`));
           button.append(top, middle, bottom, takeHome);
           item.append(button);
