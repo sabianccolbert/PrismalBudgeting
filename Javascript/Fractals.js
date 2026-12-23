@@ -3007,10 +3007,10 @@ window.Fractals = (() => {
   // API keeps it, { fractal, event } (storedOf), read back once it's saved, or null (before: it was added; after: it was
   // deleted). A change to (or a delete of) a repeating entry saves its days that passed as entries of their own first, so
   // it never reaches them: the change keeps those entries' ids (passed), and the day the entry lands from after it (left),
-  // so Undo takes them back with it. Undo puts each back, newest first, while each is still as the action left it (when one changed since, it
-  // says so and lets the step go, like the budget's); Redo makes the action again. An entry back after a delete, or
-  // added again by Redo, is a new one (its new id goes in the step), shared again with the people it had, who are invited
-  // again. The Quick Calendar page records none (it has no Undo).
+  // so Undo takes them back with it. Undo puts each back, newest first, while each is still as the action left it (when
+  // one changed since, it says so and lets the step go, like the budget's); Redo makes the action again. An entry back
+  // after a delete, or added again by Redo, is a new one (its new id goes in the step), shared again with the people it
+  // had, who are invited again. The Quick Calendar page records none (it has no Undo).
 
   let recording = null; // The changes being noted, while an action that can be undone is being made
 

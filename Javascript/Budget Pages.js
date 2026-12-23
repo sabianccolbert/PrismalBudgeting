@@ -3343,11 +3343,12 @@ function relabel(fieldEl, label, hint) {
 
 // New account (index null, from edit mode) or change the tapped one: its kind (Car, Mortgage, Credit Card, Debit, or Other: see
 // ACCOUNT_KINDS), with tips on it, and a new one can start from an Accrual Calculator gem; its name, its balance today (a new
-// account's is its starting amount; a changed one's difference goes on today as a Hidden Catchup entry), its max (optional: the most it can hold, like a credit card's limit,
-// shown after its balance), then under a line its interest (with Separate Interest, Interest today under it), then under
-// another its escrow, and every entry for it, to change. A change to one of its entries while it's open redraws them, and
-// the balance follows it unless a new one was typed (Save only sets the balance when one was). Once a new one is made, it asks
-// about adding a recurring entry for it (askAddRecurring).
+// account's is its starting amount; a changed one's difference goes on today as a Hidden Catchup entry), its max
+// (optional: the most it can hold, like a credit card's limit, shown after its balance), then under a line its interest
+// (with Separate Interest, Interest today under it), then under another its escrow, and every entry for it, to change.
+// A change to one of its entries while it's open redraws them, and the balance follows it unless a new one was typed
+// (Save only sets the balance when one was). Once a new one is made, it asks about adding a recurring entry for it
+// (askAddRecurring).
 function openAccountPanel(origin, index) {
   const existing = index === null ? null : accountsData.list[index];
   const summary = existing ? accountSummaries().find(account => account.index === index) : null;

@@ -1700,8 +1700,8 @@ function kitchenUndo(tableName, what) {
 
 // New account (index null, from edit mode) or change the tapped one (see accountEntry). Its balance today is worked out
 // from the calendar as it was before the change, recurring entries and all (see stripRecurringEntries). A balance typed
-// again adds a Catchup entry (catchUpAccount), so it can be undone, its account's row going back with it (with a new name
-// it can't: that's on the account's entries on every day).
+// for an account already there can be undone, its row going back with the Catchup entry it adds (catchUpAccount; a first
+// balance adds none). With a new name it can't: that's on the account's entries on every day.
 function saveAccount(fields, index = null) {
   const row = index === null || index === undefined ? null : accountsData?.list?.[index];
   const typed = [fields.balance, fields.owed].some(amount => amount !== undefined && amount !== null);
@@ -2245,13 +2245,13 @@ function formatLogTime(date) {
 
 /* ---------- Edits from other devices (Home's count, see OTHER DEVICES' EDITS in Calendar Page.js) ---------- */
 // How many Change Logs rows were made somewhere else (another device, or anyone the budget is shared with) since the
-// Change Logs were last looked at in this browser. A row's device name can be blank or another's too, so this browser remembers, for
-// each account and budget, the newest row it had seen ("seen") and the rows it made itself since ("mine"):
-// localStorage LOGS_SEEN_KEY, { <the account and budget, scrambled>: { seen, mine: [...] } }. It's kept after signing out (Layout.js
-// DEVICE_SETTINGS), since a sign-in ends after 15 idle minutes and the count is about what happened meanwhile. A row is
-// known by a short hash of the parts that never change (its time, action, details, and who made it; not its Undo
-// record, which a later Undo clears), so what's kept says nothing about the budget. The daily update isn't anyone's
-// edit, so it never counts.
+// Change Logs were last looked at in this browser. A row's device name can be blank or another's too, so this browser
+// remembers, for each account and budget, the newest row it had seen ("seen") and the rows it made itself since
+// ("mine"): localStorage LOGS_SEEN_KEY, { <the account and budget, scrambled>: { seen, mine: [...] } }. It's kept after
+// signing out (Layout.js DEVICE_SETTINGS), since a sign-in ends after 15 idle minutes and the count is about what
+// happened meanwhile. A row is known by a short hash of the parts that never change (its time, action, details, and who
+// made it; not its Undo record, which a later Undo clears), so what's kept says nothing about the budget. The daily
+// update isn't anyone's edit, so it never counts.
 const LOGS_SEEN_KEY = "prismal_logs_seen";
 const LOGS_SEEN_BUDGETS = 30; // The most accounts and budgets remembered (the oldest go first)
 const LOGS_MINE_MAX = 200;
@@ -4252,11 +4252,11 @@ function inBankReach(projection, { target = 0, extra = 0, frequency = "monthly",
 // aliases too, so they stay with it. A new account's balance is its starting amount, and so is the first one typed for
 // an account with nothing in it yet; after that, what a typed balance is off by goes on today as a Hidden Catchup entry
 // (catchUpAccount), so today's balance comes out to it and the entries before stay as they are. A new balance, new
-// interest, or new escrow starts interest and escrow counting from today, with the interest so far kept in today's balance (with Separate Interest, in its interest balance; turned off, that goes into
-// the balance), the stretch of interest it's in still counting from its start (interestPeriodStart), and the escrow
-// still due kept.
-// calendar: the calendar as it was before the change. While a change runs, the entries that land by themselves (a
-// recurring transfer into the account today, say) are off it, and today's balance has to count them.
+// interest, or new escrow starts interest and escrow counting from today, with the interest so far kept in today's
+// balance (with Separate Interest, in its interest balance; turned off, that goes into the balance), the stretch of
+// interest it's in still counting from its start (interestPeriodStart), and the escrow still due kept. calendar: the
+// calendar as it was before the change. While a change runs, the entries that land by themselves (a recurring transfer
+// into the account today, say) are off it, and today's balance has to count them.
 function accountEntry(fields, index, calendar = calendarData) {
   let name = capitalize(String(fields.name || "").replace(/\s+/g, " ").trim());
   let clean = cleanString(name);
@@ -11956,15 +11956,18 @@ function stepThroughHistory(direction) {
   const changed = step.days.find(day => dayChangedSince(day, from));
   // (The kitchen's lists are kept as changes: Undo puts back what they had before, Redo what they had after)
   const kitchen = (step.kitchen || []).map(change => (direction === "undo" ? change : invertRowsChange(change)));
+  // (The accounts' rows it changed: they can go back only while they're as it left them, and a step of nothing else can't be
+  // taken without them)
+  const accounts = !step.accounts ? null : direction === "undo" ? step.accounts : invertRowsChange(step.accounts);
+  const rowsBack = accounts && !rowsChangeStale(accounts);
+  const onlyRows = accounts && step.days.length === 0 && !step.equity && kitchen.length === 0;
   const staleList = kitchen.find(rowsChangeStale);
-  if (changed || staleList || (step.equity && JSON.stringify(accountsData?.equity ?? null) !== step.equity[from])) {
+  if (changed || (onlyRows && !rowsBack) || staleList || (step.equity && JSON.stringify(accountsData?.equity ?? null) !== step.equity[from])) {
     const what = changed ? showDay(createSafeMidnight(changed.date)) : staleList ? ROWS_IN_WORDS[staleList.table] : "your Equity accounts";
     throw new StaleHistoryError(`That (${step.label}) can't be ${direction === "undo" ? "undone" : "redone"} anymore, because ${what} changed since.`, direction);
   }
   // (A change made in History keeps the accounts' balances, undone or redone too: with the accounts as the change left
   // them, their rows from the other side of it do that)
-  const accounts = !step.accounts ? null : direction === "undo" ? step.accounts : invertRowsChange(step.accounts);
-  const rowsBack = accounts && !rowsChangeStale(accounts);
   const balances = step.keepBalances && !rowsBack ? accountBalancesToday() : null;
   putStepDays(step.days, to);
   for (const day of step.days) if (day.notes) putStepNotes(day.notes[to]);
@@ -12034,9 +12037,10 @@ function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null,
   // (The kitchen's lists that changed, each as what it took off and put on: see rowsChange)
   const was = kitchenBefore && kitchenData && JSON.stringify(kitchenData) !== kitchenBefore ? JSON.parse(kitchenBefore) : null;
   const kitchen = was ? KITCHEN_LISTS.map(part => compareRows(compared, part, kitchenPartRows(was, part), kitchenPartRows(kitchenData, part))).filter(Boolean) : [];
-  if (days.length === 0 && !equity && kitchen.length === 0) return null;
   // (Keeping the balances moves an account's starting amount, or starts its interest over: what its row was goes back too)
   const accounts = keepBalances || withAccounts ? rowsChange("accounts", before.accounts, accountsData.list) : null;
+  // (The first balance typed for an account with nothing in it changes only its row)
+  if (days.length === 0 && !equity && kitchen.length === 0 && !(withAccounts && accounts)) return null;
   return { label, days, equity, ...(kitchen.length > 0 ? { kitchen } : {}), ...(keepBalances ? { keepBalances } : {}), ...(accounts ? { accounts } : {}) };
 }
 
