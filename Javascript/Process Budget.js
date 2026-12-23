@@ -1303,6 +1303,10 @@ function changeHistoryEntry(change) {
 // day's In Bank (accountsData.bankHolds: { "MM/DD/YYYY": amount }), until its week goes into History with the In Bank it
 // had (pruneBankHolds).
 
+// The title of the entry that makes a day's In Bank match the bank's (Budget UI.js openInBankOptions), and an Equity
+// account's balance the one typed (catchUpAccount). Search and the spending numbers know it as "catch up" in any spelling.
+const CATCHUP_TITLE = "Catchup";
+
 // Is an entry (read with readLine) a Catchup entry that changes In Bank?
 function isCatchupLine(line) {
   return !line.blank && !line.system && line.amount !== 0 && /^catch ?up$/.test(line.clean) && getSpecialType(line.sprite) !== "✖️" && !line.fromOther;
@@ -1695,9 +1699,18 @@ function kitchenUndo(tableName, what) {
 }
 
 // New account (index null, from edit mode) or change the tapped one (see accountEntry). Its balance today is worked out
-// from the calendar as it was before the change, recurring entries and all (see stripRecurringEntries).
+// from the calendar as it was before the change, recurring entries and all (see stripRecurringEntries). A balance typed
+// again adds a Catchup entry (catchUpAccount), so it can be undone, its account's row going back with it (with a new name
+// it can't: that's on the account's entries on every day).
 function saveAccount(fields, index = null) {
-  return runBudgetAction("", (before) => accountEntry(fields, index, JSON.parse(before.calendar)));
+  const row = index === null || index === undefined ? null : accountsData?.list?.[index];
+  const typed = [fields.balance, fields.owed].some(amount => amount !== undefined && amount !== null);
+  const undo = row && typed && cleanString(row[0]) === cleanString(fields.name) ? {
+    label: `changed ${String(row[0]).trim()}'s balance${typeof fields.balance === "number" ? ` to ${formatMoney(fields.balance)}` : ""}`,
+    dates: [today],
+    withAccounts: true
+  } : null;
+  return runBudgetAction("", (before) => accountEntry(fields, index, JSON.parse(before.calendar)), undo);
 }
 
 // Search bar. query: { terms: [{ title, match: "all" | "costs" | "gains" | "category" }], from, to, type (a refraction
@@ -1974,8 +1987,8 @@ function historyHasDay(date) {
 
 // Queue one change through the full budget flow. change(before) gets the tables as they were before it
 // (snapshotTables), and can return afterRefresh, which runs once everything is worked out again. undo: { label, dates,
-// keepBalances } makes it a step Undo can take back (calendar and quick entries, and History's changes, which keep the
-// accounts' balances; see UNDO + REDO)
+// keepBalances, withAccounts } makes it a step Undo can take back (calendar and quick entries, History's changes, which
+// keep the accounts' balances, and an account's balance typed again, whose row goes back too; see UNDO + REDO)
 function runBudgetAction(logType, change, undo = null) {
   const requestedAt = performance.now(); // The change log's start: when the change was asked for
   // (A window's Save that asked for it: the window closes once it's made, BudgetUI.changeMade)
@@ -2046,7 +2059,7 @@ async function processBudgetAction(logType, change, undo = null, requestedAt = p
     // A change can finish once everything is worked out again (History's changes keep the accounts' balances)
     if (result.afterRefresh) result.afterRefresh();
     delete result.afterRefresh;
-    if (undo) result.newUndoStep = makeUndoStep(undo.label, undoBefore, !!undo.keepBalances, snapshot.kitchen, compared);
+    if (undo) result.newUndoStep = makeUndoStep(undo.label, undoBefore, !!undo.keepBalances, snapshot.kitchen, compared, !!undo.withAccounts);
   } catch (err) {
     restoreTables(snapshot);
     // A remembered change that can't be undone (or redone) anymore is dropped, so older ones still can be
@@ -4236,9 +4249,10 @@ function inBankReach(projection, { target = 0, extra = 0, frequency = "monthly",
 // none; leave it out to keep it), escrow ({ amount (each month), day (of the month it's due; left out: the day interest
 // is added, or today's) }, or null for none; leave it out to keep it), kind ("car", "mortgage", "credit", "debit", or
 // "other"; leave it out to keep it) }. A new name goes on its entries and tracker
-// aliases too, so they stay with it. A balance sets the starting amount so today's balance comes out to it (the entries
-// stay as they are). A new balance, new interest, or new escrow starts interest and escrow counting from today, with the
-// interest so far kept in today's balance (with Separate Interest, in its interest balance; turned off, that goes into
+// aliases too, so they stay with it. A new account's balance is its starting amount, and so is the first one typed for
+// an account with nothing in it yet; after that, what a typed balance is off by goes on today as a Hidden Catchup entry
+// (catchUpAccount), so today's balance comes out to it and the entries before stay as they are. A new balance, new
+// interest, or new escrow starts interest and escrow counting from today, with the interest so far kept in today's balance (with Separate Interest, in its interest balance; turned off, that goes into
 // the balance), the stretch of interest it's in still counting from its start (interestPeriodStart), and the escrow
 // still due kept.
 // calendar: the calendar as it was before the change. While a change runs, the entries that land by themselves (a
@@ -4344,7 +4358,9 @@ function accountEntry(fields, index, calendar = calendarData) {
     // Today's balance is the one typed (or stays what it is, interest so far and all), and interest and escrow count
     // from today
     const target = balanceChanged ? Math.round((targetRest + targetOwed) * 100) / 100 : now;
-    const start = Math.round((target - (summary ? summary.entriesToday : 0)) * 100) / 100;
+    const empty = !summary || (Math.abs(now) < 0.005 && accountStart(row) === 0 && !summary.entries.some(entry => entry.date <= today));
+    const caught = balanceChanged && !empty ? catchUpAccount(name, Math.round((target - now) * 100) / 100) : 0;
+    const start = Math.round((target - caught - (summary ? summary.entriesToday : 0)) * 100) / 100;
     row[3] = start ? formatMoney(start) : "";
     row[4] = newRate ? String(newRate) : "";
     row[5] = newRate || escrow ? formatToMMDDYYYY(today) : "";
@@ -4360,6 +4376,7 @@ function accountEntry(fields, index, calendar = calendarData) {
       formEntryRow[5] = separate
         ? `Balance: ${formatMoney(targetRest)} and ${formatMoney(targetOwed)} in interest (was ${formatMoney(now)} in all)`
         : `Balance: ${formatMoney(target)} (was ${formatMoney(now)})`;
+      if (caught) formEntryRow[5] += `, with a Hidden Catchup entry of ${formatMoney(caught)} today`;
     }
     if (interestChanged) formEntryRow[6] = newRate ? `Interest: ${describeInterest(accountInterest(row))}` : "Interest: Off";
     if (escrowChanged) formEntryRow[6] = [formEntryRow[6], escrow ? `Escrow: ${describeEscrow(escrow)}` : "Escrow: Off"].filter(Boolean).join(", ");
@@ -4369,6 +4386,20 @@ function accountEntry(fields, index, calendar = calendarData) {
     formEntryRow[6] = [formEntryRow[6], `Max: ${maxText || "None"}`].filter(Boolean).join(", ");
   }
   return {};
+}
+
+// Within a change: what an account's typed balance is off by (off), on today as a Hidden entry titled Catchup for it, the
+// way In Bank's Catchup makes up a day's (Budget UI.js openInBankOptions). It adds into one already there today, and one
+// that comes to $0.00 goes. The change's own Change Logs row stays the account's. Gives back what it put on (off, or 0).
+function catchUpAccount(name, off) {
+  if (off === 0) return 0;
+  const title = withAccount(CATCHUP_TITLE, name);
+  const there = (dayEntries(today) || []).map(readLine).find(line => line.clean === cleanString(title) && getSpecialType(line.sprite) === "✖️");
+  const cancels = !!there && !entryMark(there.sprite) && Math.round((there.amount + off) * 100) === 0;
+  const row = [...formEntryRow];
+  unique({ title, sprite: "✖️", action: cancels ? "delete" : off > 0 ? "add" : "subtract", amount: String(Math.abs(off)), date: today, adding: true });
+  formEntryRow = row;
+  return off;
 }
 
 // An entry's title with its Equity account's new name ("Payday → Savings" -> "Payday → Rainy Day", and "Move ← Savings →
@@ -6485,7 +6516,9 @@ function backupPlans(backup) {
   if (backup.notes && NOTE_PARTS.some(part => Object.keys(backup.notes[part] || {}).length > 0)) {
     const list = (notes) => NOTE_PARTS.flatMap(part => Object.entries(notes[part]).map(([key, text]) => [`${part}|${key}`, [part, key, text]]));
     const count = (choice) => mergeKeyed(list(notesData), list(backup.notes), choice, (a, b) => a[2] === b[2]);
-    const total = (notes) => NOTE_PARTS.reduce((sum, part) => sum + Object.keys(notes[part]).length, 0);
+    // (What a moved entry follows goes with them, but isn't one: it's left out of the counts)
+    const counted = NOTE_PARTS.filter(part => part !== "follows");
+    const total = (notes) => counted.reduce((sum, part) => sum + Object.keys(notes[part]).length, 0);
     plan("notes", "Notes", "notes, reminders, and wavelengths", total(notesData), total(backup.notes), count(null).clashes, (choice) => {
       const notes = emptyNotes();
       for (const [part, key, text] of count(choice).items) notes[part][key] = text;
@@ -11984,7 +12017,8 @@ function captureEntryDays(dates) {
 // A change's step: the days whose entries (or notes, see notesChange) it changed, before and after (null when there's
 // nothing to put back). keepBalances: it was made in History, so undoing or redoing it keeps the accounts' balances
 // (changeHistoryEntry). kitchenBefore: the kitchen as it was (its snapshot's text), for the lists the change changed.
-function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null, compared = null) {
+// withAccounts: the accounts' rows it changed go back with its days (saveAccount).
+function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null, compared = null, withAccounts = false) {
   const after = captureEntryDays(before.days.map(day => createSafeMidnight(day.date)));
   const days = before.days
     .map((day, i) => {
@@ -12000,7 +12034,7 @@ function makeUndoStep(label, before, keepBalances = false, kitchenBefore = null,
   const kitchen = was ? KITCHEN_LISTS.map(part => compareRows(compared, part, kitchenPartRows(was, part), kitchenPartRows(kitchenData, part))).filter(Boolean) : [];
   if (days.length === 0 && !equity && kitchen.length === 0) return null;
   // (Keeping the balances moves an account's starting amount, or starts its interest over: what its row was goes back too)
-  const accounts = keepBalances ? rowsChange("accounts", before.accounts, accountsData.list) : null;
+  const accounts = keepBalances || withAccounts ? rowsChange("accounts", before.accounts, accountsData.list) : null;
   return { label, days, equity, ...(kitchen.length > 0 ? { kitchen } : {}), ...(keepBalances ? { keepBalances } : {}), ...(accounts ? { accounts } : {}) };
 }
 
