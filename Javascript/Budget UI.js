@@ -3202,7 +3202,7 @@ const BudgetUI = (() => {
       return el;
     }
     // (A recurring entry's day deleted or moved by itself: "⭕️✔️ Deleted • Rent", or the day it moved to, "Moved 12/05 • Rent";
-    // changed by itself: "⭕️✔️ $-30.00 Changed • Rent", after a percent when it has one: "$-30.00 (10%) Changed • Rent")
+    // changed by itself: "⭕️✔️ -$30.00 Changed • Rent", after a percent when it has one: "-$30.00 (10%) Changed • Rent")
     const gone = date ? goneWords(date, line) : "";
     const changed = !gone && !!date && changedRecurringDay(date, line);
     const words = shownLine(line).split(" ");

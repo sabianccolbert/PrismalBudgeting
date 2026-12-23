@@ -2232,7 +2232,7 @@ function formatLogTime(date) {
 
 /* ---------- Edits from other devices (Home's count, see OTHER DEVICES' EDITS in Calendar Page.js) ---------- */
 // How many Change Logs rows were made somewhere else (another device, or anyone the budget is shared with) since the
-// Change Logs were last looked at in this browser. Rows don't say which device made them, so this browser remembers, for
+// Change Logs were last looked at in this browser. A row's device name can be blank or another's too, so this browser remembers, for
 // each account and budget, the newest row it had seen ("seen") and the rows it made itself since ("mine"):
 // localStorage LOGS_SEEN_KEY, { <the account and budget, scrambled>: { seen, mine: [...] } }. It's kept after signing out (Layout.js
 // DEVICE_SETTINGS), since a sign-in ends after 15 idle minutes and the count is about what happened meanwhile. A row is

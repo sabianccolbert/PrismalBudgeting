@@ -139,7 +139,7 @@
                 </section>
               </div>
 
-              <!-- Kitchen Settings, for the Kitchen page: this device's switches (each off to start), and the account's two kitchen reminders
+              <!-- Kitchen Settings, for the Kitchen page: this device's switches (each on to start), and the account's two kitchen reminders
                    (the Reminders card's own switches for them, shown here too: Settings Page.js renderRecipesCard) -->
               <section id="recipesCard" class="budgetCard settingsCard" data-fold aria-labelledby="recipesSettingsHeading">
                 <h3 id="recipesSettingsHeading">Kitchen Settings</h3>
@@ -476,6 +476,13 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="updateComingNext">
+                  <h4 id="updateComingNext">Coming Next</h4>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>How It Works was read through against the whole site and brought up to date, and so was the Help on Home's calendar, Kitchen, Recurring Entries, Change Logs, and Settings.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261223">
                   <h4 id="update20261223">12.23.2026.A</h4>
                   <p class="updatesKind">Bigger changes</p>
@@ -1037,7 +1044,7 @@
             <li><strong>Your budgets</strong> are on their own page now: open the menu, then Budgets, Calendars &amp; Spreadsheets. The name above the buttons at the top of every page switches between them too.</li>
             <li><strong>Calendar Fractals' Links:</strong> a private link to your calendar's entries (every Calendar Fractal together, or one of them) that Apple Calendar, Google Calendar, Outlook, and spreadsheets can subscribe to. Make A Link shows it, with Copy, Share, and buttons that add it to Apple or Google Calendar (each fractal's Edit window on Home has it too, under Share); New Link makes a new one (the old one stops working), and Turn Off ends it. The other calendar shows your entries, and changes made there don't come back.</li>
             <li><strong>Reminders</strong> is one card. First, how they reach you: <strong>Notifications On This Device</strong> (turned on one device at a time, from that device; right after a sign-in, each device gets one alert about them, and Not Now stops it there), and the <strong>Calendar Link</strong> (a private link your calendar app subscribes to, where each reminder is a 30-minute event). Once either is on, <strong>What Gets A Reminder</strong> shows: a switch for each kind, 🔔 entry reminders (an entry you set Remind me on, that many days before it; on to start), and ⛔️ In Bank below $0, ✔️ uncommon recurring payments, ❗️ days with a cost, 🍽️ days the Pantry doesn't have enough for their meals, and 🥫 the Pantry's foods that expire (off to start), then the reminder time, and with more than one budget, which one they're about. On a device with neither on, that part stays hidden there.</li>
-            <li><strong>Kitchen</strong> is for the Kitchen tab and the calendar's Meals fractal. Its four switches are this device's own, each off to start: days on Home the Pantry is short glow orange (while Meals shows; red at the top and orange at the bottom when the day is below $0 too), recipes the Pantry can't make glow orange, the Pantry's foods the meals on your calendar's five weeks run short of glow orange, and Use Meals From The Pantry takes each meal's foods out of the Pantry on its day (from the day it's turned on; Change Logs can undo it). Its two reminders are the Reminders card's 🍽️ and 🥫 switches, shown here too: turning one on or off in either card changes both.</li>
+            <li><strong>Kitchen</strong> is for the Kitchen tab and the calendar's Meals fractal. Its six switches are this device's own, each on to start: days on Home the Pantry is short glow orange (while Meals shows; red at the top and orange at the bottom when the day is below $0 too), recipes the Pantry can't make glow orange, the Pantry's foods the meals on your calendar's five weeks run short of glow orange, and Use Meals From The Pantry takes each meal's foods out of the Pantry on its day (from the day it's turned on; Change Logs can undo it), and the Lists tab's Shopping list shows the Pantry's low foods and the foods your meals need. Its two reminders are the Reminders card's 🍽️ and 🥫 switches, shown here too: turning one on or off in either card changes both.</li>
           </ul>
 
           <h4>Your Account</h4>

@@ -14,7 +14,7 @@
 //   - The page's top card: Undo, Redo, and + (New Item: a list in any group). Under it, the Groups card: Groups (which
 //     group shows, kept for this tab), Edit Lists (the group's lists shut, each with its order and Delete), and Edit
 //     Groups (a window doing the same for groups).
-//   - Quick Lists, at the bottom of the page, makes a no-login icon of the lists for the home screen
+//   - Quick Lists, in the page's top card, makes a no-login icon of the lists for the home screen
 //     (openQuickListsSetup). Its page (Quick Lists.js) draws and changes the lists with the same code, sending each
 //     change with its key instead of making it a step for Undo (useStore).
 
