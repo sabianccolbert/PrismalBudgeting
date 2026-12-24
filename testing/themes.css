@@ -2,45 +2,17 @@
  *                           THEMES
  *==============================================================*
  *
- *  Settings' Theme, kept on each device (Boot.js gives html its data-theme, and Prismal, the site's own look, has
- *  none). Each theme sets stylesheet.css's tokens (its section 1) and budgetStyle.css's (the panels' and entries'
- *  colors) again, then changes what a token can't reach: the background, the icons, edges and corners, and the few
- *  colors written out where they're used. The starfield's stars and colors are in Active Starfield.js (THEME_LOOKS).
- *  The login page, the front page, and the pages for anyone (How It Works, the Privacy Policy) keep Prismal's look.
- *
- *   0) WHAT EVERY THEME STARTS FROM (New Entry's ring in the theme's own colors)
- *   1) PROFESSIONAL AND DARK (what they share: a plain font, smaller corners, no glows)
- *   2) PROFESSIONAL (light)
- *   3) DARK
- *   4) SPOOKY (sharp corners, a sharper font, dark with red)
- *   5) ELEMENTS (fire, water, air, and earth; matte)
- *   6) POISON (dark, purple and green)
- *   7) BLUE (a medium blue)
- *   8) FALL (pumpkin orange, maple red, and gold on warm brown)
- *   9) WINTER (light: white frost, icy blues, and snow)
- *  10) FESTIVE (pine green, cranberry red, and gold, with lights)
- *  11) FLORAL (light: pastel pink, lavender, and mint, with flowers)
- *  12) DIGITAL (blocky: square corners, a terminal's font, black with green)
- *  13) LOVE (light: pastel pinks and reds, with hearts)
- *  14) CLOVERS (dark green, light greys and light greens, with clovers)
- *  15) PLAYFUL (light: spring pastels, a green hill, and painted eggs)
- *  16) MECHANICAL (steel, brass, rivets, and gears)
- *  17) LIGHT CARDS (what Professional, Winter, Floral, Love, Playful, and a Custom theme with light cards share)
- *  18) CUSTOM (the person's own: one of the others, with their colors and choices)
- *  19) WHAT EVERY THEME CHANGES THE SAME WAY
- *  20) THE THEME PICKER AND THE CUSTOM WINDOW (Settings)
+ *  Settings' Theme, kept on each device (Boot.js gives html its data-theme, and Prismal, the site's own look, has none).
+ *  Each theme gives every color in tide.css's list its own, with its font, how round corners are (--round), its second
+ *  color (--accent), and the picture behind the page. The starfield's stars and colors are in Active Starfield.js
+ *  (THEME_LOOKS). Words read at 4.5 to 1 or better on everything they can sit on, and marks and edges at 3 to 1. The login
+ *  page, the front page, and the pages for anyone (How It Works, the Privacy Policy) keep Prismal's look.
  *
  *  ADDING A THEME (everything a new one needs):
  *   - Boot.js (3b THEME): its name in THEMES (before "custom"), its five colors in THEME_PALETTES (the first is also
  *     the browser's color around the page, like a phone's status bar), and, for dark words on light cards, its name
- *     in LIGHT_THEMES (so region 17 applies, and Custom works out light cards' colors from it).
- *   - Here: its region, after the last theme's. Set every token in stylesheet.css section 1 and budgetStyle.css's
- *     :root (copy the theme most like it: a dark one from Fall, a light one from Winter), html's background-color (all
- *     that shows when the device asks for less motion and the starfield is hidden), #constellations' background, the
- *     icons' filter (starting with brightness(var(--ICON_LIFT, 1)), so dark icons are lifted first), Logout's color,
- *     Lowest's wave (or add it to region 19's list of plain ones), and New Entry's ring (--RING_FILL, in region 0's
- *     shape). Sharp or square corners keep New Entry round (region 19) unless the theme shapes it too, as Digital does.
- *     Its swatch goes in region 20, and its name in this list.
+ *     in LIGHT_THEMES.
+ *   - Here: its colors (copy the theme most like it), its picture, and its swatch at the end.
  *   - Active Starfield.js: its look in THEME_LOOKS (its sprites, from SPRITE_KINDS or new ones drawn there, the colors
  *     of the lines between stars, the pointer's ring, and the paddles, and for a light page, the color stars fade
  *     toward instead of black).
@@ -51,125 +23,65 @@
  *   - Look at it on every page and window, at a phone's width and a computer's, and in Safari.
  *==============================================================*/
 
-
-/* #region 0) WHAT EVERY THEME STARTS FROM */
-/* New Entry's ring: the theme's glow colors (budgetStyle.css --RING_FILL, unless the theme gives its own), in the shape
-   of Prismal's ring picture (region 19), and the chosen color while it's hovered */
-html:is([data-theme], .customTheme) {
-  --RING_HOVER_FILL: conic-gradient(from 200deg, rgb(var(--PICK_RGB)), var(--PICK_EDGE), rgb(var(--PICK_RGB)));
-}
-/* #endregion 0) WHAT EVERY THEME STARTS FROM */
-
-
-/* #region 1) PROFESSIONAL AND DARK */
-html:is([data-theme="professional"], [data-theme="dark"]) {
-  --FONT: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --GLASS_RADIUS: 10px;
-  --DAY_RADIUS: 6px;
-  --PANEL_RADIUS: 10px;
-  --TITLE_GLOW: none;
-  --SHADOW: 0 0 0 transparent;
-}
-
-/* Buttons and boxes have small round corners instead of being pills (switches stay pills) */
-html:is([data-theme="professional"], [data-theme="dark"]) :is(button, input:not([type="checkbox"]), select, textarea, a.budgetButton) {
-  border-radius: 8px;
-}
-
-html:is([data-theme="professional"], [data-theme="dark"]) :is(.budgetPanel, .datePicker, .timePicker) {
-  border-radius: 12px;
-}
-
-html:is([data-theme="professional"], [data-theme="dark"]) :is(.navButtons a.navButton, .pageTabs a.pageTab, .tabGlow) {
-  border-radius: 10px;
-}
-
-/* No glow under the line, the logo, or a negative amount */
-html:is([data-theme="professional"], [data-theme="dark"]) hr {
-  box-shadow: none;
-}
-
-html:is([data-theme="professional"], [data-theme="dark"]) header .brand-icon {
-  filter: none;
-}
-/* #endregion 1) PROFESSIONAL AND DARK */
-
-
-/* #region 2) PROFESSIONAL */
-/* Light and plain: white cards with thin gray edges on a pale blue-gray, dark words, one blue for what's chosen,
-   recommended, or showing, and dark gray icons */
+/*---------- Professional: light, plain, and crisp ----------*/
 html[data-theme="professional"] {
   color-scheme: light;
-  background-color: #eef2f7;
-
-  --PICK_SHADOW: 0 0 0 2px rgba(37, 99, 235, 0.35);
-  --HOVER_SHADOW: 0 2px 8px rgba(15, 23, 42, 0.12);
-
-  --LINK_LIGHT: #1d4ed8;
-  --LINK_DARK: #1e3a8a;
-  --BASE_COLOR: #334155;
-  --TEXT_BRIGHT: #0f172a;
-  --TEXT_DIM: #526075;
-
-  --NEON_BLUE: #2563eb;
-  --NEON_VIOLET: #7c3aed;
-  --NEON_CYAN: #0891b2;
-  --NEON_PINK: #db2777;
-
-  --GLASS: linear-gradient(180deg, #ffffff, #fbfcfe);
-  --GLASS_BUTTON: #ffffff;
-  --GLASS_LINE: rgba(15, 23, 42, 0.12);
-  --GLASS_LINE_BRIGHT: rgba(15, 23, 42, 0.22);
-  --GLASS_SHADOW: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.06);
-
-  --GLOW_FILL: linear-gradient(rgba(37, 99, 235, 0.1), rgba(37, 99, 235, 0.1));
-  --GLOW_EDGE: #2563eb;
-  --GLOW_SHADOW: 0 0 0 1px rgba(37, 99, 235, 0.25);
-  --RECOMMENDED_FILL: linear-gradient(#2563eb, #2563eb);
-  --PRIMARY_TEXT: #ffffff;
-  --DARK_BUTTON: #f1f5f9;
-  --DANGER_TEXT: #b91c1c;
-  --PICK_FILL: linear-gradient(rgba(37, 99, 235, 0.12), rgba(37, 99, 235, 0.12));
-  --PLACEHOLDER_COLOR: rgba(100, 116, 139, 0.7);
-  --EDGE_GRADIENT: linear-gradient(135deg, #1d4ed8, #3b82f6);
-  --HOVER_GRADIENT: linear-gradient(180deg, #ffffff, #ffffff);
-  --FLOAT_SHADOW: 0 12px 32px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.06);
-
-  --DAY_FILL: linear-gradient(180deg, #ffffff, #f8fafc);
-  --DAY_SOLID: linear-gradient(180deg, #ffffff, #f8fafc);
-  --DAY_EDGE: rgba(15, 23, 42, 0.12);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #fee2e2, #fff1f2);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #fee2e2, #fff1f2);
-  --NEGATIVE_DAY_EDGE: rgba(220, 38, 38, 0.55);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(220, 38, 38, 0.1), rgba(220, 38, 38, 0.1));
-
-  --GLOW_RGB: 37, 99, 235;
-  --GLOW_LIGHT_RGB: 96, 165, 250;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --round: 0.6;
+  --down: #c8202f;
+  --up: #0b7a41;
+  --redGlow: rgba(255, 70, 100, 0.44);
+  --orangeGlow: rgba(255, 140, 20, 0.62);
+  --yellowGlow: rgba(255, 204, 0, 0.66);
+  --bg: #eef2f7;
+  --stars: #2055ca;
+  --panel: #ffffff;
+  --raised: #e5ecfd;
+  --field: #ffffff;
+  --line: #cfd1d4;
+  --edges: #81858c;
+  --text: #2a3143;
+  --bright: #0f172a;
+  --soft: #414753;
+  --act: #2563eb;
+  --onAct: #ffffff;
+  --link: #1a4196;
+  --focus: #0a66c8;
+  --water: rgba(37, 99, 235, 0.3);
+  --waterEdge: #2055ca;
+  --deep: rgba(37, 99, 235, 0.3);
+  --accent: #2563eb;
+  --icons: var(--waterEdge);
+  --picked: #c6d6fa;
+  --below: rgba(150, 18, 50, 0.95);
+  --onBelow: #ffe3e7;
+  --shade: rgba(24, 24, 48, 0.5);
+  --ring: conic-gradient(#2563eb, #2563eb, #1a45a5, #2563eb, #2563eb);
+  --low: #8f0e25;
+  --cost: #83270e;
+  --gain: #085130;
+  --meal: #6c3b00;
+  --blue: #184389;
+  --pink: #82155c;
+  --gold: #5d4100;
+  --teal: #074e4b;
+  --gray: #434753;
+  --yellow: #624000;
+  --s1: #3557d6;
+  --s2: #c2571a;
+  --s3: #0f8768;
+  --s4: #b03fb0;
+  --s5: #8a6d00;
+  --lift: 0 2px 12px rgba(15, 23, 42, 0.16);
+  --GLOW_RGB: 32, 85, 202;
+  --GLOW_LIGHT_RGB: 32, 85, 202;
   --PICK_RGB: 37, 99, 235;
-  --SHADE_RGB: 15, 23, 42;
-  --HALO_RGB: 255, 255, 255;
+  --HALO_RGB: 238, 242, 247;
   --WELL_RGB: 255, 255, 255;
-  --INSET_RGB: 203, 213, 225;
+  --INSET_RGB: 229, 236, 253;
   --TINT_RGB: 15, 23, 42;
-  --YELLOW_RGB: 202, 138, 4;
-  --BOX_FILL: #ffffff;
-  --PICK_EDGE: #2563eb;
-  --LIST_FILL: #ffffff;
-  --TEXT_HOT: #0f172a;
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(15, 23, 42, 0.18) 20%, rgba(15, 23, 42, 0.18) 80%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #2563eb, #3b82f6);
-  --TILE_FILL: #eff6ff;
-
-  --PANEL_DEEP: #f1f5f9;
-  --PANEL_SOFT: rgba(15, 23, 42, 0.03);
-  --PANEL_DARK: #f8fafc;
-  --PANEL_LINE: rgba(15, 23, 42, 0.08);
-  --PANEL_BORDER: rgba(15, 23, 42, 0.14);
-  --NEGATIVE_TEXT: #b91c1c;
-  --POSITIVE_TEXT: #047857;
-  --ZERO_TEXT: #94a3b8;
-  --PLACEHOLDER_TEXT: #9a4708;
-  --RING_FILL: conic-gradient(from 200deg, #dbeafe, #ffffff, #bfdbfe, #ffffff, #dbeafe);
+  --YELLOW_RGB: 98, 64, 0;
+  --SHADE_RGB: 24, 24, 48;
 }
 
 html[data-theme="professional"] #constellations {
@@ -180,90 +92,57 @@ html[data-theme="professional"] #constellations {
     linear-gradient(180deg, #f5f7fb, #e8edf4);
 }
 
-/* Icons: dark gray (each theme's icon colors start by lifting a dark icon, like the calendar's, the way Prismal does:
-   --ICON_LIFT, budgetStyle.css) */
-html[data-theme="professional"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.32) !important;
-}
-
-html[data-theme="professional"] .logoutButton span {
-  color: #be185d;
-}
-
-/* (What every light theme shares, like darker shades of what's written out light for a dark page: region 13) */
-/* #endregion 2) PROFESSIONAL */
-
-
-/* #region 3) DARK */
-/* Professional, dark: charcoal cards with faint edges, light gray words, one blue, and light gray icons */
+/*---------- Dark: grey with blue ----------*/
 html[data-theme="dark"] {
-  background-color: #0f1115;
-
-  --PICK_SHADOW: 0 0 0 2px rgba(56, 139, 253, 0.45);
-  --HOVER_SHADOW: 0 2px 10px rgba(0, 0, 0, 0.45);
-
-  --LINK_LIGHT: #58a6ff;
-  --LINK_DARK: #1f4e8c;
-  --BASE_COLOR: #c9d1d9;
-  --TEXT_BRIGHT: #f0f3f6;
-  --TEXT_DIM: #8b949e;
-
-  --NEON_BLUE: #388bfd;
-  --NEON_VIOLET: #8957e5;
-  --NEON_CYAN: #39c5cf;
-  --NEON_PINK: #db61a2;
-
-  --GLASS: linear-gradient(180deg, #1b1f26, #171a20);
-  --GLASS_BUTTON: #21262d;
-  --GLASS_LINE: rgba(240, 246, 252, 0.1);
-  --GLASS_LINE_BRIGHT: rgba(240, 246, 252, 0.2);
-  --GLASS_SHADOW: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.3);
-
-  --GLOW_FILL: linear-gradient(rgba(56, 139, 253, 0.14), rgba(56, 139, 253, 0.14));
-  --GLOW_EDGE: #388bfd;
-  --GLOW_SHADOW: 0 0 0 1px rgba(56, 139, 253, 0.35);
-  --RECOMMENDED_FILL: linear-gradient(#1a63d6, #1a63d6);
-  --PRIMARY_TEXT: #ffffff;
-  --DARK_BUTTON: #161b22;
-  --DANGER_TEXT: #ff7b72;
-  --PICK_FILL: linear-gradient(rgba(56, 139, 253, 0.18), rgba(56, 139, 253, 0.18));
-  --PLACEHOLDER_COLOR: rgba(139, 148, 158, 0.6);
-  --EDGE_GRADIENT: linear-gradient(135deg, #1f6feb, #58a6ff);
-  --HOVER_GRADIENT: linear-gradient(180deg, #1c2128, #1c2128);
-  --FLOAT_SHADOW: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(240, 246, 252, 0.08);
-
-  --DAY_FILL: linear-gradient(180deg, #1c2129, #171b22);
-  --DAY_SOLID: linear-gradient(180deg, #1c2129, #171b22);
-  --DAY_EDGE: rgba(240, 246, 252, 0.08);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #3d1519, #2a1014);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #3d1519, #2a1014);
-  --NEGATIVE_DAY_EDGE: rgba(248, 81, 73, 0.6);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(248, 81, 73, 0.12), rgba(248, 81, 73, 0.12));
-
-  --GLOW_RGB: 56, 139, 253;
-  --GLOW_LIGHT_RGB: 121, 192, 255;
+  color-scheme: dark;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --round: 0.6;
+  --bg: #0f1115;
+  --stars: #4c97fd;
+  --panel: #1b1f26;
+  --raised: #2a2e35;
+  --field: #0b0d10;
+  --line: #4e5258;
+  --edges: #7b7e84;
+  --text: #d5d8db;
+  --bright: #f0f3f6;
+  --soft: #b1b4b7;
+  --act: #388bfd;
+  --onAct: #101014;
+  --link: #7bb1fb;
+  --focus: #46c8ff;
+  --water: rgba(56, 139, 253, 0.3);
+  --waterEdge: #4c97fd;
+  --deep: rgba(56, 139, 253, 0.3);
+  --accent: #388bfd;
+  --icons: var(--waterEdge);
+  --picked: #233d62;
+  --ring: conic-gradient(#388bfd, #388bfd, #74aefe, #388bfd, #388bfd);
+  --low: #ff9aa5;
+  --cost: #ffb3a6;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #a9d0ff;
+  --pink: #ffa6dc;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d2d2de;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: 0 2px 16px rgba(0, 0, 0, 0.55);
+  --GLOW_RGB: 76, 151, 253;
+  --GLOW_LIGHT_RGB: 76, 151, 253;
   --PICK_RGB: 56, 139, 253;
-  --WELL_RGB: 13, 17, 23;
-  --TINT_RGB: 240, 246, 252;
-  --YELLOW_RGB: 210, 153, 34;
-  --BOX_FILL: #0d1117;
-  --PICK_EDGE: #388bfd;
-  --LIST_FILL: #161b22;
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(240, 246, 252, 0.16) 20%, rgba(240, 246, 252, 0.16) 80%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #1f6feb, #58a6ff);
-  --TILE_FILL: #161b22;
-
-  --PANEL_DEEP: #21262d;
-  --PANEL_SOFT: rgba(240, 246, 252, 0.03);
-  --PANEL_DARK: #0d1117;
-  --PANEL_LINE: rgba(240, 246, 252, 0.08);
-  --PANEL_BORDER: rgba(240, 246, 252, 0.14);
-  --NEGATIVE_TEXT: #ff7b72;
-  --POSITIVE_TEXT: #3fb950;
-  --ZERO_TEXT: #6e7681;
-  --PLACEHOLDER_TEXT: #d29922;
-  --PLACEHOLDER_ON_RED: #e3b341;
-  --RING_FILL: conic-gradient(from 200deg, #1f6feb, #79c0ff, #388bfd, #1f6feb);
+  --HALO_RGB: 15, 17, 21;
+  --WELL_RGB: 11, 13, 16;
+  --INSET_RGB: 11, 13, 16;
+  --TINT_RGB: 240, 243, 246;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
 html[data-theme="dark"] #constellations {
@@ -273,92 +152,60 @@ html[data-theme="dark"] #constellations {
     linear-gradient(180deg, #12151b, #0b0d11);
 }
 
-/* Icons: light gray */
-html[data-theme="dark"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(1.7) !important;
-}
-
-html[data-theme="dark"] .logoutButton span {
-  color: #f472b6;
-}
-/* #endregion 3) DARK */
-
-
-/* #region 4) SPOOKY */
-/* Sharp corners and a sharper font, near-black with blood red, an ember orange for what's chosen, a moon, red mist,
-   and red icons */
+/*---------- Spooky: sharp corners, dark with red ----------*/
 html[data-theme="spooky"] {
-  background-color: #070405;
-
-  --FONT: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
-  --SHADOW: 0 0 20px rgba(255, 30, 30, 0.75);
-  --PICK_SHADOW: 0 0 16px rgba(255, 90, 20, 0.75);
-  --HOVER_SHADOW: 0 0 12px rgba(220, 20, 30, 0.45);
-
-  --LINK_LIGHT: #ff2a2a;
-  --LINK_DARK: #5a0000;
-  --BASE_COLOR: #d8c9c4;
-  --TEXT_BRIGHT: #f5ebe6;
-  --TEXT_DIM: #a08c88;
-
-  --NEON_BLUE: #ff3030;
-  --NEON_VIOLET: #9c0f1f;
-  --NEON_CYAN: #ff7a3c;
-  --NEON_PINK: #ff2a6a;
-  --TITLE_GLOW: 0 0 14px rgba(255, 30, 30, 0.38);
-
-  --GLASS: linear-gradient(180deg, rgba(20, 8, 9, 0.92), rgba(9, 4, 5, 0.95));
-  --GLASS_BUTTON: rgba(22, 7, 8, 0.88);
-  --GLASS_LINE: rgba(190, 25, 35, 0.26);
-  --GLASS_LINE_BRIGHT: rgba(230, 45, 55, 0.45);
-  --GLASS_SHADOW: 0 10px 28px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 60, 60, 0.08);
-  --GLASS_RADIUS: 2px;
-  --DAY_RADIUS: 1px;
-  --PANEL_RADIUS: 2px;
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(220, 20, 30, 0.36) 0%, rgba(150, 10, 20, 0.2) 45%, rgba(80, 0, 10, 0.07) 75%, rgba(40, 0, 6, 0.03) 100%);
-  --GLOW_EDGE: rgba(255, 70, 70, 0.9);
-  --GLOW_SHADOW: 0 0 16px rgba(220, 20, 30, 0.42), inset 0 0 12px rgba(220, 20, 30, 0.18);
-  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(100, 0, 10, 0.82), rgba(150, 8, 20, 0.82));
-  --DARK_BUTTON: rgba(10, 3, 4, 0.9);
-  --DANGER_TEXT: #ff8a7a;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 120, 40, 0.42) 0%, rgba(220, 50, 10, 0.22) 50%, rgba(120, 20, 0, 0.08) 85%, transparent 100%);
-  --EDGE_GRADIENT: linear-gradient(135deg, #8b0000 0%, #ff2a2a 50%, #ff7a1a 100%);
-  --HOVER_GRADIENT: linear-gradient(160deg, rgba(28, 6, 8, 0.98) 0%, rgba(16, 4, 5, 0.98) 50%, rgba(9, 3, 4, 0.98) 100%);
-  --FLOAT_SHADOW: 0 16px 40px rgba(0, 0, 0, 0.85), 0 0 26px rgba(170, 0, 12, 0.2);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(44, 8, 10, 0.6) 0%, rgba(44, 8, 10, 0) 50%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(30, 7, 9), rgb(10, 3, 4));
-  --DAY_EDGE: rgba(200, 30, 40, 0.2);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(150, 0, 30, 0.78) 0%, rgba(150, 0, 30, 0) 50%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(130, 0, 26), rgb(48, 0, 10));
-  --NEGATIVE_DAY_EDGE: rgba(255, 50, 60, 0.9);
-
-  --GLOW_RGB: 220, 20, 30;
-  --GLOW_LIGHT_RGB: 255, 90, 80;
-  --PICK_RGB: 255, 90, 20;
-  --WELL_RGB: 10, 3, 4;
-  --YELLOW_RGB: 255, 154, 60;
-  --PICK_EDGE: #ff6a1a;
-  --LIST_FILL: rgb(18, 5, 6);
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(200, 20, 30, 0.55) 25%, rgba(255, 90, 40, 0.48) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #8b0000, #ff2a2a);
-  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(200, 20, 30, 0.24), rgba(12, 4, 5, 0.95));
-
-  --PANEL_DEEP: rgba(60, 8, 12, 0.7);
-  --PANEL_SOFT: rgba(42, 6, 9, 0.35);
-  --PANEL_DARK: rgba(10, 3, 4, 0.72);
-  --PANEL_LINE: rgba(200, 30, 40, 0.15);
-  --PANEL_BORDER: rgba(230, 50, 60, 0.32);
-  --NEGATIVE_TEXT: #ff4d4d;
-  --NEGATIVE_ON_RED: #ff9a9a;
-  --POSITIVE_TEXT: #b9d98c;
-  --ZERO_TEXT: #7a6464;
-  --PLACEHOLDER_TEXT: #ff9a3c;
-  --RING_FILL: conic-gradient(from 200deg, #8b0000, #ff2a2a, #ff7a1a, #ff2a2a, #8b0000);
+  color-scheme: dark;
+  --font: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --round: 0.1;
+  --bg: #070405;
+  --stars: #e55159;
+  --panel: #150708;
+  --raised: #251718;
+  --field: #050304;
+  --line: #4b3e3d;
+  --edges: #7a6e6c;
+  --text: #d8cfcb;
+  --bright: #f5ebe6;
+  --soft: #b2aaa7;
+  --act: #dc141e;
+  --onAct: #ffffff;
+  --link: #e86f74;
+  --focus: #46c8ff;
+  --water: rgba(196, 178, 186, 0.18);
+  --waterEdge: #e55159;
+  --deep: rgba(150, 128, 140, 0.32);
+  --surf: #b9a7a5;
+  --accent: #ff5a14;
+  --icons: var(--waterEdge);
+  --picked: #4d0b0e;
+  --ring: conic-gradient(#dc141e, #ff5a14, #e75b62, #ff5a14, #dc141e);
+  --low: #ff9aa5;
+  --cost: #ffb3a6;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #a9d0ff;
+  --pink: #ffa6dc;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d2d2de;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: 0 0 28px rgba(220, 20, 30, 0.34);
+  --GLOW_RGB: 229, 81, 89;
+  --GLOW_LIGHT_RGB: 229, 81, 89;
+  --PICK_RGB: 220, 20, 30;
+  --HALO_RGB: 7, 4, 5;
+  --WELL_RGB: 5, 3, 4;
+  --INSET_RGB: 5, 3, 4;
+  --TINT_RGB: 245, 235, 230;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
-/* A moon at the top right, and red mist rising from the bottom */
 html[data-theme="spooky"] #constellations {
   background-color: #070405;
   background-image:
@@ -368,111 +215,58 @@ html[data-theme="spooky"] #constellations {
     linear-gradient(180deg, #090506, #040203);
 }
 
-/* Every corner sharp (the logo stays round) */
-html[data-theme="spooky"] *,
-html[data-theme="spooky"] *::before,
-html[data-theme="spooky"] *::after {
-  border-radius: 2px !important;
-}
-
-html[data-theme="spooky"] header .brand-icon {
-  border-radius: 50% !important;
-  filter: drop-shadow(0 0 10px rgba(255, 0, 0, 0.5));
-}
-
-/* Icons: blood red */
-html[data-theme="spooky"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(5) hue-rotate(-40deg) brightness(0.95) drop-shadow(0 0 6px rgba(255, 0, 0, 0.6)) !important;
-}
-
-html[data-theme="spooky"] .logoutButton span {
-  color: #ff6a6a;
-}
-
-html[data-theme="spooky"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(200, 20, 30, 0.11)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(255, 90, 40, 0.09)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 4) SPOOKY */
-
-
-/* #region 5) ELEMENTS */
-/* Matte: flat earthy cards with no glows or shine, fire (terracotta), water (teal), air (pale sky), and earth (moss) in
-   the corners of a grainy charcoal, and muted icons */
+/*---------- Elements: fire, water, air, and earth; matte ----------*/
 html[data-theme="elements"] {
-  background-color: #1e1b18;
-
-  --SHADOW: 0 0 0 transparent;
-  --PICK_SHADOW: 0 0 0 2px rgba(208, 100, 59, 0.5);
-  --HOVER_SHADOW: 0 3px 10px rgba(0, 0, 0, 0.4);
-
-  --LINK_LIGHT: #e8865c;
-  --LINK_DARK: #6b2e17;
-  --BASE_COLOR: #e2d9cc;
-  --TEXT_BRIGHT: #f6f0e7;
-  --TEXT_DIM: #b8afa2;
-
-  --NEON_BLUE: #3a87a8;
-  --NEON_VIOLET: #7d8b45;
-  --NEON_CYAN: #a7c4cf;
-  --NEON_PINK: #d0643b;
-  --TITLE_GLOW: none;
-
-  --GLASS: linear-gradient(180deg, rgba(46, 41, 36, 0.94), rgba(40, 36, 32, 0.95));
-  --GLASS_BUTTON: rgba(56, 50, 44, 0.96);
-  --GLASS_LINE: rgba(226, 217, 204, 0.12);
-  --GLASS_LINE_BRIGHT: rgba(226, 217, 204, 0.28);
-  --GLASS_SHADOW: 0 6px 16px rgba(0, 0, 0, 0.35);
-  --GLASS_RADIUS: 12px;
-
-  --GLOW_FILL: linear-gradient(rgba(58, 135, 168, 0.3), rgba(58, 135, 168, 0.3));
-  --GLOW_EDGE: #6fa9c0;
-  --GLOW_SHADOW: 0 0 0 1px rgba(58, 135, 168, 0.55);
-  --RECOMMENDED_FILL: linear-gradient(90deg, #9a4526, #a85f2c);
-  --PRIMARY_TEXT: #fff8ef;
-  --DARK_BUTTON: rgba(30, 27, 24, 0.95);
-  --DANGER_TEXT: #e7a08a;
-  --PICK_FILL: linear-gradient(rgba(208, 100, 59, 0.28), rgba(208, 100, 59, 0.28));
-  --EDGE_GRADIENT: linear-gradient(135deg, #b5532f, #d0643b 50%, #e0a24f);
-  --HOVER_GRADIENT: linear-gradient(180deg, #2f2a25, #2a2621);
-  --FLOAT_SHADOW: 0 14px 34px rgba(0, 0, 0, 0.55);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(58, 52, 46, 0.85), rgba(50, 45, 40, 0.85));
-  --DAY_SOLID: linear-gradient(180deg, #3a342e, #302b26);
-  --DAY_EDGE: rgba(226, 217, 204, 0.1);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(130, 48, 34, 0.85), rgba(110, 40, 30, 0.85));
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #82301f, #5e2418);
-  --NEGATIVE_DAY_EDGE: rgba(232, 120, 90, 0.7);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(232, 120, 90, 0.2), rgba(232, 120, 90, 0.2));
-
-  --GLOW_RGB: 58, 135, 168;
-  --GLOW_LIGHT_RGB: 167, 196, 207;
-  --PICK_RGB: 208, 100, 59;
-  --WELL_RGB: 24, 21, 18;
-  --TINT_RGB: 255, 245, 230;
-  --YELLOW_RGB: 231, 194, 106;
-  --BOX_FILL: rgba(24, 21, 18, 0.7);
-  --PICK_EDGE: #d0643b;
-  --LIST_FILL: #2a2621;
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, #d0643b 15%, #3a87a8 40%, #a7c4cf 60%, #7d8b45 85%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #d0643b, #3a87a8, #a7c4cf, #7d8b45);
-  --TILE_FILL: #2a2621;
-
-  --PANEL_DEEP: rgba(70, 62, 54, 0.85);
-  --PANEL_SOFT: rgba(255, 245, 230, 0.03);
-  --PANEL_DARK: rgba(24, 21, 18, 0.7);
-  --PANEL_LINE: rgba(226, 217, 204, 0.1);
-  --PANEL_BORDER: rgba(226, 217, 204, 0.22);
-  --NEGATIVE_TEXT: #ec8f72;
-  --NEGATIVE_ON_RED: #f7c0ab;
-  --POSITIVE_TEXT: #a8c47a;
-  --ZERO_TEXT: #8a8277;
-  --PLACEHOLDER_TEXT: #e7c26a;
-  --RING_FILL: conic-gradient(from 225deg, #d0643b, #e0a24f, #3a87a8, #a7c4cf, #7d8b45, #d0643b);
+  color-scheme: dark;
+  --round: 0.75;
+  --bg: #1e1b18;
+  --stars: #75abc2;
+  --panel: #2e2924;
+  --raised: #3c3732;
+  --field: #171412;
+  --line: #5e5953;
+  --edges: #88837c;
+  --text: #dcd6ce;
+  --bright: #f6f0e7;
+  --soft: #bab4ad;
+  --act: #3a87a8;
+  --onAct: #101014;
+  --link: #8cb6c6;
+  --focus: #46c8ff;
+  --water: rgba(58, 135, 168, 0.3);
+  --waterEdge: #75abc2;
+  --deep: rgba(125, 139, 69, 0.42);
+  --accent: #d0643b;
+  --icons: var(--waterEdge);
+  --picked: #314349;
+  --ring: conic-gradient(#3a87a8, #d0643b, #75abc2, #d0643b, #3a87a8);
+  --low: #ff9aa5;
+  --cost: #ffb3a6;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #a9d0ff;
+  --pink: #ffa6dc;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d2d2de;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: 0 3px 0 rgba(0, 0, 0, 0.35);
+  --GLOW_RGB: 117, 171, 194;
+  --GLOW_LIGHT_RGB: 117, 171, 194;
+  --PICK_RGB: 58, 135, 168;
+  --HALO_RGB: 30, 27, 24;
+  --WELL_RGB: 23, 20, 18;
+  --INSET_RGB: 23, 20, 18;
+  --TINT_RGB: 246, 240, 231;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
-/* The four elements in the corners (fire, water, earth, air), under a fine grain */
 html[data-theme="elements"] #constellations {
   background-color: #1e1b18;
   background-image:
@@ -486,97 +280,55 @@ html[data-theme="elements"] #constellations {
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
 }
 
-html[data-theme="elements"] hr {
-  box-shadow: none;
-}
-
-html[data-theme="elements"] header .brand-icon {
-  filter: saturate(0.6) sepia(0.25);
-}
-
-/* Icons: muted, earthy, and no glow */
-html[data-theme="elements"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) saturate(0.55) sepia(0.3) brightness(1.05) !important;
-}
-
-html[data-theme="elements"] .logoutButton span {
-  color: #e8865c;
-}
-
-/* New Entry is matte too: no glow around it, hovered or not */
-html[data-theme="elements"] .newEntryPrism::before,
-html[data-theme="elements"] .newEntryButton:is(:hover, :focus-visible) .newEntryPrism::before {
-  box-shadow: none;
-}
-/* #endregion 5) ELEMENTS */
-
-
-/* #region 6) POISON */
-/* Dark purple glass with a toxic green for what's chosen and for links, purple glows, a green haze rising from the
-   bottom, and green icons with a purple glow */
+/*---------- Poison: dark, purple and green ----------*/
 html[data-theme="poison"] {
-  background-color: #0d0714;
-
-  --SHADOW: 0 0 20px rgba(80, 255, 60, 1);
-  --PICK_SHADOW: 0 0 16px rgba(80, 255, 60, 0.7);
-  --HOVER_SHADOW: 0 0 12px rgba(150, 60, 230, 0.6);
-
-  --LINK_LIGHT: #7dff5a;
-  --LINK_DARK: #2c5a1e;
-  --BASE_COLOR: #d6cbe4;
-  --TEXT_BRIGHT: #f3ecff;
-  --TEXT_DIM: #9b8cb2;
-
-  --NEON_BLUE: #8f4dff;
-  --NEON_VIOLET: #b04dff;
-  --NEON_CYAN: #7dff5a;
-  --NEON_PINK: #39ff14;
-  --TITLE_GLOW: 0 0 14px rgba(140, 255, 90, 0.35);
-
-  --GLASS: linear-gradient(180deg, rgba(36, 16, 54, 0.86), rgba(17, 8, 28, 0.9));
-  --GLASS_BUTTON: rgba(32, 14, 48, 0.78);
-  --GLASS_LINE: rgba(150, 90, 220, 0.3);
-  --GLASS_LINE_BRIGHT: rgba(170, 120, 240, 0.5);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(160, 70, 240, 0.55) 0%, rgba(120, 40, 200, 0.3) 45%, rgba(60, 20, 110, 0.12) 75%, rgba(30, 10, 60, 0.05) 100%);
-  --GLOW_EDGE: rgba(195, 130, 255, 0.9);
-  --GLOW_SHADOW: 0 0 16px rgba(150, 60, 230, 0.55), inset 0 0 12px rgba(150, 60, 230, 0.25);
-  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(50, 150, 50, 0.65), rgba(130, 50, 200, 0.65));
-  --DARK_BUTTON: rgba(10, 5, 16, 0.88);
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(120, 255, 80, 0.3) 0%, rgba(60, 200, 40, 0.18) 50%, rgba(20, 100, 10, 0.08) 85%, transparent 100%);
-  --EDGE_GRADIENT: linear-gradient(135deg, #39ff14 0%, #7dff5a 55%, #c6ff3d 100%);
-  --HOVER_GRADIENT: linear-gradient(160deg, rgba(46, 18, 72, 0.98) 0%, rgba(28, 12, 48, 0.98) 50%, rgba(16, 8, 30, 0.98) 100%);
-  --FLOAT_SHADOW: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 26px rgba(120, 255, 80, 0.15);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(52, 22, 78, 0.62) 0%, rgba(52, 22, 78, 0) 50%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(42, 18, 62), rgb(15, 7, 24));
-  --DAY_EDGE: rgba(150, 90, 220, 0.25);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(140, 10, 70, 0.7) 0%, rgba(140, 10, 70, 0) 50%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(120, 10, 60), rgb(44, 4, 24));
-  --NEGATIVE_DAY_EDGE: rgba(255, 70, 150, 0.7);
-
-  --GLOW_RGB: 150, 60, 230;
-  --GLOW_LIGHT_RGB: 190, 140, 255;
-  --PICK_RGB: 70, 220, 40;
-  --WELL_RGB: 12, 5, 20;
-  --YELLOW_RGB: 220, 255, 90;
-  --PICK_EDGE: #39ff14;
-  --LIST_FILL: rgb(24, 10, 38);
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(150, 60, 230, 0.7) 25%, rgba(110, 255, 70, 0.6) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #8f4dff, #39ff14);
-  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(120, 255, 80, 0.25), rgba(16, 8, 26, 0.92));
-
-  --PANEL_DEEP: rgba(60, 24, 92, 0.7);
-  --PANEL_SOFT: rgba(36, 14, 56, 0.35);
-  --PANEL_DARK: rgba(10, 4, 18, 0.62);
-  --PANEL_LINE: rgba(150, 90, 220, 0.18);
-  --PANEL_BORDER: rgba(170, 120, 240, 0.38);
-  --NEGATIVE_TEXT: #ff6b9a;
-  --NEGATIVE_ON_RED: #ffa3c2;
-  --POSITIVE_TEXT: #7dff5a;
-  --ZERO_TEXT: #7a6f8c;
-  --PLACEHOLDER_TEXT: #e8ff5a;
-  --RING_FILL: conic-gradient(from 200deg, #8f4dff, #39ff14, #b04dff, #7dff5a, #8f4dff);
+  color-scheme: dark;
+  --bg: #0d0714;
+  --stars: #b373ed;
+  --panel: #241036;
+  --raised: #321f44;
+  --field: #0a050f;
+  --line: #564566;
+  --edges: #817390;
+  --text: #d7d1e3;
+  --bright: #f3ecff;
+  --soft: #b3acbd;
+  --act: #963ce6;
+  --onAct: #ffffff;
+  --link: #bb82f0;
+  --focus: #46c8ff;
+  --water: rgba(150, 60, 230, 0.3);
+  --waterEdge: #b373ed;
+  --deep: rgba(70, 220, 40, 0.24);
+  --accent: #46dc28;
+  --icons: var(--waterEdge);
+  --picked: #441c67;
+  --ring: conic-gradient(#963ce6, #46dc28, #b677ee, #46dc28, #963ce6);
+  --low: #ff9aa5;
+  --cost: #ffb3a6;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #a9d0ff;
+  --pink: #ffa6dc;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d2d2de;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: 0 0 30px rgba(150, 60, 230, 0.45);
+  --GLOW_RGB: 179, 115, 237;
+  --GLOW_LIGHT_RGB: 179, 115, 237;
+  --PICK_RGB: 150, 60, 230;
+  --HALO_RGB: 13, 7, 20;
+  --WELL_RGB: 10, 5, 15;
+  --INSET_RGB: 10, 5, 15;
+  --TINT_RGB: 243, 236, 255;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
 html[data-theme="poison"] #constellations {
@@ -588,100 +340,58 @@ html[data-theme="poison"] #constellations {
     linear-gradient(180deg, #120a1c, #0a050f);
 }
 
-html[data-theme="poison"] header .brand-icon {
-  filter: drop-shadow(0 0 10px rgba(110, 255, 70, 0.45));
-}
-
-/* Icons: toxic green, glowing purple */
-html[data-theme="poison"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(4) hue-rotate(55deg) brightness(1.05) drop-shadow(0 0 6px rgba(160, 80, 240, 0.7)) !important;
-}
-
-html[data-theme="poison"] .logoutButton span {
-  color: #c98bff;
-}
-
-html[data-theme="poison"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(150, 60, 230, 0.18)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(90, 255, 60, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 6) POISON */
-
-
-/* #region 7) BLUE */
-/* A medium blue: lighter blue glass on blue, white words, pale blue glows, a warm yellow for what's chosen, and white
-   icons */
+/*---------- Blue: a medium blue ----------*/
 html[data-theme="blue"] {
-  background-color: #1f4a85;
-
-  --SHADOW: 0 0 20px rgba(255, 190, 40, 1);
-  --PICK_SHADOW: 0 0 16px rgba(255, 190, 40, 0.75);
-  --HOVER_SHADOW: 0 0 12px rgba(180, 225, 255, 0.6);
-
-  --LINK_LIGHT: #ffd166;
-  --LINK_DARK: #7a5a00;
-  --BASE_COLOR: #e3eeff;
-  --TEXT_BRIGHT: #ffffff;
-  --TEXT_DIM: #e4edfb;
-
-  --NEON_BLUE: #7cc4ff;
-  --NEON_VIOLET: #a5b8ff;
-  --NEON_CYAN: #9be7ff;
-  --NEON_PINK: #ffd166;
-  --TITLE_GLOW: 0 0 14px rgba(170, 215, 255, 0.45);
-
-  --GLASS: linear-gradient(180deg, rgba(36, 82, 150, 0.78), rgba(24, 60, 118, 0.84));
-  --GLASS_BUTTON: rgba(30, 72, 138, 0.82);
-  --GLASS_LINE: rgba(200, 225, 255, 0.3);
-  --GLASS_LINE_BRIGHT: rgba(220, 235, 255, 0.55);
-  --GLASS_SHADOW: 0 10px 26px rgba(6, 22, 52, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(160, 215, 255, 0.3) 0%, rgba(110, 180, 255, 0.2) 45%, rgba(60, 130, 230, 0.1) 75%, rgba(40, 100, 200, 0.04) 100%);
-  --GLOW_EDGE: rgba(215, 238, 255, 0.95);
-  --GLOW_SHADOW: 0 0 16px rgba(150, 210, 255, 0.55), inset 0 0 12px rgba(150, 210, 255, 0.25);
-  /* (A deeper blue than the cards, so a recommended button's white words stand out on it) */
-  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(10, 80, 170, 0.95), rgba(24, 106, 200, 0.95));
-  --DARK_BUTTON: rgba(14, 38, 80, 0.9);
-  --DANGER_TEXT: #ffb3bd;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 210, 90, 0.16) 0%, rgba(255, 170, 30, 0.12) 50%, rgba(160, 100, 0, 0.05) 85%, transparent 100%);
-  --PLACEHOLDER_COLOR: rgba(200, 220, 245, 0.55);
-  --EDGE_GRADIENT: linear-gradient(135deg, #ffb703 0%, #ffd166 55%, #fff3b0 100%);
-  --HOVER_GRADIENT: linear-gradient(160deg, rgba(40, 90, 162, 0.98) 0%, rgba(30, 72, 138, 0.98) 50%, rgba(22, 58, 116, 0.98) 100%);
-  --FLOAT_SHADOW: 0 16px 40px rgba(6, 22, 52, 0.6), 0 0 26px rgba(150, 210, 255, 0.25);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(44, 96, 170, 0.62) 0%, rgba(44, 96, 170, 0) 50%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(40, 90, 160), rgb(24, 60, 116));
-  --DAY_EDGE: rgba(200, 225, 255, 0.25);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(160, 30, 70, 0.72) 0%, rgba(160, 30, 70, 0) 50%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(150, 28, 66), rgb(70, 14, 40));
-  --NEGATIVE_DAY_EDGE: rgba(255, 140, 160, 0.75);
-
-  --GLOW_RGB: 150, 210, 255;
-  --GLOW_LIGHT_RGB: 200, 230, 255;
-  --PICK_RGB: 255, 190, 40;
-  --SHADE_RGB: 6, 22, 52;
-  --HALO_RGB: 8, 28, 64;
-  --WELL_RGB: 14, 40, 84;
-  --INSET_RGB: 8, 28, 64;
-  --YELLOW_RGB: 255, 214, 102;
-  --PICK_EDGE: #ffb703;
-  --LIST_FILL: rgb(26, 62, 120);
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(200, 230, 255, 0.7) 25%, rgba(150, 210, 255, 0.7) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #7cc4ff, #ffd166);
-  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(160, 215, 255, 0.35), rgba(18, 48, 98, 0.92));
-
-  --PANEL_DEEP: rgba(20, 56, 112, 0.75);
-  --PANEL_SOFT: rgba(16, 44, 92, 0.35);
-  --PANEL_DARK: rgba(10, 32, 70, 0.62);
-  --PANEL_LINE: rgba(200, 225, 255, 0.18);
-  --PANEL_BORDER: rgba(215, 235, 255, 0.4);
-  --NEGATIVE_TEXT: #ffbcc8;
-  --NEGATIVE_ON_RED: #ffc4cf;
-  --POSITIVE_TEXT: #8ff0b4;
-  --ZERO_TEXT: #9fb3d1;
-  --PLACEHOLDER_TEXT: #ffe066;
-  --RING_FILL: conic-gradient(from 200deg, #9be7ff, #ffffff, #7cc4ff, #ffd166, #9be7ff);
+  color-scheme: dark;
+  --down: #ffb0b0;
+  --up: #8df5bd;
+  --bg: #2457a0;
+  --stars: #d1ebff;
+  --panel: #24528f;
+  --raised: #1f477b;
+  --field: #1b4178;
+  --line: #597caa;
+  --edges: #98adca;
+  --text: #e5ebf4;
+  --bright: #ffffff;
+  --soft: #e1e8f2;
+  --act: #96d2ff;
+  --tint: 9%;
+  --onAct: #101014;
+  --link: #cfebff;
+  --focus: #46c8ff;
+  --water: rgba(8, 28, 72, 0.3);
+  --waterEdge: #d1ebff;
+  --deep: rgba(8, 28, 72, 0.55);
+  --accent: #ffbe28;
+  --icons: var(--waterEdge);
+  --picked: #163c73;
+  --ring: conic-gradient(#96d2ff, #ffbe28, #b6e0ff, #ffbe28, #96d2ff);
+  --low: #ffe3e6;
+  --cost: #ffe4df;
+  --gain: #c5f6dd;
+  --meal: #ffe6c8;
+  --blue: #e0eeff;
+  --pink: #ffe3f4;
+  --gold: #ffe7b4;
+  --teal: #cbf4f1;
+  --gray: #eaeaf0;
+  --yellow: #ffe872;
+  --s1: #b0befa;
+  --s2: #ebb590;
+  --s3: #82ceba;
+  --s4: #e5b0e5;
+  --s5: #d0bf83;
+  --lift: 0 10px 30px rgba(8, 28, 72, 0.5);
+  --GLOW_RGB: 209, 235, 255;
+  --GLOW_LIGHT_RGB: 209, 235, 255;
+  --PICK_RGB: 150, 210, 255;
+  --HALO_RGB: 36, 87, 160;
+  --WELL_RGB: 27, 65, 120;
+  --INSET_RGB: 27, 65, 120;
+  --TINT_RGB: 255, 255, 255;
+  --YELLOW_RGB: 255, 232, 114;
+  --SHADE_RGB: 0, 0, 0;
 }
 
 html[data-theme="blue"] #constellations {
@@ -692,100 +402,58 @@ html[data-theme="blue"] #constellations {
     linear-gradient(180deg, #23579e, #1b4580);
 }
 
-/* Icons: white, with a pale glow */
-html[data-theme="blue"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(2) drop-shadow(0 0 6px rgba(200, 230, 255, 0.75)) !important;
-}
-
-html[data-theme="blue"] .logoutButton span {
-  color: #ffd166;
-}
-
-/* A chosen card's smaller line (like a theme's few words) is white, so it reads over the warm glow */
-html[data-theme="blue"] .choiceList .budgetButton[aria-checked="true"] .choiceDetail:not(.negative) {
-  color: var(--TEXT_BRIGHT);
-}
-
-html[data-theme="blue"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(160, 215, 255, 0.16)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(255, 214, 102, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 7) BLUE */
-
-
-/* #region 8) FALL */
-/* An autumn evening: warm brown glass, cream words, a pumpkin orange glow, maple red for what's chosen, gold, a sunset
-   rising from the bottom over a pumpkin patch, warm orange icons, and falling leaves, acorns, and pumpkins for stars */
+/*---------- Fall: pumpkin orange and maple red on warm brown ----------*/
 html[data-theme="fall"] {
-  background-color: #1a0f08;
-
-  --SHADOW: 0 0 20px rgba(232, 67, 46, 1);
-  --PICK_SHADOW: 0 0 16px rgba(232, 67, 46, 0.75);
-  --HOVER_SHADOW: 0 0 12px rgba(255, 138, 42, 0.55);
-
-  --LINK_LIGHT: #ffa24c;
-  --LINK_DARK: #7a3a0e;
-  --BASE_COLOR: #ecd9c6;
-  --TEXT_BRIGHT: #fff3e4;
-  --TEXT_DIM: #c9ab90;
-
-  --NEON_BLUE: #ff8a2a;
-  --NEON_VIOLET: #c2410c;
-  --NEON_CYAN: #ffc65c;
-  --NEON_PINK: #e8432e;
-  --TITLE_GLOW: 0 0 14px rgba(255, 138, 42, 0.4);
-
-  --GLASS: linear-gradient(180deg, rgba(58, 32, 16, 0.86), rgba(34, 18, 9, 0.9));
-  --GLASS_BUTTON: rgba(62, 34, 16, 0.8);
-  --GLASS_LINE: rgba(255, 160, 80, 0.24);
-  --GLASS_LINE_BRIGHT: rgba(255, 180, 100, 0.48);
-  --GLASS_SHADOW: 0 10px 28px rgba(10, 4, 0, 0.55), inset 0 1px 0 rgba(255, 220, 170, 0.07);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 150, 50, 0.45) 0%, rgba(230, 100, 20, 0.26) 45%, rgba(140, 50, 10, 0.12) 75%, rgba(70, 25, 5, 0.05) 100%);
-  --GLOW_EDGE: rgba(255, 178, 92, 0.92);
-  --GLOW_SHADOW: 0 0 16px rgba(255, 138, 42, 0.5), inset 0 0 12px rgba(255, 138, 42, 0.22);
-  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(168, 52, 10, 0.92), rgba(206, 86, 16, 0.92));
-  --PRIMARY_TEXT: #fff8ee;
-  --DARK_BUTTON: rgba(22, 11, 5, 0.9);
-  --DANGER_TEXT: #f0a58c;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 110, 70, 0.42) 0%, rgba(220, 50, 30, 0.22) 50%, rgba(120, 20, 10, 0.08) 85%, transparent 100%);
-  --EDGE_GRADIENT: linear-gradient(135deg, #8c1c13 0%, #e8432e 55%, #ff8a3d 100%);
-  --HOVER_GRADIENT: linear-gradient(160deg, rgba(74, 38, 16, 0.98) 0%, rgba(50, 26, 12, 0.98) 50%, rgba(32, 16, 8, 0.98) 100%);
-  --FLOAT_SHADOW: 0 16px 40px rgba(8, 3, 0, 0.75), 0 0 26px rgba(255, 138, 42, 0.22);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(92, 48, 20, 0.6) 0%, rgba(92, 48, 20, 0) 50%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(72, 38, 16), rgb(30, 15, 7));
-  --DAY_EDGE: rgba(255, 160, 80, 0.2);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(150, 20, 24, 0.72) 0%, rgba(150, 20, 24, 0) 50%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(130, 18, 22), rgb(50, 6, 8));
-  --NEGATIVE_DAY_EDGE: rgba(255, 90, 80, 0.75);
-
+  color-scheme: dark;
+  --bg: #1a0f08;
+  --stars: #ff8a2a;
+  --panel: #3a2010;
+  --raised: #482f1f;
+  --field: #140b06;
+  --line: #695343;
+  --edges: #937f6f;
+  --text: #e4d8ca;
+  --bright: #fff3e4;
+  --soft: #c8beb2;
+  --act: #ff8a2a;
+  --tint: 14%;
+  --onAct: #101014;
+  --link: #ffaf6b;
+  --focus: #46c8ff;
+  --water: rgba(255, 170, 70, 0.24);
+  --waterEdge: #ff8a2a;
+  --deep: rgba(160, 90, 30, 0.44);
+  --accent: #e8432e;
+  --icons: var(--waterEdge);
+  --picked: #713e17;
+  --ring: conic-gradient(#ff8a2a, #e8432e, #ffad6a, #e8432e, #ff8a2a);
+  --low: #ffa8b2;
+  --cost: #ffb3a6;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #a9d0ff;
+  --pink: #ffa6dc;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d2d2de;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: 0 0 32px rgba(255, 138, 42, 0.3);
   --GLOW_RGB: 255, 138, 42;
-  --GLOW_LIGHT_RGB: 255, 190, 120;
-  --PICK_RGB: 232, 67, 46;
-  --WELL_RGB: 26, 13, 6;
-  --YELLOW_RGB: 255, 200, 60;
-  --PICK_EDGE: #ff6a3d;
-  --LIST_FILL: rgb(44, 23, 11);
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(255, 138, 42, 0.7) 25%, rgba(232, 67, 46, 0.6) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #e8432e, #ff8a2a, #ffc65c);
-  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(255, 138, 42, 0.32), rgba(30, 15, 7, 0.92));
-
-  --PANEL_DEEP: rgba(96, 46, 16, 0.7);
-  --PANEL_SOFT: rgba(64, 32, 14, 0.35);
-  --PANEL_DARK: rgba(24, 12, 5, 0.62);
-  --PANEL_LINE: rgba(255, 160, 80, 0.16);
-  --PANEL_BORDER: rgba(255, 180, 100, 0.36);
-  --NEGATIVE_TEXT: #ff7b6b;
-  --NEGATIVE_ON_RED: #ffb0a5;
-  --POSITIVE_TEXT: #a9dc76;
-  --ZERO_TEXT: #8f7563;
-  --PLACEHOLDER_TEXT: #ffd45c;
-  --RING_FILL: conic-gradient(from 200deg, #e8432e, #ff8a2a, #ffc65c, #b4561c, #e8432e);
+  --GLOW_LIGHT_RGB: 255, 138, 42;
+  --PICK_RGB: 255, 138, 42;
+  --HALO_RGB: 26, 15, 8;
+  --WELL_RGB: 20, 11, 6;
+  --INSET_RGB: 20, 11, 6;
+  --TINT_RGB: 255, 243, 228;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
-/* A sunset glow rising from the bottom, over a dark hill with pumpkins on it */
 html[data-theme="fall"] #constellations {
   background-color: #1a0f08;
   background-image:
@@ -799,107 +467,67 @@ html[data-theme="fall"] #constellations {
   background-repeat: repeat-x, no-repeat, no-repeat, no-repeat, no-repeat;
 }
 
-html[data-theme="fall"] header .brand-icon {
-  filter: drop-shadow(0 0 10px rgba(255, 138, 42, 0.45));
-}
-
-/* Icons: warm orange, glowing */
-html[data-theme="fall"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(3.5) hue-rotate(-15deg) brightness(1.05) drop-shadow(0 0 5px rgba(255, 138, 42, 0.45)) !important;
-}
-
-html[data-theme="fall"] .logoutButton span {
-  color: #ffa24c;
-}
-
-html[data-theme="fall"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(255, 138, 42, 0.16)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(232, 67, 46, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 8) FALL */
-
-
-/* #region 9) WINTER */
-/* A snowy day, light: white frosted cards with icy blue edges on a pale blue sky, navy words, an icy blue glow,
-   sapphire for what's chosen, snow drifts at the bottom, navy icons, and snowflakes for stars */
+/*---------- Winter: light: frost, icy blues, and snow ----------*/
 html[data-theme="winter"] {
   color-scheme: light;
-  background-color: #e3effb;
-
-  --SHADOW: 0 0 14px rgba(39, 71, 201, 0.45);
-  --PICK_SHADOW: 0 0 0 2px rgba(39, 71, 201, 0.3), 0 0 12px rgba(39, 71, 201, 0.25);
-  --HOVER_SHADOW: 0 2px 10px rgba(20, 60, 110, 0.14), 0 0 10px rgba(58, 155, 224, 0.35);
-
-  --LINK_LIGHT: #1d5fbf;
-  --LINK_DARK: #0b3270;
-  --BASE_COLOR: #23405f;
-  --TEXT_BRIGHT: #0c2440;
-  --TEXT_DIM: #456582;
-
-  --NEON_BLUE: #2f86d6;
-  --NEON_VIOLET: #5b6fd8;
-  --NEON_CYAN: #0b7fb0;
-  --NEON_PINK: #7aa7e6;
-  --TITLE_GLOW: none;
-
-  --GLASS: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(241, 248, 255, 0.92));
-  --GLASS_BUTTON: rgba(255, 255, 255, 0.86);
-  --GLASS_LINE: rgba(64, 130, 200, 0.24);
-  --GLASS_LINE_BRIGHT: rgba(64, 130, 200, 0.45);
-  --GLASS_SHADOW: 0 1px 2px rgba(20, 60, 110, 0.08), 0 8px 22px rgba(20, 60, 110, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(120, 190, 255, 0.22) 0%, rgba(120, 190, 255, 0.16) 55%, rgba(120, 190, 255, 0.04) 100%);
-  --GLOW_EDGE: #3a9be0;
-  --GLOW_SHADOW: 0 0 0 1px rgba(58, 155, 224, 0.25), 0 0 14px rgba(58, 155, 224, 0.3);
-  --RECOMMENDED_FILL: linear-gradient(90deg, #15579c, #1d6cb8);
-  --PRIMARY_TEXT: #ffffff;
-  --DARK_BUTTON: #e8f1fa;
-  --DANGER_TEXT: #b91c1c;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(39, 71, 201, 0.16) 0%, rgba(39, 71, 201, 0.08) 60%, transparent 100%);
-  --PLACEHOLDER_COLOR: rgba(90, 120, 150, 0.6);
-  --EDGE_GRADIENT: linear-gradient(135deg, #1e3a8a, #2747c9 55%, #5b8def);
-  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 255, 255, 0.98), rgba(236, 245, 255, 0.98));
-  --FLOAT_SHADOW: 0 16px 40px rgba(20, 60, 110, 0.22), 0 0 0 1px rgba(64, 130, 200, 0.12);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(240, 247, 255, 0.85));
-  --DAY_SOLID: linear-gradient(180deg, #ffffff, #eef6ff);
-  --DAY_EDGE: rgba(64, 130, 200, 0.22);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #fde4e4, #fff3f3);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #fde4e4, #fff3f3);
-  --NEGATIVE_DAY_EDGE: rgba(220, 38, 38, 0.5);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(220, 38, 38, 0.1), rgba(220, 38, 38, 0.1));
-
-  --GLOW_RGB: 58, 155, 224;
-  --GLOW_LIGHT_RGB: 140, 200, 245;
-  --PICK_RGB: 39, 71, 201;
-  --SHADE_RGB: 20, 50, 90;
-  --HALO_RGB: 255, 255, 255;
+  --round: 1.05;
+  --down: #c8202f;
+  --up: #0b7a41;
+  --redGlow: rgba(255, 70, 100, 0.44);
+  --orangeGlow: rgba(255, 140, 20, 0.62);
+  --yellowGlow: rgba(255, 204, 0, 0.66);
+  --bg: #e3effb;
+  --stars: #25638f;
+  --panel: #ffffff;
+  --raised: #e7f3fb;
+  --field: #ffffff;
+  --line: #ced3d9;
+  --edges: #7e8691;
+  --text: #263c56;
+  --bright: #0c2440;
+  --soft: #415468;
+  --act: #3a9be0;
+  --tint: 14%;
+  --onAct: #101014;
+  --link: #1f547c;
+  --focus: #0a66c8;
+  --water: rgba(58, 155, 224, 0.3);
+  --waterEdge: #25638f;
+  --deep: rgba(39, 71, 201, 0.26);
+  --accent: #2747c9;
+  --icons: var(--waterEdge);
+  --picked: #cce5f7;
+  --below: rgba(150, 18, 50, 0.95);
+  --onBelow: #ffe3e7;
+  --shade: rgba(24, 24, 48, 0.5);
+  --ring: conic-gradient(#3a9be0, #2747c9, #296d9d, #2747c9, #3a9be0);
+  --low: #a11029;
+  --cost: #972d10;
+  --gain: #0a5e37;
+  --meal: #7c4400;
+  --blue: #1d4fa2;
+  --pink: #97196b;
+  --gold: #6b4c00;
+  --teal: #095b58;
+  --gray: #4a4f5c;
+  --yellow: #714a00;
+  --s1: #3557d6;
+  --s2: #c2571a;
+  --s3: #0f8a6a;
+  --s4: #b03fb0;
+  --s5: #8a6d00;
+  --lift: 0 6px 26px rgba(58, 130, 200, 0.32);
+  --GLOW_RGB: 37, 99, 143;
+  --GLOW_LIGHT_RGB: 37, 99, 143;
+  --PICK_RGB: 58, 155, 224;
+  --HALO_RGB: 227, 239, 251;
   --WELL_RGB: 255, 255, 255;
-  --INSET_RGB: 200, 220, 240;
+  --INSET_RGB: 231, 243, 251;
   --TINT_RGB: 12, 36, 64;
-  --YELLOW_RGB: 202, 138, 4;
-  --BOX_FILL: #ffffff;
-  --PICK_EDGE: #2747c9;
-  --LIST_FILL: #ffffff;
-  --TEXT_HOT: #0c2440;
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(58, 155, 224, 0.5) 25%, rgba(140, 200, 245, 0.6) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #2f86d6, #7cc4f5);
-  --TILE_FILL: linear-gradient(180deg, #f2f8ff, #e2effb);
-
-  --PANEL_DEEP: #e6f0fb;
-  --PANEL_SOFT: rgba(64, 130, 200, 0.05);
-  --PANEL_DARK: #f5f9fe;
-  --PANEL_LINE: rgba(64, 130, 200, 0.14);
-  --PANEL_BORDER: rgba(64, 130, 200, 0.28);
-  --NEGATIVE_TEXT: #b42020;
-  --POSITIVE_TEXT: #0b7350;
-  --ZERO_TEXT: #8aa0b8;
-  --PLACEHOLDER_TEXT: #9a4708;
-  --RING_FILL: conic-gradient(from 200deg, #ffffff, #cfe9ff, #ffffff, #9fd4ff, #ffffff);
+  --YELLOW_RGB: 113, 74, 0;
+  --SHADE_RGB: 24, 24, 48;
 }
 
-/* A pale winter sky, a low sun at the top left, and snow drifts along the bottom */
 html[data-theme="winter"] #constellations {
   background-color: #e3effb;
   background-image:
@@ -911,96 +539,58 @@ html[data-theme="winter"] #constellations {
   background-repeat: no-repeat;
 }
 
-/* Icons: navy */
-html[data-theme="winter"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.35) sepia(1) saturate(4) hue-rotate(175deg) brightness(1.1) !important;
-}
-
-html[data-theme="winter"] .logoutButton span {
-  color: #c2185b;
-}
-
-html[data-theme="winter"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(140, 200, 245, 0.22)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(58, 155, 224, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 9) WINTER */
-
-
-/* #region 10) FESTIVE */
-/* The holidays: deep pine green glass with gold edges, warm white words, a gold glow, cranberry red buttons and what's
-   chosen, a string of lights along the top and snow along the bottom, gold icons, and ornaments, holly, snowflakes,
-   gold stars, and candy canes for stars */
+/*---------- Festive: pine green, cranberry red, and gold, with lights ----------*/
 html[data-theme="festive"] {
-  background-color: #06190f;
-
-  --SHADOW: 0 0 20px rgba(230, 57, 70, 1);
-  --PICK_SHADOW: 0 0 16px rgba(230, 57, 70, 0.75);
-  --HOVER_SHADOW: 0 0 12px rgba(242, 193, 78, 0.55);
-
-  --LINK_LIGHT: #f2c14e;
-  --LINK_DARK: #7a5a10;
-  --BASE_COLOR: #e8e1cf;
-  --TEXT_BRIGHT: #fffaf0;
-  --TEXT_DIM: #cfc8b0;
-
-  --NEON_BLUE: #f2c14e;
-  --NEON_VIOLET: #c81d25;
-  --NEON_CYAN: #6fd08c;
-  --NEON_PINK: #ff5d6c;
-  --TITLE_GLOW: 0 0 14px rgba(242, 193, 78, 0.4);
-
-  --GLASS: linear-gradient(180deg, rgba(16, 58, 36, 0.86), rgba(8, 34, 20, 0.9));
-  --GLASS_BUTTON: rgba(14, 52, 32, 0.8);
-  --GLASS_LINE: rgba(242, 193, 78, 0.26);
-  --GLASS_LINE_BRIGHT: rgba(242, 205, 110, 0.5);
-  --GLASS_SHADOW: 0 10px 28px rgba(0, 8, 3, 0.55), inset 0 1px 0 rgba(255, 240, 200, 0.07);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 214, 120, 0.38) 0%, rgba(242, 170, 60, 0.2) 45%, rgba(150, 100, 20, 0.1) 75%, rgba(80, 50, 10, 0.04) 100%);
-  --GLOW_EDGE: rgba(246, 206, 110, 0.95);
-  --GLOW_SHADOW: 0 0 16px rgba(242, 193, 78, 0.5), inset 0 0 12px rgba(242, 193, 78, 0.22);
-  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(150, 18, 24, 0.95), rgba(196, 32, 48, 0.95));
-  --PRIMARY_TEXT: #fffaf0;
-  --DARK_BUTTON: rgba(4, 18, 10, 0.9);
-  --DANGER_TEXT: #ff9aa2;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 90, 100, 0.42) 0%, rgba(214, 40, 57, 0.22) 50%, rgba(120, 10, 20, 0.08) 85%, transparent 100%);
-  --EDGE_GRADIENT: linear-gradient(135deg, #8d0b13 0%, #e63946 55%, #f2c14e 100%);
-  --HOVER_GRADIENT: linear-gradient(160deg, rgba(20, 70, 44, 0.98) 0%, rgba(12, 50, 30, 0.98) 50%, rgba(8, 34, 20, 0.98) 100%);
-  --FLOAT_SHADOW: 0 16px 40px rgba(0, 8, 3, 0.75), 0 0 26px rgba(242, 193, 78, 0.2);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(24, 84, 52, 0.6) 0%, rgba(24, 84, 52, 0) 50%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(20, 70, 44), rgb(6, 26, 15));
-  --DAY_EDGE: rgba(242, 193, 78, 0.2);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(150, 14, 26, 0.75) 0%, rgba(150, 14, 26, 0) 50%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(130, 12, 24), rgb(48, 4, 10));
-  --NEGATIVE_DAY_EDGE: rgba(255, 90, 100, 0.8);
-
+  color-scheme: dark;
+  --bg: #06190f;
+  --stars: #f2c14e;
+  --panel: #103a24;
+  --raised: #214732;
+  --field: #05130b;
+  --line: #496855;
+  --edges: #7f9283;
+  --text: #e1dfd5;
+  --bright: #fffaf0;
+  --soft: #d4d5cf;
+  --act: #f2c14e;
+  --tint: 14%;
+  --onAct: #101014;
+  --link: #f7d587;
+  --focus: #46c8ff;
+  --water: rgba(242, 193, 78, 0.24);
+  --waterEdge: #f2c14e;
+  --deep: rgba(46, 158, 91, 0.44);
+  --accent: #e63946;
+  --icons: var(--waterEdge);
+  --picked: #4f6030;
+  --ring: conic-gradient(#f2c14e, #e63946, #f6d483, #e63946, #f2c14e);
+  --low: #ffc6cd;
+  --cost: #ffc7bd;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #b5d7ff;
+  --pink: #ffc2e7;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d3d3df;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: 0 0 28px rgba(242, 193, 78, 0.3);
   --GLOW_RGB: 242, 193, 78;
-  --GLOW_LIGHT_RGB: 255, 226, 150;
-  --PICK_RGB: 230, 57, 70;
-  --WELL_RGB: 4, 20, 11;
-  --YELLOW_RGB: 255, 214, 92;
-  --PICK_EDGE: #ff4d5a;
-  --LIST_FILL: rgb(10, 40, 24);
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(230, 57, 70, 0.7) 20%, rgba(242, 193, 78, 0.7) 50%, rgba(60, 170, 100, 0.7) 80%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #c81d25, #f2c14e, #2e9e5b);
-  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(242, 193, 78, 0.3), rgba(6, 26, 15, 0.92));
-
-  --PANEL_DEEP: rgba(20, 80, 48, 0.7);
-  --PANEL_SOFT: rgba(14, 56, 34, 0.35);
-  --PANEL_DARK: rgba(4, 20, 11, 0.62);
-  --PANEL_LINE: rgba(242, 193, 78, 0.16);
-  --PANEL_BORDER: rgba(242, 205, 110, 0.36);
-  --NEGATIVE_TEXT: #ff8a92;
-  --NEGATIVE_ON_RED: #ffaab0;
-  --POSITIVE_TEXT: #7ee08f;
-  --ZERO_TEXT: #7f8f80;
-  --PLACEHOLDER_TEXT: #ffd75e;
-  --RING_FILL: conic-gradient(#e63946, #f2c14e, #2e9e5b, #e63946, #f2c14e, #2e9e5b, #e63946);
+  --GLOW_LIGHT_RGB: 242, 193, 78;
+  --PICK_RGB: 242, 193, 78;
+  --HALO_RGB: 6, 25, 15;
+  --WELL_RGB: 5, 19, 11;
+  --INSET_RGB: 5, 19, 11;
+  --TINT_RGB: 255, 250, 240;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
-/* A string of lights along the top, warm light from below, and snow along the bottom, on deep pine green */
 html[data-theme="festive"] #constellations {
   background-color: #06190f;
   background-image:
@@ -1015,112 +605,68 @@ html[data-theme="festive"] #constellations {
   background-repeat: repeat-x, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
 }
 
-html[data-theme="festive"] header .brand-icon {
-  filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.45));
-}
-
-/* Icons: gold, glowing */
-html[data-theme="festive"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(2.6) hue-rotate(2deg) brightness(1.12) drop-shadow(0 0 5px rgba(242, 193, 78, 0.5)) !important;
-}
-
-html[data-theme="festive"] .logoutButton span {
-  color: #ff6b75;
-}
-
-html[data-theme="festive"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(255, 255, 255, 0.09)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(242, 193, 78, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 10) FESTIVE */
-
-
-/* #region 11) FLORAL */
-/* Pastel and light: blush pink, lavender, and mint, with flowers in the corners, white cards with pink edges and extra
-   round corners, plum words, a pink glow, lavender for what's chosen, a rounded font where the device has one, plum
-   icons, and blossoms, petals, and hearts for stars */
+/*---------- Floral: light: pink, lavender, and mint, with flowers ----------*/
 html[data-theme="floral"] {
   color-scheme: light;
-  background-color: #fde8f1;
-
-  --FONT: ui-rounded, "SF Pro Rounded", 'Main Font', sans-serif;
-  --GLASS_RADIUS: 22px;
-  --DAY_RADIUS: clamp(6px, 1.4vmin, 14px);
-  --SHADOW: 0 0 16px rgba(155, 109, 255, 0.55);
-  --PICK_SHADOW: 0 0 0 2px rgba(155, 109, 255, 0.3), 0 0 14px rgba(155, 109, 255, 0.35);
-  --HOVER_SHADOW: 0 2px 10px rgba(120, 40, 90, 0.12), 0 0 12px rgba(244, 114, 182, 0.4);
-
-  --LINK_LIGHT: #c2367f;
-  --LINK_DARK: #7a1f52;
-  --BASE_COLOR: #5a3552;
-  --TEXT_BRIGHT: #3d1a35;
-  --TEXT_DIM: #74506a;
-
-  --NEON_BLUE: #ec5c9f;
-  --NEON_VIOLET: #8b5cf6;
-  --NEON_CYAN: #0f8f7a;
-  --NEON_PINK: #db2777;
-  --TITLE_GLOW: none;
-
-  --GLASS: linear-gradient(180deg, rgba(255, 252, 254, 0.9), rgba(255, 243, 249, 0.92));
-  --GLASS_BUTTON: rgba(255, 255, 255, 0.88);
-  --GLASS_LINE: rgba(214, 120, 170, 0.26);
-  --GLASS_LINE_BRIGHT: rgba(214, 120, 170, 0.48);
-  --GLASS_SHADOW: 0 2px 4px rgba(150, 60, 110, 0.06), 0 10px 24px rgba(150, 60, 110, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 160, 200, 0.22) 0%, rgba(255, 160, 200, 0.18) 55%, rgba(255, 160, 200, 0.04) 100%);
-  --GLOW_EDGE: #f472b6;
-  --GLOW_SHADOW: 0 0 0 1px rgba(244, 114, 182, 0.25), 0 0 14px rgba(244, 114, 182, 0.32);
-  --RECOMMENDED_FILL: linear-gradient(90deg, #a0256a, #b0337a);
-  --PRIMARY_TEXT: #ffffff;
-  --DARK_BUTTON: #fbeef5;
-  --DANGER_TEXT: #b91c4a;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(155, 109, 255, 0.2) 0%, rgba(155, 109, 255, 0.1) 60%, transparent 100%);
-  --PLACEHOLDER_COLOR: rgba(150, 110, 140, 0.6);
-  --EDGE_GRADIENT: linear-gradient(135deg, #7c4dff, #a78bfa 55%, #f0abfc);
-  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 252, 254, 0.98), rgba(253, 238, 246, 0.98));
-  --FLOAT_SHADOW: 0 16px 40px rgba(150, 60, 110, 0.2), 0 0 0 1px rgba(214, 120, 170, 0.12);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 245, 250, 0.88));
-  --DAY_SOLID: linear-gradient(180deg, #ffffff, #fff1f7);
-  --DAY_EDGE: rgba(214, 120, 170, 0.24);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #ffe0e6, #fff2f5);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #ffe0e6, #fff2f5);
-  --NEGATIVE_DAY_EDGE: rgba(225, 29, 72, 0.5);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(225, 29, 72, 0.1), rgba(225, 29, 72, 0.1));
-
-  --GLOW_RGB: 244, 114, 182;
-  --GLOW_LIGHT_RGB: 251, 182, 214;
-  --PICK_RGB: 155, 109, 255;
-  --SHADE_RGB: 90, 30, 70;
-  --HALO_RGB: 255, 255, 255;
+  --font: ui-rounded, "SF Pro Rounded", "Main Font", sans-serif;
+  --round: 1.25;
+  --down: #c8202f;
+  --up: #0b7a41;
+  --redGlow: rgba(255, 70, 100, 0.44);
+  --orangeGlow: rgba(255, 140, 20, 0.62);
+  --yellowGlow: rgba(255, 204, 0, 0.66);
+  --bg: #fde8f1;
+  --stars: #92446d;
+  --panel: #fffcfe;
+  --raised: #feebf5;
+  --field: #ffffff;
+  --line: #d8cfd6;
+  --edges: #90818d;
+  --text: #54334c;
+  --bright: #3d1a35;
+  --soft: #684c5f;
+  --act: #f472b6;
+  --onAct: #101014;
+  --link: #823c63;
+  --focus: #0a66c8;
+  --water: rgba(196, 150, 255, 0.26);
+  --waterEdge: #92446d;
+  --deep: rgba(155, 109, 255, 0.36);
+  --surf: #7a4fd0;
+  --accent: #9b6dff;
+  --icons: var(--waterEdge);
+  --picked: #fcd8eb;
+  --below: rgba(150, 18, 50, 0.95);
+  --onBelow: #ffe3e7;
+  --shade: rgba(24, 24, 48, 0.5);
+  --ring: conic-gradient(#f472b6, #9b6dff, #ab507f, #9b6dff, #f472b6);
+  --low: #a8112b;
+  --cost: #972d10;
+  --gain: #0a6039;
+  --meal: #7f4500;
+  --blue: #1d51a5;
+  --pink: #9b1a6d;
+  --gold: #6e4d00;
+  --teal: #095d5a;
+  --gray: #4a4f5c;
+  --yellow: #734b00;
+  --s1: #3557d6;
+  --s2: #c2571a;
+  --s3: #0f8a6a;
+  --s4: #b03fb0;
+  --s5: #8a6d00;
+  --lift: 0 6px 28px rgba(236, 110, 170, 0.32);
+  --GLOW_RGB: 146, 68, 109;
+  --GLOW_LIGHT_RGB: 146, 68, 109;
+  --PICK_RGB: 244, 114, 182;
+  --HALO_RGB: 253, 232, 241;
   --WELL_RGB: 255, 255, 255;
-  --INSET_RGB: 240, 214, 228;
+  --INSET_RGB: 254, 235, 245;
   --TINT_RGB: 61, 26, 53;
-  --YELLOW_RGB: 202, 138, 4;
-  --BOX_FILL: #ffffff;
-  --PICK_EDGE: #8b5cf6;
-  --LIST_FILL: #fffafd;
-  --TEXT_HOT: #3d1a35;
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(244, 114, 182, 0.55) 25%, rgba(167, 139, 250, 0.55) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #f472b6, #a78bfa, #6ee7c8);
-  --TILE_FILL: linear-gradient(180deg, #fff5fa, #fde7f2);
-
-  --PANEL_DEEP: #fde7f2;
-  --PANEL_SOFT: rgba(244, 114, 182, 0.05);
-  --PANEL_DARK: #fff7fb;
-  --PANEL_LINE: rgba(214, 120, 170, 0.15);
-  --PANEL_BORDER: rgba(214, 120, 170, 0.3);
-  --NEGATIVE_TEXT: #b5173f;
-  --POSITIVE_TEXT: #0b7356;
-  --ZERO_TEXT: #a58ea0;
-  --PLACEHOLDER_TEXT: #9a4708;
-  --RING_FILL: conic-gradient(from 200deg, #f472b6, #f9a8d4, #a78bfa, #6ee7c8, #fdba74, #f472b6);
+  --YELLOW_RGB: 115, 75, 0;
+  --SHADE_RGB: 24, 24, 48;
 }
 
-/* Blush, lavender, and mint, with a spray of flowers in the top right and bottom left corners (away from the page's
-   title at the top left) */
 html[data-theme="floral"] #constellations {
   background-color: #fde8f1;
   background-image:
@@ -1135,103 +681,60 @@ html[data-theme="floral"] #constellations {
   background-repeat: no-repeat;
 }
 
-/* Icons: plum */
-html[data-theme="floral"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.42) sepia(1) saturate(3) hue-rotate(285deg) brightness(1.1) !important;
-}
-
-html[data-theme="floral"] .logoutButton span {
-  color: #c2367f;
-}
-
-html[data-theme="floral"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(244, 114, 182, 0.12)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(167, 139, 250, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 11) FLORAL */
-
-
-/* #region 12) DIGITAL */
-/* Blocky: every corner square, a terminal's font, black glass with green pixel edges and hard shadows, pale green
-   words, a neon green glow, amber for what's chosen, a green grid behind the page, a square New Entry, green icons, and
-   pixels and bits for stars */
+/*---------- Digital: square, dashed, a terminal's green ----------*/
 html[data-theme="digital"] {
-  background-color: #020805;
-
-  --FONT: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace;
-  --GLASS_RADIUS: 0px;
-  --DAY_RADIUS: 0px;
-  --SHADOW: 0 0 18px rgba(255, 176, 0, 0.9);
-  --PICK_SHADOW: 0 0 14px rgba(255, 176, 0, 0.7);
-  --HOVER_SHADOW: 3px 3px 0 rgba(0, 255, 136, 0.3), 0 0 10px rgba(0, 255, 136, 0.35);
-
-  --LINK_LIGHT: #39ff88;
-  --LINK_DARK: #0b5a2c;
-  --BASE_COLOR: #b9f5cf;
-  --TEXT_BRIGHT: #e4ffee;
-  --TEXT_DIM: #6fae86;
-
-  --NEON_BLUE: #00ff88;
-  --NEON_VIOLET: #00c46a;
-  --NEON_CYAN: #7dffb9;
-  --NEON_PINK: #ffb000;
-  --TITLE_GLOW: 0 0 10px rgba(0, 255, 136, 0.45);
-
-  --GLASS: linear-gradient(180deg, rgba(4, 22, 12, 0.92), rgba(2, 12, 6, 0.94));
-  --GLASS_BUTTON: rgba(6, 26, 14, 0.9);
-  --GLASS_LINE: rgba(0, 255, 136, 0.3);
-  --GLASS_LINE_BRIGHT: rgba(0, 255, 136, 0.6);
-  --GLASS_SHADOW: 6px 6px 0 rgba(0, 255, 136, 0.12);
-
-  --GLOW_FILL: linear-gradient(rgba(0, 255, 136, 0.16), rgba(0, 255, 136, 0.16));
-  --GLOW_EDGE: #00ff88;
-  --GLOW_SHADOW: 3px 3px 0 rgba(0, 255, 136, 0.3), 0 0 12px rgba(0, 255, 136, 0.3);
-  --RECOMMENDED_FILL: linear-gradient(#00c46a, #00c46a);
-  --PRIMARY_TEXT: #00140a;
-  --DARK_BUTTON: rgba(0, 8, 4, 0.92);
-  --DANGER_TEXT: #ff8a7a;
-  --PICK_FILL: linear-gradient(rgba(255, 176, 0, 0.2), rgba(255, 176, 0, 0.2));
-  --EDGE_GRADIENT: linear-gradient(135deg, #ffb000, #ffd166);
-  --HOVER_GRADIENT: linear-gradient(180deg, rgba(4, 26, 14, 0.98), rgba(2, 14, 8, 0.98));
-  --FLOAT_SHADOW: 8px 8px 0 rgba(0, 255, 136, 0.16), 0 0 0 1px rgba(0, 255, 136, 0.35);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(0, 60, 30, 0.5) 0%, rgba(0, 60, 30, 0) 50%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(4, 34, 18), rgb(2, 12, 6));
-  --DAY_EDGE: rgba(0, 255, 136, 0.2);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(120, 10, 20, 0.7) 0%, rgba(120, 10, 20, 0) 50%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(100, 8, 16), rgb(36, 2, 6));
-  --NEGATIVE_DAY_EDGE: rgba(255, 70, 80, 0.75);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(255, 70, 80, 0.22), rgba(255, 70, 80, 0.22));
-
+  color-scheme: dark;
+  --font: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace;
+  --round: 0;
+  --bg: #020805;
+  --stars: #00ff88;
+  --panel: #04160c;
+  --raised: #14261c;
+  --field: #020604;
+  --line: #3a4e42;
+  --edges: #697f72;
+  --text: #c9e1d2;
+  --bright: #e4ffee;
+  --soft: #cdd8d1;
+  --act: #00ff88;
+  --tint: 16%;
+  --onAct: #101014;
+  --link: #50ffac;
+  --focus: #46c8ff;
+  --water: rgba(0, 255, 136, 0.24);
+  --waterEdge: #00ff88;
+  --deep: rgba(0, 150, 84, 0.36);
+  --accent: #ffb000;
+  --icons: var(--waterEdge);
+  --picked: #03572f;
+  --ring: conic-gradient(#00ff88, #ffb000, #4dffac, #ffb000, #00ff88);
+  --low: #ffc6cd;
+  --cost: #ffc8bf;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #b7d8ff;
+  --pink: #ffc4e8;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d4d4df;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: 5px 5px 0 rgba(0, 255, 136, 0.3);
   --GLOW_RGB: 0, 255, 136;
-  --GLOW_LIGHT_RGB: 125, 255, 185;
-  --PICK_RGB: 255, 176, 0;
-  --WELL_RGB: 0, 10, 5;
-  --YELLOW_RGB: 255, 214, 64;
-  --PICK_EDGE: #ffb000;
-  --LIST_FILL: rgb(3, 18, 10);
-  --LINE_GRADIENT: repeating-linear-gradient(90deg, rgba(0, 255, 136, 0.6) 0 6px, transparent 6px 10px);
-  --BAR_FILL: repeating-linear-gradient(90deg, #00ff88 0 8px, #00b862 8px 10px);
-  --TILE_FILL: linear-gradient(rgba(0, 255, 136, 0.12), rgba(0, 255, 136, 0.12)), rgb(2, 14, 8);
-
-  --PANEL_DEEP: rgba(0, 60, 30, 0.75);
-  --PANEL_SOFT: rgba(0, 40, 20, 0.35);
-  --PANEL_DARK: rgba(0, 10, 5, 0.7);
-  --PANEL_LINE: rgba(0, 255, 136, 0.16);
-  --PANEL_BORDER: rgba(0, 255, 136, 0.4);
-  --NEGATIVE_TEXT: #ff6b6b;
-  --POSITIVE_TEXT: #39ff88;
-  --ZERO_TEXT: #4f7a60;
-  --PLACEHOLDER_TEXT: #ffd23f;
-  --RING_FILL: linear-gradient(#00ff88, #00ff88);
-  /* New Entry's ring is square, with stepped corners like a pixel drawing's, and a recommended button's icon is dark
-     like its words */
-  --RING_SHAPE: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><filter id='b' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='1.4'/></filter><path d='M12 6H52V12H58V52H52V58H12V52H6V12H12Z' fill='none' stroke='white' stroke-width='5' opacity='0.55' filter='url(%23b)'/><path d='M12 6H52V12H58V52H52V58H12V52H6V12H12Z' fill='none' stroke='white' stroke-width='3'/></svg>");
-  --PRIMARY_ICON: brightness(0);
+  --GLOW_LIGHT_RGB: 0, 255, 136;
+  --PICK_RGB: 0, 255, 136;
+  --HALO_RGB: 2, 8, 5;
+  --WELL_RGB: 2, 6, 4;
+  --INSET_RGB: 2, 6, 4;
+  --TINT_RGB: 228, 255, 238;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
-/* A faint green grid, with a glow at the top */
 html[data-theme="digital"] #constellations {
   background-color: #020805;
   background-image:
@@ -1244,118 +747,68 @@ html[data-theme="digital"] #constellations {
   background-repeat: repeat, repeat, no-repeat, no-repeat;
 }
 
-/* Every corner square */
-html[data-theme="digital"] *,
-html[data-theme="digital"] *::before,
-html[data-theme="digital"] *::after {
-  border-radius: 0 !important;
-}
-
-/* New Entry's disk: square, its corners stepped to sit under the ring's */
-html[data-theme="digital"] .newEntryPrism::before {
-  clip-path: polygon(13% 0, 87% 0, 87% 13%, 100% 13%, 100% 87%, 87% 87%, 87% 100%, 13% 100%, 13% 87%, 0 87%, 0 13%, 13% 13%);
-}
-
-/* Icons: green, glowing */
-html[data-theme="digital"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(1.5) sepia(1) saturate(5) hue-rotate(80deg) drop-shadow(0 0 4px rgba(0, 255, 136, 0.6)) !important;
-}
-
-html[data-theme="digital"] .logoutButton span {
-  color: #ffb000;
-}
-
-html[data-theme="digital"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 36 H40 V30 H80 V38 H120 V26 H160 V34 H200 V28 H240 V36 H280 V24 H320 V32 H360 V28 H400 V60 H0 Z' fill='rgba(0, 255, 136, 0.12)'/><path d='M0 48 H50 V42 H100 V50 H150 V40 H200 V46 H250 V38 H300 V48 H350 V42 H400 V60 H0 Z' fill='rgba(0, 196, 106, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 12) DIGITAL */
-
-
-/* #region 13) LOVE */
-/* Light and tender: blush pink, white cards with rose edges and round corners, deep wine words, a pastel rose glow, red for
-   what's chosen, a rounded font where the device has one, rose icons, and hearts for stars */
+/*---------- Love: light: pinks and reds, with hearts ----------*/
 html[data-theme="love"] {
   color-scheme: light;
-  background-color: #ffe3ea;
-
-  --FONT: ui-rounded, "SF Pro Rounded", 'Main Font', sans-serif;
-  --GLASS_RADIUS: 20px;
-  --DAY_RADIUS: clamp(6px, 1.4vmin, 14px);
-  --SHADOW: 0 0 16px rgba(217, 41, 68, 0.5);
-  --PICK_SHADOW: 0 0 0 2px rgba(217, 41, 68, 0.3), 0 0 14px rgba(217, 41, 68, 0.32);
-  --HOVER_SHADOW: 0 2px 10px rgba(130, 20, 50, 0.12), 0 0 12px rgba(255, 130, 160, 0.42);
-
-  --LINK_LIGHT: #bd1f43;
-  --LINK_DARK: #7f1530;
-  --BASE_COLOR: #5f2a3a;
-  --TEXT_BRIGHT: #44101f;
-  --TEXT_DIM: #754453;
-
-  --NEON_BLUE: #ef5f7e;
-  --NEON_VIOLET: #d92944;
-  --NEON_CYAN: #b5426a;
-  --NEON_PINK: #e11d48;
-  --TITLE_GLOW: none;
-
-  --GLASS: linear-gradient(180deg, rgba(255, 252, 252, 0.92), rgba(255, 243, 246, 0.94));
-  --GLASS_BUTTON: rgba(255, 255, 255, 0.9);
-  --GLASS_LINE: rgba(226, 110, 136, 0.28);
-  --GLASS_LINE_BRIGHT: rgba(226, 110, 136, 0.5);
-  --GLASS_SHADOW: 0 2px 4px rgba(150, 40, 70, 0.06), 0 10px 24px rgba(150, 40, 70, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 150, 172, 0.24) 0%, rgba(255, 150, 172, 0.18) 55%, rgba(255, 150, 172, 0.04) 100%);
-  --GLOW_EDGE: #f27a94;
-  --GLOW_SHADOW: 0 0 0 1px rgba(242, 122, 148, 0.25), 0 0 14px rgba(242, 122, 148, 0.34);
-  --RECOMMENDED_FILL: linear-gradient(90deg, #b3173b, #c92549);
-  --PRIMARY_TEXT: #ffffff;
-  --DARK_BUTTON: #ffeef2;
-  --DANGER_TEXT: #ab1436;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(217, 41, 68, 0.18) 0%, rgba(217, 41, 68, 0.1) 60%, transparent 100%);
-  --PLACEHOLDER_COLOR: rgba(150, 100, 115, 0.6);
-  --EDGE_GRADIENT: linear-gradient(135deg, #b3173b, #e0425f 55%, #ffa3b5);
-  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 252, 252, 0.98), rgba(255, 238, 243, 0.98));
-  --FLOAT_SHADOW: 0 16px 40px rgba(150, 40, 70, 0.2), 0 0 0 1px rgba(226, 110, 136, 0.12);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 244, 247, 0.88));
-  --DAY_SOLID: linear-gradient(180deg, #ffffff, #fff0f3);
-  --DAY_EDGE: rgba(226, 110, 136, 0.26);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #ffd9e0, #ffedf0);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #ffd9e0, #ffedf0);
-  --NEGATIVE_DAY_EDGE: rgba(200, 20, 50, 0.55);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(200, 20, 50, 0.1), rgba(200, 20, 50, 0.1));
-
-  --GLOW_RGB: 242, 122, 148;
-  --GLOW_LIGHT_RGB: 255, 186, 200;
-  --PICK_RGB: 217, 41, 68;
-  --SHADE_RGB: 100, 20, 45;
-  --HALO_RGB: 255, 255, 255;
+  --font: ui-rounded, "SF Pro Rounded", "Main Font", sans-serif;
+  --round: 1.2;
+  --down: #c8202f;
+  --up: #0b7a41;
+  --redGlow: rgba(255, 70, 100, 0.44);
+  --orangeGlow: rgba(255, 140, 20, 0.62);
+  --yellowGlow: rgba(255, 204, 0, 0.66);
+  --bg: #ffe3ea;
+  --stars: #914959;
+  --panel: #fffbfc;
+  --raised: #fdecf0;
+  --field: #ffffff;
+  --line: #daccd0;
+  --edges: #937d84;
+  --text: #5a2937;
+  --bright: #44101f;
+  --soft: #714753;
+  --act: #f27a94;
+  --onAct: #101014;
+  --link: #823d4d;
+  --focus: #0a66c8;
+  --water: rgba(206, 130, 206, 0.26);
+  --waterEdge: #914959;
+  --deep: rgba(160, 90, 190, 0.32);
+  --surf: #94418f;
+  --accent: #d92944;
+  --icons: var(--waterEdge);
+  --picked: #fcd9e1;
+  --below: rgba(150, 18, 50, 0.95);
+  --onBelow: #ffe3e7;
+  --shade: rgba(24, 24, 48, 0.5);
+  --ring: conic-gradient(#f27a94, #d92944, #a95568, #d92944, #f27a94);
+  --low: #a5112a;
+  --cost: #972d10;
+  --gain: #0a6039;
+  --meal: #7f4500;
+  --blue: #1d4fa2;
+  --pink: #9b1a6d;
+  --gold: #6e4d00;
+  --teal: #095d5a;
+  --gray: #4a4f5c;
+  --yellow: #734b00;
+  --s1: #3557d6;
+  --s2: #c2571a;
+  --s3: #0f8a6a;
+  --s4: #b03fb0;
+  --s5: #8a6d00;
+  --lift: 0 6px 28px rgba(217, 41, 68, 0.22);
+  --GLOW_RGB: 145, 73, 89;
+  --GLOW_LIGHT_RGB: 145, 73, 89;
+  --PICK_RGB: 242, 122, 148;
+  --HALO_RGB: 255, 227, 234;
   --WELL_RGB: 255, 255, 255;
-  --INSET_RGB: 246, 214, 222;
+  --INSET_RGB: 253, 236, 240;
   --TINT_RGB: 68, 16, 31;
-  --YELLOW_RGB: 202, 138, 4;
-  --BOX_FILL: #ffffff;
-  --PICK_EDGE: #d92944;
-  --LIST_FILL: #fffafb;
-  --TEXT_HOT: #44101f;
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(242, 122, 148, 0.55) 25%, rgba(217, 41, 68, 0.5) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #d92944, #f27a94, #ffc2cf);
-  --TILE_FILL: linear-gradient(180deg, #fff4f6, #ffe6ec);
-
-  --PANEL_DEEP: #ffe6ec;
-  --PANEL_SOFT: rgba(242, 122, 148, 0.05);
-  --PANEL_DARK: #fff7f9;
-  --PANEL_LINE: rgba(226, 110, 136, 0.16);
-  --PANEL_BORDER: rgba(226, 110, 136, 0.32);
-  --NEGATIVE_TEXT: #b00f33;
-  --POSITIVE_TEXT: #0b7356;
-  --ZERO_TEXT: #a48c93;
-  --PLACEHOLDER_TEXT: #9a4708;
-  --RING_FILL: conic-gradient(from 200deg, #d92944, #f27a94, #ffc2cf, #ff8fa8, #d92944);
+  --YELLOW_RGB: 115, 75, 0;
+  --SHADE_RGB: 24, 24, 48;
 }
 
-/* Blush fading to rose, with hearts drifting in the top right and bottom left corners */
 html[data-theme="love"] #constellations {
   background-color: #ffe3ea;
   background-image:
@@ -1369,95 +822,59 @@ html[data-theme="love"] #constellations {
   background-repeat: no-repeat;
 }
 
-/* Icons: rose */
-html[data-theme="love"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.45) sepia(1) saturate(5) hue-rotate(305deg) brightness(1.05) !important;
-}
-
-html[data-theme="love"] .logoutButton span {
-  color: #bd1f43;
-}
-
-html[data-theme="love"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(242, 122, 148, 0.14)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(217, 41, 68, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 13) LOVE */
-
-
-/* #region 14) CLOVERS */
-/* A deep green meadow at night: dark green glass, light grey words, a light green glow, pale grey for what's chosen, clovers in
-   two corners, soft green icons, and clovers for stars */
+/*---------- Clovers: dark green with light greens ----------*/
 html[data-theme="clovers"] {
-  background-color: #0a2117;
-
-  --SHADOW: 0 0 20px rgba(214, 224, 218, 0.85);
-  --PICK_SHADOW: 0 0 16px rgba(214, 224, 218, 0.6);
-  --HOVER_SHADOW: 0 0 12px rgba(155, 232, 168, 0.5);
-
-  --LINK_LIGHT: #a8ecb4;
-  --LINK_DARK: #1c5a3a;
-  --BASE_COLOR: #dbe4de;
-  --TEXT_BRIGHT: #f2f6f3;
-  --TEXT_DIM: #bfcdc4;
-
-  --NEON_BLUE: #9be8a8;
-  --NEON_VIOLET: #5fbf80;
-  --NEON_CYAN: #c9f3d2;
-  --NEON_PINK: #d6e0da;
-  --TITLE_GLOW: 0 0 14px rgba(155, 232, 168, 0.35);
-
-  --GLASS: linear-gradient(180deg, rgba(22, 62, 44, 0.88), rgba(12, 40, 28, 0.92));
-  --GLASS_BUTTON: rgba(24, 66, 47, 0.82);
-  --GLASS_LINE: rgba(170, 235, 185, 0.24);
-  --GLASS_LINE_BRIGHT: rgba(190, 240, 202, 0.48);
-  --GLASS_SHADOW: 0 10px 28px rgba(0, 12, 6, 0.55), inset 0 1px 0 rgba(215, 240, 222, 0.07);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(155, 232, 168, 0.26) 0%, rgba(110, 200, 135, 0.18) 45%, rgba(50, 120, 80, 0.1) 75%, rgba(20, 60, 40, 0.04) 100%);
-  --GLOW_EDGE: rgba(185, 240, 198, 0.92);
-  --GLOW_SHADOW: 0 0 16px rgba(155, 232, 168, 0.42), inset 0 0 12px rgba(155, 232, 168, 0.18);
-  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(20, 88, 56, 0.97), rgba(26, 102, 64, 0.97));
-  --PRIMARY_TEXT: #ffffff;
-  --DARK_BUTTON: rgba(6, 22, 14, 0.9);
-  --DANGER_TEXT: #f2b0a4;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(214, 224, 218, 0.17) 0%, rgba(190, 205, 196, 0.11) 50%, rgba(110, 130, 118, 0.06) 85%, transparent 100%);
-  --EDGE_GRADIENT: linear-gradient(135deg, #8fa398 0%, #d6e0da 55%, #f2f6f3 100%);
-  --HOVER_GRADIENT: linear-gradient(160deg, rgba(28, 74, 53, 0.98) 0%, rgba(18, 54, 38, 0.98) 50%, rgba(10, 34, 24, 0.98) 100%);
-  --FLOAT_SHADOW: 0 16px 40px rgba(0, 10, 5, 0.75), 0 0 26px rgba(155, 232, 168, 0.18);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(40, 104, 72, 0.55) 0%, rgba(40, 104, 72, 0) 50%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(28, 76, 54), rgb(11, 34, 24));
-  --DAY_EDGE: rgba(170, 235, 185, 0.2);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(128, 30, 34, 0.7) 0%, rgba(128, 30, 34, 0) 50%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(112, 26, 30), rgb(44, 10, 12));
-  --NEGATIVE_DAY_EDGE: rgba(255, 110, 110, 0.7);
-
+  color-scheme: dark;
+  --down: #ff8a8a;
+  --bg: #0a2117;
+  --stars: #9be8a8;
+  --panel: #163e2c;
+  --raised: #254b3a;
+  --field: #081911;
+  --line: #4b6a5c;
+  --edges: #81988d;
+  --text: #e2e7e4;
+  --bright: #f2f6f3;
+  --soft: #e3e6e4;
+  --act: #9be8a8;
+  --tint: 13%;
+  --onAct: #101014;
+  --link: #c6f0cd;
+  --focus: #46c8ff;
+  --water: rgba(155, 232, 168, 0.24);
+  --waterEdge: #9be8a8;
+  --deep: rgba(66, 150, 96, 0.42);
+  --accent: #d6e0da;
+  --icons: var(--waterEdge);
+  --picked: #3b6e4f;
+  --ring: conic-gradient(#9be8a8, #d6e0da, #b9efc2, #d6e0da, #9be8a8);
+  --low: #ffdfe2;
+  --cost: #ffded8;
+  --gain: #b4f3d3;
+  --meal: #ffe1be;
+  --blue: #d4e8ff;
+  --pink: #ffddf2;
+  --gold: #ffe3a8;
+  --teal: #baf0ec;
+  --gray: #e5e5ec;
+  --yellow: #ffe667;
+  --s1: #5d7bf5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c756c7;
+  --s5: #a8891a;
+  --lift: 0 0 28px rgba(155, 232, 168, 0.24);
   --GLOW_RGB: 155, 232, 168;
-  --GLOW_LIGHT_RGB: 205, 245, 214;
-  --PICK_RGB: 214, 224, 218;
-  --WELL_RGB: 6, 24, 16;
-  --YELLOW_RGB: 255, 214, 92;
-  --PICK_EDGE: #e3ebe6;
-  --LIST_FILL: rgb(14, 44, 31);
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(155, 232, 168, 0.65) 25%, rgba(214, 224, 218, 0.55) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #5fbf80, #9be8a8, #d6e0da);
-  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(155, 232, 168, 0.26), rgba(11, 34, 24, 0.92));
-
-  --PANEL_DEEP: rgba(30, 86, 60, 0.72);
-  --PANEL_SOFT: rgba(22, 64, 45, 0.36);
-  --PANEL_DARK: rgba(8, 26, 18, 0.62);
-  --PANEL_LINE: rgba(170, 235, 185, 0.16);
-  --PANEL_BORDER: rgba(190, 240, 202, 0.36);
-  --NEGATIVE_TEXT: #ff9d94;
-  --NEGATIVE_ON_RED: #ffc2bb;
-  --POSITIVE_TEXT: #a8ecb4;
-  --ZERO_TEXT: #7f968a;
-  --PLACEHOLDER_TEXT: #ffdc6e;
-  --RING_FILL: conic-gradient(from 200deg, #5fbf80, #9be8a8, #d6e0da, #c9f3d2, #5fbf80);
+  --GLOW_LIGHT_RGB: 155, 232, 168;
+  --PICK_RGB: 155, 232, 168;
+  --HALO_RGB: 10, 33, 23;
+  --WELL_RGB: 8, 25, 17;
+  --INSET_RGB: 8, 25, 17;
+  --TINT_RGB: 242, 246, 243;
+  --YELLOW_RGB: 255, 230, 103;
+  --SHADE_RGB: 0, 0, 0;
 }
 
-/* Night green, a little lighter at the top, with clovers in the top right and bottom left corners */
 html[data-theme="clovers"] #constellations {
   background-color: #0a2117;
   background-image:
@@ -1471,111 +888,67 @@ html[data-theme="clovers"] #constellations {
   background-repeat: no-repeat;
 }
 
-html[data-theme="clovers"] header .brand-icon {
-  filter: drop-shadow(0 0 10px rgba(155, 232, 168, 0.4));
-}
-
-/* Icons: soft green */
-html[data-theme="clovers"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(2.6) sepia(1) saturate(2.2) hue-rotate(80deg) drop-shadow(0 0 4px rgba(155, 232, 168, 0.4)) !important;
-}
-
-html[data-theme="clovers"] .logoutButton span {
-  color: #a8ecb4;
-}
-
-html[data-theme="clovers"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(155, 232, 168, 0.14)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(214, 224, 218, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 14) CLOVERS */
-
-
-/* #region 15) PLAYFUL */
-/* A bright spring morning: a pale sky over a green hill with painted eggs, cream cards with round corners, deep indigo words, a
-   sky blue glow, pink for what's chosen, a rounded font where the device has one, indigo icons, and eggs, chicks, and bunnies
-   for stars */
+/*---------- Playful: light: spring pastels and a green hill ----------*/
 html[data-theme="playful"] {
   color-scheme: light;
-  background-color: #e6f6ff;
-
-  --FONT: ui-rounded, "SF Pro Rounded", 'Main Font', sans-serif;
-  --GLASS_RADIUS: 24px;
-  --DAY_RADIUS: clamp(7px, 1.6vmin, 16px);
-  --SHADOW: 0 0 16px rgba(240, 93, 150, 0.5);
-  --PICK_SHADOW: 0 0 0 2px rgba(240, 93, 150, 0.3), 0 0 14px rgba(240, 93, 150, 0.32);
-  --HOVER_SHADOW: 0 2px 10px rgba(60, 60, 130, 0.12), 0 0 12px rgba(108, 198, 245, 0.45);
-
-  --LINK_LIGHT: #15548e;
-  --LINK_DARK: #1b4d80;
-  --BASE_COLOR: #3f3c70;
-  --TEXT_BRIGHT: #2a275a;
-  --TEXT_DIM: #524f7c;
-
-  --NEON_BLUE: #4aa8e0;
-  --NEON_VIOLET: #8d6ee0;
-  --NEON_CYAN: #1f9e8a;
-  --NEON_PINK: #f05d96;
-  --TITLE_GLOW: none;
-
-  --GLASS: linear-gradient(180deg, rgba(255, 254, 246, 0.93), rgba(255, 251, 236, 0.95));
-  --GLASS_BUTTON: rgba(255, 255, 255, 0.92);
-  --GLASS_LINE: rgba(120, 170, 225, 0.32);
-  --GLASS_LINE_BRIGHT: rgba(120, 170, 225, 0.55);
-  --GLASS_SHADOW: 0 2px 4px rgba(60, 70, 130, 0.06), 0 10px 24px rgba(60, 70, 130, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-  --GLOW_FILL: radial-gradient(ellipse at center, rgba(120, 205, 250, 0.26) 0%, rgba(120, 205, 250, 0.18) 55%, rgba(120, 205, 250, 0.04) 100%);
-  --GLOW_EDGE: #4aa8e0;
-  --GLOW_SHADOW: 0 0 0 1px rgba(74, 168, 224, 0.28), 0 0 14px rgba(74, 168, 224, 0.32);
-  --RECOMMENDED_FILL: linear-gradient(90deg, #2362a4, #3f53b4);
-  --PRIMARY_TEXT: #ffffff;
-  --DARK_BUTTON: #eef5fc;
-  --DANGER_TEXT: #b91c4a;
-  --PICK_FILL: radial-gradient(ellipse at center, rgba(240, 93, 150, 0.2) 0%, rgba(240, 93, 150, 0.1) 60%, transparent 100%);
-  --PLACEHOLDER_COLOR: rgba(110, 110, 150, 0.6);
-  --EDGE_GRADIENT: linear-gradient(135deg, #e8488a, #f58bb6 55%, #ffd166);
-  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 254, 246, 0.98), rgba(238, 247, 255, 0.98));
-  --FLOAT_SHADOW: 0 16px 40px rgba(60, 70, 130, 0.2), 0 0 0 1px rgba(120, 170, 225, 0.14);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 252, 240, 0.88));
-  --DAY_SOLID: linear-gradient(180deg, #ffffff, #fffaea);
-  --DAY_EDGE: rgba(120, 170, 225, 0.28);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #ffe0e6, #fff2f5);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #ffe0e6, #fff2f5);
-  --NEGATIVE_DAY_EDGE: rgba(225, 29, 72, 0.5);
-  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(225, 29, 72, 0.1), rgba(225, 29, 72, 0.1));
-
-  --GLOW_RGB: 74, 168, 224;
-  --GLOW_LIGHT_RGB: 170, 220, 250;
-  --PICK_RGB: 240, 93, 150;
-  --SHADE_RGB: 40, 40, 100;
-  --HALO_RGB: 255, 255, 255;
+  --font: ui-rounded, "SF Pro Rounded", "Main Font", sans-serif;
+  --round: 1.3;
+  --down: #c8202f;
+  --up: #0b7a41;
+  --redGlow: rgba(255, 70, 100, 0.44);
+  --orangeGlow: rgba(255, 140, 20, 0.62);
+  --yellowGlow: rgba(255, 204, 0, 0.66);
+  --bg: #e6f6ff;
+  --stars: #2e688b;
+  --panel: #fffef6;
+  --raised: #e9f4f3;
+  --field: #ffffff;
+  --line: #d4d3d7;
+  --edges: #898797;
+  --text: #41406e;
+  --bright: #2a275a;
+  --soft: #525375;
+  --act: #4aa8e0;
+  --onAct: #101014;
+  --link: #2d597f;
+  --focus: #0a66c8;
+  --water: rgba(74, 168, 224, 0.3);
+  --waterEdge: #2e688b;
+  --deep: rgba(120, 130, 240, 0.32);
+  --accent: #f05d96;
+  --icons: var(--waterEdge);
+  --picked: #d0e8f0;
+  --below: rgba(150, 18, 50, 0.95);
+  --onBelow: #ffe3e7;
+  --shade: rgba(24, 24, 48, 0.5);
+  --ring: conic-gradient(#4aa8e0, #f05d96, #34769d, #f05d96, #4aa8e0);
+  --low: #ac112c;
+  --cost: #9e2f11;
+  --gain: #0a653b;
+  --meal: #844800;
+  --blue: #1e54ac;
+  --pink: #a21b72;
+  --gold: #735100;
+  --teal: #09625e;
+  --gray: #4a4f5c;
+  --yellow: #784f00;
+  --s1: #3557d6;
+  --s2: #c2571a;
+  --s3: #0f8a6a;
+  --s4: #b03fb0;
+  --s5: #8a6d00;
+  --lift: 0 6px 26px rgba(74, 168, 224, 0.36);
+  --GLOW_RGB: 46, 104, 139;
+  --GLOW_LIGHT_RGB: 46, 104, 139;
+  --PICK_RGB: 74, 168, 224;
+  --HALO_RGB: 230, 246, 255;
   --WELL_RGB: 255, 255, 255;
-  --INSET_RGB: 222, 232, 244;
+  --INSET_RGB: 233, 244, 243;
   --TINT_RGB: 42, 39, 90;
-  --YELLOW_RGB: 202, 138, 4;
-  --BOX_FILL: #ffffff;
-  --PICK_EDGE: #e8488a;
-  --LIST_FILL: #fffdf4;
-  --TEXT_HOT: #2a275a;
-  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(74, 168, 224, 0.55) 25%, rgba(240, 93, 150, 0.5) 75%, transparent);
-  --BAR_FILL: linear-gradient(90deg, #f05d96, #ffd166, #7ed48c, #4aa8e0);
-  --TILE_FILL: linear-gradient(180deg, #fffdf2, #eef7ff);
-
-  --PANEL_DEEP: #e9f4fd;
-  --PANEL_SOFT: rgba(74, 168, 224, 0.05);
-  --PANEL_DARK: #fffef8;
-  --PANEL_LINE: rgba(120, 170, 225, 0.2);
-  --PANEL_BORDER: rgba(120, 170, 225, 0.36);
-  --NEGATIVE_TEXT: #b5173f;
-  --POSITIVE_TEXT: #0b7356;
-  --ZERO_TEXT: #9a98b4;
-  --PLACEHOLDER_TEXT: #9a4708;
-  --RING_FILL: conic-gradient(from 200deg, #f05d96, #ffd166, #7ed48c, #4aa8e0, #a78bfa, #f05d96);
+  --YELLOW_RGB: 120, 79, 0;
+  --SHADE_RGB: 24, 24, 48;
 }
 
-/* A pale sky with the sun in the top right, over a green hill with painted eggs on it */
 html[data-theme="playful"] #constellations {
   background-color: #e6f6ff;
   background-image:
@@ -1588,99 +961,59 @@ html[data-theme="playful"] #constellations {
   background-repeat: repeat-x, no-repeat, no-repeat, no-repeat;
 }
 
-/* Icons: indigo */
-html[data-theme="playful"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.4) sepia(1) saturate(4) hue-rotate(200deg) brightness(1.1) !important;
-}
-
-html[data-theme="playful"] .logoutButton span {
-  color: #c4265f;
-}
-
-html[data-theme="playful"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(74, 168, 224, 0.12)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(126, 212, 140, 0.16)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 15) PLAYFUL */
-
-
-/* #region 16) MECHANICAL */
-/* A workshop: brushed dark steel, riveted plates, warm grey words, a brass glow, steel for what's chosen, small corners, a
-   sturdy font where the device has one, copper icons, and gears and nuts for stars */
+/*---------- Mechanical: steel, brass, rivets, and gears ----------*/
 html[data-theme="mechanical"] {
-  background-color: #141210;
-
-  --FONT: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
-  --GLASS_RADIUS: 8px;
-  --DAY_RADIUS: 4px;
-  --PANEL_RADIUS: 8px;
-  --SHADOW: 0 0 18px rgba(170, 178, 186, 0.75);
-  --PICK_SHADOW: 0 0 14px rgba(170, 178, 186, 0.6);
-  --HOVER_SHADOW: 0 0 12px rgba(196, 154, 90, 0.45);
-
-  --LINK_LIGHT: #dcb478;
-  --LINK_DARK: #6b4a1e;
-  --BASE_COLOR: #dcd6cd;
-  --TEXT_BRIGHT: #f1ece4;
-  --TEXT_DIM: #b5aea4;
-
-  --NEON_BLUE: #c49a5a;
-  --NEON_VIOLET: #8a6236;
-  --NEON_CYAN: #aab2ba;
-  --NEON_PINK: #d0a878;
-  --TITLE_GLOW: 0 0 10px rgba(196, 154, 90, 0.3);
-
-  --GLASS: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 4px), linear-gradient(180deg, rgba(52, 48, 45, 0.94), rgba(30, 27, 25, 0.96));
-  --GLASS_BUTTON: rgba(58, 53, 49, 0.9);
-  --GLASS_LINE: rgba(196, 154, 90, 0.28);
-  --GLASS_LINE_BRIGHT: rgba(208, 168, 120, 0.52);
-  --GLASS_SHADOW: 0 8px 22px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 240, 220, 0.08);
-
-  --GLOW_FILL: linear-gradient(180deg, rgba(196, 154, 90, 0.26), rgba(140, 100, 52, 0.18));
-  --GLOW_EDGE: rgba(214, 176, 124, 0.92);
-  --GLOW_SHADOW: 0 0 12px rgba(196, 154, 90, 0.4), inset 0 0 10px rgba(196, 154, 90, 0.16);
-  --RECOMMENDED_FILL: linear-gradient(90deg, #6d4a22, #835a28);
-  --PRIMARY_TEXT: #fff8ee;
-  --DARK_BUTTON: rgba(14, 12, 11, 0.92);
-  --DANGER_TEXT: #eda894;
-  --PICK_FILL: linear-gradient(180deg, rgba(170, 178, 186, 0.3), rgba(120, 128, 136, 0.18));
-  --EDGE_GRADIENT: linear-gradient(135deg, #6f7780 0%, #aab2ba 55%, #d9dee2 100%);
-  --HOVER_GRADIENT: linear-gradient(160deg, rgba(62, 57, 53, 0.98) 0%, rgba(42, 38, 35, 0.98) 50%, rgba(26, 23, 21, 0.98) 100%);
-  --FLOAT_SHADOW: 0 14px 36px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(196, 154, 90, 0.2);
-
-  --DAY_FILL: linear-gradient(180deg, rgba(92, 84, 76, 0.5) 0%, rgba(92, 84, 76, 0) 55%);
-  --DAY_SOLID: linear-gradient(180deg, rgb(62, 57, 52), rgb(26, 23, 21));
-  --DAY_EDGE: rgba(196, 154, 90, 0.22);
-  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(122, 30, 26, 0.72) 0%, rgba(122, 30, 26, 0) 55%);
-  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(112, 28, 24), rgb(40, 10, 9));
-  --NEGATIVE_DAY_EDGE: rgba(255, 110, 96, 0.7);
-
-  --GLOW_RGB: 196, 154, 90;
-  --GLOW_LIGHT_RGB: 226, 196, 150;
-  --PICK_RGB: 170, 178, 186;
-  --WELL_RGB: 12, 11, 10;
-  --YELLOW_RGB: 255, 206, 84;
-  --PICK_EDGE: #c6ccd2;
-  --LIST_FILL: rgb(34, 31, 28);
-  --LINE_GRADIENT: repeating-linear-gradient(90deg, rgba(196, 154, 90, 0.6) 0 12px, rgba(170, 178, 186, 0.35) 12px 16px);
-  --BAR_FILL: linear-gradient(90deg, #8a6236, #c49a5a, #aab2ba);
-  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(196, 154, 90, 0.26), rgba(26, 23, 21, 0.94));
-
-  --PANEL_DEEP: rgba(72, 64, 56, 0.76);
-  --PANEL_SOFT: rgba(58, 52, 46, 0.4);
-  --PANEL_DARK: rgba(16, 14, 13, 0.66);
-  --PANEL_LINE: rgba(196, 154, 90, 0.16);
-  --PANEL_BORDER: rgba(208, 168, 120, 0.38);
-  --NEGATIVE_TEXT: #ff9a88;
-  --NEGATIVE_ON_RED: #ffc0b4;
-  --POSITIVE_TEXT: #a9d49b;
-  --ZERO_TEXT: #877f75;
-  --PLACEHOLDER_TEXT: #ffd76a;
-  --RING_FILL: conic-gradient(from 200deg, #8a6236, #c49a5a, #aab2ba, #5f6870, #8a6236);
+  color-scheme: dark;
+  --font: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  --round: 0.45;
+  --bg: #141210;
+  --stars: #caa46b;
+  --panel: #34302d;
+  --raised: #413d3a;
+  --field: #0f0e0c;
+  --line: #615d59;
+  --edges: #8e8a84;
+  --text: #d6d2cb;
+  --bright: #f1ece4;
+  --soft: #c7c4bf;
+  --act: #c49a5a;
+  --onAct: #101014;
+  --link: #dac19a;
+  --focus: #46c8ff;
+  --water: rgba(196, 154, 90, 0.3);
+  --waterEdge: #caa46b;
+  --deep: rgba(120, 130, 142, 0.4);
+  --accent: #aab2ba;
+  --icons: var(--waterEdge);
+  --picked: #5c4e3a;
+  --ring: conic-gradient(#c49a5a, #aab2ba, #d6b88c, #aab2ba, #c49a5a);
+  --low: #ffaeb7;
+  --cost: #ffb3a6;
+  --gain: #86ecb8;
+  --meal: #ffcf96;
+  --blue: #a9d0ff;
+  --pink: #ffaadd;
+  --gold: #ffd98a;
+  --teal: #8fe6e0;
+  --gray: #d2d2de;
+  --yellow: #ffe14a;
+  --s1: #5a78f5;
+  --s2: #d9702a;
+  --s3: #1fa884;
+  --s4: #c653c6;
+  --s5: #a8891a;
+  --lift: inset 0 1px 0 rgba(255, 245, 225, 0.2), 0 8px 24px rgba(0, 0, 0, 0.55);
+  --GLOW_RGB: 202, 164, 107;
+  --GLOW_LIGHT_RGB: 202, 164, 107;
+  --PICK_RGB: 196, 154, 90;
+  --HALO_RGB: 20, 18, 16;
+  --WELL_RGB: 15, 14, 12;
+  --INSET_RGB: 15, 14, 12;
+  --TINT_RGB: 241, 236, 228;
+  --YELLOW_RGB: 255, 225, 74;
+  --SHADE_RGB: 0, 0, 0;
 }
 
-/* Dark steel, with big gears in the top right and bottom left corners */
 html[data-theme="mechanical"] #constellations {
   background-color: #141210;
   background-image:
@@ -1694,212 +1027,17 @@ html[data-theme="mechanical"] #constellations {
   background-repeat: no-repeat, no-repeat, no-repeat, repeat, no-repeat;
 }
 
-/* A rivet in each corner of the plates */
-html[data-theme="mechanical"] :is(.budgetCard, .controlsCard) {
-  background:
-    radial-gradient(circle at 9px 9px, rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
-    radial-gradient(circle at calc(100% - 9px) 9px, rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
-    radial-gradient(circle at 9px calc(100% - 9px), rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
-    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
-    var(--GLASS);
+/* (Festive's string of lights hangs under the bar, on a computer, where the bar stays) */
+@media (min-width: 1181px) {
+  html[data-theme="festive"] #constellations { background-position: 0 63px, bottom, center, center, center, center; }
 }
 
-html[data-theme="mechanical"] :is(button, input:not([type="checkbox"]), select, textarea, a.budgetButton) {
-  border-radius: 6px;
-}
-
-html[data-theme="mechanical"] :is(.navButtons a.navButton, .pageTabs a.pageTab, .tabGlow) {
-  border-radius: 7px;
-}
-
-html[data-theme="mechanical"] header .brand-icon {
-  filter: drop-shadow(0 0 8px rgba(196, 154, 90, 0.35));
-}
-
-/* Icons: copper */
-html[data-theme="mechanical"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(2.2) sepia(1) saturate(1.6) hue-rotate(-8deg) drop-shadow(0 0 3px rgba(196, 154, 90, 0.35)) !important;
-}
-
-html[data-theme="mechanical"] .logoutButton span {
-  color: #dcb478;
-}
-
-html[data-theme="mechanical"] .lowestCard {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(196, 154, 90, 0.14)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(170, 178, 186, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
-    var(--GLASS);
-}
-/* #endregion 16) MECHANICAL */
-
-
-/* #region 17) LIGHT CARDS */
-/* Dark words on light cards (Professional, Winter, Floral, Love, Playful, and a Custom theme whose cards are light: Boot.js
-   gives html lightCards): darker shades of what's written out light for a dark page */
-html.lightCards .goalItem.isReached .goalStatus {
-  color: var(--POSITIVE_TEXT);
-}
-
-html.lightCards .goalItem.isDanger .goalStatus {
-  color: #c2410c;
-}
-
-html.lightCards .goalItem.isWarning .goalStatus {
-  color: #b45309;
-}
-
-html.lightCards :is(.purposeLegendItem.isWaveNear :is(.purposeAmount, .purposeShare), .panelText.isWaveNear, .isWaveNear > .waveMaxFigure) {
-  color: #b45309;
-}
-
-html.lightCards .budgetCard p.snapshotNumber.isWaveNear {
-  color: #b45309;
-}
-
-html.lightCards .logsTable tr.errorRow td {
-  background: #fee2e2;
-}
-
-html.lightCards .logsTable tr.notFoundRow td {
-  background: #ffedd5;
-}
-
-html.lightCards :is(.sheetProblems, .recurringProblems) {
-  background: #fef2f2;
-  border-color: rgba(220, 38, 38, 0.4);
-}
-
-html.lightCards .calendarScheduleDay.isToday {
-  border-color: var(--GLOW_EDGE);
-  box-shadow: 0 0 0 1px rgba(var(--GLOW_RGB), 0.35);
-}
-
-html.lightCards .calendarPaycheckStatus.isUpcoming {
-  color: var(--LINK_LIGHT);
-}
-
-/* A cost in a day below $0 keeps its own red (it's dark enough on a light day's pink) */
-html.lightCards {
-  --NEGATIVE_ON_RED: var(--NEGATIVE_TEXT);
-}
-
-/* New Entry: a soft shadow under it, and only a little glow */
-html.lightCards .newEntryPrism::before {
-  box-shadow: 0 2px 8px rgba(var(--SHADE_RGB), 0.18), 0 0 10px 1px rgba(var(--GLOW_RGB), 0.25), inset 0 0 12px rgba(var(--GLOW_RGB), 0.3);
-}
-/* #endregion 17) LIGHT CARDS */
-
-
-/* #region 18) CUSTOM */
-/* A Custom theme (Boot.js customTokens): the theme it starts from (its data-theme), with the tokens its five colors work
-   out to set on html itself. The page behind the cards is its own color, with its glow at the top left and a little
-   darker at the bottom right. */
-html.customTheme {
-  background-color: var(--CUSTOM_BG);
-}
-
+/*---------- Custom: the person's own colors (Boot.js customTokens), on one of the others' pictures ----------*/
 html.customTheme #constellations {
-  background-color: var(--CUSTOM_BG);
-  background-image:
-    radial-gradient(ellipse at 12% 0%, var(--CUSTOM_BG_GLOW), transparent 55%),
-    radial-gradient(ellipse at 100% 100%, var(--CUSTOM_BG_DEEP), transparent 65%),
-    linear-gradient(180deg, var(--CUSTOM_BG), var(--CUSTOM_BG_DEEP));
-  background-size: cover;
-  background-repeat: no-repeat;
+  background: radial-gradient(130% 90% at 85% 0%, color-mix(in srgb, var(--accent) 24%, var(--bg)), transparent 62%), var(--bg);
 }
 
-/* Small corners, like Professional's (a theme with sharp ones keeps them) */
-html[data-corners="small"] {
-  --GLASS_RADIUS: 10px;
-  --DAY_RADIUS: 6px;
-  --PANEL_RADIUS: 10px;
-}
-
-html[data-corners="small"] :is(button, input:not([type="checkbox"]), select, textarea, a.budgetButton) {
-  border-radius: 8px;
-}
-
-html[data-corners="small"] :is(.budgetPanel, .datePicker, .timePicker) {
-  border-radius: 12px;
-}
-
-html[data-corners="small"] :is(.navButtons a.navButton, .pageTabs a.pageTab, .tabGlow) {
-  border-radius: 10px;
-}
-
-/* Sharp corners, like Spooky's (the logo stays round) */
-html[data-corners="sharp"] *,
-html[data-corners="sharp"] *::before,
-html[data-corners="sharp"] *::after {
-  border-radius: 2px !important;
-}
-
-html[data-corners="sharp"] header .brand-icon {
-  border-radius: 50% !important;
-}
-
-/* Gray or glowing icons (Boot.js works out the filter for the cards' lightness and the glow) */
-html[data-icons] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
-  filter: brightness(var(--ICON_LIFT, 1)) var(--ICON_FILTER) !important;
-}
-
-/* Logout's word: Delete's muted red, in the shade made for the cards (a theme's own Logout color is made for its cards) */
-html.customTheme .logoutButton span {
-  color: var(--DANGER_TEXT);
-}
-
-/* A chosen choice's second line (a Custom theme's "Your own", an account's balance): the words' own color, not one a
-   little toward the cards, since the chosen color under it can be a bright one */
-html.customTheme .choiceList .budgetButton[aria-checked="true"] .choiceDetail:not(.negative) {
-  color: var(--TEXT_BRIGHT);
-}
-/* #endregion 18) CUSTOM */
-
-
-/* #region 19) WHAT EVERY THEME CHANGES THE SAME WAY */
-/* New Entry: its disk is the theme's recommended fill (on its list color, so it's solid), and its ring is the theme's
-   colors in the ring's shape (Prismal's ring picture, or the theme's own --RING_SHAPE), with the chosen color's ring over
-   it while it's hovered */
-html:is([data-theme], .customTheme) .newEntryPrism::before {
-  background: var(--GLOW_FILL), var(--RECOMMENDED_FILL), var(--LIST_FILL);
-}
-
-html:is([data-theme], .customTheme) .newEntryRing {
-  background: var(--RING_FILL);
-  -webkit-mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
-  mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
-}
-
-html:is([data-theme], .customTheme) .newEntryPrism::after {
-  -webkit-mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
-  mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
-}
-
-/* Sharp corners (Spooky's, or a Custom theme's) leave New Entry round; Digital makes it square on purpose */
-html:is([data-theme="spooky"], [data-corners="sharp"]):not([data-theme="digital"]) :is(.newEntryPrism, .newEntryRing),
-html:is([data-theme="spooky"], [data-corners="sharp"]):not([data-theme="digital"]) .newEntryPrism::before,
-html:is([data-theme="spooky"], [data-corners="sharp"]):not([data-theme="digital"]) .newEntryPrism::after {
-  border-radius: 50% !important;
-}
-
-/* Quick Budget's bolt is the color of its words (white, unless the theme's are dark: --PRIMARY_ICON) */
-html:is([data-theme], .customTheme) .budgetButton.homeQuick .buttonIcon {
-  filter: var(--PRIMARY_ICON, brightness(0) invert(1)) !important;
-}
-
-/* Search's results after today: tinted with the theme's glow */
-html:is([data-theme], .customTheme) .searchTable tr.searchComing td {
-  background: rgba(var(--GLOW_RGB), 0.18);
-}
-
-/* Lowest's wave: the theme's own card wave (Boot.js setCardWaves) where a theme has none drawn for it */
-html:is([data-theme="professional"], [data-theme="dark"], [data-theme="elements"], .customTheme) .lowestCard {
-  background: var(--CARD_WAVE_1, none) bottom / 100% 45% no-repeat, var(--GLASS);
-}
-/* #endregion 19) WHAT EVERY THEME CHANGES THE SAME WAY */
-
-
-/* #region 20) THE THEME PICKER AND THE CUSTOM WINDOW */
+/*---------- The theme picker, an icon's Customize window, and the Custom window (Settings) ----------*/
 /* Settings' Theme: a button for each, its swatch over its name and a few words about it. The swatches look the same in
    every theme (they're a preview), so their colors are written out. */
 .choiceList.themeChoices {
@@ -2045,4 +1183,3 @@ html:is([data-theme="professional"], [data-theme="dark"], [data-theme="elements"
   border: none;
   border-radius: 5px;
 }
-/* #endregion 20) THE THEME PICKER AND THE CUSTOM WINDOW */

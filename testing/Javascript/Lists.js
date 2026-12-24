@@ -814,7 +814,6 @@ window.Lists = (() => {
   if (window.PAGE === "lists" || window.PAGE === "recurring") {
     const draw = () => (window.PAGE === "lists" ? render() : renderRecurringCard());
     if (window.PAGE === "lists") {
-      BudgetUI.wireUndoButtons();
       document.getElementById("newItemButton")?.addEventListener("click", (event) => openItem(event.currentTarget, { group: shownGroup().id }));
       document.getElementById("quickListsButton")?.addEventListener("click", (event) => openQuickListsSetup(event.currentTarget));
     }

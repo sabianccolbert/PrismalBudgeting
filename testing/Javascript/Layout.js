@@ -205,14 +205,11 @@ function pinScreenLayer() {
   coverScreen(SCREEN_LAYER, true);
 }
 
-/* GROUP: A window or a zoomed day longer than the page */
+/* GROUP: A window longer than the page */
 // A window that runs past the page's bottom (a long Help over a short page, or a tall list opened near the end of one)
 // makes the page longer, with a little room under it, so the page scrolls all the way to the window's bottom (a window
 // is part of the page while it's open). It's measured once it has zoomed open (while it grows out of its button, its box
 // is still small) and again whenever its size changes, and the page goes back to its own length once no window is open.
-// A zoomed day does the same (Process Budget.js zoomedDayBottom, which asks with ScreenLayer.fitPage): the page cuts off
-// whatever reaches past its end (#transitionContainer), so a long day near the end of a short page, like the Quick
-// Calendar page's, would otherwise stop there.
 const WINDOW_ROOM = 16; // Pixels of page under the lowest window
 let PAGE_FIT_FRAME = 0;
 const WINDOW_SIZES = typeof ResizeObserver === "function" ? new ResizeObserver(() => fitPageSoon()) : null;
@@ -242,7 +239,6 @@ function fitPageToWindows() {
       LOWEST = Math.max(LOWEST, WINDOW.getBoundingClientRect().bottom + window.scrollY);
     }
   }
-  if (typeof zoomedDayBottom === "function") LOWEST = Math.max(LOWEST, zoomedDayBottom());
   const HEIGHT = LOWEST ? `max(100vh, ${Math.ceil(LOWEST + WINDOW_ROOM)}px)` : "";
   if (document.body.style.minHeight !== HEIGHT) document.body.style.minHeight = HEIGHT;
 }
@@ -629,29 +625,19 @@ function playClassOnce(ELEMENT, CLASS_NAME, { subtree = false } = {}) {
 
 /* GROUP: Slide timing */
 // How long the container's slide takes, straight from the CSS (stylesheet.css section 10), so the two
-// never disagree. 0 when there's no slide (reduced motion), and then nothing waits for one. Between the
-// budget's four pages only the page under the header and the tabs slides (TAB_SLIDE), so that's what's timed.
-function getSlideDurationSeconds(TAB_SLIDE = document.documentElement.classList.contains("tabSlide")) {
+// never disagree. 0 when there's no slide (reduced motion), and then nothing waits for one. Between pages with the bar
+// and the dock only what's between them slides (IN_FRAME), so that's what's timed.
+function getSlideDurationSeconds(IN_FRAME = document.documentElement.classList.contains("frameSlide")) {
   const CONTAINER = getTransitionContainer();
   if (!CONTAINER) return 0;
-  if (!TAB_SLIDE) return parseFloat(getComputedStyle(CONTAINER).transitionDuration) || 0;
-  // (The parts only get their transition once they start sliding)
+  if (!IN_FRAME) return parseFloat(getComputedStyle(CONTAINER).transitionDuration) || 0;
+  // (The page only gets its transition once it starts sliding)
   if (prefersReducedMotion()) return 0;
-  return (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--SLIDE_DURATION")) || 0) + cardFollowSeconds();
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--SLIDE_DURATION")) || 0;
 }
 
-// How much later the cards under the top one start sliding in on the budget's four pages (html.cardsFollow, Boot.js)
-function cardFollowSeconds() {
-  if (!document.documentElement.classList.contains("cardsFollow")) return 0;
-  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--CARD_FOLLOW")) || 0;
-}
-
-// The first part of the page that slides between the budget's four pages (stylesheet.css section 10), of the ones
-// showing: a hidden one (like Home's front page, for anyone signed in) never slides, so the page would leave at once
-function firstSlidingPart() {
-  return [...document.querySelectorAll("#transitionContainer > main > :not(.pageTop), #transitionContainer .pageTop > :not(.pageTabs)")]
-    .find(PART => PART.getClientRects().length > 0) || null;
-}
+// What slides between the bar and the dock
+const pageInFrame = () => document.querySelector("#transitionContainer > main");
 
 // How far into its time a slide out has the page out of sight: with the CSS's ease-in-out, it has gone 95% of the way
 // by then, past the screen's edge (it slides 110% of the screen)
@@ -659,26 +645,36 @@ const OUT_OF_SIGHT = 0.85;
 
 // The classes for each way (stylesheet.css section 10): html's while a page slides in (Boot.js adds them), and the
 // container's while it slides out (down and out needs none)
-const SLIDE_IN_CLASSES = ["tabSlide", "fromRight", "fromLeft", "fromTop"];
+const SLIDE_IN_CLASSES = ["frameSlide", "fromRight", "fromLeft", "fromTop"];
 const SLIDE_OUT_CLASSES = { left: "toLeft", right: "toRight", up: "toTop" };
 
 /* GROUP: Which way pages slide */
-// Pages slide as if they sat side by side: the Menu and its pages to the right of the budget (going there slides left,
-// coming back slides right; Settings is one of them), Quick Budget and the Privacy Policy to its left (going there slides
-// right, leaving slides left), and Snapshot above it all (it slides down into view, and back up to leave). Signing in slides left and
-// signing out slides right, as if the login page sat to the left of the budget (and to the right of the front page,
-// so Sign In there slides left too). Between the budget's four pages, only what's under their tabs slides. The page
-// that opens slides in the same way the last one slid out (Boot.js reads the note transitionTo leaves).
-// (The tabs are Home and the account's three: Boot.js TAB_PAGES, and TABS below; the Menu's pages are the rest)
+// Every signed-in page has the bar at the top and the dock at the bottom, and going from one to another only what's between
+// them slides, as if the pages sat side by side in the dock's order: Home, the account's three, Snapshot, the Menu, then
+// the Menu's pages. Going to one further along slides left, and coming back slides right. The rest slide whole: Quick Budget
+// and the Privacy Policy sit to the left of it all (going there slides right, leaving slides left). Signing in slides left
+// and signing out slides right, as if the login page sat to the left of the budget (and to the right of the front page,
+// so Sign In there slides left too). The page that opens slides in the same way the last one slid out (Boot.js reads the
+// note transitionTo leaves).
+// (Home and the account's three: Boot.js TAB_PAGES, and THE DOCK below; the Menu's pages are the rest)
 const BUDGET_TABS = Array.isArray(window.TAB_PAGES) ? [...window.TAB_PAGES] : ["home", "recipes", "lists", "bob"];
 const MENU_PAGES = ["menu", ...(window.TAB_CHOICES || ["recipes", "lists", "bob", "recurring", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "settings"]).filter(PAGE => !BUDGET_TABS.includes(PAGE))];
 const SIDE_PAGES = ["quick", "quickcal", "quicklists", "privacy"];
 
-// The way from page FROM to page TO: "left", "right", "up", "down", "tab", or null (anything else: the page slides
-// down and out, and the next one up into view)
+// Does this page show the bar and the dock? (Not the front page, nor a Snapshot icon's page)
+function hasFrame() {
+  return !!document.getElementById("dock") && !window.FRONT_PAGE && !document.documentElement.classList.contains("snapshotKey");
+}
+
+// The way from page FROM to page TO: "frameLeft" or "frameRight" (both have the bar and the dock), "left", "right", "up",
+// "down", or null (anything else: the page slides down and out, and the next one up into view)
 function slideWay(FROM, TO) {
   const SIGNED_IN = !!readStored("prismal_jwt");
   if (!FROM || !TO || FROM === TO) return null;
+  const IN_ORDER = [...BUDGET_TABS, "snapshot", ...MENU_PAGES];
+  if (SIGNED_IN && hasFrame() && IN_ORDER.includes(FROM) && IN_ORDER.includes(TO)) {
+    return IN_ORDER.indexOf(TO) > IN_ORDER.indexOf(FROM) ? "frameLeft" : "frameRight";
+  }
   if (TO === "snapshot") return "down";
   if (FROM === "snapshot") return "up";
   if (SIDE_PAGES.includes(TO)) return "right";
@@ -687,7 +683,6 @@ function slideWay(FROM, TO) {
   if (TO === "login") return FROM === "home" && !SIGNED_IN ? "left" : null;
   if (MENU_PAGES.includes(TO) && (FROM === "menu" || !MENU_PAGES.includes(FROM))) return "left";
   if (MENU_PAGES.includes(FROM)) return "right";
-  if (BUDGET_TABS.includes(FROM) && BUDGET_TABS.includes(TO) && SIGNED_IN) return "tab";
   return null;
 }
 
@@ -872,12 +867,7 @@ window.addEventListener("scroll", () => {
 function settlePage() {
   if (PAGE_SETTLED) return;
   PAGE_SETTLED = true;
-  // (The cards under the top one may still be catching up: their slide ends a moment after the page's, and they stop
-  // following once it has)
   document.documentElement.classList.remove(...SLIDE_IN_CLASSES);
-  if (document.documentElement.classList.contains("cardsFollow")) {
-    whenAnimationsDone(getTransitionContainer(), { subtree: true }).then(() => document.documentElement.classList.remove("cardsFollow"));
-  }
   if (!location.hash || isReturningPage() || SLID_TO_SPOT) return;
   showSpotWhenDrawn(location.hash.slice(1));
 }
@@ -973,9 +963,9 @@ function slideIn() {
   whenSpotDrawn().then(() => requestAnimationFrame(() => {
     holdSpot();
     CONTAINER.classList.add("ready");
-    // Scrolling comes back when the slide says it's done: finished, cut short, or none at all (reduced motion). By a
-    // tab, only the page under the header and the tabs slides, so that's what's waited for.
-    const MOVING = document.documentElement.classList.contains("tabSlide") ? firstSlidingPart() || CONTAINER : CONTAINER;
+    // Scrolling comes back when the slide says it's done: finished, cut short, or none at all (reduced motion). From a
+    // page that has the bar and the dock too, only what's between them slides, so that's what's waited for.
+    const MOVING = document.documentElement.classList.contains("frameSlide") ? pageInFrame() || CONTAINER : CONTAINER;
     whenAnimationsDone(MOVING).then(() => { if (!IS_TRANSITION_ACTIVE) enableDocumentScroll(); });
   }));
 }
@@ -990,7 +980,7 @@ setTimeout(slideIn, SLIDE_IN_AT_THE_LATEST_MS);
 function setUpBackButton() {
   const { REFERRER, IS_INTERNAL_REFERRER, CAME_FROM_MENU_PAGE, CAME_FROM_HOME_PAGE, CAME_FROM_LOGIN_PAGE } = getReferrerInfo();
 
-  // The Menu's pages: Back goes to the page that opened this one (the Menu, unless another of the site's pages did)
+  // The bar's Back goes to the page that opened this one (or where its markup says: the Menu, or Home)
   const MENU_BACK = document.getElementById("menuBack");
   if (MENU_BACK && IS_INTERNAL_REFERRER && !CAME_FROM_LOGIN_PAGE) MENU_BACK.href = REFERRER;
 
@@ -1068,14 +1058,12 @@ function bringPageBack() {
   stopWaitingToBeGone();
   if (CONTAINER.getAnimations) CONTAINER.getAnimations().forEach(ANIMATION => ANIMATION.cancel());
   void getComputedStyle(CONTAINER).transform; // (where it went is where its slide back starts)
-  CONTAINER.classList.remove("slide-out", "tab-slide-out", ...Object.values(SLIDE_OUT_CLASSES));
+  CONTAINER.classList.remove("slide-out", "frame-slide-out", ...Object.values(SLIDE_OUT_CLASSES));
   CONTAINER.classList.add("ready");
   document.documentElement.classList.remove(...SLIDE_IN_CLASSES);
   whenAnimationsDone(CONTAINER).then(() => { if (!IS_TRANSITION_ACTIVE) CONTAINER.style.clipPath = ""; });
-  // A tab's glow that was sliding over when the page was left goes back where it belongs
-  document.querySelectorAll(".tabGlow").forEach(GLOW => GLOW.remove());
-  document.querySelectorAll(".pageTabs.isGliding").forEach(TABS => TABS.classList.remove("isGliding"));
-  document.querySelectorAll(".isGlideTarget").forEach(TAB => TAB.classList.remove("isGlideTarget"));
+  // (The dock's mark goes back to this page)
+  arrangeDock();
   try { sessionStorage.removeItem("prismal_testing_slide"); } catch {} // (The note for the page it was going to)
   IS_TRANSITION_ACTIVE = false;
   enableDocumentScroll();
@@ -1094,9 +1082,9 @@ function bringPageBack() {
 /* GROUP: Transition navigation entry point */
 // Animate slide-out, then navigate once the page is out of sight.
 // ADDRESS may be a real href, the special keyword "back", or HISTORY_BACK (the browser's own back, to the page before
-// this one in the tab: BACK). WAY: which way the page slides (slideWay works it out when it's left out). Between the budget's four pages ("tab"), only the page under the header and the tabs slides out,
-// while the glow on the tab that's showing slides over to the next page's tab. The next page slides in the same way:
-// this tab's session storage keeps a note for it (Boot.js).
+// this one in the tab: BACK). WAY: which way the page slides (slideWay works it out when it's left out). Between pages that have
+// the bar and the dock ("frameLeft" and "frameRight"), only what's between them slides out, and the dock marks the page
+// it's going to. The next page slides in the same way: this tab's session storage keeps a note for it (Boot.js).
 function transitionTo(ADDRESS, useReplace = false, WAY) {
   if (IS_TRANSITION_ACTIVE) return;
   if (!ADDRESS) return;
@@ -1111,13 +1099,11 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   const TO = IN_HISTORY ? (REFERRED ? pageOf(REFERRED) : null) : pageOf(ADDRESS);
   if (WAY === undefined) WAY = slideWay(window.PAGE, TO);
   const CONTAINER = getTransitionContainer();
-  const TAB = WAY === "tab" ? tabFor(TO) : null;
-  if (WAY === "tab" && !(TAB && firstSlidingPart())) WAY = null;
-  const MOVING = WAY === "tab" ? firstSlidingPart() : CONTAINER;
-  // Leaving another way while this page is still sliding in by its tab: the whole page slides out after all
-  if (WAY !== "tab") document.documentElement.classList.remove("tabSlide");
-  document.documentElement.classList.remove("cardsFollow");
-  const DURATION_MS = getSlideDurationSeconds(WAY === "tab") * 1000;
+  const IN_FRAME = (WAY === "frameLeft" || WAY === "frameRight") && !!pageInFrame();
+  const MOVING = IN_FRAME ? pageInFrame() : CONTAINER;
+  // Leaving another way while this page is still sliding in by the dock: the whole page slides out after all
+  if (!IN_FRAME) document.documentElement.classList.remove("frameSlide");
+  const DURATION_MS = getSlideDurationSeconds(IN_FRAME) * 1000;
   if (TO) leaveNote(TO, WAY);
 
   /* GROUP: Floating windows close before the page slides out */
@@ -1163,11 +1149,9 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   const ACTIVE_SCROLL = Math.max(DOC_SCROLL, CONTAINER_SCROLL);
   const SIDEWAYS = WAY === "left" || WAY === "right";
 
-  if (WAY === "tab") {
-    // The page under the tabs, from where it's scrolled to below the screen. The header and the tabs stay: scrolled
-    // down, they glide back to the top while the page slides out, so they're right where the next page's are.
-    document.documentElement.style.setProperty("--SLIDE_DISTANCE", `${(window.innerHeight * 1.1) + ACTIVE_SCROLL}px`);
-    if (DOC_SCROLL > 0) window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  if (IN_FRAME) {
+    // What's between the bar and the dock, just past the screen's side
+    document.documentElement.style.setProperty("--SLIDE_DISTANCE", `${window.innerWidth * 1.1}px`);
   } else {
     // The whole page, just past the screen's edge. Sliding up or down, only the part on the screen slides (what's
     // above or below it would otherwise run past on its way out).
@@ -1178,9 +1162,9 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
 
   /* GROUP: Start slide-out */
   window.Sounds?.playTransition(); // (A crystal rolling across crystals, over before the next page opens)
-  if (WAY === "tab") {
-    CONTAINER.classList.add("tab-slide-out");
-    glideTabGlow(TAB, DURATION_MS);
+  if (IN_FRAME) {
+    CONTAINER.classList.add("frame-slide-out", WAY === "frameLeft" ? "toLeft" : "toRight");
+    markDock(TO);
   } else {
     CONTAINER.classList.add("slide-out");
     if (SLIDE_OUT_CLASSES[WAY]) CONTAINER.classList.add(SLIDE_OUT_CLASSES[WAY]);
@@ -1278,9 +1262,12 @@ function leaveNote(TO, WAY) {
   try { sessionStorage.setItem("prismal_testing_slide", JSON.stringify({ page: TO, way: WAY, at: Date.now() })); } catch {}
 }
 
-// This page's tab for page TO (one of the budget's four pages), or null
-function tabFor(TO) {
-  return [...document.querySelectorAll(".pageTabs a.pageTab")].find(TAB => pageOf(TAB.getAttribute("href")) === TO) || null;
+// While a page slides out, the dock marks the one it's going to (this page's again if it stays after all: bringPageBack)
+function markDock(TO) {
+  const TAB = document.querySelector(`#dock a.dockTab[data-page="${TO}"]`);
+  if (!TAB) return;
+  document.querySelectorAll("#dock a.dockTab[aria-current]").forEach(OLD => OLD.removeAttribute("aria-current"));
+  TAB.setAttribute("aria-current", "page");
 }
 
 // The page is clipped to the part of it on the screen (in its own pixels, so the clip moves with it)
@@ -1352,33 +1339,6 @@ function prefetchPage(ADDRESS, TO, TRACK = true) {
 }
 
 /* GROUP: The tab's glow slides to the tab that was tapped */
-// While the page under the tabs slides out, the glow on the tab that's showing slides up or down to the tab that was
-// tapped, where the next page has it already: a copy of its bright edge, glow, and dot does the moving (the tabs keep
-// their places), and the light inside fades from the tab it left into the tapped one in the same time (budgetStyle.css
-// .isGliding), so the tapped one looks just like the next page's when it comes.
-function glideTabGlow(TAB, DURATION_MS) {
-  const TABS = TAB.closest(".pageTabs");
-  const CURRENT = TABS && TABS.querySelector('.pageTab[aria-current="page"]');
-  if (!CURRENT || CURRENT === TAB || !TABS.animate) return;
-  const BOX = (EL) => ({ left: EL.offsetLeft, top: EL.offsetTop, width: EL.offsetWidth, height: EL.offsetHeight });
-  const FROM = BOX(CURRENT);
-  const TO = BOX(TAB);
-  // It gets there a little before the page leaves, so it rests on its tab for a moment
-  const GLIDE_MS = Math.max(200, DURATION_MS * 0.75);
-  const GLOW = document.createElement("span");
-  GLOW.className = "tabGlow";
-  GLOW.setAttribute("aria-hidden", "true");
-  Object.assign(GLOW.style, { left: `${FROM.left}px`, top: `${FROM.top}px`, width: `${FROM.width}px`, height: `${FROM.height}px` });
-  TABS.style.setProperty("--GLIDE_TIME", `${GLIDE_MS}ms`);
-  TABS.appendChild(GLOW);
-  TABS.classList.add("isGliding");
-  TAB.classList.add("isGlideTarget");
-  GLOW.animate([
-    { transform: "translate(0, 0)", width: `${FROM.width}px`, height: `${FROM.height}px` },
-    { transform: `translate(${TO.left - FROM.left}px, ${TO.top - FROM.top}px)`, width: `${TO.width}px`, height: `${TO.height}px` }
-  ], { duration: GLIDE_MS, easing: "cubic-bezier(0.45, 0, 0.25, 1)", fill: "forwards" });
-}
-
 /* #endregion 5) TRANSITION NAVIGATION (SLIDE-OUT THEN LEAVE) */
 
 
@@ -1497,7 +1457,7 @@ document.addEventListener("focusin", warmLink);
 // Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_testing_date_format", "prismal_testing_time_format", "prismal_testing_look_ahead", "prismal_testing_music", "prismal_testing_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_testing_quick_icons", "prismal_testing_bob_accounts_day", "prismal_testing_wave_days", "prismal_testing_tracker_days",
   "prismal_testing_theme", "prismal_testing_custom_theme", "prismal_testing_still_stars", "prismal_testing_less_motion", "prismal_push_off", "prismal_push_asked",
-  "prismal_testing_calendar_view", "prismal_testing_fractals_off", "prismal_testing_folded_sections", "prismal_testing_calendar_list", "prismal_testing_quickcal_icons", "prismal_testing_list_mode", "prismal_testing_logs_seen", "prismal_testing_bob_okayed",
+  "prismal_testing_calendar_view", "prismal_testing_fractals_off", "prismal_testing_folded_sections", "prismal_testing_calendar_list", "prismal_testing_day_hours", "prismal_testing_quickcal_icons", "prismal_testing_list_mode", "prismal_testing_logs_seen", "prismal_testing_bob_okayed",
   "prismal_testing_kitchen", "prismal_testing_reminders_ok", "prismal_testing_quickcal_list", "prismal_device_name", "prismal_testing_taxes", "prismal_testing_snapshot_icons",
   "prismal_testing_browser", "prismal_testing_icon_theme", "prismal_testing_icon_own_themes", "prismal_testing_quicklists_icons"];
 function clearSignedInData() {
@@ -1941,8 +1901,8 @@ function injectGlobalFooter() {
         </a>
   `;
 
-  // The page's Help button goes just under the footer's line
-  const HELP_BUTTON = CONTAINER.querySelector(".helpButton");
+  // The page's Help button goes just under the footer's line (the bar has it on the pages that have one)
+  const HELP_BUTTON = document.querySelector(".topTools") ? null : CONTAINER.querySelector(".helpButton");
   if (HELP_BUTTON) {
     FOOTER.querySelector("hr").after(HELP_BUTTON);
     FOOTER.classList.add("hasHelp");
@@ -2493,30 +2453,28 @@ window.addEventListener("pageshow", (EVENT) => { if (EVENT.persisted) placeBackE
 /* #endregion BACK */
 
 /*======================================================================
- * #region TABS (Home and the three pages the account picked, at the top of each of them)
+ * #region THE DOCK (Home, the three pages the account picked, New Entry, Snapshot, and the Menu)
  *====================================================================*/
-// Home is always the first tab; the other three are the account's pick in Settings (Front Page Tabs, kept with the
-// account: the API's themes.js), Kitchen, Lists, and Bob to start. A page that's a tab has the tabs at its top, with its
-// info card (its icon, name, and what it's for) squeezed in beside them, and Snapshot and Menu in its header. Any other
-// page is one of the Menu's, with its info card across the top and Back and Home in its header, and the Menu lists it.
-// The pages are written the way they start (Kitchen, Lists, and Bob as tabs), and arrangeTabs moves things around for
-// the account's pick, before the page shows. Each page's info card is in its markup (data-page-info) or made here from
-// PAGE_INFO. This device keeps a copy of the pick (Boot.js TABS_KEY), so the next page knows it before it loads; the
-// budget's load brings the account's (PageTabs.take).
+// Home is always the first; the next three are the account's pick in Settings (Front Page Tabs, kept with the account: the
+// API's themes.js), Kitchen, Lists, and Bob to start. Any other page is one of the Menu's, and the Menu lists it. The
+// pages are written the way they start (Kitchen, Lists, and Bob on the dock), and arrangeTabs moves things around for the
+// account's pick, before the page shows. This device keeps a copy of the pick (Boot.js TABS_KEY), so the next page knows it
+// before it loads; the budget's load brings the account's (PageTabs.take). A page's name on the dock is short; the rest is
+// for the Menu and Settings.
 const PAGE_INFO = {
-  home: { name: "Home", href: "/testing/", icon: "/Resources/Icons/Home.webp" },
-  recipes: { name: "Kitchen", href: "/testing/menu/recipes.html", icon: "/Resources/Icons/Recipes.svg", about: "Your Pantry, your recipes, and the foods you use" },
-  lists: { name: "Lists", href: "/testing/menu/lists.html", icon: "/Resources/Icons/Lists.svg", about: "Shopping and anything else to keep track of, in groups" },
-  bob: { name: "Bob", href: "/testing/menu/bob.html", icon: "/Resources/Bob.webp", picture: true, about: "What to keep in mind, worked out from your budget" },
-  recurring: { name: "Recurring Entries", short: "Recurring", href: "/testing/menu/recurring.html", icon: "/Resources/Icons/Recurring.webp", about: "Everything that repeats: your paychecks and bills, your calendar entries, and your meals" },
-  accounts: { name: "Equity", href: "/testing/menu/accounts.html", icon: "/Resources/Icons/Accounts.webp", about: "Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months" },
-  spreadsheets: { name: "Budgets, Calendars & Spreadsheets", short: "Budgets", href: "/testing/menu/spreadsheets.html", icon: "/Resources/Icons/Calendar.webp", about: "Your budgets and calendar fractals, and connecting a spreadsheet's bills or the calendar your shifts are on" },
-  calculator: { name: "Paycheck Calculator", short: "Paycheck", href: "/testing/menu/calculator.html", icon: "/Resources/Icons/Wallet.webp", about: "Take-home pay from your hours and taxes" },
-  payments: { name: "Accrual Calculator", short: "Accrual", href: "/testing/menu/payments.html", icon: "/Resources/Icons/Accounts.webp", about: "When a loan or card is paid off, or savings reach a goal, and what paying extra does" },
-  logs: { name: "Change Logs", short: "Logs", href: "/testing/menu/logs.html", icon: "/Resources/Icons/Undo.webp", about: "Every change to your budget" },
-  business: { name: "Business", href: "/testing/menu/business.html", icon: "/Resources/Icons/Wallet.webp", about: "Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year" },
-  taxes: { name: "Taxes", href: "/testing/menu/taxes.html", icon: "/Resources/Bob.webp", picture: true, about: "Bob's questions about your year, then a step-by-step plan for filing your taxes" },
-  settings: { name: "Settings", href: "/testing/settings.html", icon: "/Resources/Icons/Settings.webp", about: "Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account" }
+  home: { name: "Home", href: "/testing/", icon: "home" },
+  recipes: { name: "Kitchen", href: "/testing/menu/recipes.html", icon: "kitchen", about: "Your Pantry, your recipes, and the foods you use" },
+  lists: { name: "Lists", href: "/testing/menu/lists.html", icon: "lists", about: "Shopping and anything else to keep track of, in groups" },
+  bob: { name: "Bob", href: "/testing/menu/bob.html", picture: "/Resources/Bob.webp", about: "What to keep in mind, worked out from your budget" },
+  recurring: { name: "Recurring Entries", short: "Recurring", href: "/testing/menu/recurring.html", icon: "repeat", about: "Everything that repeats: your paychecks and bills, your calendar entries, and your meals" },
+  accounts: { name: "Equity", href: "/testing/menu/accounts.html", icon: "scale", about: "Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months" },
+  spreadsheets: { name: "Budgets, Calendars & Spreadsheets", short: "Budgets", href: "/testing/menu/spreadsheets.html", icon: "folder", about: "Your budgets and calendar fractals, and connecting a spreadsheet's bills or a work calendar's shifts" },
+  calculator: { name: "Paycheck Calculator", short: "Paycheck", href: "/testing/menu/calculator.html", icon: "calc", about: "Take-home pay from your hours and taxes" },
+  payments: { name: "Accrual Calculator", short: "Accrual", href: "/testing/menu/payments.html", icon: "graph", about: "When a loan or card is paid off, or savings reach a goal, and what paying extra does" },
+  logs: { name: "Change Logs", short: "Logs", href: "/testing/menu/logs.html", icon: "log", about: "Every change to your budget" },
+  business: { name: "Business", href: "/testing/menu/business.html", icon: "store", about: "Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year" },
+  taxes: { name: "Taxes", href: "/testing/menu/taxes.html", picture: "/Resources/Bob.webp", about: "Bob's questions about your year, then a step-by-step plan for filing your taxes" },
+  settings: { name: "Settings", href: "/testing/settings.html", icon: "gear", about: "Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account" }
 };
 const TAB_CHOICES = Array.isArray(window.TAB_CHOICES) ? window.TAB_CHOICES : Object.keys(PAGE_INFO).filter(PAGE => PAGE !== "home");
 const DEFAULT_TABS = Array.isArray(window.DEFAULT_TABS) ? window.DEFAULT_TABS : ["recipes", "lists", "bob"];
@@ -2529,80 +2487,54 @@ function tabsElement(TAG, CLASS, TEXT = "") {
   return EL;
 }
 
-// A picture of the site's, at its fingerprinted address
-function tabsImage(PATH, CLASS) {
+// A page's icon, or its picture (Bob's and Taxes')
+function pageIcon(INFO, SIZE, CLASS) {
+  if (!INFO.picture) return window.Icons.icon(INFO.icon, SIZE);
   const IMG = tabsElement("img", CLASS);
-  IMG.src = window.assetUrl ? window.assetUrl(PATH) : PATH;
+  IMG.src = window.assetUrl ? window.assetUrl(INFO.picture) : INFO.picture;
   IMG.alt = "";
   return IMG;
 }
 
-// The tabs, with this page's showing
-function drawTabs(NAV) {
-  NAV.className = "pageTabs";
-  NAV.setAttribute("aria-label", "Budget pages");
-  NAV.replaceChildren(...BUDGET_TABS.map((PAGE) => {
+// The dock's three pages, with this page's marked
+function arrangeDock() {
+  const DOCK = document.querySelector("#dock .dockIn");
+  if (!DOCK) return;
+  const NOW = [...DOCK.querySelectorAll("a.dockTab")].slice(1, 4);
+  BUDGET_TABS.slice(1).forEach((PAGE, SPOT) => {
+    const TAB = NOW[SPOT];
+    if (!TAB || TAB.dataset.page === PAGE) return;
     const INFO = PAGE_INFO[PAGE];
-    const TAB = tabsElement("a", "pageTab");
+    TAB.dataset.page = PAGE;
     TAB.href = INFO.href;
-    if (PAGE === window.PAGE) TAB.setAttribute("aria-current", "page");
-    TAB.append(tabsImage(INFO.icon, `tabIcon${INFO.picture ? " tabPicture" : ""}`), tabsElement("span", "", INFO.short || INFO.name));
-    return TAB;
-  }));
+    TAB.replaceChildren(pageIcon(INFO, 21, "dockPicture"), tabsElement("span", "", INFO.short || INFO.name));
+  });
+  for (const TAB of DOCK.querySelectorAll("a.dockTab")) {
+    if (TAB.dataset.page === window.PAGE) TAB.setAttribute("aria-current", "page");
+    else TAB.removeAttribute("aria-current");
+  }
 }
 
-// A page's info card, made from PAGE_INFO (for a page whose markup has none)
-function makeInfoCard(PAGE) {
-  const INFO = PAGE_INFO[PAGE];
-  const CARD = tabsElement("div", "controlsCard pageControls pageInfo");
-  CARD.dataset.pageInfo = "";
-  const HEADER = tabsElement("div", "cardHeader");
-  const ICON = tabsElement("span", `cardIcon${INFO.picture ? " pictureIcon" : ""}`);
-  ICON.append(tabsImage(INFO.icon, ""));
-  const HEADING = tabsElement("div", "cardHeading");
-  HEADING.append(tabsElement("h2", "cardTitle", INFO.name), tabsElement("p", "cardSubtitle", INFO.about));
-  HEADER.append(ICON, HEADING);
-  CARD.append(HEADER);
-  return CARD;
-}
-
-// The header's buttons: Snapshot and Menu on a tab, Back (#menuBack) and Home on the Menu's pages, then Logout
-function setHeaderButtons(AS_TAB) {
-  const NAV = document.querySelector("header .navButtons");
-  const LOGOUT = NAV && NAV.querySelector(".logoutButton");
-  if (!NAV || !LOGOUT || (AS_TAB ? !NAV.querySelector("#menuBack") : !!NAV.querySelector("#menuBack"))) return;
-  const BUTTON = ([HREF, ICON, LABEL, ID]) => {
-    const LINK = tabsElement("a", "navButton");
-    LINK.href = HREF;
-    if (ID) LINK.id = ID;
-    LINK.append(tabsImage(ICON, "navIcon"), tabsElement("span", "", LABEL));
-    return LINK;
-  };
-  const BUTTONS = AS_TAB
-    ? [["/testing/snapshot.html", "/Resources/Icons/Snapshot.svg", "Snapshot"], ["/testing/menu/", "/Resources/Icons/Menu.webp", "Menu"]]
-    : [["/testing/menu/", "/Resources/Icons/BackNav.webp", "Back", "menuBack"], ["/testing/", "/Resources/Icons/HomeNav.webp", "Home"]];
-  NAV.replaceChildren(...BUTTONS.map(BUTTON), LOGOUT);
-  NAV.setAttribute("aria-label", AS_TAB ? "Snapshot, menu, and logout" : "Pages");
-}
-
-// The Menu: a link for each page that isn't a tab (the ones its markup leaves out, like Kitchen, made from PAGE_INFO),
-// and none for the tabs
+// The Menu: a link for each page that isn't on the dock (the ones its markup leaves out, like Kitchen, made from
+// PAGE_INFO, first under Your Budget), and none for the ones on it
 function arrangeMenuLinks() {
-  const LINKS = document.querySelector(".menuLinks");
-  if (!LINKS) return;
-  const SETTINGS = LINKS.querySelector('a.menuLink[href="/testing/settings.html"]');
+  const GROUPS = document.querySelector(".menuGroups");
+  if (!GROUPS) return;
+  const YOURS = document.querySelector("#menuBudget .menuLinks");
+  const FIRST = YOURS.firstElementChild;
   for (const PAGE of TAB_CHOICES) {
     const INFO = PAGE_INFO[PAGE];
-    let LINK = LINKS.querySelector(`a.menuLink[href="${INFO.href}"]`);
+    let LINK = GROUPS.querySelector(`a.menuLink[href="${INFO.href}"]`);
     if (!LINK && !BUDGET_TABS.includes(PAGE)) {
       LINK = tabsElement("a", "menuLink");
       LINK.href = INFO.href;
       LINK.dataset.tabPage = PAGE;
-      // (Bob's has his picture beside his name, like Taxes')
-      const NAME = tabsElement("span", INFO.picture ? "menuLinkName hasPicture" : "menuLinkName", INFO.picture ? "" : INFO.name);
-      if (INFO.picture) NAME.append(tabsImage(INFO.icon, "menuLinkPicture"), tabsElement("span", "", INFO.name));
-      LINK.append(NAME, tabsElement("span", "menuLinkAbout", INFO.about));
-      LINKS.insertBefore(LINK, SETTINGS);
+      const WORDS = tabsElement("span", "menuLinkWords");
+      WORDS.append(tabsElement("span", "menuLinkName", INFO.name), tabsElement("span", "menuLinkAbout", INFO.about));
+      LINK.append(pageIcon(INFO, 26, "menuLinkPicture"), WORDS);
+      const ITEM = tabsElement("li", "");
+      ITEM.append(LINK);
+      YOURS.insertBefore(ITEM, FIRST);
     }
     if (!LINK) continue;
     // (Business keeps its own hiding while Business Mode is off: Budgets.js)
@@ -2611,40 +2543,10 @@ function arrangeMenuLinks() {
   }
 }
 
-// This page laid out for the tabs (see above)
+// The dock and the Menu, for the account's pick
 function arrangeTabs() {
+  arrangeDock();
   arrangeMenuLinks();
-  const PAGE = window.PAGE;
-  const MAIN = document.querySelector("#transitionContainer main") || document.querySelector("main");
-  if (!MAIN || !PAGE_INFO[PAGE] || window.PUBLIC_PAGE) return;
-  // (Home is always a tab, with its own buttons beside them)
-  if (PAGE === "home") {
-    const HOME_TABS = MAIN.querySelector(":scope > .pageTop > .pageTabs");
-    if (HOME_TABS) drawTabs(HOME_TABS);
-    return;
-  }
-  const IS_TAB = BUDGET_TABS.includes(PAGE);
-  let TOP = MAIN.querySelector(":scope > .pageTop");
-  let INFO = MAIN.querySelector("[data-page-info]");
-  if (!INFO) {
-    INFO = makeInfoCard(PAGE);
-    MAIN.prepend(INFO);
-  }
-  if (IS_TAB) {
-    if (!TOP) {
-      TOP = tabsElement("div", "pageTop");
-      MAIN.prepend(TOP);
-    }
-    const NAV = TOP.querySelector(":scope > .pageTabs") || tabsElement("nav");
-    drawTabs(NAV);
-    TOP.prepend(NAV);
-    if (INFO.parentElement !== TOP) TOP.append(INFO);
-  } else if (TOP) {
-    TOP.before(INFO);
-    TOP.remove();
-  }
-  document.documentElement.classList.toggle("isTabPage", IS_TAB);
-  setHeaderButtons(IS_TAB);
 }
 onDOMReady(arrangeTabs);
 

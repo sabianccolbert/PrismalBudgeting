@@ -78,7 +78,7 @@ window.Budgets = (() => {
   let listing = null;          // That request, while it's on its way
   picking = !!window.TESTING_SIDE && !tabBudget && !!username();
   // (It's picked on Home, where every page's first visit goes)
-  if (picking && window.PAGE && window.PAGE !== "home" && document.querySelector("#transitionContainer > header .navButtons")) window.location.replace("/testing/");
+  if (picking && window.PAGE && window.PAGE !== "home" && document.getElementById("dock")) window.location.replace("/testing/");
 
   // ---------- Which budget ----------
 
@@ -238,22 +238,20 @@ window.Budgets = (() => {
 
   let picker = null;
 
-  // Above the header's buttons (signed-in pages)
+  // First in the bar at the top (signed-in pages)
   function placePicker() {
-    const nav = document.querySelector("#transitionContainer > header .navButtons");
-    if (!nav || picker) return;
-    const side = document.createElement("div");
-    side.className = "headerSide";
+    const place = document.querySelector(".topBar .topLeft");
+    if (!place || picker) return;
     picker = document.createElement("button");
     picker.type = "button";
     picker.id = "budgetPicker";
     picker.className = "budgetPicker";
     picker.setAttribute("aria-haspopup", "dialog");
     picker.setAttribute("aria-expanded", "false");
-    picker.innerHTML = '<span class="budgetPickerName" translate="no"></span><span class="budgetPickerDot" hidden></span><span class="budgetPickerArrow" aria-hidden="true">▾</span>';
+    picker.innerHTML = '<span class="budgetPickerName" translate="no"></span><span class="budgetPickerDot" hidden></span>';
+    picker.append(window.Icons.icon("down", 14));
     picker.addEventListener("click", openList);
-    nav.replaceWith(side);
-    side.append(picker, nav);
+    place.prepend(picker);
     showPicker();
   }
 

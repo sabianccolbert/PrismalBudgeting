@@ -80,41 +80,44 @@
     "/testing/Javascript/Analytics.js": "2e26ee1f3d",
     "/testing/Javascript/Bob Page.js": "594beb511c",
     "/testing/Javascript/Budget Pages.js": "88276d8ef9",
-    "/testing/Javascript/Budget Search.js": "72d7782042",
-    "/testing/Javascript/Budget UI.js": "ebff73dd57",
-    "/testing/Javascript/Budgets.js": "c10aec49c9",
-    "/testing/Javascript/Calendar Page.js": "230da362cf",
+    "/testing/Javascript/Budget Search.js": "5d93872034",
+    "/testing/Javascript/Budget UI.js": "31757d44ec",
+    "/testing/Javascript/Budgets.js": "15c23a1801",
+    "/testing/Javascript/Calendar Look.js": "805009f4e0",
+    "/testing/Javascript/Calendar Page.js": "614d582b9d",
     "/testing/Javascript/Calendars Page.js": "9fca52a3d5",
     "/testing/Javascript/Calendars.js": "97d1c8e198",
     "/testing/Javascript/Dates.js": "b77895e886",
     "/testing/Javascript/Debug.js": "8ebdd719db",
-    "/testing/Javascript/Fractals.js": "94d4ef8dc4",
+    "/testing/Javascript/Fractals.js": "eed0039cfd",
+    "/testing/Javascript/Frame.js": "a885336df9",
     "/testing/Javascript/Holidays.js": "eba1fab331",
+    "/testing/Javascript/Icons.js": "decd5bf5f3",
     "/testing/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/testing/Javascript/Kitchen UI.js": "f69756b172",
-    "/testing/Javascript/Kitchen.js": "6172992a17",
-    "/testing/Javascript/Layout.js": "892c96576a",
+    "/testing/Javascript/Kitchen.js": "0447e74464",
+    "/testing/Javascript/Layout.js": "ccd58897ee",
     "/testing/Javascript/Limits.js": "fd71eb7b4f",
     "/testing/Javascript/Line Graph.js": "6d82de57dd",
-    "/testing/Javascript/Lists.js": "d145c20adc",
+    "/testing/Javascript/Lists.js": "022e934d03",
     "/testing/Javascript/Notifications.js": "0cad206366",
     "/testing/Javascript/Passkeys.js": "5bb712fb48",
-    "/testing/Javascript/Process Budget.js": "c551c39fee",
-    "/testing/Javascript/Quick Calendar.js": "4920dcd23d",
+    "/testing/Javascript/Process Budget.js": "b7c88548c3",
+    "/testing/Javascript/Quick Calendar.js": "5a94d58ac2",
     "/testing/Javascript/Quick Entry.js": "9dac643413",
     "/testing/Javascript/Quick Icon.js": "f48f8a3538",
     "/testing/Javascript/Quick Lists.js": "45964cc6f3",
-    "/testing/Javascript/Recipes Page.js": "da4520b238",
+    "/testing/Javascript/Recipes Page.js": "90763df85c",
     "/testing/Javascript/Session.js": "1df6d2a262",
     "/testing/Javascript/Settings Page.js": "ca236cbf75",
-    "/testing/Javascript/Snapshot Page.js": "c723c2dbdb",
+    "/testing/Javascript/Snapshot Page.js": "25269402d0",
     "/testing/Javascript/Sounds.js": "2a0fc6dcfc",
     "/testing/Javascript/Spreadsheets Page.js": "246f0c1a7a",
     "/testing/Javascript/Spreadsheets.js": "ba77abb612",
-    "/testing/Javascript/Sprites.js": "2ed59ae624",
+    "/testing/Javascript/Sprites.js": "fa8253fe31",
     "/testing/Javascript/Starfield Setup.js": "59ff00f371",
     "/testing/Javascript/Taxes.js": "7b4f3ae55b",
-    "/testing/themes.css": "31fb08fe1c"
+    "/testing/themes.css": "e4da25a941"
   };
   // </stamp:files>
 
@@ -920,11 +923,11 @@
   document.documentElement.classList.add(PAGE === "home" ? "homeJs" : "otherJs");
 
   // Which way this page slides in. A link or button of the site's that opened it left a note for this tab (Layout.js
-  // slideWay): the page slides in the way the last one slid out, from the right, the left, or the top, or (between the
-  // budget's four pages, by a tab) the header and the tabs are already in place and only the rest of the page slides
-  // in. Layout.js takes the class off once it's in. Anything else (Back, Forward, a reload, or a link from somewhere
+  // slideWay): the page slides in the way the last one slid out, from the right, the left, or the top, or (from another
+  // page with the bar and the dock) those are already in place and only what's between them slides in. Layout.js takes
+  // the class off once it's in. Anything else (Back, Forward, a reload, or a link from somewhere
   // else) slides it up into view.
-  const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop", tab: "tabSlide" };
+  const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop", frameLeft: "frameSlide fromRight", frameRight: "frameSlide fromLeft" };
   // The tabs: Home, then the three pages the account picked in Settings (Layout.js TABS keeps this device's copy of them
   // in TABS_KEY, so a page knows them before it shows), or Kitchen, Lists, and Bob. TAB_CHOICES: the pages that can be
   // one (the Menu's pages; the API's themes.js has the same list).
@@ -949,20 +952,19 @@
   let navigationType = "navigate";
   try { navigationType = performance.getEntriesByType("navigation")[0].type; } catch (e) {}
   const slideClass = slide && slide.page === PAGE && navigationType === "navigate" && Math.abs(Date.now() - slide.at) < 30000 && SLIDE_CLASSES[slide.way];
-  if (slideClass && (slideClass !== "tabSlide" || (TAB_PAGES.includes(PAGE) && !FRONT_PAGE))) document.documentElement.classList.add(slideClass);
-  // On the budget's four pages, the top card slides in first and the cards under it follow (stylesheet.css section 10)
-  if (TAB_PAGES.includes(PAGE) && !FRONT_PAGE && !window.lessMotion()) document.documentElement.classList.add("cardsFollow");
+  if (slideClass && !(slide.way.startsWith("frame") && FRONT_PAGE)) document.documentElement.classList.add(...slideClass.split(" "));
 
   /* ===============================
    *  6) Append page scripts at END
    * =============================== */
   // Starfield Setup goes first, so the stars start right away (Boot.js has already started its worker, see
   // above), and it has to come before Keyboard and Layout, which use window.STARFIELD. Limits next: every limit,
-  // which the scripts after it name theirs from. Then Sprites, so the emoji's images (the entry types, and In Bank,
+  // which the scripts after it name theirs from. Then Icons (the line drawings), and Sprites, so the emoji's images (the entry types, and In Bank,
   // Gains, Costs, and Transfers) are in before the page slides in. Sounds plays the site's sound effects and music.
   const GLOBAL_SCRIPTS = [
     "/testing/Javascript/Starfield Setup.js",
     "/testing/Javascript/Limits.js",
+    "/testing/Javascript/Icons.js",
     "/testing/Javascript/Sprites.js",
     "/testing/Javascript/Layout.js",
     "/testing/Javascript/Sounds.js",
@@ -972,7 +974,7 @@
 
   // Quick Budget, Quick Calendar, and Quick Lists borrow the budget helpers and forms without loading a budget (see Quick
   // Entry.js, Quick Calendar.js, and Quick Lists.js)
-  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal", "quicklists"];
+  const BUDGET_PAGES = ["home", "menu", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal", "quicklists"];
 
   // The script that draws each budget page (the menu data pages share Budget Pages.js)
   const PAGE_SCRIPTS = {
@@ -1022,8 +1024,6 @@
       // Which budget the page opens, and the budget picker over the header's buttons (before Process Budget, which asks
       // it which budget to load)
       scripts.push("/testing/Javascript/Budgets.js");
-      // The Menu page shows no budget, but its picker's list and Share open the same panels as the budget pages'
-      if (page === "menu") scripts.push("/testing/Javascript/Budget UI.js");
     }
     if (page === "notfound") {
       scripts.push("/testing/Javascript/Debug.js");
@@ -1032,6 +1032,8 @@
     // then draws itself: the calendar page, settings, or the menu data pages (the front page shows none)
     if (BUDGET_PAGES.includes(page) && !frontPage) {
       scripts.push("/testing/Javascript/Dates.js"); // Days stored, shown, typed, and picked (Process Budget.js uses it)
+      // How the calendar's days look, and its magnifying glass (before Process Budget.js, which wires the weeks)
+      if (page === "home" || page === "quickcal") scripts.push("/testing/Javascript/Calendar Look.js");
       scripts.push("/testing/Javascript/Process Budget.js");
       scripts.push("/testing/Javascript/Budget UI.js");
       // The budget's recipes, Pantry, and meals: every signed-in budget page (a meal's day uses the Pantry, and the
@@ -1075,9 +1077,11 @@
       if (page === "snapshot" && !keyed) scripts.push("/testing/Javascript/Lists.js");
       // (A Quick Lists icon's page draws and changes its lists with it)
       if (page === "quicklists") scripts.push("/testing/Javascript/Lists.js");
-      if (page !== "recurring") scripts.push(PAGE_SCRIPTS[page] || "/testing/Javascript/Budget Pages.js");
+      if (page !== "recurring" && page !== "menu") scripts.push(PAGE_SCRIPTS[page] || "/testing/Javascript/Budget Pages.js");
       // The Budgets, Calendars & Spreadsheets page's calendars
       if (page === "spreadsheets") scripts.push("/testing/Javascript/Calendars Page.js");
+      // The bar and the dock: New Entry, Search, Undo, and the count of changes, on every signed-in page
+      if (!isPublic) scripts.push("/testing/Javascript/Frame.js");
     }
     return scripts;
   }

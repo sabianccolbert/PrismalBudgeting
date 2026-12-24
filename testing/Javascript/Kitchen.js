@@ -287,7 +287,8 @@ window.Kitchen = (() => {
   }
 
   // The Pantry against the meals from walkStart through a day (at least WALK_AHEAD_DAYS): { start, through, short (a Set
-  // of the days without enough), foods (Map: a food's key -> { day: the first day it runs short, name }), stock (what it
+  // of the days without enough), foods (Map: a food's key -> { day: the first day it runs short, name }), meals (Map: a
+  // day and a meal's id -> the names of the foods it runs short of), stock (what it
   // left in the Pantry) }. Worked out once per change of the kitchen. A later day asked about goes on from where the walk
   // stopped, with what it left (the meals are walked in their days' order, so that's the same as walking it all again).
   function walk(through = formatToYMD(today)) {
@@ -301,6 +302,7 @@ window.Kitchen = (() => {
     const stock = kept ? kept.stock : stockToUse();
     const short = new Set(kept ? kept.short : []);
     const foods = new Map(kept ? kept.foods : []);
+    const meals = new Map(kept ? kept.meals : []);
     // (Each recipe found by its id once, not by looking through the recipes for every meal's day)
     const recipes = new Map();
     for (const recipe of data().recipes) if (!recipes.has(recipe.id)) recipes.set(recipe.id, recipe);
@@ -309,11 +311,13 @@ window.Kitchen = (() => {
       for (const food of foodsOf(meal)) {
         if (take(stock, food)) continue;
         short.add(day);
+        const mealDay = `${day} ${meal.id}`;
+        meals.set(mealDay, [...(meals.get(mealDay) || []), food[0]]);
         const key = foodKey(food[0]);
         if (!foods.has(key)) foods.set(key, { day, name: food[0] });
       }
     }
-    known.walk = { start, through: end, short, foods, stock };
+    known.walk = { start, through: end, short, foods, meals, stock };
     return known.walk;
   }
 
@@ -321,6 +325,12 @@ window.Kitchen = (() => {
   function shortOn(date) {
     const ymd = formatToYMD(date);
     return ymd >= walkStart() && walk(ymd).short.has(ymd);
+  }
+
+  // The foods a meal runs short of on a day (YYYY-MM-DD): their names, or none. Only where a short day glows (dayGlows).
+  function mealShortOf(id, ymd) {
+    if (given || !settings().glowDays || ymd < walkStart()) return [];
+    return walk(ymd).meals.get(`${ymd} ${id}`) || [];
   }
 
   // The foods the meals from today through a day (YYYY-MM-DD) run short of: Map(a food's key -> { day, name })
@@ -891,6 +901,7 @@ window.Kitchen = (() => {
     settings,
     setSetting,
     dayGlows,
+    mealShortOf,
     saveRecipe,
     deleteRecipe,
     savePantryFood,

@@ -1455,23 +1455,17 @@ const BudgetUI = (() => {
       }
     };
   }
-  // An entry's reminder square, before its line on a zoomed day (and in List Mode), while its day glows for its reminders
-  // (REMINDER SQUARES in Process Budget.js): yellow with a black square while it glows, blue with a white square once
-  // it's tapped (seen). Every square on a day has to be tapped to stop its glow, any of them can be tapped again to start
-  // it again, and a reminder that comes on a later day starts it by itself. Each tap is kept at once, on this device.
-  const REMINDER_SQUARES = { glowing: "/Resources/Sprites/ReminderOn.webp", seen: "/Resources/Sprites/ReminderOff.webp" };
+  // An entry's bell, beside its line on the open day (and in List Mode), while its day has the yellow bar for its reminders
+  // (REMINDER SQUARES in Process Budget.js): filled in until it's tapped (seen). Every bell on a day has to be tapped for
+  // its bar to go, any of them can be tapped again to bring it back, and a reminder that comes on a later day brings it
+  // back by itself. Each tap is kept at once, on this device.
   function reminderSquare(date, title, sprite) {
     const button = element("button", "reminderSquare");
     button.type = "button";
-    const picture = element("img", "reminderSquareImage");
-    picture.alt = "";
-    picture.draggable = false;
-    button.append(picture);
+    button.append(window.Icons.mark("bell"));
     button.reminderOf = { date, title, sprite };
     showReminderSquare(button);
     button.addEventListener("click", (event) => {
-      // On a day sliding away or shrinking back, a tap is the day's, as on its entries: it zooms back in (Process Budget.js)
-      if (button.closest("td")?.classList.contains("isZoomClosing")) return;
       event.preventDefault();
       event.stopPropagation();
       const glow = reminderGlow(date, title, sprite);
@@ -1486,14 +1480,11 @@ const BudgetUI = (() => {
     const { date, title, sprite } = button.reminderOf;
     const glow = reminderGlow(date, title, sprite);
     const seen = !!glow && glow.ok;
-    const path = REMINDER_SQUARES[seen ? "seen" : "glowing"];
-    const picture = button.firstElementChild;
-    const src = typeof assetUrl === "function" ? assetUrl(path) : path;
-    if (picture.getAttribute("src") !== src) picture.src = src;
+    button.firstElementChild.dataset.mark = seen ? "seen" : "bell";
     button.classList.toggle("isSeen", seen);
     button.setAttribute("aria-pressed", String(seen));
     button.setAttribute("aria-label", `Reminder seen: ${title}`);
-    button.title = seen ? "Seen: tap to glow its day again" : "Tap once you've seen it";
+    button.title = seen ? "Seen: tap to put its day's yellow bar back" : "Tap once you've seen it";
   }
 
   // Every square on the page (or in root) as its entry's glow is now (after a tap, here or on another copy of the day)
@@ -2269,7 +2260,8 @@ const BudgetUI = (() => {
     root.addEventListener("pointerdown", (event) => {
       if (event.pointerType === "mouse" || !event.isPrimary) return cancel();
       const target = heldOn(event);
-      if (!target) return;
+      // (A finger held on a day's mark magnifies the day instead: Calendar Look.js)
+      if (!target || target.classList.contains("dayMark")) return;
       cancel();
       if (typeof window.takeHold === "function") window.takeHold(event);
       const started = { target, x: event.clientX, y: event.clientY, id: event.pointerId };
@@ -2308,22 +2300,19 @@ const BudgetUI = (() => {
 
   const LINE_REACH = 6; // Pixels above or below a day's line a finger can be and still be on it (a fingertip is wider)
 
-  // wireQuickMenus' under for the calendar's table: on a day that isn't zoomed (whose lines take no touches: the day takes
-  // them, and a tap zooms it), the line matching selector that's nearest the finger, when that's within LINE_REACH and
-  // it's nearer than any other line (the day's date, or In Bank). The day's buttons (its view buttons and + and x, shown
-  // only once it's zoomed) aren't lines.
+  // wireQuickMenus' under for the calendar's weeks, whose days' lines and marks take no touches (the day takes them, and a tap
+  // opens it): the one matching selector that's nearest the finger, when that's within LINE_REACH and it's nearer than any
+  // other (the day's date, or In Bank)
   function dayLineUnder(selector) {
-    return (target, _x, y) => {
+    return (target, x, y) => {
       const td = target.closest && target.closest("td");
-      const content = td && !td.classList.contains("is-editing") ? td.querySelector(".cell-content") : null;
-      if (!content) return null;
+      if (!td) return null;
       let nearest = null;
       let gap = LINE_REACH + 1;
-      for (const line of content.children) {
-        if (line.classList.contains("cell-action-btn") || line.classList.contains("cellView")) continue;
+      for (const line of td.querySelectorAll(".cell-content > :not(.dayMarks), .dayMarks > *")) {
         const box = line.getBoundingClientRect();
         if (box.height === 0) continue;
-        const away = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0;
+        const away = Math.max(box.top - y, y - box.bottom, 0) + (line.classList.contains("dayMark") ? Math.max(box.left - x, x - box.right, 0) : 0);
         if (away < gap) {
           nearest = line;
           gap = away;
@@ -2996,13 +2985,10 @@ const BudgetUI = (() => {
     return true;
   }
 
-  // A tap on a calendar's day while a date box waits for one (the table's click, heard before the day's): the day fills
-  // the box instead of zooming, opening an entry, or anything else. A zoomed day's own buttons (+, ×, and what the
-  // calendar shows) still do what they say, so the day can always be closed with a window open (Calendar Page.js and
-  // Quick Calendar.js), except in Tap To Add: there every tap on a day adds it, and a + would put a new New Entry in
-  // place of the one being made.
+  // A tap on a calendar's day while a date box waits for one (the weeks' click, heard before the day's): the day fills the
+  // box instead of opening (Calendar Page.js and Quick Calendar.js)
   function pickTappedDay(event) {
-    if (!datePickActive() || (!tapAdd && event.target.closest(".cell-action-btn, .cellView"))) return;
+    if (!datePickActive()) return;
     const td = event.target.closest("td");
     const time = td ? dayTime(td) : null;
     if (time === null) return;
@@ -3070,7 +3056,7 @@ const BudgetUI = (() => {
     const panel = field.el.closest(".budgetPanel");
     if (!panel) return;
     endTapAdd();
-    // (A zoomed day covers the days around it)
+    // (The weeks are shorter over an open day)
     if (typeof activeEditCell !== "undefined" && activeEditCell && typeof closeZoomedDay === "function") closeZoomedDay(true);
     const bar = element("div", "tapAddBar");
     bar.setAttribute("role", "region");
@@ -3193,7 +3179,7 @@ const BudgetUI = (() => {
       // The day's In Bank can be tapped on a zoomed calendar day to set it (openInBankOptions)
       if (lineIndex === 1 && words === "In Bank") el.classList.add("lineInBank");
       const day = words.match(/^(.*?)(\d{1,2}\/\d{1,2})$/);
-      el.append(noTranslate(element("span", "", `${parts[0]} ${parts[1]} `)), day ? day[1] : words);
+      el.append(noTranslate(element("span", "lineSprite", parts[0])), " ", noTranslate(element("span", "lineAmount", parts[1])), " ", element("span", "lineName", day ? day[1] : words));
       if (day) el.appendChild(noTranslate(element("span", "", showStoredDate(day[2]))));
       return el;
     }
@@ -3204,8 +3190,10 @@ const BudgetUI = (() => {
     const changed = !gone && !!date && changedRecurringDay(date, line);
     const words = shownLine(line).split(" ");
     const head = percentOf(parts[0]) === null ? 2 : 3;
-    const text = gone ? `${words[0]} ${gone} • ${parts.slice(2).join(" ")}` : changed ? [...words.slice(0, head), "Changed •", ...words.slice(head)].join(" ") : words.join(" ");
-    const el = noTranslate(element("div", "lineEntry", text));
+    const el = noTranslate(element("div", "lineEntry"));
+    // (Its parts are elements of their own, for the open day to lay out as a row; read together, they're the line)
+    el.append(element("span", "lineSprite", words[0]), " ", element("span", "lineAmount", gone || words.slice(1, head).join(" ")), " ",
+      element("span", "lineName", gone ? `• ${parts.slice(2).join(" ")}` : `${changed ? "Changed • " : ""}${words.slice(head).join(" ")}`));
     el.dataset.line = lineIndex;
     el.classList.add(amountClass(amount));
     if (gone) el.classList.add("isGone");
@@ -3311,10 +3299,10 @@ const BudgetUI = (() => {
   //#endregion
 
   // =====================================================================
-  // #region UNDO + REDO (Home's and the Kitchen tab's: the same steps, kept in Process Budget.js)
+  // #region UNDO + REDO (the bar's counter opens them on every page: the same steps, kept in Process Budget.js)
   // =====================================================================
-  // A change on Home (calendar entries and quick entries) or on the Kitchen tab (recipes, the Pantry, meals, and foods)
-  // is one step: either page's Undo takes back the newest, whichever it was.
+  // A change to the calendar (its entries and quick entries) or the kitchen (recipes, the Pantry, meals, and foods) is one
+  // step: Undo takes back the newest, whichever it was.
 
   let historyBusy = false;
 
@@ -3365,7 +3353,7 @@ const BudgetUI = (() => {
   // A step of changes to Calendar Fractals' entries: taken through the API (Fractals.js takeStep), then moved to the other
   // list, or let go when it can't be taken anymore
   async function takeCalendarStep(step, direction) {
-    if (!window.Fractals) return { ok: false, message: "That's a change to your calendar: Undo on Home takes it back." };
+    if (!window.Fractals && !(window.Frame && await window.Frame.entryScripts())) return { ok: false, message: "That's a change to your calendar, which couldn't be loaded. Please try again." };
     const result = await window.Fractals.takeStep(step, direction);
     if (result.ok) moveHistoryStep(direction, result.step);
     else if (result.stale) dropHistoryStep(direction);

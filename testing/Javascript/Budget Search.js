@@ -1,10 +1,52 @@
-// Budget Search: Home's Search. It finds entries by title in History,
+// Budget Search: the bar's Search, on every page (Home loads it with the page, and Frame.js brings it in on the others when
+// it's first tapped). It finds entries by title in History,
 // the calendar, Upcoming, and (with a To date after the calendar) recurring entries and connected spreadsheets'
 // entries still to come; see search() in Process Budget.js. Its header's three buttons (like the calendar's) pick the
 // budget, the calendar's entries (Calendar Fractals, searchCalendar below, between times too), or both. The Search
 // button opens it, floating over the page, and its results show under it. Tapping a result opens its options, like an
 // entry on a zoomed day, and the results follow every change.
 
+// The box, the way it is before the working title list is in (wireSearch)
+const SEARCH_BOX = `
+    <section id="searchBox" class="searchBar searchBox" role="dialog" aria-labelledby="searchTitle" hidden>
+      <header class="panelHeader">
+        <h3 id="searchTitle">Search</h3>
+        <button id="searchClose" type="button" class="panelClose" aria-label="Close search">×</button>
+      </header>
+      <form id="searchForm" autocomplete="off">
+        <div id="searchTerms" class="searchTerms">
+          <div class="termList" role="group" aria-label="Titles to search for">
+            <div class="termRow">
+              <input class="termInput" type="text" placeholder="Title, like rent" aria-label="Title">
+              <div class="termControls">
+                <button type="button" class="fieldHelpButton termHelpButton" aria-label="What All, Costs, Gains, Tracker, and the buttons at the top find" aria-expanded="false">?</button>
+                <div class="segmented" role="radiogroup" aria-label="Title: find">
+                  <button type="button" class="budgetButton" role="radio" aria-checked="true">All</button>
+                  <button type="button" class="budgetButton" role="radio" aria-checked="false">Costs</button>
+                  <button type="button" class="budgetButton" role="radio" aria-checked="false">Gains</button>
+                  <button type="button" class="budgetButton" role="radio" aria-checked="false">Tracker</button>
+                </div>
+                <button type="button" class="panelClose termRemove" aria-label="Remove title">×</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="searchDates">
+          <button id="searchAdd" type="button" class="budgetButton termAdd">+ Add Title</button>
+          <div class="dateRow"><input id="searchFrom" class="dateInput" type="text" inputmode="numeric" placeholder="From MM/DD/YYYY" aria-label="From date" data-next-pick="searchTo"></div>
+          <div class="dateRow"><input id="searchTo" class="dateInput" type="text" inputmode="numeric" placeholder="To MM/DD/YYYY" aria-label="To date"></div>
+          <button type="submit" class="budgetButton primary">Search</button>
+        </div>
+      </form>
+      <datalist id="trackerRowTitles"></datalist>
+      <div id="searchResults" class="searchResults" hidden></div>
+    </section>`;
+
+if (!document.getElementById("searchBox")) {
+  const holder = document.createElement("div");
+  holder.innerHTML = SEARCH_BOX;
+  document.body.append(holder.firstElementChild);
+}
 wireSearch(); // Works right away (a search before the budget loads says it's still loading)
 
 // The query whose results are showing (null for none), to look again after a change

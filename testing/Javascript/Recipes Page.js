@@ -376,7 +376,6 @@
   for (const card of CARDS) {
     document.getElementById(`${card}Toggle`).addEventListener("click", () => setOpen(card, !openCards()[card]));
   }
-  BudgetUI.wireUndoButtons();
   // (Settings' switches, on this device or another tab, change what glows)
   document.addEventListener("kitchen:settings", () => { if (workspaceLoaded) renderRecipesPage(); });
 

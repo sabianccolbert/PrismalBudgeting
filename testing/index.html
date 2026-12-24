@@ -4,10 +4,11 @@
 <html lang="en" class="noJs frontPage">
   <head>
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=dbd690a29b">
+    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/budgetStyle.css?v=16ed0a0dae">
-    <link rel="stylesheet" href="/testing/themes.css?v=31fb08fe1c">
+    <link rel="stylesheet" href="/testing/budgetStyle.css?v=34c8d430b8">
+    <link rel="stylesheet" href="/testing/themes.css?v=e4da25a941">
+    <link rel="stylesheet" href="/testing/tide.css?v=ee1b9a83c4">
     <title>Prismal Planning - See Your Bank Balance Years Ahead</title>
     <meta name="description" content="Prismal Planning is a calendar budget that shows what will be in your bank account at the end of every day, years ahead. It fills in your paychecks and bills, and points out low days before they happen.">
     <link rel="canonical" href="https://prismalplanning.org/testing/">
@@ -54,29 +55,36 @@
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
 
-      <header>
-        <div class="brand">
-          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
-          <div class="brandText">
-            <h2 class="logo" translate="no"><span class="logoStrong">Prismal</span> Planning</h2>
-            <p class="tagline">Track • Plan • Learn</p>
+      <!-- Signed in, the bar at the top: the budget that's open (Budgets.js puts its picker first), the month (‹, Today, and ›
+           beside it), what's in the bank, and the tools (Frame.js). Signed out, only the site's name shows. -->
+      <header class="topBar">
+        <a class="topLogo" href="/testing/" aria-label="Prismal Planning, Home"><img class="brand-icon" src="/Resources/Prismal.webp?v=b498fd3810" alt=""></a>
+        <div class="brandText">
+          <p class="logo" translate="no"><span class="logoStrong">Prismal</span> Planning</p>
+          <p class="tagline">Track • Plan • Learn</p>
+        </div>
+        <div class="topLeft">
+          <h1 id="homeTitle" class="srOnly">Home</h1>
+          <div class="calendarNav" role="group" aria-label="The weeks showing">
+            <span class="monthPick"><select id="calendarMonth" class="calendarMonth" aria-label="Month"></select><svg class="icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></span>
+            <span class="monthPick"><select id="calendarYear" class="calendarYear" aria-label="Year"></select><svg class="icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></span>
+            <span class="monthSteps">
+              <button id="calendarPrev" class="iconButton calendarStep" type="button" aria-label="The month before" title="The month before"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+              <button id="calendarToday" class="plainButton" type="button">Today</button>
+              <button id="calendarNext" class="iconButton calendarStep" type="button" aria-label="The next month" title="The next month"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button>
+            </span>
           </div>
         </div>
-
-        <nav class="navButtons" aria-label="Snapshot, menu, and logout">
-          <a class="navButton" href="/testing/snapshot.html">
-            <img class="navIcon" src="/Resources/Icons/Snapshot.svg?v=fe2019cd62" alt="">
-            <span>Snapshot</span>
-          </a>
-          <a class="navButton" href="/testing/menu/">
-            <img class="navIcon" src="/Resources/Icons/Menu.webp?v=d60f1cd0ff" alt="">
-            <span>Menu</span>
-          </a>
-          <a id="logoutButton" class="navButton logoutButton" href="logout">
-            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
-            <span>Logout</span>
-          </a>
-        </nav>
+        <div class="figures" role="group" aria-label="In Bank">
+          <button id="bankFigure" class="figure" type="button"><span id="bankFigureLabel">In Bank today</span><b id="bankFigureAmount" translate="no">---</b></button>
+          <button id="lowestFigure" class="figure" type="button" data-toggle="lowestBox" aria-controls="lowestBox" aria-expanded="false"><span id="lowestFigureLabel">Lowest</span><b id="lowestFigureAmount" translate="no">---</b></button>
+          <button id="viewButton" class="budgetButton" type="button" data-toggle="viewBox" aria-controls="viewBox" aria-expanded="false"><svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>View</button>
+        </div>
+        <div class="topTools" role="group" aria-label="Search, changes, and help">
+          <button id="searchButton" class="iconButton" type="button" aria-label="Search" title="Search" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5"/></svg></button>
+          <button id="changesButton" class="changesButton" type="button" aria-haspopup="dialog" aria-controls="changesBox" aria-expanded="false" aria-label="Changes: Undo, Redo, and the Change Logs"><svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg><b id="changesCount" translate="no">0</b></button>
+          <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false" aria-label="Help" title="Help">?</button>
+        </div>
       </header>
       <main>
         <!-- The front page: what Prismal Planning is, for anyone signed out. Everything after it in <main> is the
@@ -144,27 +152,6 @@
           </section>
         </article>
 
-        <!-- The budget's four pages, as tabs (the one showing glows), beside the page's own buttons. Home's: Undo
-             over Redo at the left, New Entry (the prism) in the middle with Search (a round button) under it, and Quick
-             Entry over Quick Calendar at the right (Calendar Page.js). Undo and Redo cover the budget's entries and quick
-             entries (Process Budget.js), and Calendar Fractals' entries (Fractals.js). -->
-        <div class="pageTop">
-          <nav class="pageTabs" aria-label="Budget pages">
-            <a class="pageTab" href="/testing/" aria-current="page"><img class="tabIcon" src="/Resources/Icons/Home.webp?v=995586f434" alt=""><span>Home</span></a>
-            <a class="pageTab" href="/testing/menu/recipes.html"><img class="tabIcon" src="/Resources/Icons/Recipes.svg?v=5583bfc710" alt=""><span>Kitchen</span></a>
-            <a class="pageTab" href="/testing/menu/lists.html"><img class="tabIcon" src="/Resources/Icons/Lists.svg?v=d351162b6f" alt=""><span>Lists</span></a>
-            <a class="pageTab" href="/testing/menu/bob.html"><img class="tabIcon tabPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
-          </nav>
-          <div class="controlsCard homeControls">
-            <button id="undoButton" class="budgetButton homeUndo" type="button" disabled aria-label="Undo"><span class="buttonIcon iconUndo" aria-hidden="true"></span>Undo</button>
-            <button id="redoButton" class="budgetButton homeRedo" type="button" disabled aria-label="Redo"><span class="buttonIcon iconRedo" aria-hidden="true"></span>Redo</button>
-            <button id="addEntryButton" class="newEntryButton" type="button"><span class="newEntryPrism" aria-hidden="true"><span class="newEntryRing"></span><span class="newEntryPlus">+</span></span><span class="newEntryLabel">New Entry</span></button>
-            <button id="searchButton" class="budgetButton homeSearch" type="button" aria-label="Search" title="Search" aria-haspopup="dialog" aria-controls="searchBox" aria-expanded="false"><span class="buttonIcon iconSearch" aria-hidden="true"></span></button>
-            <button id="quickEntryButton" class="budgetButton homeQuick" type="button"><span class="buttonIcon iconQuick" aria-hidden="true"></span>Quick Budget</button>
-            <button id="quickCalendarButton" class="budgetButton homeQuick homeQuickCalendar" type="button"><span class="buttonIcon iconCalendar" aria-hidden="true"></span>Quick Calendar</button>
-          </div>
-        </div>
-
         <!-- A new account's first steps: Calendar Page.js shows this on its first sign-in, until they're done or it's hidden -->
         <section id="gettingStarted" class="budgetCard gettingStarted" aria-labelledby="gettingStartedTitle" hidden>
           <button id="gettingStartedHide" type="button" class="panelClose" aria-label="Hide getting started">×</button>
@@ -212,44 +199,6 @@
           <ul id="calendarWaitingList" class="waitingList quickWaitingList"></ul>
         </section>
 
-        <!-- Search floats over the page from the Search button (Budget Search.js moves it into <body> and fills
-             in its working title list). Tapping a day on the calendar fills From or To too. -->
-        <section id="searchBox" class="searchBar searchBox" role="dialog" aria-labelledby="searchTitle" hidden>
-          <header class="panelHeader">
-            <h3 id="searchTitle">Search</h3>
-            <button id="searchClose" type="button" class="panelClose" aria-label="Close search">×</button>
-          </header>
-          <form id="searchForm" autocomplete="off">
-            <!-- Titles to search for, one per line, each with its own All / Costs / Gains / Tracker
-                 buttons. Budget Search.js swaps in the working list, which looks the same. -->
-            <div id="searchTerms" class="searchTerms">
-              <div class="termList" role="group" aria-label="Titles to search for">
-                <div class="termRow">
-                  <input class="termInput" type="text" placeholder="Title, like rent" aria-label="Title">
-                  <div class="termControls">
-                    <button type="button" class="fieldHelpButton termHelpButton" aria-label="What All, Costs, Gains, Tracker, and the buttons at the top find" aria-expanded="false">?</button>
-                    <div class="segmented" role="radiogroup" aria-label="Title: find">
-                      <button type="button" class="budgetButton" role="radio" aria-checked="true">All</button>
-                      <button type="button" class="budgetButton" role="radio" aria-checked="false">Costs</button>
-                      <button type="button" class="budgetButton" role="radio" aria-checked="false">Gains</button>
-                      <button type="button" class="budgetButton" role="radio" aria-checked="false">Tracker</button>
-                    </div>
-                    <button type="button" class="panelClose termRemove" aria-label="Remove title">×</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="searchDates">
-              <button id="searchAdd" type="button" class="budgetButton termAdd">+ Add Title</button>
-              <div class="dateRow"><input id="searchFrom" class="dateInput" type="text" inputmode="numeric" placeholder="From MM/DD/YYYY" aria-label="From date" data-next-pick="searchTo"></div>
-              <div class="dateRow"><input id="searchTo" class="dateInput" type="text" inputmode="numeric" placeholder="To MM/DD/YYYY" aria-label="To date"></div>
-              <button type="submit" class="budgetButton primary">Search</button>
-            </div>
-          </form>
-          <!-- Tracker row titles, suggested while a title's Tracker button is picked -->
-          <datalist id="trackerRowTitles"></datalist>
-          <div id="searchResults" class="searchResults" hidden></div>
-        </section>
         <div id="panelSlot"></div>
 
         <!-- While Bob has a warning (Bob's page, a card's Warnings switch), his card moves here, over the calendar, until
@@ -257,124 +206,75 @@
         <div id="bobAbove" class="bobAbove"></div>
 
         <!-- The calendar: five weeks, from this week's Sunday to start, and any five weeks from a year before the budget
-             began to five years from today. Over it, at the left, what it shows (the budget, both, or the calendar's
-             entries) and the Calendar Fractals to show; at the right, Today, the month (a list) with its ‹ and ›, the
-             year, how many edits other devices made since this browser last looked (it opens the Change Logs), and List
-             Mode (the days as one list). Calendar Page.js fills in the days and the weekdays over them, and Fractals.js
-             the calendar's entries. -->
+             began to five years from today (the bar's month, year, ‹, ›, and Today move it). Calendar Page.js fills in the
+             days and the weekdays over them, and Fractals.js the calendar's entries. A tapped day opens under the five
+             weeks (#openDay, Process Budget.js), and List Mode shows the days as one list instead. -->
         <section id="calendarCard" class="budgetCard calendarCard" aria-labelledby="calendarTitle">
           <h2 id="calendarTitle" class="srOnly">Calendar</h2>
-          <div class="calendarHeader">
-            <div class="calendarShows">
-              <div id="calendarView" class="calendarView"></div>
-              <button id="fractalPicker" class="budgetPicker fractalPicker" type="button"></button>
-              <!-- What In Bank shows: Default, or an Equity account (Calendar Page.js wireShownAccount) -->
-              <select id="shownAccount" class="selectInput shownAccountPick" aria-label="What In Bank shows" hidden></select>
-              <button id="calendarHelpButton" class="fieldHelpButton" type="button" aria-label="What the calendar's buttons do" title="What the calendar's buttons do" aria-controls="calendarHeaderHelp" aria-expanded="false">?</button>
-            </div>
-            <div class="calendarNav">
-              <button id="calendarToday" class="budgetButton" type="button">Today</button>
-              <button id="calendarPrev" class="budgetButton calendarStep" type="button" aria-label="The month before">‹</button>
-              <select id="calendarMonth" class="selectInput calendarMonth" aria-label="Month"></select>
-              <button id="calendarNext" class="budgetButton calendarStep" type="button" aria-label="The next month">›</button>
-              <select id="calendarYear" class="selectInput calendarYear" aria-label="Year"></select>
-              <a id="otherEdits" class="budgetButton otherEdits" href="/testing/menu/logs.html" translate="no">0</a>
-              <label class="checkboxField listModeSwitch">
-                <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
-                <span>List Mode</span>
-              </label>
-            </div>
-          </div>
-          <!-- What the header's buttons do (its ?: Calendar Page.js wireCalendarHeader) -->
-          <div id="calendarHeaderHelp" class="fieldHelp calendarHeaderHelp" hidden>
-            <ul>
-              <li><strong>$</strong> shows or hides your budget: each day's In Bank and entries.</li>
-              <li><strong>The small calendar</strong> shows or hides your calendar's entries (your Calendar Fractals).</li>
-              <li><strong>The pot</strong> shows or hides your meals. Any of the three can show together.</li>
-              <li><strong>Calendar Fractals</strong> picks which of your calendars show.</li>
-              <li><strong>In Bank</strong> (once you have an Equity account) picks what each day's In Bank shows: Default (your budget's own account), or an Equity account, like another debit card. Its days below $0 turn red, and the Lowest card under the calendar follows it.</li>
-              <li><strong>Today</strong>, ‹ and ›, the month, and the year move the calendar. It shows five weeks at a time, from a year before your budget began to five years ahead; weeks past your budget's own five show what it expects then.</li>
-              <li><strong>The number</strong> counts changes made on your other devices (or by people you share your budget with) since you last looked at the Change Logs. Tap it to see them.</li>
-              <li><strong>List Mode</strong> shows the five weeks as one list.</li>
-              <li><strong>Tap a day</strong> to zoom in. A zoomed day has the same three checks, ? for what you can do on it, + for a new entry on it, and × to close it.</li>
-            </ul>
-          </div>
           <!-- List Mode: the days showing as one list that scrolls (Calendar Page.js LIST MODE), in place of the table -->
           <div id="calendarList" class="calendarList" hidden></div>
-          <table class="elastic-table">
-            <thead>
-              <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
-            </thead>
-            <tbody>
-              <!-- 5 rows of 7 days (each day's content in its own box, which is what zooms) -->
-              <tr>
-                <td><div class="cell-content">Loading...</div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="calendarScroll">
+            <table class="elastic-table">
+              <thead>
+                <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
+              </thead>
+              <tbody>
+                <!-- 5 rows of 7 days (each day's content in its own box) -->
+                <tr>
+                  <td><div class="cell-content">Loading...</div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <!-- Under the calendar (Calendar Page.js renderLowestCard fills them in): the lowest In Bank on the five weeks
-             showing, with the lowest In Bank in the days after them through Look Ahead's stretch past them and In Bank on
-             their last day (named by their dates), and Look Ahead, which picks how far past them that is; then Bob -->
+        <!-- The day that's open, under the five weeks (Process Budget.js THE OPEN DAY) -->
+        <section id="openDay" class="openDay" aria-label="The day that's open" hidden></section>
+
+        <!-- Under the calendar: Bob (the lowest In Bank is in the bar, and its window) -->
         <section class="infoRow">
-          <div id="lowestCard" class="infoCard lowestCard" data-card-name="Lowest">
-            <span class="cardIcon walletIcon"><img src="/Resources/Icons/Wallet.webp?v=41dca9f9c0" alt=""></span>
-            <div class="lowestMain">
-              <span id="lowestLabel" class="infoLabel">Lowest on the calendar</span>
-              <select id="lowestAccount" class="selectInput shownAccountPick lowestAccount" aria-label="What Lowest shows" hidden></select>
-              <span id="lowestAmount" class="lowestAmount">---</span>
-              <span id="lowestDay" class="infoLabel lowestDay" hidden></span>
-            </div>
-            <div id="afterCalendar" class="afterCalendar" hidden>
-              <span id="afterSpan" class="infoLabel">Further ahead</span>
-              <p class="afterLine"><span id="afterLowestDay">Lowest is on ---</span>: <span id="afterLowest" class="afterAmount" translate="no"></span></p>
-              <p class="afterLine"><span id="afterLastDay">On the last day</span>: <span id="afterLastAmount" class="afterAmount" translate="no"></span></p>
-              <button id="lookAheadButton" class="lookAheadButton" type="button">Look ahead: <span id="lookAheadWords">2 months</span></button>
-            </div>
-          </div>
           <!-- Bob's message (Calendar Page.js); the card opens his page. His warnings (and Okay) show under it while he has
                one. -->
           <div id="bobCard" class="infoCard bobCard" data-card-name="Bob">
@@ -397,9 +297,66 @@
           </div>
         </section>
 
-        <!-- Help: opens this page's help, floating over the page (Layout.js). First, so it's the one that moves under the
-             footer's line. -->
-        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <!-- Windows the bar opens (Layout.js opens them like Help). View: what the calendar shows and how. -->
+        <section id="viewBox" class="budgetCard helpView toolBox" aria-labelledby="viewTitle" hidden>
+          <h3 id="viewTitle">View</h3>
+          <h4>What The Calendar Shows <button id="calendarHelpButton" class="fieldHelpButton" type="button" aria-label="What these do" title="What these do" aria-controls="calendarHeaderHelp" aria-expanded="false">?</button></h4>
+          <div id="calendarHeaderHelp" class="fieldHelp calendarHeaderHelp" hidden>
+            <ul>
+              <li><strong>$</strong> shows or hides your budget: each day's In Bank and entries.</li>
+              <li><strong>The small calendar</strong> shows or hides your calendar's entries (your Calendar Fractals).</li>
+              <li><strong>The pot</strong> shows or hides your meals. Any of the three can show together.</li>
+              <li><strong>Calendar Fractals</strong> picks which of your calendars show.</li>
+              <li><strong>In Bank</strong> (once you have an Equity account) picks what each day's In Bank shows: Default (your budget's own account), or an Equity account, like another debit card. Its days below $0 turn red, and Lowest follows it.</li>
+              <li><strong>List Mode</strong> shows the five weeks as one list.</li>
+            </ul>
+          </div>
+          <div class="viewRow">
+            <div id="calendarView" class="calendarView"></div>
+            <button id="fractalPicker" class="budgetPicker fractalPicker" type="button"></button>
+          </div>
+          <!-- What In Bank shows: Default, or an Equity account (Calendar Page.js wireShownAccount) -->
+          <select id="shownAccount" class="selectInput shownAccountPick" aria-label="What In Bank shows" hidden></select>
+          <label class="checkboxField listModeSwitch">
+            <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
+            <span>List Mode</span>
+          </label>
+          <h4>Zoom</h4>
+          <div id="zoomPick"></div>
+          <p class="panelHint">Closer shows every line of every day. Holding a day down, with a finger or the mouse, then sliding, reads each day without zooming. On a phone, you can pinch too.</p>
+          <!-- What each mark on a day means (Calendar Look.js marksKey) -->
+          <details class="marksKeyBox">
+            <summary>What The Marks Mean</summary>
+            <div id="marksKey" class="marksKey"></div>
+          </details>
+          <h4>For Your Phone's Home Screen</h4>
+          <div class="panelButtons">
+            <button id="quickEntryButton" class="budgetButton homeQuick" type="button"><svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8.5-11H12z"/></svg>Quick Budget</button>
+            <button id="quickCalendarButton" class="budgetButton homeQuick homeQuickCalendar" type="button"><svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3.5V7M16 3.5V7"/></svg>Quick Calendar</button>
+          </div>
+        </section>
+
+        <!-- Lowest: the lowest In Bank on the five weeks showing, with the lowest In Bank in the days after them through Look
+             Ahead's stretch past them and In Bank on their last day (named by their dates), and Look Ahead, which picks how
+             far past them that is (Calendar Page.js renderLowestCard) -->
+        <section id="lowestBox" class="budgetCard helpView toolBox" aria-labelledby="lowestTitle" hidden>
+          <h3 id="lowestTitle">Lowest In Bank</h3>
+        <div id="lowestCard" class="lowestCard" data-card-name="Lowest">
+          <div class="lowestMain">
+            <span id="lowestLabel" class="infoLabel">Lowest on the calendar</span>
+            <select id="lowestAccount" class="selectInput shownAccountPick lowestAccount" aria-label="What Lowest shows" hidden></select>
+            <span id="lowestAmount" class="lowestAmount">---</span>
+            <span id="lowestDay" class="infoLabel lowestDay" hidden></span>
+          </div>
+          <div id="afterCalendar" class="afterCalendar" hidden>
+            <span id="afterSpan" class="infoLabel">Further ahead</span>
+            <p class="afterLine"><span id="afterLowestDay">Lowest is on ---</span>: <span id="afterLowest" class="afterAmount" translate="no"></span></p>
+            <p class="afterLine"><span id="afterLastDay">On the last day</span>: <span id="afterLastAmount" class="afterAmount" translate="no"></span></p>
+            <button id="lookAheadButton" class="budgetButton lookAheadButton" type="button">Look ahead: <span id="lookAheadWords">2 months</span></button>
+          </div>
+        </div>
+        </section>
+
         <!-- Help With Business Entries: shown for a budget with Business Mode on (Budgets.js showBusinessLink), the page's
              last button, over the footer's line. How to enter each kind of business money so In Bank, the Business page,
              and each owner's capital come out right. -->
@@ -584,7 +541,18 @@
         </section>
       </main>
     </div>
-
+    <!-- The dock (Frame.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" aria-label="Pages">
+      <div class="dockIn">
+        <a class="dockTab" data-page="home" href="/testing/" aria-current="page"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
+        <a class="dockTab" data-page="recipes" href="/testing/menu/recipes.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>
+        <a class="dockTab" data-page="lists" href="/testing/menu/lists.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>Lists</span></a>
+        <button id="addEntryButton" class="newEntryButton" type="button" aria-label="New Entry" title="New Entry"><span class="newEntryPlus"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>
+        <a class="dockTab" data-page="bob" href="/testing/menu/bob.html"><img class="dockPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
+        <a class="dockTab" data-page="snapshot" href="/testing/snapshot.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Snapshot</span></a>
+        <a class="dockTab" data-page="menu" href="/testing/menu/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></a>
+      </div>
+    </nav>
     <!-- The front page's Sign In and Create Account, fixed to the window (top right, top center on phones). Outside
          #transitionContainer, which is transformed while it slides, so it stays put. -->
     <nav id="frontSignIn" class="frontSignIn" aria-label="Sign in">
