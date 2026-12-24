@@ -70,6 +70,7 @@ WINDOWS.section = (name = "") => ({ title: name ? "Change Section" : "New Sectio
  *  KITCHEN
  * =============================== */
 const PANTRY_WORDS = { low: "It's on the Shopping list", short: "Short for a meal", both: "Low, and short for a meal" };
+// A food in the Pantry
 function pantryRow(food, i) {
   const about = [food.until ? `Until ${mmdd(food.until)}` : "", food.low ? `Low at ${food.low}` : "", PANTRY_WORDS[food.state]].filter(Boolean).join(". ");
   return editRow(editing.pantry, food.food, row({ lead: food.state ? mark(food.state === "low" ? "low" : "short", 18) : icon("kitchen", 18), name: food.food, about, right: food.amount ? `${food.amount} ${food.unit}` : "Always there", tone: food.state ? "tone-meal" : "", action: `open|food|${i}` }));
@@ -121,6 +122,7 @@ WINDOWS.oneFood = (food, unit, other) => ({ title: food, body: `${field("Name", 
 let groupShown = "Shopping";
 const FROM_KITCHEN = { low: "Low in the Pantry", short: "A meal needs it", both: "Low, and a meal needs it" };
 const itemAbout = (item) => [FROM_KITCHEN[item.from], item.on ? mmdd(item.on) : "", item.often].filter(Boolean).join(", ");
+// An item on a list
 function itemRow(name, item, i) {
   const label = `${item.done ? "<s>" : ""}${item.title}${item.done ? "</s>" : ""}`;
   return `<li class="row ${item.from ? "fromKitchen" : ""}">${item.from ? `<span class="rowLead">${mark(item.from === "low" ? "low" : "short", 18)}</span>` : `<button type="button" class="tick" role="checkbox" aria-checked="${!!item.done}" aria-label="${item.title}, done" data-do="flip|checkItem|${name}|${i}"><span class="tickBox" aria-hidden="true">${icon("check", 16)}</span></button>`}<button type="button" class="rowMain" data-do="open|item|${groupShown}|${name}|${i}"><span class="rowWords"><span class="rowName">${label}</span>${itemAbout(item) ? `<span class="rowAbout">${itemAbout(item)}</span>` : ""}</span>${item.bell ? mark("bell", 16) : ""}</button></li>`;
@@ -169,9 +171,9 @@ WINDOWS.groups = () => ({ title: "Groups", body: `<ul class="rows">${Object.keys
 // Each of Bob's cards: what it says now, whether it's on, its warnings, and what its window shows
 const CARDS = {
   goals: { name: "Goals", on: true, warn: true, says: "Savings is on track. Visa is $118.20 short by June", look: true, help: "Amounts for In Bank or an account to reach, and what reaching them takes." },
-  payday: { name: "Payday", on: true, says: `The next one is ${mmdd(5 - TODAY_AT)}, $1240.00`, help: "When the next paycheck is, and about how much usually goes out before the one after it." },
+  payday: { name: "Payday", on: true, says: `The next one is ${mmdd(5 - TODAYS_PLACE)}, $1240.00`, help: "When the next paycheck is, and about how much usually goes out before the one after it." },
   pace: { name: "Spending Pace", on: true, says: "$196.35 this week, near a usual week's $204.10", help: "What went out in the last 7 days besides bills, next to a usual week." },
-  bills: { name: "Big Bills", on: true, warn: true, says: `Dentist, $610.00, on ${mmdd(18 - TODAY_AT)}`, look: true, help: "Bills of $200 or more in the next 60 days that don't come often." },
+  bills: { name: "Big Bills", on: true, warn: true, says: `Dentist, $610.00, on ${mmdd(18 - TODAYS_PLACE)}`, look: true, help: "Bills of $200 or more in the next 60 days that don't come often." },
   weekly: { name: "Weekly Check", on: true, says: "The next one is Sunday", help: "On Sundays, a reminder to compare In Bank with the real bank." },
   catchup: { name: "Catchup Entries", on: false, says: "Off", help: "How much slipped by in the last 30 days, from the Catchup entries." },
   refunds: { name: "Refunds", on: true, says: "Returning Haircut would keep In Bank from going as low", help: "When In Bank would go below $0, purchases a refund could help with." },
@@ -187,14 +189,14 @@ PAGES.bob = {
   title: "Bob",
   about: "He looks ahead, so you can",
   draw: () => `<section class="highlights" data-card="Bob's Highlights" id="highlights"><img src="/Resources/Bob.webp" alt="Bob" width="104" height="104"><div class="stack"><h2>Bob's Highlights</h2>
-      <ul class="plainList"><li class="needsLook">In Bank goes to <b>-$38.15</b> on ${shortDate(dateAt(LOWEST_PLACE))}. ${`<button type="button" class="linkBtn" data-do="goLowest">See it</button>`}</li><li>Paid off: <b>Visa in 8 months</b>, and Car in 21.</li><li>You spent <b>$196.35</b> this week, near a usual week.</li><li>"${"My focus is steady and kind."}"</li></ul></div></section>
+      <ul class="plainList"><li class="needsLook">In Bank goes to <b>-$38.15</b> on ${shortDate(dateAt(LOWEST_PLACE + SLIDE))}. ${`<button type="button" class="linkBtn" data-do="goLowest">See it</button>`}</li><li>Paid off: <b>Visa in 8 months</b>, and Car in 21.</li><li>You spent <b>$196.35</b> this week, near a usual week.</li><li>"${"My focus is steady and kind."}"</li></ul></div></section>
     <div class="columns"><div>
       ${part("Bob's Bits", rows(Object.entries(CARDS).map(([key, card]) => row({ lead: `<span class="lookDot ${card.look && card.on ? "look" : ""}">${icon(card.look && card.on ? "bolt" : card.on ? "check" : "minus", 18)}</span>`, name: card.name, about: card.on ? card.says : "Off", right: card.on ? "On" : "Off", action: `open|bobCard|${key}` }))), { about: "Each one's switch is in its window. A bolt means it needs a look.", id: "bits" })}
       ${part("Wavelength Planning", `<div class="two">${field("Days", list(["Past 30 Days", "Past 2 Weeks", "Past 3 Months", "Since Last Paycheck", "From And To"]))}${group("Shows", choice("waveView", ["Amounts", "Shares"]))}</div>${spectrum()}${buttons(btn("Add Or Change Wavelengths", "open|waves"), btn("What Isn't On One Yet", "open|wave|Undefined"))}${toggle("Wavelength Planning", true)}${toggle("Warnings", false, "Bob says so on Home when a goal is 85% used")}`, { fold: true, id: "waves" })}
     </div><div>
       ${part("Spectrum Graph", `<div class="withButton">${list(Object.keys(COMPARE), "Visa", "Line to add")}${btn("Add", "compare")}</div><div class="chips">${compared.map((name) => `<span class="dayChip">${name}<button type="button" class="chipDrop" aria-label="Take off ${name}" data-do="uncompare|${name}">${icon("close", 14)}</button></span>`).join("")}</div>${compared.length ? graph("Compared", compared.map((name) => ({ name, points: COMPARE[name] }))) : `<p class="empty">Add a line to compare.</p>`}<div class="two">${field("Start date", dateBox(day(-90), "Start date"))}${field("Show through", dateBox(day(0), "Show through"))}</div>`, { fold: true, id: "graph" })}
-      ${part("In Bank And Equity", `${rows(bobRow("In Bank", money(IN_BANK[TODAY_AT]), `Lowest: -$38.15 on ${shortDate(dateAt(LOWEST_PLACE))}`, "open|bobGraph|In Bank"), bobRow("Equity", "-$3435.00", "Every account together. With In Bank: -$2033.15", "open|equityOn"))}`, { fold: true, id: "data" })}
-      ${part("Paydays And Spending", rows(bobRow("Paydays", "Every 2 weeks", `Next: ${mmdd(5 - TODAY_AT)}. $741.60 usually goes out between them`, "open|bobGraph|Paydays"), bobRow("Purchases", "$517.10", "The last 30 days, besides bills", "open|bobGraph|Purchases"), bobRow("A usual week", "$204.10", "Averaged over 4 months", "open|bobGraph|Spent Each Week"), bobRow("Catchup entries", "$28.00", "The last 30 days", "open|bobGraph|Catchup Entries")), { fold: false, id: "paydays" })}
+      ${part("In Bank And Equity", `${rows(bobRow("In Bank", money(IN_BANK[TODAYS_PLACE]), `Lowest: -$38.15 on ${shortDate(dateAt(LOWEST_PLACE + SLIDE))}`, "open|bobGraph|In Bank"), bobRow("Equity", "-$3435.00", "Every account together. With In Bank: -$2033.15", "open|equityOn"))}`, { fold: true, id: "data" })}
+      ${part("Paydays And Spending", rows(bobRow("Paydays", "Every 2 weeks", `Next: ${mmdd(5 - TODAYS_PLACE)}. $741.60 usually goes out between them`, "open|bobGraph|Paydays"), bobRow("Purchases", "$517.10", "The last 30 days, besides bills", "open|bobGraph|Purchases"), bobRow("A usual week", "$204.10", "Averaged over 4 months", "open|bobGraph|Spent Each Week"), bobRow("Catchup entries", "$28.00", "The last 30 days", "open|bobGraph|Catchup Entries")), { fold: false, id: "paydays" })}
       ${part("Bills And The Tracker", rows(bobRow("Bills", "$2264.89", "A month, without transfers", "go|recurring"), bobRow("Big bills", "$610.00", "The next 60 days", "open|bobCard|bills"), bobRow("Tracker", "6 rows", "Where it goes, by category", "open|tracker")), { fold: false, id: "tracker" })}
     </div></div>`
 };
@@ -210,12 +212,12 @@ ACTIONS.uncompare = (button, name) => { compared = compared.filter((one) => one 
 const GOALS = [["Savings", "$3240.00 of $5000.00 by June", 65, "On track", "done"], ["Visa paid off", "-$640.00 of $0.00 by June", 48, "$118.20 short: $24.00 more from each payday until then", "over"], ["New Laptop", "$1401.85 of $1600.00 in bank", 88, "When the budget gets there: about 4 months", ""]];
 const cardBody = {
   goals: () => `${rows(GOALS.map(([name, about, percent, words, tone], i) => `<li class="row"><button type="button" class="rowMain" data-do="open|goal|${i}"><span class="rowWords"><span class="rowName">${name}</span>${bar(percent, `${percent}% of the way`, tone)}<span class="rowAbout">${about}. ${words}</span></span><span class="rowRight">${percent}%</span>${icon("right", 16)}</button></li>`))}${buttons(btn(`${icon("plus", 16)}New Goal`, "open|goal|new", "main"))}`,
-  payday: () => `<p>The next payday is <b>${longDate(addDays(SUNDAY, 5))}</b>. About <b>$741.60</b> usually goes out before the one after it, besides bills.</p>${graph("In Bank between paydays", [{ name: "In Bank", points: GRAPH.bank }])}`,
+  payday: () => `<p>The next payday is <b>${longDate(dateAt(5 + SLIDE))}</b>. About <b>$741.60</b> usually goes out before the one after it, besides bills.</p>${graph("In Bank between paydays", [{ name: "In Bank", points: GRAPH.bank }])}`,
   pace: () => `<p><b>$196.35</b> went out in the last 7 days besides bills. A usual week is <b>$204.10</b>.</p>${bar(96, "96% of a usual week")}${graph("Spent each week", [{ name: "Spent", points: [180, 240, 150, 204, 310, 190, 220, 175, 230, 196] }])}`,
-  bills: () => `${rows(row({ lead: mark("cost", 18), name: "Dentist", about: `${longDate(dateAt(18))}`, right: "-$610.00", action: "goLowest" }), row({ lead: mark("cost", 18), name: "Garden Club", about: "In 4 months, every 12 months", right: "-$90.00" }))}`,
+  bills: () => `${rows(row({ lead: mark("cost", 18), name: "Dentist", about: `${longDate(dateAt(18 + SLIDE))}`, right: "-$610.00", action: "goLowest" }), row({ lead: mark("cost", 18), name: "Garden Club", about: "In 4 months, every 12 months", right: "-$90.00" }))}`,
   weekly: () => `<p>On Sundays, compare In Bank with your real bank. Find what makes up any difference and add it. For what can't be found, type what the bank says, and Bob adds a Catchup entry.</p>${buttons(btn("Type What The Bank Says", `open|setBank|${TODAY_AT}`))}`,
   catchup: () => `<p>Catchup entries came to <b>$28.00</b> in the last 30 days. At $100.00 or more, Bob says purchases are slipping by.</p>`,
-  refunds: () => `<p>In Bank goes to <b>-$38.15</b> on ${shortDate(dateAt(LOWEST_PLACE))}. Is a refund possible?</p>${rows([["Groceries", "-$84.35", 0], ["Haircut", "-$25.50", -1], ["Pharmacy", "-$22.50", -2]].map(([name, amount, when]) => row({ lead: mark("cost", 18), name, about: mmdd(when), right: amount })))}`,
+  refunds: () => `<p>In Bank goes to <b>-$38.15</b> on ${shortDate(dateAt(LOWEST_PLACE + SLIDE))}. Is a refund possible?</p>${rows([["Groceries", "-$84.35", 0], ["Haircut", "-$25.50", -1], ["Pharmacy", "-$22.50", -2]].map(([name, amount, when]) => row({ lead: mark("cost", 18), name, about: mmdd(when), right: amount })))}`,
   business: () => `<p>This month The Shop took in <b>$2140.00</b> and spent <b>$1312.40</b>. Sam took out $300.00.</p>${buttons(btn("Open Business", "go|business"))}`
 };
 WINDOWS.bobCard = (key) => {
@@ -258,8 +260,8 @@ WINDOWS.trackerRow = (name) => {
  * =============================== */
 const SNAPS = {
   "In Bank Today": () => `<button type="button" class="snapBig" data-do="open|setBank|${TODAY_AT}">$1401.85</button>`,
-  "Lowest After Today": () => `<button type="button" class="snapBig tone-below" data-do="open|lowest">-$38.15</button><p class="hint">On ${longDate(dateAt(LOWEST_PLACE))}</p>`,
-  Compacted: () => rows([["Savings", "$3240.00"], ["Visa", "-$640.00"], ["Next payday", mmdd(5 - TODAY_AT)], ["Food", "-$1093.60"]].map(([name, right]) => row({ name, right, action: "open|equityOn" }))),
+  "Lowest After Today": () => `<button type="button" class="snapBig tone-below" data-do="open|lowest">-$38.15</button><p class="hint">On ${longDate(dateAt(LOWEST_PLACE + SLIDE))}</p>`,
+  Compacted: () => rows([["Savings", "$3240.00"], ["Visa", "-$640.00"], ["Next payday", mmdd(5 - TODAYS_PLACE)], ["Food", "-$1093.60"]].map(([name, right]) => row({ name, right, action: "open|equityOn" }))),
   "In Bank": () => graph("In Bank", [{ name: "In Bank", points: GRAPH.bank }]),
   "Next 7 Days": () => rows([0, 1, 2, 3, 4, 5, 6].flatMap((i) => eventsAt(TODAY_AT + i).map((event) => row({ lead: `<span class="${CALENDARS[event.on].ink}">${mark("event", 18)}</span>`, name: event.title, about: `${mmdd(i)}${event.from === undefined ? "" : `, ${HOURS(event.from)}`}` })))),
   Shopping: () => rows(LISTS.Shopping.Shopping.slice(0, 5).map((item) => row({ lead: icon("lists", 18), name: item.title }))) + link("Open Lists", "lists", "textLink"),

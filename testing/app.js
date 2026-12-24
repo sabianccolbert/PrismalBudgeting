@@ -44,6 +44,7 @@ const state = {
  * =============================== */
 const pageIcon = (key, size = 21) => PLACES[key].picture ? `<img src="${PLACES[key].picture}" alt="" width="${size + 1}" height="${size + 1}">` : icon(PLACES[key].icon, size);
 
+// The bar at the top: the budget, the month, what In Bank holds, and the tools
 function drawTop() {
   const page = PAGES[state.page];
   const back = state.page === "home" || page.bare ? "" : iconBtn("left", "Back", "back");
@@ -72,9 +73,11 @@ function drawDock() {
 
 const footer = () => `<footer class="footer"><p><span translate="no">Prismal Planning™</span> and its logo are trademarked</p><p><a href="mailto:admin@prismalplanning.org">admin@prismalplanning.org</a></p><p>${link("Privacy Policy &amp; Terms of Use", "privacy")} ${link("How Prismal Planning Works", "guide")}</p></footer>`;
 
+// Draws the page the address names, and scrolls to its top, or stays where it was
 function drawPage({ keepScroll = false, way = "" } = {}) {
   const page = PAGES[state.page];
   const holder = $("#page");
+  const had = document.activeElement !== document.body;
   if (keepScroll) holder.style.minHeight = `${holder.offsetHeight}px`; // (So the page can't jump up while it's drawn again)
   holder.className = `page-${state.page}`;
   holder.innerHTML = page.draw() + footer();
@@ -85,6 +88,7 @@ function drawPage({ keepScroll = false, way = "" } = {}) {
   if (page.shown) page.shown();
   if (way && !lessMotion()) holder.animate([{ opacity: 0, transform: `translate${way === "up" ? "Y(28px)" : `X(${way === "left" ? "" : "-"}36px)`}` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
   document.title = `Testing: ${page.title} - Prismal Planning`;
+  if (had) keepFocus();
 }
 // Draws the page again where it is, with the keyboard's place on what it's told
 function redraw(focus = "") {
@@ -117,6 +121,7 @@ function showPage(back = false) {
   if (spot) goToPart(spot);
   else $("#page").focus({ preventScroll: true });
 }
+// To another page, closing any window first
 function go(address) {
   closeAll(() => {
     scrolls[state.page] = window.scrollY;
@@ -178,6 +183,7 @@ ACTIONS.redo = () => {
   state.mine.push(words);
   afterUndo(`Redone: ${words}`);
 };
+// After Undo or Redo: the counter drawn again, and the list of changes when it's open
 function afterUndo(words) {
   drawTop();
   const box = open.length && open[open.length - 1].box;
@@ -203,6 +209,7 @@ const STARS = [];
 let starTimer = 0;
 let starCount = 70;
 let starSpeed = 3; // (Not Found's sliders change these)
+// Draws the stars where they are now, making any that are missing
 function drawStars() {
   const canvas = $("#stars");
   const pen = canvas.getContext("2d");
@@ -231,6 +238,7 @@ function drawStars() {
     }
   }
 }
+// One frame of the stars drifting
 function moveStars() {
   cancelAnimationFrame(starTimer);
   drawStars();
@@ -260,6 +268,7 @@ document.addEventListener("click", (event) => {
   else if (button.matches(".no, [data-do=close], [aria-checked=false][role=switch]")) play("Shatter", 0.25);
   else play(`Twinkle${1 + Math.floor(Math.random() * 3)}`, 0.25);
 });
+// A quiet note now and then, for as long as the music's on
 function music() {
   clearTimeout(musicTimer);
   if (!state.music) return;

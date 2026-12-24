@@ -14,6 +14,7 @@ const titlesList = `<datalist id="titles">${TITLES.map((title) => `<option value
 const TYPE_HELP = `<b>Regular</b> changes In Bank and counts as a cost or a gain. <b>Hidden</b> counts, but leaves In Bank alone, like spending cash. <b>Transfer</b> goes between your own accounts: it changes In Bank, and isn't a cost or a gain. <b>Auto</b> takes the type of an entry with the same title that day, or Regular.`;
 const BUSINESS_HELP = ` <b>Asset</b> is something the business keeps, <b>Contribution</b> is an owner's money put in, and <b>Distribution</b> is money an owner takes out.`;
 
+// The refraction type, and the parts of the form each type needs
 function typeFields({ picked = "Regular", account = "None", from = "In Bank", auto = false } = {}) {
   const options = [...(auto ? [["Auto", "Auto"]] : []), ["Regular", `${mark("cost")}Regular`], ["Hidden", `${mark("hidden")}Hidden`], ["Transfer", `${mark("transfer")}Transfer`],
     ...(inBusiness() ? [["Asset", `${mark("asset")}Asset`], ["Contribution", `${mark("putin")}Contribution`], ["Distribution", `${mark("tookout")}Distribution`]] : [])];
@@ -57,6 +58,7 @@ ACTIONS.fill = (button, title, extra) => {
 const foodLine = (many = "", unit = "each", food = "") => `<div class="foodLine" data-line>${box(many, "1", `inputmode="decimal" aria-label="How much"`)}${list(["each", "oz", "lbs", "cups", "cans", "gallons"], unit, "Unit")}${box(food, "Rice", `aria-label="Food" list="foods"`)}${iconBtn("close", "Take off this food", "dropLine")}</div>`;
 const foodsList = `<datalist id="foods">${FOODS.map(([food]) => `<option value="${food}"></option>`).join("")}</datalist>`;
 
+// A calendar entry's form
 function eventFields(event = {}, n = TODAY_AT, isNew = true) {
   const allDay = !!event.title && event.from === undefined;
   const date = dateText(dateAt(n));
@@ -71,6 +73,7 @@ function eventFields(event = {}, n = TODAY_AT, isNew = true) {
     <div class="field"><span class="label">Alerts</span>${event.title ? alertLine("1", "hours", "before", !!event.alarm) : ""}${btn(`${icon("plus", 16)}Add An Alert`, "addLine|alert", "small")}</div>
     ${shareWith(event.title === "Hike" ? [["Alex", "Joined"], ["Jordan", "Invited, hasn't joined yet"]] : [])}`;
 }
+// A meal's form
 function mealFields(meal = {}, n = TODAY_AT, isNew = true) {
   const recipe = RECIPES.find((one) => one.title === meal.title);
   return `${field("Start from a recipe", list(["None", ...RECIPES.map((one) => one.title)], recipe ? recipe.title : "None", "", "recipe"))}
@@ -80,6 +83,7 @@ function mealFields(meal = {}, n = TODAY_AT, isNew = true) {
     <div class="field"><span class="label">Foods ${ask("What it uses comes out of the Pantry once its day passes. A food the Pantry is short for goes on the Shopping list.")}</span>${foodsList}${(recipe ? recipe.foods : []).map((food) => { const [, many, unit, name] = /^([\d.]+) (oz|lbs?|cups?|cans?|gallons?)? ?(.*)$/.exec(food) || [0, "", "", food]; return foodLine(many, unit ? { lb: "lbs", cup: "cups", can: "cans", gallon: "gallons" }[unit] || unit : "each", name); }).join("") || foodLine()}${btn(`${icon("plus", 16)}Add A Food`, "addLine|food", "small")}</div>
     ${isNew ? "" : meal.often ? hint(`Repeats ${meal.often}. What's changed here is for this day alone.`) : ""}`;
 }
+// A list item's form
 function itemFields(item = {}, isNew = true) {
   return `${titleBox(item.title || "", "Item", "Milk")}
     ${field("List", `<select class="box">${Object.entries(LISTS).map(([name, lists]) => `<optgroup label="${name}">${Object.keys(lists).map((one) => `<option ${one === item.list ? "selected" : ""}>${one}</option>`).join("")}</optgroup>`).join("")}</select>`)}
@@ -90,6 +94,7 @@ function itemFields(item = {}, isNew = true) {
 }
 
 const KINDS = ["Budget Entry", "Calendar Entry", "Meal", "List Item"];
+// New Entry's window: the kind at the top, and that kind's form under it
 function newEntryBody(kind, n, title = "") {
   const forms = {
     "Budget Entry": () => `${fillers("Prisms", "quick-budget", PRISMS)}${titleBox(title)}
@@ -259,6 +264,7 @@ let holding = 0;   // The timer while something's held
 let heldNow = false; // It opened its menu: the click that comes with letting go does nothing
 const HOLDS_NOT = "button:not([data-entry]), a, input, select, textarea, summary, [role=img], .calGrid";
 
+// The window for what's held down or right-clicked: an entry's menu, or a card's link to share
 function openHeld(target) {
   if (open.length && !target.closest("dialog [data-entry]")) return false;
   const entry = target.closest("[data-entry]");
@@ -321,11 +327,11 @@ const aheadStats = () => {
   return stats(stat(`Lowest, on ${shortDate(addDays(SUNDAY, lowDay))}`, low, "", low.startsWith("-") ? "tone-below" : ""), stat(`On the last day, ${shortDate(addDays(SUNDAY, lastDay))}`, last));
 };
 WINDOWS.lowest = () => ({ title: "Lowest In Bank", wide: true, body: `
-  <div class="columns"><div class="stack"><h3>On the five weeks showing</h3>${stats(stat(`Between ${shortDate(TODAY)} and ${shortDate(dateAt(34))}`, money(IN_BANK[LOWEST_PLACE]), `On ${longDate(dateAt(LOWEST_PLACE))}`, "tone-below"))}${buttons(btn("Go To That Day", "goLowest", "main"), btn("More From Bob", "go|bob"))}</div>
+  <div class="columns"><div class="stack"><h3>On the five weeks showing</h3>${stats(stat(`Between ${shortDate(TODAY)} and ${shortDate(dateAt(34))}`, money(IN_BANK[LOWEST_PLACE]), `On ${longDate(dateAt(LOWEST_PLACE + SLIDE))}`, "tone-below"))}${buttons(btn("Go To That Day", "goLowest", "main"), btn("More From Bob", "go|bob"))}</div>
   <div class="stack"><h3>After them</h3>${field("Look ahead", list(Object.keys(AHEAD), cal.ahead, "", "ahead"))}<div id="aheadStats">${aheadStats()}</div></div></div>
   ${graph("In Bank ahead", [{ name: "In Bank", points: GRAPH.bankAhead }], { first: 0, last: 90 })}
   ${field("Shows", list(["In Bank (Default)", "Savings", "Cash", "Visa"], cal.holds === "In Bank" ? "In Bank (Default)" : cal.holds, "", "holds"))}` });
-ACTIONS.goLowest = () => closeAll(() => { if (state.page !== "home") go("home"); showDay(LOWEST_PLACE); });
+ACTIONS.goLowest = () => closeAll(() => { if (state.page !== "home") go("home"); showDay(LOWEST_PLACE + SLIDE); });
 document.addEventListener("change", (event) => {
   if (event.target.dataset?.name !== "ahead") return;
   cal.ahead = event.target.value;
@@ -345,7 +351,7 @@ WINDOWS.search = () => ({ title: "Search", wide: true, body: `
   <div id="found" aria-live="polite"></div>` });
 ACTIONS.runSearch = (button) => {
   const words = $$("[data-search]", button.closest("dialog")).map((input) => input.value.trim().toLowerCase()).filter(Boolean);
-  const all = Object.entries(ENTRIES).flatMap(([n, entries]) => entries.map((entry, i) => ({ n: +n, i, entry }))).filter(({ entry }) => !words.length || words.some((word) => entry.title.toLowerCase().includes(word))).reverse();
+  const all = Object.entries(ENTRIES).flatMap(([n, entries]) => entries.map((entry, i) => ({ n: +n + SLIDE, i, entry }))).filter(({ entry }) => !words.length || words.some((word) => entry.title.toLowerCase().includes(word))).reverse();
   const menuRow = ({ n, i, entry }) => `<li class="row"><button type="button" class="tick" role="checkbox" aria-checked="${entry.type !== "transfer"}" aria-label="Count ${esc(entry.title)}" data-amount="${entry.amount}" data-do="flip|addFound"><span class="tickBox" aria-hidden="true">${icon("check", 16)}</span></button><button type="button" class="rowMain" data-entry="money|${n}|${i}" data-do="open|entry|${n}|${i}"><span class="rowLead">${mark(kindOf(entry), 18)}</span><span class="rowWords"><span class="rowName">${esc(entry.title)}</span><span class="rowAbout">${DAY_NAMES[dateAt(n).getDay()].slice(0, 3)} ${dateText(dateAt(n))}</span></span><span class="rowRight tone-${kindOf(entry)}">${money(entry.amount)}</span></button></li>`;
   const ahead = all.filter(({ n }) => n > TODAY_AT), before = all.filter(({ n }) => n <= TODAY_AT);
   $("#found").innerHTML = all.length ? `<div class="foundTotal"><span>${all.length} found</span><b id="foundTotal"></b></div>${ahead.length ? `<h3>Coming Up</h3><ul class="rows">${ahead.map(menuRow).join("")}</ul>` : ""}${before.length ? `<h3>Today And Before</h3><ul class="rows">${before.map(menuRow).join("")}</ul>` : ""}${buttons(btn("Go To Equity", "go|bob/data"))}` : `<p class="empty">Nothing in these five weeks has that title. Try Groceries, or leave it blank.</p>`;
@@ -421,5 +427,5 @@ ACTIONS.oneWaiting = (button, words) => {
   if (!state.waiting) redraw();
 };
 ACTIONS.allWaiting = (button, words) => { state.waiting = false; redraw(); changed(words); };
-const bobWarning = () => `<section class="topCard bobCard" data-card="Bob's Warnings" id="warnings"><img src="/Resources/Bob.webp" alt="" width="64" height="64"><div class="stack"><h2>Bob's Warnings</h2><p>In Bank goes to <b>-$38.15</b> on ${longDate(dateAt(LOWEST_PLACE))}, the day the dentist (-$610.00) lands. Your paycheck is the next day.</p>${buttons(btn("Go To That Day", "goLowest"), btn("Okay", "okayBob", "main"), ask("Okay puts his warnings away on this device for the rest of the day."))}</div></section>`;
+const bobWarning = () => `<section class="topCard bobCard" data-card="Bob's Warnings" id="warnings"><img src="/Resources/Bob.webp" alt="" width="64" height="64"><div class="stack"><h2>Bob's Warnings</h2><p>In Bank goes to <b>-$38.15</b> on ${longDate(dateAt(LOWEST_PLACE + SLIDE))}, the day the dentist (-$610.00) lands. Your paycheck is the next day.</p>${buttons(btn("Go To That Day", "goLowest"), btn("Okay", "okayBob", "main"), ask("Okay puts his warnings away on this device for the rest of the day."))}</div></section>`;
 ACTIONS.okayBob = () => { cal.warned = false; redraw(); say("Put away until tomorrow"); };

@@ -130,6 +130,7 @@ function dress(root) {
       if (at > 0) part.style.setProperty(rule.slice(0, at).trim(), rule.slice(at + 1).trim());
     }
   }
+  if (root.matches?.("form, .form")) showWhen(root);
   $$("form, .form", root).forEach(showWhen);
   $$("[data-graph]", root).forEach((figure) => graphSizes.observe(figure));
 }
@@ -146,6 +147,7 @@ const hint = (words) => `<p class="hint">${words}</p>`;
 function field(label, control, note = "") {
   return `<label class="field"><span class="label">${label}</span>${control}${note ? `<span class="hint">${note}</span>` : ""}</label>`;
 }
+// A labeled group of controls, for what a single label can't name
 function group(label, controls, note = "") {
   const id = newId("group");
   return `<div class="field" role="group" aria-labelledby="${id}"><span class="label" id="${id}">${label}</span>${controls}${note ? `<span class="hint">${note}</span>` : ""}</div>`;
@@ -198,8 +200,15 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest?.("[data-do]");
   if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
   const [name, ...words] = button.dataset.do.split("|");
+  if (!button.contains(document.activeElement)) button.focus({ preventScroll: true }); // (Safari doesn't focus what's clicked)
   if (ACTIONS[name]) ACTIONS[name](button, ...words);
+  keepFocus();
 });
+// When what had the keyboard's place is gone, it goes to the title of the window on top, or the page
+function keepFocus() {
+  if (document.activeElement !== document.body) return;
+  (open.length ? $("h2", open[open.length - 1].box) : $("#page")).focus({ preventScroll: true });
+}
 
 // The parts a form shows only for some choices (data-when="name=one,two", or "name=on" for a switch)
 function showWhen(form) {
@@ -297,13 +306,15 @@ function openWindow({ title, body, wide = false, tools = "", name = "" }) {
   $("h2", box).focus({ preventScroll: true });
   return box;
 }
+// Takes off the window on top, and gives the focus back to what opened it
 function dropWindow() {
   const { box, origin } = open.pop();
   box.close();
   box.remove();
   if (origin?.isConnected) origin.focus({ preventScroll: true });
-  if (!open.length && document.activeElement === document.body) $("#page").focus({ preventScroll: true }); // (What opened it was drawn again)
+  keepFocus(); // (What opened it may have been drawn again)
 }
+// Closes the window on top, by stepping back in the browser's history
 function closeWindow() {
   if (open.length && !afterClosing) {
     afterClosing = () => {};
@@ -319,6 +330,7 @@ function closeAll(then) {
 }
 ACTIONS.close = closeWindow;
 ACTIONS.open = (button, name, ...words) => showWindow(name, ...words);
+// Opens one of the WINDOWS by its name
 function showWindow(name, ...words) {
   const made = WINDOWS[name]?.(...words);
   if (made) return openWindow({ ...made, name });
@@ -336,6 +348,7 @@ WINDOWS.sure = (title, words, yes, done) => ({ title, body: `<p>${words}</p>${bu
  * =============================== */
 let picking = null; // { shown: the month showing, picked, done(date) }
 
+// The date picker's six weeks
 function pickerDays() {
   const first = new Date(picking.shown.getFullYear(), picking.shown.getMonth(), 1);
   const start = addDays(first, -first.getDay());
@@ -345,6 +358,7 @@ function pickerDays() {
     return `<button type="button" class="pickerDay ${classes}" aria-label="${longDate(date)}, ${date.getFullYear()}" ${picking.picked && sameDay(date, picking.picked) ? "aria-current=\"date\"" : ""} data-do="pickedDay|${dateText(date)}" tabindex="-1">${date.getDate()}</button>`;
   }).join("");
 }
+// The date picker, with the focus on a day
 function drawPicker(focusOn) {
   const box = $("dialog[data-name=datePicker]");
   const years = Array.from({ length: 12 }, (_, i) => String(TODAY.getFullYear() - 3 + i));
@@ -363,6 +377,7 @@ function drawPicker(focusOn) {
     if (focusOn) target.focus();
   }
 }
+// Opens the date picker, and hands the day picked to done
 function pickDate(start, done, title = "Pick A Day", clear = false) {
   picking = { shown: start || TODAY, picked: start, done, clear };
   openWindow({ title, body: "", name: "datePicker" });
@@ -417,9 +432,11 @@ document.addEventListener("keydown", (event) => {
  * =============================== */
 let timing = null; // { hour (1 to 12), minute, half ("AM" or "PM"), button }
 
+// One column of the time picker
 function wheel(name, values, now) {
   return `<div class="wheel" role="radiogroup" aria-label="${name}">${values.map((value, i) => `<button type="button" class="wheelPick at${i}" role="radio" aria-checked="${value === now}" tabindex="${value === now ? 0 : -1}" data-do="${name === "Hour" ? "setHour" : "setMinute"}|${value}">${name === "Hour" ? value : two(value)}</button>`).join("")}<svg class="wheelHand" viewBox="0 0 100 100" aria-hidden="true"><path class="hand at${values.indexOf(now)}" d="M50 50V18"/></svg></div>`;
 }
+// The time picker, drawn again as its columns change
 function drawTime(focusOn = "") {
   const box = $("dialog[data-name=timePicker]");
   const nearest = Math.floor(timing.minute / 5) * 5;
@@ -457,6 +474,7 @@ function graph(name, lines, { first = -90, last = 0 } = {}) {
   return `<figure class="graph" id="${id}" data-graph>${graphInside(id)}</figure>`;
 }
 const LEFT = 58; // Where a graph's lines start, past the amounts
+// A graph's drawing, at the width it has
 function graphDrawing(id) {
   const { name, lines, first, last, modes, wide: WIDTH = 640 } = graphs[id];
   const HEIGHT = graphHeight(WIDTH), BOTTOM = 26;
@@ -471,6 +489,7 @@ function graphDrawing(id) {
   const labels = [first, Math.round((first + last) / 2), last].map((days, i) => `<text x="${x(i, 3)}" y="${HEIGHT - 6}" text-anchor="${["start", "middle", "end"][i]}">${mmdd(days)}</text>`).join("");
   return `<svg viewBox="0 0 ${WIDTH} ${HEIGHT}" tabindex="0" role="img" aria-label="${esc(name)}, from ${mmdd(first)} to ${mmdd(last)}. See The Numbers has it as a table.">${guides}${zero}${paths}${labels}<path class="cross" d="M0 0"/></svg>`;
 }
+// A graph with its key, the line that reads it, and its numbers as a table
 function graphInside(id) {
   const { lines, first, last, modes } = graphs[id];
   const legend = lines.length < 2 ? "" : `<div class="legend">${lines.map((line, i) => `<button type="button" class="legendItem" data-do="graphMode|${id}|${i}"><span class="swatch s${i + 1} mode${modes[i]}" aria-hidden="true"></span>${esc(line.name)}${modes[i] === "Separate" ? "" : ` <small>${modes[i]}</small>`}</button>`).join("")}${ask("Tap a name to go through Separate (its own line), Red, Blue, and Hidden. Lines set to Red or Blue share that color, so a few can be seen as one.")}</div>`;
@@ -487,7 +506,7 @@ ACTIONS.graphMode = (button, id, which) => {
 };
 // A graph is drawn as wide as its place, so its words are the same size on a phone and across a page
 const graphHeight = (wide) => Math.round(Math.min(300, Math.max(190, wide * 0.34)));
-const graphSizes = new ResizeObserver((changes) => {
+const graphSizes = new ResizeObserver((changes) => requestAnimationFrame(() => { // (Drawn in the next frame, or Safari reports an error)
   for (const { target, contentRect } of changes) {
     const its = graphs[target.id];
     const wide = Math.round(contentRect.width);
@@ -498,7 +517,7 @@ const graphSizes = new ResizeObserver((changes) => {
     drawing.outerHTML = graphDrawing(target.id);
     if (focused) $("svg", target).focus({ preventScroll: true });
   }
-});
+}));
 // Pointing at a graph (or the arrow keys on it) reads each line on that day
 function readGraph(figure, at) {
   const { lines, first, last, modes } = graphs[figure.id];

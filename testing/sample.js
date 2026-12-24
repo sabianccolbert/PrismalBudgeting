@@ -1,6 +1,6 @@
 // Testing, the examples: a made-up month, written out by hand. Nothing here is worked out, and nothing is anyone's: the
-// amounts are already added up, and the days are places in the five weeks (0 is this week's Sunday, 34 the last
-// Saturday), so they always land around today. Every other five weeks shows the same month again.
+// amounts are already added up, and the days are places in five weeks, 0 to 34, with today always the one at 3 (SLIDE
+// moves them along on any day but a Wednesday). Every other five weeks shows the same month again.
 "use strict";
 
 // What In Bank holds at the end of each of the five weeks' days
@@ -13,7 +13,9 @@ const HOLDS = {
 };
 // How high each one's water can get: about as much as it ever holds
 const FULL = { "In Bank": 2750, Savings: 4300, Cash: 110, Visa: 640 };
+const TODAYS_PLACE = 3;
 const LOWEST_PLACE = 18;
+const SLIDE = TODAY.getDay() - TODAYS_PLACE; // An example's place and this many days more is its day on the calendar
 
 // The budget's entries. type: regular, hidden, or transfer. often: it repeats. bell: it has a reminder.
 const ENTRIES = {

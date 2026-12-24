@@ -23,15 +23,16 @@ const cal = {
 
 const CALENDAR_PAGES = ["home", "quick-calendar"]; // (Quick Calendar never shows the budget)
 const showsBudget = () => cal.budget && state.page !== "quick-calendar";
-const place = (n) => ((n % 35) + 35) % 35; // The sample month's day for any day
+const place = (n) => (((n - SLIDE) % 35) + 35) % 35; // The sample month's day for any day
 const dateAt = (n) => addDays(SUNDAY, n);
 const atDate = (date) => Math.round((date - SUNDAY) / 86400000);
 const holdsAt = (n) => cal.holds === "In Bank" ? IN_BANK[place(n)] : HOLDS[cal.holds].filter(([from]) => from <= place(n)).pop()[1];
 const entriesAt = (n) => showsBudget() ? ENTRIES[place(n)] || [] : [];
 const mealsAt = (n) => cal.meals ? MEALS[place(n)] || [] : [];
+// A day's calendar entries, from the calendars that are showing
 function eventsAt(n) {
   if (!cal.calendar) return [];
-  const weekday = place(n) % 7;
+  const weekday = dateAt(n).getDay();
   const shifts = CALENDARS.work.shown && weekday > 0 && weekday < 6 ? [SHIFT] : [];
   return [...shifts, ...(EVENTS[place(n)] || [])].filter((event) => CALENDARS[event.on].shown);
 }
@@ -79,6 +80,7 @@ function shortLines(n) {
   return all.slice(0, most).join("") + more;
 }
 
+// A day's words for a screen reader
 function dayLabel(n) {
   const date = dateAt(n);
   const things = [...entriesAt(n).map((entry) => entry.title), ...eventsAt(n).map((event) => event.title), ...mealsAt(n).map((meal) => meal.title)];
@@ -86,6 +88,7 @@ function dayLabel(n) {
 }
 const dayClasses = (n) => ["day", n < TODAY_AT ? "past" : "", n === TODAY_AT ? "today" : "", belowZero(n) ? "below" : "", waitingBell(n) ? "bell" : "", n === cal.picked ? "on" : "", cal.adding?.has(n) ? "added" : ""].filter(Boolean).join(" ");
 
+// The top of a day: its number, and what In Bank holds
 function dayTop(n) {
   const date = dateAt(n);
   const number = date.getDate() === 1 ? `${MONTH_NAMES[date.getMonth()].slice(0, 3)} 1` : date.getDate();
@@ -111,6 +114,7 @@ function water(week) {
  * =============================== */
 const entryTools = (n, i, entry) => entry.bell && n >= TODAY_AT ? `<button type="button" class="bellBtn" aria-pressed="${cal.seen.has(`${n}-${i}`)}" aria-label="Reminder for ${esc(entry.title)}: ${cal.seen.has(`${n}-${i}`) ? "seen" : "tap once you've seen it"}" title="${esc(entry.bell)}" data-do="seeBell|${n}-${i}">${mark(cal.seen.has(`${n}-${i}`) ? "seen" : "bell", 16)}</button>` : "";
 
+// An open day's row for one entry
 function entryRow(n, i, entry) {
   const about = [typeWords(entry), entry.often, entry.account ? (entry.type === "transfer" ? `to ${entry.account}` : `from ${entry.account}`) : "", entry.placeholder ? "placeholder" : "", entry.from ? `from ${entry.from}` : "", entry.note ? "has a note" : ""].filter(Boolean).join(", ");
   return row({ lead: mark(kindOf(entry), 18), name: esc(entry.title), about: esc(about), right: money(entry.amount), tone: entry.placeholder ? "tone-placeholder" : `tone-${kindOf(entry)}`, action: `open|entry|${n}|${i}`, side: entryTools(n, i, entry), more: `data-entry="money|${n}|${i}"` });
@@ -145,6 +149,7 @@ const eventRows = (n) => rows(eventsAt(n).map((event, i) => row({ lead: `<span c
 
 const checks = (where) => `<div class="checks" role="group" aria-label="What the calendar shows">${[["budget", "$", "The budget"], ["calendar", icon("calendar", 18), "The calendar"], ["meals", icon("kitchen", 18), "Meals"]].filter(([key]) => key !== "budget" || state.page !== "quick-calendar").map(([key, face, label]) => `<button type="button" class="check" role="checkbox" aria-checked="${cal[key]}" aria-label="${label}" title="${label}" data-do="showKind|${key}|${where}"><span class="checkTick" aria-hidden="true">${icon(cal[key] ? "check" : "close", 14)}</span>${face}</button>`).join("")}</div>`;
 
+// The day that's open, under the weeks
 function openDay(n) {
   const date = dateAt(n);
   const { costs, gains, transfers } = totals(n);
@@ -176,6 +181,7 @@ function openDay(n) {
  * =============================== */
 const monthShowing = () => { const date = dateAt(cal.first + 6); return `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`; };
 
+// The whole calendar: its names of the days, its five weeks, and the day that's open
 function calendarHtml() {
   const weeks = [0, 1, 2, 3, 4].map((week) => cal.first + week * 7);
   if (cal.asList) return `<ol class="dayList">${weeks.flatMap((week) => [0, 1, 2, 3, 4, 5, 6].map((i) => listDay(week + i))).join("")}</ol>`;
@@ -186,14 +192,15 @@ function calendarHtml() {
 const listDay = (n) => `<li class="${dayClasses(n).replace("day", "listDay")}" data-day="${n}"><div class="listHead"><button type="button" class="listName" data-do="listOpen|${n}">${dayTop(n)}<span>${DAY_NAMES[dateAt(n).getDay()]}</span></button>${iconBtn("plus", `New entry on ${longDate(dateAt(n))}`, `open|newEntry|Budget Entry|${n}`)}</div>${[...entriesAt(n).map((entry, i) => [`open|entry|${n}|${i}`, `money|${n}|${i}`, line(kindOf(entry), `${money(entry.amount)} ${esc(entry.title)}`, entry.placeholder ? "tone-placeholder" : `tone-${kindOf(entry)}`)]), ...mealsAt(n).map((meal, i) => [`open|meal|${n}|${i}`, `meal|${n}|${i}`, line(meal.short ? "short" : "meal", mealName(meal), "tone-meal")]), ...eventsAt(n).map((event, i) => [`open|event|${n}|${i}`, `event|${n}|${i}`, eventLine(event, `<b>${event.from === undefined ? "All day" : HOURS(event.from)}</b> ${esc(event.title)}`)])].map(([action, entry, words]) => `<button type="button" class="listLine" data-entry="${entry}" data-do="${action}">${words}</button>`).join("")}</li>`;
 
 const LAST_SHOWN = () => cal.first + 34;
-const bobMessage = () => `Good evening! Keep in mind: In Bank goes to -$38.15 on ${shortDate(dateAt(LOWEST_PLACE))}, one day before a paycheck. "My focus is steady and kind."`;
+const greeting = () => { const hour = new Date().getHours(); return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"; };
+const bobMessage = () => `${greeting()}! Keep in mind: In Bank goes to -$38.15 on ${shortDate(dateAt(LOWEST_PLACE + SLIDE))}, one day before a paycheck. "My focus is steady and kind."`;
 
 PAGES.home = {
   title: "Home",
   top: () => `<button type="button" class="monthBtn" data-do="pickMonth" aria-label="${monthShowing()}, pick a day to go to"><h1>${monthShowing()}</h1>${icon("down", 18)}</button>
     <span class="steps">${iconBtn("left", "The month before", "stepMonth|-1")}${btn("Today", "goToday", "plain")}${iconBtn("right", "The next month", "stepMonth|1")}</span>`,
-  figures: () => `<button type="button" class="figure" data-do="open|setBank|${TODAY_AT}"><span>In Bank today</span><b>${money(IN_BANK[TODAY_AT])}</b></button>
-    <button type="button" class="figure ${IN_BANK[LOWEST_PLACE] < 0 ? "low" : ""}" data-do="open|lowest"><span>Lowest, ${shortDate(dateAt(LOWEST_PLACE))}</span><b>${money(IN_BANK[LOWEST_PLACE])}</b></button>
+  figures: () => `<button type="button" class="figure" data-do="open|setBank|${TODAY_AT}"><span>In Bank today</span><b>${money(IN_BANK[TODAYS_PLACE])}</b></button>
+    <button type="button" class="figure ${IN_BANK[LOWEST_PLACE] < 0 ? "low" : ""}" data-do="open|lowest"><span>Lowest, ${shortDate(dateAt(LOWEST_PLACE + SLIDE))}</span><b>${money(IN_BANK[LOWEST_PLACE])}</b></button>
     <button type="button" class="btn viewBtn" data-do="open|view">${icon("eye", 18)}View</button>`,
   draw: () => state.loading ? `<p class="loading" role="status"><span class="loadingRing"></span>Loading your calendar</p>` : `${state.start ? startCard() : ""}${state.waiting ? waitingCard() : ""}${cal.warned ? bobWarning() : ""}<div id="calendar" class="${cal.picked === null ? "" : "dayOpen"}" data-card="Calendar">${calendarHtml()}</div>
     <div class="under"><div class="bobLine" data-card="Bob"><img src="/Resources/Bob.webp" alt="" width="56" height="56"><p>${esc(bobMessage())} ${link("More From Bob", "bob", "textLink")}</p></div>
@@ -260,6 +267,7 @@ ACTIONS.stepDay = (button, step) => {
   $(`#openDay [data-do="stepDay|${step}"]`).focus({ preventScroll: true });
 };
 ACTIONS.listOpen = (button, n) => { cal.asList = false; showDay(+n); };
+// Opens a picked day, in the five weeks that hold it
 function goToDate(date) {
   cal.first = Math.floor(atDate(date) / 7) * 7;
   showDay(atDate(date));
@@ -290,6 +298,7 @@ ACTIONS.seeBell = (button, key) => {
   else cal.seen.add(key);
   redrawHome({ focus: `[data-do="seeBell|${key}"]` });
 };
+// Zooms the calendar in or out
 function setZoom(zoom) {
   cal.zoom = Math.max(0, Math.min(2, zoom));
   redrawHome();
@@ -318,6 +327,7 @@ ACTIONS.moreDays = () => closeAll(() => {
   drawAddBar();
   say("Tap each day to add it on too");
 });
+// The bar that counts the days picked for one entry
 function drawAddBar() {
   $("#addBar")?.remove();
   if (!cal.adding) return;
@@ -361,6 +371,7 @@ document.addEventListener("touchend", (event) => {
  * =============================== */
 const lens = { timer: 0, on: false, held: false, touch: null };
 
+// Puts the magnifying glass over a day
 function moveLens(n) {
   let glass = $("#lens");
   if (!glass) {
@@ -382,13 +393,14 @@ function moveLens(n) {
   glass.style.left = `${left}px`;
   glass.style.top = `${Math.max(8, Math.min(above, innerHeight - glass.offsetHeight - 8))}px`;
 }
+// Puts the magnifying glass away
 function dropLens() {
   clearTimeout(lens.timer);
   if (!lens.on) return;
   lens.on = false;
   $("#lens")?.remove();
   lens.held = true; // (Until the click that comes with letting go has passed)
-  setTimeout(() => { lens.held = false; }, 0);
+  setTimeout(() => { lens.held = false; }, 60);
 }
 const dayUnder = (x, y) => document.elementFromPoint(x, y)?.closest?.(".day:not(#lens)");
 
