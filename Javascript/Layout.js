@@ -879,12 +879,12 @@ function settlePage() {
 }
 
 /* GROUP: Sliding in to a #spot */
-// A page opened at a #spot (a link to a card, like the Kitchen tab's to Settings' Kitchen Settings card) is scrolled there before it
-// slides in, so it slides in right to it. It waits a moment for the spot to be drawn and showing (a budget page's cards
-// come after its budget: at most SPOT_WAIT_MS; a card drawn later still comes into view once the page settles), opens
-// the folds around it, and measures its place without the slide's offset (offsetTop doesn't count transforms), less its
-// scroll margin, the way scrolling it into view would put it. A page's own script that brings a card into view uses
-// showSpot, so it never scrolls against the slide.
+// A page opened at a #spot (a link to a card, like the Kitchen tab's to Settings' Kitchen Settings card) is scrolled
+// there before it slides in, so it slides in right to it. It waits a moment for the spot to be drawn and showing (a
+// budget page's cards come after its budget: at most SPOT_WAIT_MS; a card drawn later still comes into view once the
+// page settles), opens the folds around it, and measures its place without the slide's offset (offsetTop doesn't count
+// transforms), less its scroll margin and the page's scroll padding, the way scrolling it into view would put it. A
+// page's own script that brings a card into view uses showSpot, so it never scrolls against the slide.
 const SPOT_WAIT_MS = 1200;
 let HELD_SPOT = null; // The spot the page is held at, once one is
 
@@ -894,11 +894,13 @@ function addressSpotId() {
   return ID && !ID.includes("=") && !isReturningPage() ? ID : null;
 }
 
-// The element a #spot names, once it's drawn and showing
+// The element a #spot names, once it's drawn and showing (or only a shut fold hides it, which going to it opens)
 function findSpot(ID) {
   let SPOT = null;
   try { SPOT = document.getElementById(decodeURIComponent(ID)); } catch {}
-  return SPOT && SPOT.getClientRects().length > 0 ? SPOT : null;
+  if (!SPOT) return null;
+  const SHOWING = SPOT.getClientRects().length > 0 || (SPOT.closest("[data-fold].isFolded") && !SPOT.closest("[hidden]"));
+  return SHOWING ? SPOT : null;
 }
 
 // Resolves once the address's #spot is drawn and showing, or after SPOT_WAIT_MS at the most (at once with no spot)
@@ -929,6 +931,7 @@ function holdSpot(SPOT = HELD_SPOT || (addressSpotId() ? findSpot(addressSpotId(
   let TOP = 0;
   for (let NODE = SPOT; NODE; NODE = NODE.offsetParent) TOP += NODE.offsetTop;
   TOP -= parseFloat(getComputedStyle(SPOT).scrollMarginTop) || 0;
+  TOP -= parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const MOST = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   HELD_SPOT = SPOT;
   HELD_SCROLL = Math.round(Math.min(MOST, Math.max(0, TOP)));
@@ -2149,12 +2152,15 @@ function revealSpot(SPOT) {
 
 const MOVED_ON = ["pointerdown", "wheel", "touchmove", "keydown"]; // What says the person has moved on (showSpotWhenDrawn)
 
-// A #spot in the address: shown once it's on the page. A card drawn after the page loads is waited for until it's drawn,
-// or until the person moves on first (scrolls, taps, or types: jumping to it then would pull the page out from under
-// them), or the page is left.
+// A #spot in the address: shown once it's on the page. A card drawn after the page loads, or hidden until its data comes
+// (Settings'), is waited for until it shows, or until the person moves on first (scrolls, taps, or types: jumping to it
+// then would pull the page out from under them), or the page is left.
 function showSpotWhenDrawn(ID) {
+  // (One in a window is hidden until its button opens it, see revealSpot)
   const FIND = () => {
-    try { return document.getElementById(decodeURIComponent(ID)); } catch { return null; }
+    let SPOT = null;
+    try { SPOT = document.getElementById(decodeURIComponent(ID)); } catch {}
+    return SPOT?.closest(".toolBox") ? SPOT : findSpot(ID);
   };
   const NOW = FIND();
   if (NOW) return revealSpot(NOW);
@@ -2170,7 +2176,7 @@ function showSpotWhenDrawn(ID) {
     // (After the page's own drawing has settled, so what's drawn above it doesn't push it down again)
     requestAnimationFrame(() => revealSpot(SPOT));
   });
-  WATCH.observe(document.body, { childList: true, subtree: true });
+  WATCH.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
   MOVED_ON.forEach(KIND => window.addEventListener(KIND, STOP, { capture: true, passive: true }));
   window.addEventListener("pagehide", STOP);
 }
