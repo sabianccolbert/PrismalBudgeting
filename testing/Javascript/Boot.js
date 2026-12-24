@@ -82,7 +82,7 @@
     "/testing/Javascript/Budget Pages.js": "88276d8ef9",
     "/testing/Javascript/Budget Search.js": "5d93872034",
     "/testing/Javascript/Budget UI.js": "6549bd2168",
-    "/testing/Javascript/Budgets.js": "c5f92e2206",
+    "/testing/Javascript/Budgets.js": "b23e6f8e54",
     "/testing/Javascript/Calendar Look.js": "b44d2c9baa",
     "/testing/Javascript/Calendar Page.js": "f4f270ea4e",
     "/testing/Javascript/Calendars Page.js": "9fca52a3d5",
@@ -121,7 +121,7 @@
     "/testing/Javascript/Sprites.js": "09b7f6c93b",
     "/testing/Javascript/Starfield Setup.js": "59ff00f371",
     "/testing/Javascript/Taxes.js": "7b4f3ae55b",
-    "/testing/budgetStyle.css": "31f6619f75",
+    "/testing/budgetStyle.css": "32293d5597",
     "/testing/classic.css": "d2ca97bea6",
     "/testing/stylesheet.css": "33582bac18",
     "/testing/themes.css": "feadf3458a"

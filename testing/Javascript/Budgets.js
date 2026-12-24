@@ -121,6 +121,13 @@ window.Budgets = (() => {
     window.location.replace(window.location.pathname + window.location.search);
   }
 
+  // Back (or Forward) can show a page just as it was left, on the budget this tab had then: it opens again with the one the
+  // tab has now (a page still holding changes that weren't saved stays as it is)
+  window.addEventListener("pageshow", (event) => {
+    const now = event.persisted && opened ? readTab() : null;
+    if (now && now.id !== opened.id && !(typeof hasChangesToSave === "function" && hasChangesToSave())) reopenPage();
+  });
+
   // The budget this page asked for isn't the account's to open anymore (it was deleted, or isn't shared with it): the page
   // opens the account's last (or first) budget instead, and says why
   function gone() {

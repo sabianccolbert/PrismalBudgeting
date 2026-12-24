@@ -653,6 +653,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.3em 0.9em;
+  box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 24px);
   padding: 0.6em 0.8em 0.6em 1.2em;

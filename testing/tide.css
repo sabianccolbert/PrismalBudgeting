@@ -495,15 +495,15 @@ html.lessMotion :is(.dockIn, .dock button.newEntryButton) { animation: none !imp
 }
 /* Narrow phones: the month and its steps, and the figures and View, still whole on their rows */
 @media (max-width: 410px) {
-  .calendarHeader .calendarNav .monthPick select { padding: 6px 19px 6px 4px; font-size: 18px; }
-  .calendarHeader :is(.calendarNav, .monthSteps) { gap: 0; }
-}
-@media (max-width: 380px) {
-  :is(.topBar, .calendarHeader) .calendarNav .monthPick select { padding: 6px 19px 6px 4px; font-size: 18px; }
+  :is(.topBar, .calendarHeader) .calendarNav .monthPick select { padding: 6px 19px 6px 4px; }
+  .calendarHeader .calendarNav .monthPick select { font-size: 18px; }
   .monthPick .icon { right: 2px; }
   .calendarNav, .monthSteps { gap: 0; }
 }
-@media (max-width: 350px) {
+@media (max-width: 380px) {
+  :is(.topBar, .calendarHeader) .calendarNav .monthPick select { font-size: 18px; }
+}
+@media (max-width: 355px) {
   :is(.topBar, .calendarHeader) .calendarNav .monthPick select { padding: 6px 17px 6px 2px; font-size: 17px; }
   .monthPick .icon { right: 1px; }
   :is(.topBar, .calendarHeader) .monthSteps button { padding-inline: 5px; }
