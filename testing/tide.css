@@ -52,7 +52,7 @@
   --bar: #ffd12e;          /* A day with a reminder: the bar behind its date, and the words on it */
   --onBar: #2b1d00;
   --redGlow: rgba(212, 20, 64, 0.82);     /* A day below $0, */
-  --orangeGlow: rgba(255, 132, 20, 0.56); /* one the Pantry is short for, */
+  --orangeGlow: rgba(255, 132, 20, 0.52); /* one the Pantry is short for, */
   --yellowGlow: rgba(255, 214, 40, 0.58); /* and one with a placeholder */
   --blue: #a9d0ff;
   --pink: #ffa6dc;
@@ -1598,7 +1598,7 @@ html[data-theme="blue"] {
   --low: #ffe3e6;
   --cost: #ffe4df;
   --gain: #c5f6dd;
-  --meal: #ffe6c8;
+  --meal: #fff0de;
   --blue: #e0eeff;
   --pink: #ffe3f4;
   --gold: #ffe7b4;
@@ -1620,7 +1620,11 @@ html[data-theme="blue"] {
   --TINT_RGB: 255, 255, 255;
   --YELLOW_RGB: 255, 232, 114;
   --SHADE_RGB: 0, 0, 0;
+  --orangeGlow: rgba(255, 132, 20, 0.5);
+  --yellowGlow: rgba(255, 214, 40, 0.42);
 }
+/* (Its pages are a brighter blue than the other dark themes', so a red day's corners are fainter for the words over them) */
+:root[data-theme="blue"]:not(.lightCards) :is(.elastic-table:not(.guestDays) td, .listDay, .dayGlass).isNegative { --orangeGlow: rgba(255, 132, 20, 0.4); --yellowGlow: rgba(255, 214, 40, 0.28); }
 
 /*---------- Fall: pumpkin orange and maple red on warm brown ----------*/
 html[data-theme="fall"] {
@@ -1709,7 +1713,7 @@ html[data-theme="winter"] {
   --low: #a11029;
   --cost: #972d10;
   --gain: #0a5e37;
-  --meal: #7c4400;
+  --meal: #6e3b00;
   --blue: #1d4fa2;
   --pink: #97196b;
   --gold: #6b4c00;
@@ -1821,7 +1825,7 @@ html[data-theme="floral"] {
   --low: #a8112b;
   --cost: #972d10;
   --gain: #0a6039;
-  --meal: #7f4500;
+  --meal: #713d00;
   --blue: #1d51a5;
   --pink: #9b1a6d;
   --gold: #6e4d00;
@@ -2047,7 +2051,7 @@ html[data-theme="playful"] {
   --low: #ac112c;
   --cost: #9e2f11;
   --gain: #0a653b;
-  --meal: #844800;
+  --meal: #743e00;
   --blue: #1e54ac;
   --pink: #a21b72;
   --gold: #735100;
