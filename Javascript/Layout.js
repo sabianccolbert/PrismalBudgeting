@@ -135,19 +135,28 @@ function coverScreen(LAYER, PAGE = false) {
     : `translate(${X}px, ${Y}px) scale(${1 / SCREEN.scale})`;
 }
 
+// Where the screen is now, and its size
+function readScreen() {
+  const VIEW = window.visualViewport;
+  const SCALE = VIEW && VIEW.scale > 0 ? VIEW.scale : 1;
+  return VIEW
+    ? { x: VIEW.offsetLeft, y: VIEW.offsetTop, width: VIEW.width * SCALE, height: VIEW.height * SCALE, scale: SCALE }
+    : { x: 0, y: 0, width: document.documentElement.clientWidth, height: window.innerHeight, scale: 1 };
+}
+
 // Follow the visual viewport (and tell what's in the screen layer that the screen moved, unless it's pinned)
 function placeScreenLayer(FORCE = false) {
   SCREEN_FRAME = 0;
-  const VIEW = window.visualViewport;
-  const SCALE = VIEW && VIEW.scale > 0 ? VIEW.scale : 1;
-  const NEXT = VIEW
-    ? { x: VIEW.offsetLeft, y: VIEW.offsetTop, width: VIEW.width * SCALE, height: VIEW.height * SCALE, scale: SCALE }
-    : { x: 0, y: 0, width: document.documentElement.clientWidth, height: window.innerHeight, scale: 1 };
+  const NEXT = readScreen();
   if (!FORCE && Object.keys(NEXT).every(KEY => Math.abs(NEXT[KEY] - SCREEN[KEY]) < 0.01)) return;
   SCREEN = NEXT;
   coverScreen(NOTE_LAYER);
   if (!SCREEN_PINNED) coverScreen(SCREEN_LAYER);
   else if (!turnPinnedLayer()) return;
+  tellScreenListeners();
+}
+
+function tellScreenListeners() {
   SCREEN_LISTENERS.forEach((LISTENER) => {
     try { LISTENER(); } catch (ERROR) { console.warn("Couldn't follow the screen:", ERROR); }
   });
@@ -195,19 +204,22 @@ function windowOpen() {
 }
 
 // The layer pins itself to the page (where the screen is) as a window opens, and follows the screen again once none is
-// left
-function pinScreenLayer() {
-  const PIN = windowOpen();
+// left. PIN: true from what opens one, right before it shows (ScreenLayer.pin): measured any sooner, Firefox laid the
+// window out as if its × were as far down it as the page is scrolled, and everything else in it under that.
+function pinScreenLayer(PIN = windowOpen()) {
   if (PIN === SCREEN_PINNED) return;
   SCREEN_PINNED = PIN;
   SCREEN_LAYER.classList.toggle("isPinned", PIN);
-  // (Its place first: following the screen again, it's put back over it right here)
-  if (PIN) PINNED = { left: window.visualViewport ? window.visualViewport.pageLeft : window.scrollX, top: screenTop(), width: 0, scale: 1, across: document.documentElement.clientWidth };
-  placeScreenLayer(true);
-  if (!PIN) return;
-  PINNED.width = SCREEN.width;
-  PINNED.scale = SCREEN.scale;
+  if (!PIN) {
+    placeScreenLayer(true);
+    return;
+  }
+  // (In its place before anything in it is measured)
+  SCREEN = readScreen();
+  PINNED = { left: window.visualViewport ? window.visualViewport.pageLeft : window.scrollX, top: screenTop(), width: SCREEN.width, scale: SCREEN.scale, across: document.documentElement.clientWidth };
   coverScreen(SCREEN_LAYER, true);
+  coverScreen(NOTE_LAYER);
+  tellScreenListeners();
 }
 
 /* GROUP: A window or a zoomed day longer than the page */
@@ -276,6 +288,8 @@ window.ScreenLayer = {
   element: SCREEN_LAYER,
   // Notes (toasts) and other notices that always stay in sight
   notes: NOTE_LIST,
+  // A window is about to show in it (pinScreenLayer)
+  pin: () => pinScreenLayer(true),
   // The page's zoom when the layer was placed (1 when it isn't pinch-zoomed): a page pixel is this many of the layer's
   scale: () => (SCREEN_PINNED ? PINNED.scale : SCREEN.scale),
   // The screen's size, and how far down the layer it is now (a pinned layer's page may have been scrolled since), in the
@@ -333,6 +347,7 @@ window.FloatingWindows = {
   // stays where its first window opened, and the page may have been scrolled since: --SCREEN_DOWN is how far, which a
   // large window's, Help's, and Search's top count from. A small one is placed by its button: Budget UI.js positionNear.)
   zoomOpen(EL, BUTTON) {
+    if (EL.parentNode === SCREEN_LAYER) pinScreenLayer(true);
     EL.style.setProperty("--SCREEN_DOWN", `${window.ScreenLayer.size().top}px`);
     if (EL.zoomAnimation) EL.zoomAnimation.cancel();
     EL.zoomAnimation = null;
@@ -1790,6 +1805,7 @@ window.openMadeHelp = openMadeHelp;
 // Open a page's Help: it zooms out of its button, over a dimmed page
 function openHelp(HELP) {
   OPEN_HELP = HELP;
+  pinScreenLayer(true);
   HELP.hidden = false;
   HELP_BACKDROP.hidden = false;
   HELP.scrollTop = 0;

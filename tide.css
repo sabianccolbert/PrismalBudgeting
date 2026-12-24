@@ -646,7 +646,10 @@ html:is([data-theme], .customTheme) main .budgetCard:not(.calendarCard):not(.pag
 }
 .budgetPanel.floating, .budgetPanel.small, .budgetPanel.large.floating { background: var(--panel); }
 .panelHeader { width: auto; padding: 16px 20px 6px; }
-.panelCorner { height: 0; margin: 12px 12px 0 0; }
+/* (Its × in a row with no height of its own, not beside the title like Classic's: Firefox moved everything in a window
+   down by as far as it was scrolled, under a × with no height that text goes around) */
+.panelCorner { display: flex; justify-content: flex-end; align-items: flex-start; float: none; top: -12px; height: 0; margin: 0 12px 0 0; }
+.panelCorner > * { position: relative; top: 12px; }
 .panelCorner + .panelHeader { padding-right: 58px; }
 .panelCorner:has(.panelStep) + .panelHeader { padding-right: 132px; }
 .panelHeader :is(h2, h3) { color: var(--bright); font-size: 19px; font-weight: 700; }

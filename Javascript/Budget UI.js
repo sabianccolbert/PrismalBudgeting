@@ -210,6 +210,7 @@ const BudgetUI = (() => {
   // the screen (Layout.js's ScreenLayer.notes)
   function onScreen(el, notes = false) {
     const layer = window.ScreenLayer;
+    if (!notes) layer?.pin();
     (layer ? (notes && layer.notes) || layer.element : document.body).appendChild(el);
     return el;
   }
