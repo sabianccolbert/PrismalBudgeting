@@ -1,7 +1,7 @@
 // Testing, Home: the calendar. Each week's In Bank is water across its days: high water is more money, a steep drop a big
-// cost, and a dry red day is below $0. A tapped day opens under the five weeks, so they stay together. All the way out, a
-// day shows its entries' marks (and on a computer their names); zoomed in at all, or held with the mouse, it shows every
-// line in full.
+// cost, and a dry day, red from the bottom, is below $0. A tapped day opens under the five weeks, so they stay together.
+// All the way out, a day shows a mark for each kind of entry on it and how many there are (and on a computer their names);
+// zoomed in at all, or held with the mouse, it shows every line in full.
 "use strict";
 
 const SUNDAY = addDays(TODAY, -TODAY.getDay()); // This week's Sunday: every day is counted from it
@@ -17,7 +17,7 @@ const cal = {
   dayList: false,     // An open day's calendar entries as a list
   adding: null,       // More Start Days: the days tapped so far
   warned: false,      // Bob's warning, over the calendar
-  ahead: "2 months",
+  ahead: [2, "Months"], // How far Lowest looks past the five weeks
   seen: new Set()     // Reminders tapped once they're seen
 };
 
@@ -37,6 +37,8 @@ function eventsAt(n) {
   return [...shifts, ...(EVENTS[place(n)] || [])].filter((event) => CALENDARS[event.on].shown);
 }
 const belowZero = (n) => showsBudget() && holdsAt(n) < 0;
+const isShort = (n) => mealsAt(n).some((meal) => meal.short);
+const hasPlaceholder = (n) => entriesAt(n).some((entry) => entry.placeholder);
 const bellsAt = (n) => n < TODAY_AT ? [] : entriesAt(n).map((entry, i) => entry.bell ? `${n}-${i}` : "").filter(Boolean);
 const waitingBell = (n) => bellsAt(n).some((key) => !cal.seen.has(key));
 const totals = (n) => {
@@ -59,54 +61,80 @@ function fullLines(n) {
   if (showsBudget()) lines.push(line("bank", `${money(holdsAt(n))} ${cal.holds}`, "bright"));
   if (costs) lines.push(line("costs", `${money(costs)} Costs`));
   if (gains) lines.push(line("gains", `${money(gains)} Gains`));
-  if (transfers) lines.push(line("transfers", `${money(transfers)} Transfers`));
-  for (const entry of entriesAt(n)) lines.push(line(kindOf(entry), `${money(entry.amount)} ${esc(entry.title)}`, entry.placeholder ? "tone-placeholder" : `tone-${kindOf(entry)}`));
+  if (transfers) lines.push(line(transfers < 0 ? "transfersOut" : "transfersIn", `${money(transfers)} Transfers`));
+  for (const entry of entriesAt(n)) lines.push(line(kindOf(entry), `${money(entry.amount)} ${esc(entry.title)}`, toneFor(entry)));
   for (const meal of mealsAt(n)) lines.push(line(meal.short ? "short" : "meal", mealName(meal), "tone-meal"));
   for (const event of eventsAt(n)) lines.push(eventLine(event, `<b>${event.from === undefined ? "All day" : hoursShort(event.from)}</b> ${esc(event.title)}`));
   return lines.join("");
 }
 const mealName = (meal) => `${esc(meal.title)}${meal.times ? ` x${meal.times}` : ""}`;
 
-// All the way out: each entry's mark, and its name where there's room (up to three, then how many more). While a day is
-// open the weeks are shorter, so the day fits on the screen under them, and each day shows fewer.
+// All the way out: the budget's entries first, each kind of them (DAY_ORDER) as one mark with how many there are,
+// and on a computer their names and what they add up to. Then each calendar entry and meal. Six fit: with more, five and
+// how many are left.
+const DAY_ORDER = ["cost", "gain", "asset", "putin", "tookout", "transferOut", "transferIn", "hiddenDown", "hiddenUp"];
+const MOST_MARKS = 6;
 function shortLines(n) {
+  const kinds = DAY_ORDER.map((kind) => entriesAt(n).filter((entry) => kindOf(entry) === kind)).filter((some) => some.length);
   const all = [
-    ...entriesAt(n).map((entry) => `<span class="short ${entry.placeholder ? "tone-placeholder" : ""}">${mark(kindOf(entry), 13)}<span class="shortName">${esc(entry.title)}</span><span class="shortAmount tone-${entry.placeholder ? "placeholder" : kindOf(entry)}">${money(entry.amount)}</span></span>`),
-    ...eventsAt(n).map((event) => `<span class="short eventLine ${CALENDARS[event.on].ink}">${mark("event", 13)}<span class="shortName">${esc(event.title)}${event.from === undefined ? "" : `, ${hoursShort(event.from)}`}</span></span>`),
-    ...mealsAt(n).map((meal) => `<span class="short tone-meal">${mark(meal.short ? "short" : "meal", 13)}<span class="shortName">${mealName(meal)}</span></span>`)
+    ...kinds.map((some) => {
+      const tone = toneFor(some.find((entry) => !entry.placeholder) || some[0]);
+      const names = some.map((entry) => `<span class="${entry.placeholder ? "tone-placeholder" : ""}">${esc(entry.title)}</span>`).join(", ");
+      const total = some.reduce((sum, entry) => sum + entry.amount, 0);
+      return { count: some.length, html: `<span class="short ${tone === "tone-placeholder" ? tone : ""}">${mark(kindOf(some[0]), 13)}<span class="howMany ${tone} ${some.length === 1 ? "one" : ""}">${some.length}</span><span class="shortName">${names}</span><span class="shortAmount ${tone}">${money(total)}</span></span>` };
+    }),
+    ...eventsAt(n).map((event) => ({ count: 1, html: `<span class="short eventLine ${CALENDARS[event.on].ink}">${mark("event", 13)}<span class="shortName">${esc(event.title)}${event.from === undefined ? "" : `, ${hoursShort(event.from)}`}</span></span>` })),
+    ...mealsAt(n).map((meal) => ({ count: 1, html: `<span class="short tone-meal">${mark(meal.short ? "short" : "meal", 13)}<span class="shortName">${mealName(meal)}</span></span>` }))
   ];
-  const most = cal.picked === null ? 3 : all.length > 2 && innerWidth > 760 ? 1 : 2;
-  const more = all.length > most ? `<span class="more">+${all.length - most}<span class="shortName"> more</span></span>` : "";
-  return all.slice(0, most).join("") + more;
+  const shown = all.length > MOST_MARKS ? MOST_MARKS - 1 : all.length;
+  const left = all.slice(shown).reduce((sum, one) => sum + one.count, 0);
+  return all.slice(0, shown).map((one) => one.html).join("") + (left ? `<span class="more">+${left}<span class="shortName"> more</span></span>` : "");
 }
 
 // A day's words for a screen reader
 function dayLabel(n) {
   const date = dateAt(n);
   const things = [...entriesAt(n).map((entry) => entry.title), ...eventsAt(n).map((event) => event.title), ...mealsAt(n).map((meal) => meal.title)];
-  return [`${longDate(date)}${n === TODAY_AT ? ", today" : ""}`, showsBudget() ? `${cal.holds} ${money(holdsAt(n))}` : "", things.join(", ") || "nothing on it", waitingBell(n) ? "has a reminder" : ""].filter(Boolean).join(". ");
+  return [`${longDate(date)}${n === TODAY_AT ? ", today" : ""}`, showsBudget() ? `${cal.holds} ${money(holdsAt(n))}` : "", things.join(", ") || "nothing on it", waitingBell(n) ? "has a reminder" : "", belowZero(n) ? "below $0" : "", isShort(n) ? "the Pantry is short" : "", hasPlaceholder(n) ? "has a placeholder" : ""].filter(Boolean).join(". ");
 }
-const dayClasses = (n) => ["day", n < TODAY_AT ? "past" : "", n === TODAY_AT ? "today" : "", belowZero(n) ? "below" : "", waitingBell(n) ? "bell" : "", n === cal.picked ? "on" : "", cal.adding?.has(n) ? "added" : ""].filter(Boolean).join(" ");
+const dayClasses = (n) => ["day", n < TODAY_AT ? "past" : "", n === TODAY_AT ? "today" : "", belowZero(n) ? "below" : "", isShort(n) ? "shortMeal" : "", hasPlaceholder(n) ? "unsure" : "", waitingBell(n) ? "bell" : "", n === cal.picked ? "on" : "", cal.adding?.has(n) ? "added" : ""].filter(Boolean).join(" ");
 
 // The top of a day: its number, and what In Bank holds
 function dayTop(n) {
   const date = dateAt(n);
   const number = date.getDate() === 1 ? `${MONTH_NAMES[date.getMonth()].slice(0, 3)} 1` : date.getDate();
   const holds = holdsAt(n);
-  return `<span class="dayTop"><span class="dayNumber ${date.getDate() === 1 ? "first" : ""}">${number}</span>${waitingBell(n) ? mark("bell", 13) : ""}${showsBudget() ? `<span class="dayBank"><span class="exact">${money(holds)}</span><span class="about">${whole(holds)}</span></span>` : ""}</span>`;
+  return `<span class="dayTop"><span class="dayNumber ${date.getDate() === 1 ? "first" : ""}">${number}</span>${waitingBell(n) ? mark("bell", 15) : ""}${showsBudget() ? `<span class="dayBank"><span class="exact">${money(holds)}</span><span class="about">${whole(holds)}</span></span>` : ""}</span>`;
 }
 const dayCell = (n) => `<button type="button" class="${dayClasses(n)}" data-day="${n}" data-do="pickDay|${n}" aria-label="${esc(dayLabel(n))}" ${cal.adding ? `aria-pressed="${cal.adding.has(n)}"` : `aria-expanded="${n === cal.picked}"`}>${dayTop(n)}<span class="dayShort">${shortLines(n)}</span><span class="dayFull">${fullLines(n)}</span></button>`;
 
 /* ===============================
  *  THE WATER
  * =============================== */
-// A week's water: its edge goes from the middle of the day before it to the middle of the day after it
+// How high a week's water is on each of its days: between the least and the most there is from three weeks before it to
+// three weeks after it, so a small budget's ups and downs show as well as a big one's. Below $0 is dry.
+function waterHeight(week) {
+  const near = Array.from({ length: 49 }, (_, i) => holdsAt(week - 21 + i));
+  const most = Math.max(...near), least = Math.max(0, Math.min(...near));
+  const room = cal.picked === null ? 52 : 30; // (At its highest it's just under a day's first line, and the weeks are shorter over an open day)
+  return (n) => holdsAt(n) < 0 ? -6 : 8 + (most > least ? (holdsAt(n) - least) / (most - least) : 0.5) * room;
+}
+// A week's water: its edge goes from the middle of the day before it to the middle of the day after it, in curves, or in
+// the straight lines or steps of a theme with sharp corners
+const WATER_SHAPES = { digital: "steps", spooky: "straight", mechanical: "straight" };
 function water(week) {
   if (!showsBudget()) return "";
-  const height = (n) => (100 - Math.max(-6, holdsAt(n) / FULL[cal.holds] * 56)).toFixed(1);
+  const from = waterHeight(week);
+  const height = (n) => (100 - from(n)).toFixed(1);
+  const shape = WATER_SHAPES[document.documentElement.dataset.look];
   let edge = `M-50 ${height(week - 1)}`;
-  for (let i = 0; i <= 7; i += 1) edge += ` C${i * 100} ${height(week + i - 1)} ${i * 100} ${height(week + i)} ${i * 100 + 50} ${height(week + i)}`;
-  return `<svg class="water" aria-hidden="true" viewBox="0 0 700 100" preserveAspectRatio="none"><path class="deep" d="${edge} L750 112 L-50 112 Z"/><path class="edge" d="${edge}"/></svg>`;
+  for (let i = 0; i <= 7; i += 1) {
+    const [before, now, middle] = [height(week + i - 1), height(week + i), i * 100];
+    edge += shape === "steps" ? ` H${middle - 17} V${((+before * 2 + +now) / 3).toFixed(1)} H${middle + 17} V${now} H${middle + 50}`
+      : shape === "straight" ? ` L${middle + 50} ${now}`
+      : ` C${middle} ${before} ${middle} ${now} ${middle + 50} ${now}`;
+  }
+  return `<svg class="water" aria-hidden="true" viewBox="0 0 700 100" preserveAspectRatio="none"><defs><linearGradient id="depth${week}" x2="0" y2="1"><stop class="shallow"/><stop class="bottom" offset="1"/></linearGradient></defs><path fill="url(#depth${week})" d="${edge} L750 112 L-50 112 Z"/><path class="edge" d="${edge}"/></svg>`;
 }
 
 /* ===============================
@@ -114,10 +142,12 @@ function water(week) {
  * =============================== */
 const entryTools = (n, i, entry) => entry.bell && n >= TODAY_AT ? `<button type="button" class="bellBtn" aria-pressed="${cal.seen.has(`${n}-${i}`)}" aria-label="Reminder for ${esc(entry.title)}: ${cal.seen.has(`${n}-${i}`) ? "seen" : "tap once you've seen it"}" title="${esc(entry.bell)}" data-do="seeBell|${n}-${i}">${mark(cal.seen.has(`${n}-${i}`) ? "seen" : "bell", 16)}</button>` : "";
 
+// Which way an entry with an Equity account goes: a transfer out of In Bank goes to it, and a hidden cost comes from it
+const toOrFrom = (entry) => (entry.type === "transfer") === (entry.amount < 0) ? "to" : "from";
 // An open day's row for one entry
 function entryRow(n, i, entry) {
-  const about = [typeWords(entry), entry.often, entry.account ? (entry.type === "transfer" ? `to ${entry.account}` : `from ${entry.account}`) : "", entry.placeholder ? "placeholder" : "", entry.from ? `from ${entry.from}` : "", entry.note ? "has a note" : ""].filter(Boolean).join(", ");
-  return row({ lead: mark(kindOf(entry), 18), name: esc(entry.title), about: esc(about), right: money(entry.amount), tone: entry.placeholder ? "tone-placeholder" : `tone-${kindOf(entry)}`, action: `open|entry|${n}|${i}`, side: entryTools(n, i, entry), more: `data-entry="money|${n}|${i}"` });
+  const about = [typeWords(entry), entry.often, entry.account ? `${toOrFrom(entry)} ${entry.account}` : "", entry.placeholder ? "placeholder" : "", entry.from ? `from ${entry.from}` : "", entry.note ? "has a note" : ""].filter(Boolean).join(", ");
+  return row({ lead: mark(kindOf(entry), 18), name: esc(entry.title), about: esc(about), right: money(entry.amount), tone: toneFor(entry), action: `open|entry|${n}|${i}`, side: entryTools(n, i, entry), more: `data-entry="money|${n}|${i}"` });
 }
 
 // The calendar's entries beside their hours: ones at the same time side by side, with the time it takes to get there
@@ -125,8 +155,9 @@ function entryRow(n, i, entry) {
 function hours(n) {
   const timed = eventsAt(n).filter((event) => event.from !== undefined);
   const allDay = eventsAt(n).filter((event) => event.from === undefined);
-  const chips = allDay.map((event) => `<button type="button" class="chip ${CALENDARS[event.on].ink}" data-do="open|event|${n}|${eventsAt(n).indexOf(event)}">All day: ${esc(event.title)}</button>`).join("");
-  if (!timed.length) return chips || `<p class="hint">Nothing with a time on this day.</p>`;
+  const gone = (GONE[place(n)] || []).filter(() => n >= 0).map((one) => `<p class="hint goneLine">${one.moved === undefined ? "Deleted for this day" : `Moved to ${shortDate(dateAt(n + one.moved - place(n)))}`}: ${esc(one.title)} <button type="button" class="linkBtn" data-do="changed|Put ${esc(one.title)} back on ${shortDate(dateAt(n))}">Put it back</button></p>`).join("");
+  const chips = gone + allDay.map((event) => `<button type="button" class="chip ${CALENDARS[event.on].ink}" data-do="open|event|${n}|${eventsAt(n).indexOf(event)}">All day: ${esc(event.title)}</button>`).join("");
+  if (!timed.length) return chips + (allDay.length ? "" : `<p class="hint">Nothing with a time on this day.</p>`);
   const from = cal.allHours ? 0 : Math.max(0, Math.floor(Math.min(...timed.map((event) => event.from - (event.travel || 0)))) - 1);
   const to = cal.allHours ? 24 : Math.min(24, Math.ceil(Math.max(...timed.map((event) => event.to))) + 1);
   const at = (time) => (time - from) / (to - from) * 100;
@@ -188,8 +219,15 @@ function calendarHtml() {
   const body = weeks.map((week) => `<div class="week">${water(week)}${[0, 1, 2, 3, 4, 5, 6].map((i) => dayCell(week + i)).join("")}</div>`).join("");
   return `<div class="calScroll"><div class="calGrid zoom${cal.zoom}"><div class="weekdays" aria-hidden="true">${DAY_NAMES.map((name) => `<span>${name.slice(0, 3)}</span>`).join("")}</div>${body}</div></div>${cal.picked !== null && !cal.adding ? openDay(cal.picked) : ""}`;
 }
-// List Mode: the same days as one list
-const listDay = (n) => `<li class="${dayClasses(n).replace("day", "listDay")}" data-day="${n}"><div class="listHead"><button type="button" class="listName" data-do="listOpen|${n}">${dayTop(n)}<span>${DAY_NAMES[dateAt(n).getDay()]}</span></button>${iconBtn("plus", `New entry on ${longDate(dateAt(n))}`, `open|newEntry|Budget Entry|${n}`)}</div>${[...entriesAt(n).map((entry, i) => [`open|entry|${n}|${i}`, `money|${n}|${i}`, line(kindOf(entry), `${money(entry.amount)} ${esc(entry.title)}`, entry.placeholder ? "tone-placeholder" : `tone-${kindOf(entry)}`)]), ...mealsAt(n).map((meal, i) => [`open|meal|${n}|${i}`, `meal|${n}|${i}`, line(meal.short ? "short" : "meal", mealName(meal), "tone-meal")]), ...eventsAt(n).map((event, i) => [`open|event|${n}|${i}`, `event|${n}|${i}`, eventLine(event, `<b>${event.from === undefined ? "All day" : HOURS(event.from)}</b> ${esc(event.title)}`)])].map(([action, entry, words]) => `<button type="button" class="listLine" data-entry="${entry}" data-do="${action}">${words}</button>`).join("")}</li>`;
+// List Mode: the same days as one list, with a line for now among today's
+function listDay(n) {
+  const nowIs = new Date().getHours() + new Date().getMinutes() / 60;
+  const later = eventsAt(n).findIndex((event) => event.from > nowIs);
+  const nowLine = `<p class="listNow"><span>Now, ${HOURS(nowIs)}</span></p>`;
+  const lines = [...entriesAt(n).map((entry, i) => [`open|entry|${n}|${i}`, `money|${n}|${i}`, line(kindOf(entry), `${money(entry.amount)} ${esc(entry.title)}`, toneFor(entry))]), ...mealsAt(n).map((meal, i) => [`open|meal|${n}|${i}`, `meal|${n}|${i}`, line(meal.short ? "short" : "meal", mealName(meal), "tone-meal")]), ...eventsAt(n).map((event, i) => [`open|event|${n}|${i}`, `event|${n}|${i}`, eventLine(event, `<b>${event.from === undefined ? "All day" : HOURS(event.from)}</b> ${esc(event.title)}`)])].map(([action, entry, words]) => `<button type="button" class="listLine" data-entry="${entry}" data-do="${action}">${words}</button>`);
+  if (n === TODAY_AT) lines.splice(later < 0 ? lines.length : lines.length - eventsAt(n).length + later, 0, nowLine);
+  return `<li class="${dayClasses(n).replace("day", "listDay")}" data-day="${n}"><div class="listHead"><button type="button" class="listName" data-do="listOpen|${n}">${dayTop(n)}<span>${DAY_NAMES[dateAt(n).getDay()]}</span></button>${iconBtn("plus", `New entry on ${longDate(dateAt(n))}`, `open|newEntry|Budget Entry|${n}`)}</div>${lines.join("") || `<p class="hint listNone">Nothing on this day</p>`}</li>`;
+}
 
 const LAST_SHOWN = () => cal.first + 34;
 const greeting = () => { const hour = new Date().getHours(); return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"; };
@@ -203,8 +241,7 @@ PAGES.home = {
     <button type="button" class="figure ${IN_BANK[LOWEST_PLACE] < 0 ? "low" : ""}" data-do="open|lowest"><span>Lowest, ${shortDate(dateAt(LOWEST_PLACE + SLIDE))}</span><b>${money(IN_BANK[LOWEST_PLACE])}</b></button>
     <button type="button" class="btn viewBtn" data-do="open|view">${icon("eye", 18)}View</button>`,
   draw: () => state.loading ? `<p class="loading" role="status"><span class="loadingRing"></span>Loading your calendar</p>` : `${state.start ? startCard() : ""}${state.waiting ? waitingCard() : ""}${cal.warned ? bobWarning() : ""}<div id="calendar" class="${cal.picked === null ? "" : "dayOpen"}" data-card="Calendar">${calendarHtml()}</div>
-    <div class="under"><div class="bobLine" data-card="Bob"><img src="/Resources/Bob.webp" alt="" width="56" height="56"><p>${esc(bobMessage())} ${link("More From Bob", "bob", "textLink")}</p></div>
-    <div class="zoomTools" role="group" aria-label="Zoom"><span class="hint">Zoom</span>${iconBtn("minus", "Zoom out", "zoomBy|-1")}<b>${["All out", "Closer", "Closest"][cal.zoom]}</b>${iconBtn("plus", "Zoom in", "zoomBy|1")}</div></div>`,
+    <div class="under"><div class="bobLine" data-card="Bob"><img src="/Resources/Bob.webp" alt="" width="56" height="56"><p>${esc(bobMessage())} ${link("More From Bob", "bob", "textLink")}</p></div></div>`,
   shown: () => watchPinch()
 };
 
@@ -303,10 +340,6 @@ function setZoom(zoom) {
   cal.zoom = Math.max(0, Math.min(2, zoom));
   redrawHome();
 }
-ACTIONS.zoomBy = (button, step) => {
-  setZoom(cal.zoom + +step);
-  $(`[data-do="zoomBy|${step}"]`)?.focus({ preventScroll: true });
-};
 document.addEventListener("chosen", (event) => {
   if (event.target.dataset.name === "zoom") setZoom(+event.detail);
 });

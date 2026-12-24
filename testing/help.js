@@ -3,9 +3,10 @@
 
 const HELP = {
   home: ["Home", [
-    ["Read a day", "The top right number is In Bank at the end of the day. The marks under it are its entries: a triangle pointing down is a cost, up a gain. View has what each mark means."],
+    ["Read a day", "The top right number is In Bank at the end of the day. The marks under it are its entries, with how many of each: red ones point down for costs, and green ones up for gains. A triangle is Regular, an arrowhead Hidden, and two bars a Transfer."],
+    ["A day's colors", "Red from the bottom ends below $0. An orange corner is a meal the Pantry is short for, and a yellow one a placeholder. A yellow bar with a bell is a reminder. View has the whole key."],
     ["Open a day", "Tap it, and it opens under the five weeks. ‹ and ›, the arrow keys, or a swipe go to the next day. Tap it again to close it."],
-    ["See more without opening it", "Zoom in at all, and every day lists every line. With a mouse, hold a day down and slide across the others to magnify each one. On a phone, pinch, or hold a day and slide."],
+    ["See more without opening it", "With a mouse, hold a day down and slide across the others to magnify each one. On a phone, pinch, or hold a day and slide. View's Zoom lists every line of every day."],
     ["Go somewhere else", "‹ and › go a month at a time, Today comes back, and the month's name opens a calendar to pick any day."],
     ["Add something", "The + in the dock starts on today. An open day's + starts on that day."],
     ["Undo something", "The counter at the top has Undo, Redo, and what your other devices changed. Ctrl+Z and Ctrl+Y work too."]]],
@@ -54,8 +55,9 @@ const HELP = {
   business: ["Business", [["Where it comes from", "Your entries. A gain is revenue and a cost is an expense. Transfers count nowhere."], ["Assets", "Things the business keeps. They're not expenses by themselves."], ["Owners", "Contributions add to an owner's capital, and Distributions come off it."]]],
   taxes: ["Taxes", [["Answer what you can", "Not Sure skips a question. The plan follows your answers."], ["What stays private", "Your answers and your W-2 stay on this device."], ["The estimate", "It's only an estimate. Your real tax can be different."]]],
   settings: ["Settings", [["Find a card", "Go To opens it. Each card also folds by its title."], ["This device, or your account", "Themes, sounds, and motion are this device's. The rest goes with your account."]]],
-  "quick-budget": ["Quick Budget", [["What it's for", "Adding an entry in seconds, with no login."], ["When it joins", "Right away on your next visit from this phone. Until then, Waiting can change it or take it back."], ["From the Lock Screen", "On an iPhone, a shortcut can open this page from the Lock Screen or the Action button."]]],
-  "quick-calendar": ["Quick Calendar", [["What it's for", "Your calendar with no login, and none of your budget."], ["Shards", "Entries you add often, saved to fill the form in with a tap."]]],
+  stars: ["The Stars", [["W A S D, and Q E Z X", "Push them up, left, down, or right, and the four ways between."], ["Y U I, H J K, B N M", "Pull them toward a spot on the screen, laid out like the keys. O is the same around your pointer."], ["V and G", "Slow them down, or speed them up."], ["P", "Turns their drift around."], ["L", "Breaks the lines. They grow back in a few seconds."], ["R T F C", "Pong: the paddles on the four sides move left, right, up, or down, and one star is the ball."], ["Your pointer, and a tap", "Moving it stirs the stars near it. A tap makes them burst away."]]],
+  "quick-budget": ["Quick Budget", [["What it's for", "Adding an entry in seconds, with no login."], ["When it joins", "Right away on your next visit from this phone. Until then, Waiting can change it or take it back."], ["One tap from your Lock Screen", `On an iPhone, open Shortcuts, make one with Open URLs, and paste this page's link. Then add it to the Lock Screen, the Action button, or Back Tap. ${btn("Copy Link", "say|This copies your icon's private link. The preview has none", "small")}`], ["In Bank on your watch", "Send yourself the link and tap it on an Apple Watch: it shows In Bank today and the Lowest, big."], ["Offline", "It shows what it had last, and sends what you add once you're back."]]],
+  "quick-calendar": ["Quick Calendar", [["What it's for", "Your calendar with no login, and none of your budget."], ["Shards", "Entries you add often, saved to fill the form in with a tap. Each keeps its times, or leaves them to you."], ["Another device's changes", "They join on their own when that device's budget opens, or right away with Full Editing on in Settings."]]],
   "quick-lists": ["Quick Lists", [["What it's for", "Your lists with no login, like at the store. It can't see your budget."]]]
 };
 WINDOWS.help = (topic) => {

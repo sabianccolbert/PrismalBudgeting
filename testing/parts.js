@@ -92,19 +92,29 @@ const ICONS = {
 };
 const icon = (name, size = 22) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>`;
 
-// An entry's mark says its refraction type by its shape, and a cost or a gain by which way it points: "!" is Regular
-// (whether it repeats or not), an X Hidden, and two bars a Transfer. The budget's own lines are the same triangles, empty.
+// An entry's mark says its refraction type by its shape, and which way its money goes by its color and where it points
+// (red and down for a cost, green and up for a gain): a triangle is Regular, an arrowhead Hidden, and two bars a Transfer,
+// their short bar at the end they point to. The day's totals are the same shapes, empty. The marks for a type by itself
+// go both ways.
 const DOWN = "M1.5 2.5h11L7 12.5z";
 const UP = "M1.5 11.5h11L7 1.5z";
+const OUT = "M1.5 2.800h11v2.800h-11zM3.200 8.400h7.600v2.800H3.200z";
+const IN = "M3.200 2.800h7.600v2.800H3.200zM1.5 8.400h11v2.800h-11z";
 const BOWL = "M1 6h12a6 6 0 0 1-12 0z";
 const MARKS = {
-  cost: `<path class="shape" d="${DOWN}"/><path class="cut" d="M7 4v3M7 9h.01"/>`,
-  gain: `<path class="shape" d="${UP}"/><path class="cut" d="M7 5.5v2.800M7 10.200h.01"/>`,
+  cost: `<path class="shape" d="${DOWN}"/>`,
+  gain: `<path class="shape" d="${UP}"/>`,
+  transferOut: `<path class="shape" d="${OUT}"/>`,
+  transferIn: `<path class="shape" d="${IN}"/>`,
+  hiddenDown: `<path class="arrow" d="M2 4.500l5 5 5-5"/>`,
+  hiddenUp: `<path class="arrow" d="M2 9.500l5-5 5 5"/>`,
+  regular: `<path class="shape" d="M2.500 5.800L7 1l4.500 4.800zM2.500 8.200h9L7 13z"/>`,
   transfer: `<path class="shape" d="M1.5 3h11v2.600h-11zM1.5 8.400h11V11h-11z"/>`,
-  hidden: `<path class="line" d="M2.800 2.800l8.400 8.400M11.200 2.800l-8.400 8.400"/>`,
+  hidden: `<path class="line" d="M3 5.500l4-4 4 4M3 8.500l4 4 4-4"/>`,
   costs: `<path class="open" d="${DOWN}"/>`,
   gains: `<path class="open" d="${UP}"/>`,
-  transfers: `<path class="open" d="M1.5 3h11v2.600h-11zM1.5 8.400h11V11h-11z"/>`,
+  transfersOut: `<path class="open" d="${OUT}"/>`,
+  transfersIn: `<path class="open" d="${IN}"/>`,
   bank: `<path class="line" d="M1 5.5c2-2.5 4-2.5 6 0s4 2.5 6 0M1 10c2-2.5 4-2.5 6 0s4 2.5 6 0"/>`,
   meal: `<path class="shape" d="${BOWL}"/>`,
   short: `<path class="open" d="${BOWL}"/><path class="line" d="M7 1v2.5"/>`,
@@ -116,7 +126,6 @@ const MARKS = {
   putin: `<path class="line" d="M7 1.5v6.5M4 5.5L7 8.5l3-3M2 12.5h10"/>`,
   tookout: `<path class="line" d="M7 9V2M4 4.5l3-3 3 3M2 12.5h10"/>`
 };
-const MARK_NAMES = { cost: "Regular cost", gain: "Regular gain", transfer: "Transfer", hidden: "Hidden", meal: "Meal", short: "Meal the Pantry is short for", event: "Calendar entry", asset: "Asset", putin: "Contribution", tookout: "Distribution" };
 const mark = (kind, size = 14) => `<svg class="mark mark-${kind}" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 14 14">${MARKS[kind]}</svg>`;
 
 /* ===============================
@@ -288,7 +297,8 @@ const open = [];        // The windows open now, the newest last: { box, origin 
 let afterClosing = null; // What to do once the browser has stepped back out of them
 
 // Each window is a step in the browser's history, so a phone's back gesture closes the one on top
-function openWindow({ title, body, wide = false, tools = "", name = "" }) {
+// (shut: what it does however it's closed)
+function openWindow({ title, body, wide = false, tools = "", name = "", shut = null }) {
   const box = document.createElement("dialog");
   const id = newId("window");
   box.className = `window ${wide ? "wide" : ""}`;
@@ -300,7 +310,7 @@ function openWindow({ title, body, wide = false, tools = "", name = "" }) {
   box.addEventListener("cancel", (event) => { event.preventDefault(); closeWindow(); });
   box.addEventListener("pointerdown", (event) => { box.pressedOutside = event.target === box; });
   box.addEventListener("click", (event) => { if (event.target === box && box.pressedOutside) closeWindow(); });
-  open.push({ box, origin: document.activeElement });
+  open.push({ box, origin: document.activeElement, shut });
   history.pushState({ windows: open.length }, "");
   box.showModal();
   $("h2", box).focus({ preventScroll: true });
@@ -308,17 +318,18 @@ function openWindow({ title, body, wide = false, tools = "", name = "" }) {
 }
 // Takes off the window on top, and gives the focus back to what opened it
 function dropWindow() {
-  const { box, origin } = open.pop();
+  const { box, origin, shut } = open.pop();
   box.close();
   box.remove();
+  shut?.();
   if (origin?.isConnected) origin.focus({ preventScroll: true });
   keepFocus(); // (What opened it may have been drawn again)
 }
-// Closes the window on top, by stepping back in the browser's history
-function closeWindow() {
+// Closes the window on top (or that many of them), by stepping back in the browser's history
+function closeWindow(many = 1) {
   if (open.length && !afterClosing) {
     afterClosing = () => {};
-    history.back();
+    history.go(-Math.min(many, open.length));
   }
 }
 // Close every window, then go on (to another page, say)
@@ -328,7 +339,7 @@ function closeAll(then) {
   afterClosing = then;
   history.go(-open.length);
 }
-ACTIONS.close = closeWindow;
+ACTIONS.close = () => closeWindow();
 ACTIONS.open = (button, name, ...words) => showWindow(name, ...words);
 // Opens one of the WINDOWS by its name
 function showWindow(name, ...words) {
@@ -340,8 +351,14 @@ ACTIONS.save = (button, words = "Saved") => {
   closeWindow();
   changed(words);
 };
-// Asks first, the way the site does before anything that deletes
-WINDOWS.sure = (title, words, yes, done) => ({ title, body: `<p>${words}</p>${buttons(btn(yes, `save|${done}`, "no"), btn("Cancel", "close"))}` });
+// Asks first, the way the site does before anything that deletes. Asked by a window's own Delete, the yes closes that
+// window too; asked by a row in one, it goes back to the window.
+WINDOWS.sure = (title, words, yes, done) => ({ title, body: `<p>${words}</p>${buttons(btn(yes, `yes|${done}`, "no"), btn("Cancel", "close"))}` });
+ACTIONS.yes = (button, done) => {
+  const from = open[open.length - 1].origin;
+  closeWindow(from?.closest("dialog") && from.parentElement.matches(".buttons") && !from.closest("li") ? 2 : 1);
+  changed(done);
+};
 
 /* ===============================
  *  PICKING A DATE
@@ -468,21 +485,22 @@ const graphs = {}; // Each graph on the page, by its id: { lines, days, mode for
 const MODES = ["Separate", "Red", "Blue", "Hidden"];
 
 // lines: [{ name, points }] (one point for each step from the first day to the last), first: days from today to start at
-function graph(name, lines, { first = -90, last = 0 } = {}) {
+function graph(name, lines, { first = -90, last = 0, unit = "$" } = {}) {
   const id = newId("graph");
-  graphs[id] = { name, lines, first, last, modes: lines.map(() => "Separate") };
+  graphs[id] = { name, lines, first, last, unit, modes: lines.map(() => "Separate") };
   return `<figure class="graph" id="${id}" data-graph>${graphInside(id)}</figure>`;
 }
+const reading = (value, unit) => unit === "$" ? money(value) : `${value}${unit}`;
 const LEFT = 58; // Where a graph's lines start, past the amounts
 // A graph's drawing, at the width it has
 function graphDrawing(id) {
-  const { name, lines, first, last, modes, wide: WIDTH = 640 } = graphs[id];
+  const { name, lines, first, last, unit, modes, wide: WIDTH = 640 } = graphs[id];
   const HEIGHT = graphHeight(WIDTH), BOTTOM = 26;
   const all = lines.filter((line, i) => modes[i] !== "Hidden").flatMap((line) => line.points);
   const top = Math.max(0, ...all), low = Math.min(0, ...all), span = (top - low) || 1;
   const x = (i, count) => LEFT + i / (count - 1) * (WIDTH - LEFT - 12);
   const y = (value) => 10 + (top - value) / span * (HEIGHT - BOTTOM - 16);
-  const short = (value) => Math.abs(value) >= 1000 ? `${value < 0 ? "-" : ""}$${(Math.abs(value) / 1000).toFixed(1)}K` : `${value < 0 ? "-" : ""}$${Math.abs(Math.round(value))}`;
+  const short = (value) => unit !== "$" ? `${Math.round(value)}${unit}` : Math.abs(value) >= 1000 ? `${value < 0 ? "-" : ""}$${(Math.abs(value) / 1000).toFixed(1)}K` : `${value < 0 ? "-" : ""}$${Math.abs(Math.round(value))}`;
   const guides = [top, (top + low) / 2, low].map((value) => `<path class="guide" d="M${LEFT} ${y(value)}H${WIDTH - 12}"/><text x="${LEFT - 8}" y="${y(value) + 4}" text-anchor="end">${short(value)}</text>`).join("");
   const zero = low < 0 ? `<path class="zero" d="M${LEFT} ${y(0)}H${WIDTH - 12}"/>` : "";
   const paths = lines.map((line, i) => modes[i] === "Hidden" ? "" : `<path class="series s${i + 1} mode${modes[i]}" d="M${line.points.map((value, at) => `${x(at, line.points.length).toFixed(1)} ${y(value).toFixed(1)}`).join("L")}"/>`).join("");
@@ -491,10 +509,10 @@ function graphDrawing(id) {
 }
 // A graph with its key, the line that reads it, and its numbers as a table
 function graphInside(id) {
-  const { lines, first, last, modes } = graphs[id];
+  const { lines, first, last, unit, modes } = graphs[id];
   const legend = lines.length < 2 ? "" : `<div class="legend">${lines.map((line, i) => `<button type="button" class="legendItem" data-do="graphMode|${id}|${i}"><span class="swatch s${i + 1} mode${modes[i]}" aria-hidden="true"></span>${esc(line.name)}${modes[i] === "Separate" ? "" : ` <small>${modes[i]}</small>`}</button>`).join("")}${ask("Tap a name to go through Separate (its own line), Red, Blue, and Hidden. Lines set to Red or Blue share that color, so a few can be seen as one.")}</div>`;
   const steps = lines[0].points.length;
-  const numbers = table(["Day", ...lines.map((line) => esc(line.name))], lines[0].points.map((_, at) => [mmdd(Math.round(first + at * (last - first) / (steps - 1))), ...lines.map((line) => money(line.points[at]))]));
+  const numbers = table(["Day", ...lines.map((line) => esc(line.name))], lines[0].points.map((_, at) => [mmdd(Math.round(first + at * (last - first) / (steps - 1))), ...lines.map((line) => reading(line.points[at], unit))]));
   return `${graphDrawing(id)}
     <p class="graphReads" aria-live="polite">${lines.length === 1 ? `${esc(lines[0].name)}: ` : ""}Tap or point at a day to read it, or use the arrow keys</p>${legend}
     <details class="numbers"><summary>See The Numbers</summary>${numbers}</details>`;
@@ -520,11 +538,11 @@ const graphSizes = new ResizeObserver((changes) => requestAnimationFrame(() => {
 }));
 // Pointing at a graph (or the arrow keys on it) reads each line on that day
 function readGraph(figure, at) {
-  const { lines, first, last, modes } = graphs[figure.id];
+  const { lines, first, last, unit, modes } = graphs[figure.id];
   const steps = lines[0].points.length;
   const spot = Math.max(0, Math.min(steps - 1, at));
   figure.dataset.at = spot;
-  const words = lines.map((line, i) => modes[i] === "Hidden" ? "" : `${line.name} ${money(line.points[spot])}`).filter(Boolean).join(", ");
+  const words = lines.map((line, i) => modes[i] === "Hidden" ? "" : `${line.name} ${reading(line.points[spot], unit)}`).filter(Boolean).join(", ");
   $(".graphReads", figure).textContent = `${mmdd(Math.round(first + spot * (last - first) / (steps - 1)))}: ${words}`;
   const wide = graphs[figure.id].wide || 640;
   $(".cross", figure).setAttribute("d", `M${LEFT + spot / (steps - 1) * (wide - LEFT - 12)} 10V${graphHeight(wide) - 26}`);

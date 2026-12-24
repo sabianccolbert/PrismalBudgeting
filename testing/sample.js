@@ -4,15 +4,13 @@
 "use strict";
 
 // What In Bank holds at the end of each of the five weeks' days
-const IN_BANK = [1540.95, 1518.45, 1492.95, 1401.85, 1401.85, 2641.85, 2603.85, 2603.85, 2558.85, 2558.85, 2358.85, 2296.35, 946.35, 946.35, 854.25, 854.25, 735.85, 571.85, -38.15, 1201.85, 1201.85, 1113.65, 1067.45, 1007.45, 807.45, 807.45, 495.45, 495.45, 415.55, 415.55, 415.55, 400.06, 400.06, 1640.06, 1599.06];
+const IN_BANK = [1540.95, 1518.45, 1492.95, 1401.85, 1401.85, 2641.85, 2603.85, 2603.85, 2558.85, 2558.85, 2358.85, 2296.35, 946.35, 946.35, 854.25, 854.25, 735.85, 571.85, -38.15, 1201.85, 1201.85, 1113.65, 1067.45, 1007.45, 807.45, 807.45, 495.45, 495.45, 415.55, 415.55, 415.55, 400.06, 400.06, 1640.06, 1659.06];
 // (An Equity account's balance only changes on a few days: from the day named on, it holds the amount beside it)
 const HOLDS = {
-  Savings: [[0, 3240], [10, 3440], [24, 3640]],
-  Cash: [[0, 85], [9, 71], [13, 51]],
+  Savings: [[0, 3240], [10, 3440], [24, 3640], [34, 3580]],
+  Cash: [[0, 85], [9, 71], [13, 51], [20, 85]],
   Visa: [[0, -640], [10, -440], [24, -240]]
 };
-// How high each one's water can get: about as much as it ever holds
-const FULL = { "In Bank": 2750, Savings: 4300, Cash: 110, Visa: 640 };
 const TODAYS_PLACE = 3;
 const LOWEST_PLACE = 18;
 const SLIDE = TODAY.getDay() - TODAYS_PLACE; // An example's place and this many days more is its day on the calendar
@@ -35,6 +33,7 @@ const ENTRIES = {
   17: [{ title: "Car Insurance", amount: -164, often: "every month" }],
   18: [{ title: "Dentist", amount: -610, bell: "A week before" }],
   19: [{ title: "Paycheck", amount: 1240, often: "every 2 weeks" }],
+  20: [{ title: "Yard Sale", amount: 34, type: "hidden", account: "Cash" }],
   21: [{ title: "Groceries", amount: -88.2 }],
   22: [{ title: "Water Bill", amount: -46.2, from: "Bills, a connected spreadsheet" }],
   23: [{ title: "Internet", amount: -60, often: "every month" }],
@@ -43,14 +42,14 @@ const ENTRIES = {
   28: [{ title: "Groceries", amount: -79.9 }],
   31: [{ title: "Streaming", amount: -15.49, often: "every month" }],
   33: [{ title: "Paycheck", amount: 1240, often: "every 2 weeks" }],
-  34: [{ title: "Gas", amount: -41 }]
+  34: [{ title: "Gas", amount: -41 }, { title: "Tires", amount: 60, type: "transfer", account: "Savings" }]
 };
 
 // The calendars (Calendar Fractals). shown: checked to start.
 const CALENDARS = {
   mine: { name: "My Calendar", ink: "event-blue", group: "Yours", shown: true, count: 214 },
   family: { name: "Family", ink: "event-pink", group: "This budget's", shown: true, count: 87 },
-  days: { name: "Days Off", ink: "event-gold", group: "This budget's", shown: true, count: 12, fixed: true },
+  days: { name: "Holidays", ink: "event-gold", group: "This budget's", shown: true, count: 12, fixed: true },
   work: { name: "Work Shifts", ink: "event-teal", group: "Linked", shown: false, count: 40, linked: true },
   shared: { name: "Shared With You", ink: "event-gray", group: "Shared", shown: true, count: 1 }
 };
@@ -58,27 +57,30 @@ const CALENDARS = {
 // The calendar's entries: when they start and end in hours (none for all day), and how long it takes to get there
 const EVENTS = {
   3: [{ title: "Library", on: "family", from: 16, to: 17, place: "Main Street Library" }],
-  5: [{ title: "Day Off", on: "days" }],
+  5: [{ title: "A Holiday", on: "days" }],
   9: [{ title: "Book Club", on: "mine", from: 19, to: 21, place: "Sam's house", often: "every 3 weeks" }],
-  13: [{ title: "Hike", on: "mine", from: 9, to: 12, place: "North Trail", travel: 0.75 }, { title: "Picnic", on: "shared", from: 11, to: 13, place: "North Trail", whose: "Alex" }],
+  13: [{ title: "Hike", on: "mine", from: 9, to: 12, place: "North Trail", travel: 0.75 }, { title: "Picnic", on: "shared", from: 11, to: 13, place: "North Trail", whose: "Alex" }, { title: "Movie Night", on: "family", from: 19, to: 21.5 }],
   18: [{ title: "Dentist", on: "mine", from: 10, to: 11, place: "12 Oak Avenue", travel: 0.5, alarm: true }, { title: "Pick Up Kids", on: "family", from: 15, to: 15.5 }],
   25: [{ title: "School Play", on: "family", from: 18, to: 20, place: "The school's hall" }],
   30: [{ title: "Book Club", on: "mine", from: 19, to: 21, place: "Alex's house", often: "every 3 weeks" }]
 };
+// Repeating ones changed for a single day, which that day still says
+const GONE = { 16: [{ title: "Morning Walk", moved: 17 }], 23: [{ title: "Morning Walk" }] };
 const SHIFT = { title: "Shift", on: "work", from: 9, to: 17 }; // Work Shifts, once it's checked: every weekday
 
 // Meals. short: the Pantry doesn't have enough for it.
 const MEALS = {
-  3: [{ title: "Tacos" }], 4: [{ title: "Tomato Soup" }], 7: [{ title: "Stir Fry", often: "every 4 weeks" }], 10: [{ title: "Chili" }],
+  3: [{ title: "Tacos" }], 4: [{ title: "Tomato Soup" }], 7: [{ title: "Stir Fry", often: "every 4 weeks" }], 10: [{ title: "Chili" }], 13: [{ title: "Sandwiches" }],
   15: [{ title: "Pasta", short: "tomatoes and pasta" }], 18: [{ title: "Leftovers" }], 22: [{ title: "Tacos", times: 2, short: "tortillas" }], 29: [{ title: "Curry" }]
 };
 
 const HOURS = (time) => `${Math.floor(time) % 12 || 12}:${two(Math.round(time % 1 * 60))} ${time >= 12 && time < 24 ? "PM" : "AM"}`;
 const hoursShort = (time) => `${Math.floor(time) % 12 || 12}${time % 1 ? `:${two(Math.round(time % 1 * 60))}` : ""}${time >= 12 ? "p" : "a"}`;
 
-// The kind of mark an entry gets: its refraction type, and for a Regular one, which way it goes
-const kindOf = (entry) => entry.type === "hidden" ? "hidden" : entry.type === "transfer" ? "transfer" : entry.kind || (entry.amount < 0 ? "cost" : "gain");
-const typeWords = (entry) => ({ hidden: "Hidden", transfer: "Transfer", asset: "Asset", putin: "Contribution", tookout: "Distribution" })[entry.type] || `Regular ${entry.amount < 0 ? "cost" : "gain"}`;
+// The kind of mark an entry gets (its refraction type, and which way its money goes), its color, and both in words
+const kindOf = (entry) => ({ hidden: ["hiddenDown", "hiddenUp"], transfer: ["transferOut", "transferIn"] })[entry.type]?.[entry.amount < 0 ? 0 : 1] || entry.kind || (entry.amount < 0 ? "cost" : "gain");
+const toneFor = (entry) => entry.placeholder ? "tone-placeholder" : entry.amount < 0 ? "tone-cost" : "tone-gain";
+const typeWords = (entry) => ({ hidden: `Hidden ${entry.amount < 0 ? "cost" : "gain"}`, transfer: "Transfer", asset: "Asset", putin: "Contribution", tookout: "Distribution" })[entry.type] || `Regular ${entry.amount < 0 ? "cost" : "gain"}`;
 
 // Equity: the accounts outside In Bank
 const ACCOUNTS = [
@@ -141,13 +143,13 @@ const LISTS = {
 // What other devices changed since this one last looked, and what this one did
 const LOGS = [
   { when: "8:12 AM", took: "0.4 s", what: "Create Unique", kind: "cost", details: "Groceries, -$84.35, on today", by: "Kitchen Laptop", fresh: true },
-  { when: "7:55 AM", took: "0.3 s", what: "Change Entry", kind: "hidden", details: "Lunch: was -$12.00, now -$14.00", by: "Alex's Phone", fresh: true },
+  { when: "7:55 AM", took: "0.3 s", what: "Change Entry", kind: "hiddenDown", details: "Lunch: was -$12.00, now -$14.00", by: "Alex's Phone", fresh: true },
   { when: "7:40 AM", took: "0.6 s", what: "Snapshot", kind: "bank", details: "Added a card: Upcoming", by: "Kitchen Laptop", fresh: true },
   { when: "12:01 AM", took: "1.1 s", what: "Daily Update", kind: "bank", details: "Brought the calendar up to today", by: "This Phone" },
   { when: "Yesterday", took: "0.3 s", what: "Create Recurring", kind: "cost", details: "Streaming, -$15.49, every month", by: "This Phone" },
   { when: "Yesterday", took: "0.5 s", what: "New Account", kind: "transfer", details: "Car, -$6120.00", by: "This Phone" },
   { when: "2 days ago", took: "0.2 s", what: "Search", kind: "bank", details: "Groceries, the last 3 months", by: "This Phone", plain: true },
-  { when: "3 days ago", took: "0.4 s", what: "Undo", kind: "hidden", details: "Took back: added Coffee (-$4.50)", by: "Kitchen Laptop", undone: true }
+  { when: "3 days ago", took: "0.4 s", what: "Undo", kind: "cost", details: "Took back: added Coffee (-$4.50)", by: "Kitchen Laptop", undone: true }
 ];
 
 // Points for the graphs, one every ten days

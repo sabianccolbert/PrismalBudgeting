@@ -1,5 +1,5 @@
 // Testing, the frame around every page: the bar at the top, the dock at the bottom, going from page to page (an address
-// after the #, so Back and Forward work), the changes counter, and this preview's own look, stars, and sounds. Loaded
+// after the #, so Back and Forward work), the changes counter, and this preview's own look and sounds. Loaded
 // last: it starts everything.
 "use strict";
 
@@ -198,65 +198,14 @@ document.addEventListener("keydown", (event) => {
 });
 
 /* ===============================
- *  THE LOOK: a theme for this visit, still stars, and sounds
+ *  THE LOOK: a theme for this visit, and sounds
  * =============================== */
 function useTheme(name) {
   if (name === "prismal") delete document.documentElement.dataset.look;
   else document.documentElement.dataset.look = name;
-  drawStars();
+  useStars(name);
+  if ($(".water")) redraw(); // (Some themes' water has corners)
 }
-const STARS = [];
-let starTimer = 0;
-let starCount = 70;
-let starSpeed = 3; // (Not Found's sliders change these)
-// Draws the stars where they are now, making any that are missing
-function drawStars() {
-  const canvas = $("#stars");
-  const pen = canvas.getContext("2d");
-  if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
-    canvas.width = innerWidth;
-    canvas.height = innerHeight;
-  }
-  if (!STARS.length) for (let i = 0; i < starCount; i += 1) STARS.push({ x: Math.random(), y: Math.random(), size: 0.6 + Math.random() * 1.3, dx: (Math.random() - 0.5) / 9000, dy: (Math.random() - 0.5) / 9000 });
-  pen.clearRect(0, 0, canvas.width, canvas.height);
-  pen.fillStyle = pen.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--stars");
-  const shown = Math.ceil(STARS.length * Math.min(1, 0.2 + innerWidth * innerHeight / 1600000)); // (Fewer on a small screen, where they'd crowd the words)
-  const spots = STARS.slice(0, shown).map((star) => ({ x: star.x * canvas.width, y: star.y * canvas.height, size: star.size }));
-  for (const [i, spot] of spots.entries()) {
-    pen.globalAlpha = 0.5;
-    pen.beginPath();
-    pen.arc(spot.x, spot.y, spot.size, 0, 7);
-    pen.fill();
-    for (const other of spots.slice(i + 1)) {
-      const far = Math.hypot(spot.x - other.x, spot.y - other.y);
-      if (far > 120) continue;
-      pen.globalAlpha = (1 - far / 120) * 0.14;
-      pen.beginPath();
-      pen.moveTo(spot.x, spot.y);
-      pen.lineTo(other.x, other.y);
-      pen.stroke();
-    }
-  }
-}
-// One frame of the stars drifting
-function moveStars() {
-  cancelAnimationFrame(starTimer);
-  drawStars();
-  if (lessMotion() || document.documentElement.classList.contains("holdStars")) return;
-  let last = 0;
-  const step = (time) => {
-    starTimer = requestAnimationFrame(step);
-    if (time - last < 50 || document.hidden) return; // (20 times a second is plenty for a slow drift)
-    last = time;
-    for (const star of STARS) {
-      star.x = (star.x + star.dx * starSpeed + 1) % 1;
-      star.y = (star.y + star.dy * starSpeed + 1) % 1;
-    }
-    drawStars();
-  };
-  starTimer = requestAnimationFrame(step);
-}
-window.addEventListener("resize", drawStars);
 
 // Sounds are off until Settings turns them on here: the site's own twinkles for what's tapped, and its quiet music
 const play = (name, volume) => { const sound = new Audio(`/Resources/Sounds/${name}.mp3`); sound.volume = volume; sound.play().catch(() => {}); };
@@ -285,4 +234,4 @@ history.replaceState({}, "", location.hash || "#/home");
 state.page = pageInAddress();
 drawPage();
 if (spotInAddress()) goToPart(spotInAddress());
-moveStars();
+runStars();

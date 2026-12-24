@@ -12,33 +12,45 @@ const titlesList = `<datalist id="titles">${TITLES.map((title) => `<option value
  *  THE FORMS' SHARED PARTS (in the order every form asks)
  * =============================== */
 const TYPE_HELP = `<b>Regular</b> changes In Bank and counts as a cost or a gain. <b>Hidden</b> counts, but leaves In Bank alone, like spending cash. <b>Transfer</b> goes between your own accounts: it changes In Bank, and isn't a cost or a gain. <b>Auto</b> takes the type of an entry with the same title that day, or Regular.`;
+const PEOPLE = `<datalist id="people"><option value="Alex"></option><option value="Jordan"></option></datalist>`; // (Who a budget is already shared with)
 const BUSINESS_HELP = ` <b>Asset</b> is something the business keeps, <b>Contribution</b> is an owner's money put in, and <b>Distribution</b> is money an owner takes out.`;
 
 // The refraction type, and the parts of the form each type needs
 function typeFields({ picked = "Regular", account = "None", from = "In Bank", auto = false } = {}) {
-  const options = [...(auto ? [["Auto", "Auto"]] : []), ["Regular", `${mark("cost")}Regular`], ["Hidden", `${mark("hidden")}Hidden`], ["Transfer", `${mark("transfer")}Transfer`],
+  const options = [...(auto ? [["Auto", "Auto"]] : []), ["Regular", `${mark("regular")}Regular`], ["Hidden", `${mark("hidden")}Hidden`], ["Transfer", `${mark("transfer")}Transfer`],
     ...(inBusiness() ? [["Asset", `${mark("asset")}Asset`], ["Contribution", `${mark("putin")}Contribution`], ["Distribution", `${mark("tookout")}Distribution`]] : [])];
   return `${group(`Refraction Type ${ask(TYPE_HELP + (inBusiness() ? BUSINESS_HELP : ""))}`, choice("type", options, picked, "Refraction Type"))}
     <div class="two" data-when="type=Hidden,Transfer">${field("Equity account", list(["None", ...ACCOUNT_NAMES], account))}<div data-when="type=Transfer">${field("From", list(["In Bank", ...ACCOUNT_NAMES], from))}</div></div>
-    <div data-when="type=Contribution,Distribution">${field("Owner", list(["Sam, 60%", "Alex, 40%"]))}</div>`;
+    <div data-when="type=Contribution,Distribution">${field("Owner", list(["Sam, 60%", "Alex, 40%"]))}</div>
+    <div data-when="type=Asset,Contribution,Distribution">${toggle("No money went through the business's account", false, "Like something an owner gave, or a cost an owner paid themselves: In Bank stays the same")}</div>`;
 }
-const amountField = (amount = "", label = "Amount", signs = ["Cost", "Gain"]) => group(label, `<div class="amountRow">${choice("sign", [[signs[0], `${mark("cost")}${signs[0]}`], [signs[1], `${mark("gain")}${signs[1]}`]], amount > 0 ? signs[1] : signs[0], signs.join(" or "))}${moneyBox(amount === "" ? "" : Math.abs(amount).toFixed(2), label)}</div><div data-when="type=Hidden,Transfer">${toggle("A percent of the account instead", false, "Worked out again each day, like 10% of a card's balance", "percent")}</div>`);
+const amountField = (amount = "", label = "Amount", signs = ["Cost", "Gain"]) => group(label, `<div class="amountRow">${choice("sign", [[signs[0], `${mark("cost")}${signs[0]}`], [signs[1], `${mark("gain")}${signs[1]}`]], amount > 0 ? signs[1] : signs[0], signs.join(" or "))}${moneyBox(amount === "" ? "" : Math.abs(amount).toFixed(2), label)}</div><div data-when="type=Hidden,Transfer">${toggle("A percent of the account instead", false, "Worked out again each day, like 10% of a card's balance", "percent")}<div data-when="percent=on">${field("Percent of its balance", `<span class="unitBox">${box("10", "10", `inputmode="decimal"`)}<span>%</span></span>`)}</div></div>`);
 const moreDays = () => `<div class="field"><span class="label">More Start Days</span><div class="chips">${state.moreDays.map((n) => `<span class="dayChip">${shortDate(dateAt(n))}<button type="button" class="chipDrop" aria-label="Take off ${longDate(dateAt(n))}" data-do="dropDay|${n}">${icon("close", 14)}</button></span>`).join("")}${btn("Tap To Add", "moreDays", "small")}</div></div>`;
 const placeholderFields = (on = false) => toggle("Placeholder", on, "Expected, but not known yet: it shows in yellow, and is deleted once its day passes", "placeholder") + `<div data-when="placeholder=on">${field("Delete it after", dateBox("", "Last day"))}</div>`;
-const remindFields = (words = "") => toggle("Remind me", !!words, "", "remind") + `<div class="two" data-when="remind=on">${field("When", list(["On the day", "The day before", "3 days before", "A week before", "2 weeks before"], words || "On the day"))}${group("At", timeBox("9:00 AM", "Reminder time"))}</div>`;
-const waveField = () => field(`Wavelength ${ask("What the money is for, for Bob's Wavelength Planning. Picked for a title once, it's the same every time.")}`, list(["Needs", "Wants", "Future", "None"]));
+// A recurring placeholder's days are each deleted some days before they come, unless something fills them in
+const repeatingPlaceholder = (on = false) => toggle("Placeholder", on, "Expected, but not known yet: it shows in yellow", "placeholder") + `<div data-when="placeholder=on">${group("Delete each one", `<div class="everyRow">${box("0", "0", `inputmode="numeric" aria-label="How many days before it's deleted"`)}<span class="wideWord">days before its day. 0 is once the day passes.</span></div>`)}</div>`;
+// Reminders: as many as you like, each with a time of its own
+const remindLine = (when = "On the day") => `<div class="remindLine" data-line>${list(["On the day", "The day before", "2 days before", "3 days before", "A week before", "2 weeks before", "A month before"], when, "When")}${timeBox("9:00 AM", "Reminder time")}${iconBtn("close", "Take off this reminder", "dropLine")}</div>`;
+const remindFields = (words = "") => toggle("Remind me", !!words, "", "remind") + `<div data-when="remind=on">${remindLine(words || "On the day")}${btn(`${icon("plus", 16)}Add A Reminder`, "addLine|remind", "small")}</div>`;
+const waveField = () => field(`Wavelength ${ask("What the money is for, for Bob's Wavelength Planning. Change what they are on Bob's page.")}`, list(["Needs", "Wants", "Future", "Undefined"])) + toggle(`Per Title`, false, "On, every entry with this title goes on it, past and future. Off, only this one");
 const noteFields = (note = "") => `<details class="noteBox" ${note ? "open" : ""}><summary>${icon("note", 18)}${note ? "Its Note" : "Add A Note"}</summary>${area(note, "Anything to remember about it")}</details>`;
-const repeatFields = (often = "") => toggle("Repeat", !!often, "", "repeat") + `<div class="two" data-when="repeat=on">${field("Frequency", list(["Every day", "Every week", "Every 2 weeks", "Every 3 weeks", "Every 4 weeks", "Every month", "Every 12 months"], often || "Every week"))}${field("End repeat", dateBox("", "End repeat"))}</div>`;
+// Every so many days, weeks, or months ("Every 3 weeks" fills it in)
+const everyFields = (often = "Every week") => `<div class="everyRow"><span>Every</span>${box(/\d+/.exec(often)?.[0] || "1", "1", `inputmode="numeric" aria-label="How many days, weeks, or months"`)}${list(["Days", "Weeks", "Months"], /day/.test(often) ? "Days" : /week/.test(often) ? "Weeks" : "Months", "Days, weeks, or months")}</div>`;
+const repeatFields = (often = "") => toggle("Repeat", !!often, "", "repeat") + `<div class="two" data-when="repeat=on">${group("Frequency", everyFields(often || "Every week"))}${field("End repeat", dateBox("", "End repeat"))}</div>`;
 
 const alertLine = (many = "1", unit = "hours", side = "before", alarm = false) => `<div class="alertLine" data-line>${box(many, "0", `inputmode="numeric" aria-label="How many"`)}${list(["minutes", "hours", "days", "weeks", "months"], unit, "Minutes, hours, days, weeks, or months")}${list(["before", "after"], side, "Before or after it starts")}${iconBtn("close", "Take off this alert", "dropLine")}${toggle("Alarm: it rings until it's stopped", alarm)}</div>`;
 ACTIONS.dropLine = (button) => button.closest("[data-line]").remove();
-const LINES = { alert: () => alertLine(), food: () => foodLine(), title: () => searchLine() };
+const LINES = { alert: () => alertLine(), food: () => foodLine(), title: () => searchLine(), remind: () => remindLine("The day before"), wave: () => waveLine("", "s4") };
+// (A line goes at the end of the list above the button, or just before the button when there's no list)
 ACTIONS.addLine = (button, kind) => {
-  button.insertAdjacentHTML("beforebegin", LINES[kind]());
-  dress(button.previousElementSibling);
-  $("input", button.previousElementSibling)?.focus();
+  const above = button.previousElementSibling;
+  if (above?.matches("ul")) above.insertAdjacentHTML("beforeend", LINES[kind]());
+  else button.insertAdjacentHTML("beforebegin", LINES[kind]());
+  const line = above?.matches("ul") ? above.lastElementChild : button.previousElementSibling;
+  dress(line);
+  $("input", line)?.focus();
 };
-const shareWith = (people = []) => `<div class="field"><span class="label">Share with ${ask("They get an invitation in their Calendar Fractals list, and its alerts once they join. They can't change it.")}</span><div class="withButton">${box("", "A username or an email", `aria-label="Share with"`)}${btn("Share", "say|Invited. Preview only: nothing was sent")}</div>${people.length ? rows(people.map(([name, about]) => row({ lead: icon("user", 18), name, about, side: btn("Remove", `sureTo|Remove ${name}?|It comes off their calendar.|Remove|Stopped sharing with ${name}`, "small") }))) : ""}</div>`;
+const shareWith = (people = []) => `<div class="field"><span class="label">Share with ${ask("They get an invitation in their Calendar Fractals list, and its alerts once they join. They can't change it.")}</span><div class="withButton">${PEOPLE}${box("", "A username or an email", `aria-label="Share with" list="people"`)}${btn("Share", "say|Invited. Preview only: nothing was sent")}</div>${people.length ? rows(people.map(([name, about]) => row({ lead: icon("user", 18), name, about, side: btn("Remove", `sureTo|Remove ${name}?|It comes off their calendar.|Remove|Stopped sharing with ${name}`, "small") }))) : ""}</div>`;
 ACTIONS.sureTo = (button, title, words, yes, done) => showWindow("sure", title, words, yes, done);
 
 /* ===============================
@@ -46,7 +58,7 @@ ACTIONS.sureTo = (button, title, words, yes, done) => showWindow("sure", title, 
  * =============================== */
 const PRISMS = [["Coffee", -4.5], ["Gas", -38], ["Lunch", -14], ["Groceries", ""]];
 const SHARDS = [["Morning Shift", "8:00 AM"], ["Gym", "6:00 PM"], ["Pick Up Kids", "3:00 PM"]];
-const fillers = (name, page, all) => `<div class="fillers" role="group" aria-label="${name}"><span class="hint">${name}</span>${all.map(([title, extra]) => `<button type="button" class="filler" data-do="fill|${title}|${extra}">${title}${typeof extra === "number" ? ` <b>${money(extra)}</b>` : ""}</button>`).join("")}${iconBtn("pencil", `Change your ${name}`, `go|${page}`)}</div>`;
+const fillers = (name, page, all) => `<div class="fillers" role="group" aria-label="${name}"><span class="hint">${name}</span>${all.map(([title, extra]) => `<button type="button" class="filler" data-do="fill|${title}|${extra}">${title}${typeof extra === "number" ? ` <b>${money(extra)}</b>` : ""}</button>`).join("")}${iconBtn("plus", `Keep what's filled in as one of your ${name}`, `open|prism|${name === "Shards" ? "Shard" : "Prism"}`)}${iconBtn("pencil", `Change your ${name}`, `go|${page}`)}</div>`;
 ACTIONS.fill = (button, title, extra) => {
   const form = button.closest(".form");
   $("[data-title]", form).value = title;
@@ -69,7 +81,7 @@ function eventFields(event = {}, n = TODAY_AT, isNew = true) {
     ${isNew ? moreDays() : ""}
     <div class="two"><div data-when="allDay=off">${field("Travel time", list(["None", "15 minutes", "30 minutes", "45 minutes", "1 hour", "1.5 hours", "2 hours"], { 0.5: "30 minutes", 0.75: "45 minutes" }[event.travel] || "None"))}</div>${field("Location", box(event.place || "", "123 Main Street"))}</div>
     ${event.place ? `<div class="buttons">${btn(`${icon("pin", 17)}Open In Maps`, "say|This opens your maps app. The preview stays here", "small")}</div>` : ""}
-    ${isNew ? "" : event.often ? hint(`Repeats ${event.often}. What's changed here is for this day alone.`) : ""}
+    ${isNew ? repeatFields() : event.often ? group("Change or delete", choice("which", ["Just this day", "Every time"])) + hint(`Repeats ${event.often}. A day of its own says what was moved or deleted there.`) : ""}
     <div class="field"><span class="label">Alerts</span>${event.title ? alertLine("1", "hours", "before", !!event.alarm) : ""}${btn(`${icon("plus", 16)}Add An Alert`, "addLine|alert", "small")}</div>
     ${shareWith(event.title === "Hike" ? [["Alex", "Joined"], ["Jordan", "Invited, hasn't joined yet"]] : [])}`;
 }
@@ -81,14 +93,14 @@ function mealFields(meal = {}, n = TODAY_AT, isNew = true) {
     <div class="two">${field("Day", dateBox(dateText(dateAt(n)), "Day"))}${field("Times the recipe", box(String(meal.times || 1), "1", `inputmode="decimal"`))}</div>
     ${isNew ? moreDays() : ""}
     <div class="field"><span class="label">Foods ${ask("What it uses comes out of the Pantry once its day passes. A food the Pantry is short for goes on the Shopping list.")}</span>${foodsList}${(recipe ? recipe.foods : []).map((food) => { const [, many, unit, name] = /^([\d.]+) (oz|lbs?|cups?|cans?|gallons?)? ?(.*)$/.exec(food) || [0, "", "", food]; return foodLine(many, unit ? { lb: "lbs", cup: "cups", can: "cans", gallon: "gallons" }[unit] || unit : "each", name); }).join("") || foodLine()}${btn(`${icon("plus", 16)}Add A Food`, "addLine|food", "small")}</div>
-    ${isNew ? "" : meal.often ? hint(`Repeats ${meal.often}. What's changed here is for this day alone.`) : ""}`;
+    ${isNew ? repeatFields() : meal.often ? hint(`Repeats ${meal.often}. What's changed here is for this day alone.`) : ""}`;
 }
 // A list item's form
 function itemFields(item = {}, isNew = true) {
   return `${titleBox(item.title || "", "Item", "Milk")}
     ${field("List", `<select class="box">${Object.entries(LISTS).map(([name, lists]) => `<optgroup label="${name}">${Object.keys(lists).map((one) => `<option ${one === item.list ? "selected" : ""}>${one}</option>`).join("")}</optgroup>`).join("")}</select>`)}
     <div class="two">${field("Day (if it has one)", dateBox(item.on ? day(item.on) : "", "Day"))}${group("At", timeBox("", "Time"))}</div>
-    ${repeatFields(item.often ? item.often.replace("every 3 months", "Every month").replace(/^e/, "E") : "")}
+    ${repeatFields(item.often || "")}
     ${remindFields(item.bell ? "On the day" : "")}
     ${toggle("Show it on the calendar", !!item.on, "On its day, in the Lists' own color")}`;
 }
@@ -201,7 +213,7 @@ WINDOWS.entry = (n, i) => {
   return {
     title: esc(entry.title),
     tools: stepTools("entry", n, i),
-    body: `<div class="wholeEntry">${mark(kindOf(entry), 26)}<div><b class="bigAmount tone-${kindOf(entry)}">${money(entry.amount)}</b><p class="hint">${facts}</p></div></div>
+    body: `<div class="wholeEntry">${mark(kindOf(entry), 26)}<div><b class="bigAmount ${toneFor(entry)}">${money(entry.amount)}</b><p class="hint">${facts}</p></div></div>
       ${entry.note ? `<p class="itsNote">${icon("note", 18)}${esc(entry.note)}</p>` : ""}
       ${passed(+n) ? hint("This day has passed, and nothing was typed from the bank since, so a change here changes In Bank from this day on.") : ""}
       ${entry.often ? hint("What's changed here is for this day alone. Go To Recurring changes every day.") : ""}
@@ -222,7 +234,7 @@ WINDOWS.event = (n, i) => {
   const tools = stepTools("event", n, i);
   const facts = `<div class="wholeEntry"><span class="${on.ink}">${mark("event", 26)}</span><div><b class="bigAmount">${when}</b><p class="hint">${longDate(dateAt(+n))}, ${on.name}${event.often ? `, repeats ${event.often}` : ""}</p></div></div>`;
   if (on.fixed || on.linked || event.whose) {
-    const why = on.fixed ? "Days Off comes with every budget, so its entries can't be changed. Its color can." : on.linked ? "This comes from a linked calendar, so it's changed there." : `${event.whose} shared this with you. Only ${event.whose} can change it.`;
+    const why = on.fixed ? "Holidays comes with every budget, so its entries can't be changed. Its color can." : on.linked ? "This comes from a linked calendar, so it's changed there." : `${event.whose} shared this with you. Only ${event.whose} can change it.`;
     return { title: esc(event.title), tools, body: `${facts}${event.place ? `<p>${icon("pin", 17)} ${esc(event.place)}</p>` : ""}${hint(why)}${buttons(event.place ? btn("Open In Maps", "say|This opens your maps app. The preview stays here") : "", event.whose ? btn("Remove From My Calendar", `save|Took ${esc(event.title)} off your calendar`, "no") : "", on.fixed || on.linked ? btn("Edit The Calendar", `open|fractal|${event.on}`) : "", btn("Close", "close", "plain"))}` };
   }
   return { title: esc(event.title), tools, body: `${facts}<div class="stack">${titlesList}${eventFields(event, +n, false)}
@@ -316,25 +328,33 @@ WINDOWS.view = () => {
     <details class="keyBox"><summary>What The Marks Mean ${icon("down", 16)}</summary>${marksKey()}</details>` };
 };
 ACTIONS.answered = (button, words) => { button.closest(".invite").remove(); changed(words); };
-const marksKey = () => `<dl class="key">${[["cost", "Regular cost: it takes from In Bank"], ["gain", "Regular gain: it adds to In Bank"], ["transfer", "Transfer, between your own accounts"], ["hidden", "Hidden: it counts, and In Bank stays"], ["meal", "A meal"], ["short", "A meal the Pantry is short for"], ["event", "A calendar entry, in its calendar's color"], ["bell", "A reminder, until you've seen it"], ["bank", "In Bank at the end of the day (zoomed in)"], ["costs", "The day's costs added up (zoomed in)"], ["gains", "The day's gains added up (zoomed in)"], ["transfers", "The day's transfers added up (zoomed in)"]].map(([kind, words]) => `<div><dt>${mark(kind, 18)}</dt><dd>${words}</dd></div>`).join("")}<div><dt><span class="waterKey"></span></dt><dd>The water is In Bank: the higher it is, the more there is</dd></div><div><dt><span class="belowKey"></span></dt><dd>A red day ends below $0</dd></div><div><dt class="tone-placeholder">$</dt><dd>Yellow is a placeholder: expected, not known yet</dd></div></dl>`;
+// What each mark means, each beside what it looks like
+const marksKey = () => {
+  const marks = [[["cost", "gain"], "Regular: a cost, or a gain"], [["transferOut", "transferIn"], "Transfer, between your own accounts: out of In Bank, or into it"], [["hiddenDown", "hiddenUp"], "Hidden: a cost or a gain that leaves In Bank alone"],
+    [["event"], "A calendar entry, in its calendar's color"], [["meal"], "A meal"], [["short"], "A meal the Pantry is short for"], [["bank"], "In Bank at the end of the day (zoomed in)"], [["costs", "gains"], "The day's costs and gains added up (zoomed in)"], [["transfersOut", "transfersIn"], "The day's transfers added up (zoomed in)"]];
+  const days = [["dayKey keyToday", "<b>9</b>", "Today, in the theme's color"], ["dayKey bell", mark("bell", 15), "A reminder, until you've seen it"], ["dayKey below", "", "The day ends below $0"], ["dayKey shortMeal", "", "The Pantry is short for a meal"], ["dayKey unsure", "", "A placeholder: expected, not known yet"], ["waterKey", "", "In Bank: higher when there's more, next to the few weeks around it"]];
+  return `<dl class="key">${marks.map(([kinds, words]) => `<div><dt>${kinds.map((kind) => mark(kind, 17)).join("")}</dt><dd>${words}</dd></div>`).join("")}<div><dt>${mark("cost", 13)}<span class="howMany tone-cost">2</span></dt><dd>The little number is how many</dd></div>${days.map(([look, inside, words]) => `<div><dt><span class="${look}">${inside}</span></dt><dd>${words}</dd></div>`).join("")}</dl>`;
+};
 
 /* ===============================
  *  LOWEST, AND LOOKING AHEAD
  * =============================== */
 const AHEAD = { "1 month": [54, "$118.20", 63, "$1310.20"], "2 months": [82, "$64.75", 94, "$905.70"], "3 months": [82, "$64.75", 124, "$1488.10"], "6 months": [171, "-$22.60", 215, "$760.35"], "1 year": [171, "-$22.60", 400, "$1932.90"] };
+const aheadDays = () => cal.ahead[0] * { Days: 1, Weeks: 7, Months: 30.4 }[cal.ahead[1]];
+// (The nearest example that reaches as far as what's picked)
 const aheadStats = () => {
-  const [lowDay, low, lastDay, last] = AHEAD[cal.ahead];
-  return stats(stat(`Lowest, on ${shortDate(addDays(SUNDAY, lowDay))}`, low, "", low.startsWith("-") ? "tone-below" : ""), stat(`On the last day, ${shortDate(addDays(SUNDAY, lastDay))}`, last));
+  const [lowDay, low, , last] = Object.values(AHEAD).find(([, , lastDay]) => lastDay >= aheadDays()) || AHEAD["1 year"];
+  return stats(stat(`Lowest, on ${shortDate(addDays(SUNDAY, lowDay))}`, low, "", low.startsWith("-") ? "tone-below" : ""), stat(`On the last day, ${shortDate(addDays(TODAY, Math.round(aheadDays())))}`, last));
 };
 WINDOWS.lowest = () => ({ title: "Lowest In Bank", wide: true, body: `
   <div class="columns"><div class="stack"><h3>On the five weeks showing</h3>${stats(stat(`Between ${shortDate(TODAY)} and ${shortDate(dateAt(34))}`, money(IN_BANK[LOWEST_PLACE]), `On ${longDate(dateAt(LOWEST_PLACE + SLIDE))}`, "tone-below"))}${buttons(btn("Go To That Day", "goLowest", "main"), btn("More From Bob", "go|bob"))}</div>
-  <div class="stack"><h3>After them</h3>${field("Look ahead", list(Object.keys(AHEAD), cal.ahead, "", "ahead"))}<div id="aheadStats">${aheadStats()}</div></div></div>
+  <div class="stack"><h3>After them</h3>${group("Look ahead", `<div class="everyRow"><span>The next</span>${box(String(cal.ahead[0]), "2", `inputmode="numeric" aria-label="How far to look ahead" id="aheadMany"`)}${list(["Days", "Weeks", "Months"], cal.ahead[1], "Days, weeks, or months", "ahead")}</div>`)}<div id="aheadStats">${aheadStats()}</div></div></div>
   ${graph("In Bank ahead", [{ name: "In Bank", points: GRAPH.bankAhead }], { first: 0, last: 90 })}
-  ${field("Shows", list(["In Bank (Default)", "Savings", "Cash", "Visa"], cal.holds === "In Bank" ? "In Bank (Default)" : cal.holds, "", "holds"))}` });
+  ${field("Shows", list(["In Bank (Default)", "Savings", "Cash", "Visa"], cal.holds === "In Bank" ? "In Bank (Default)" : cal.holds, "", "holds"))}${hint("Lowest counts from today on: what's on the calendar, what's dated after it, everything that repeats, and connected spreadsheets.")}` });
 ACTIONS.goLowest = () => closeAll(() => { if (state.page !== "home") go("home"); showDay(LOWEST_PLACE + SLIDE); });
 document.addEventListener("change", (event) => {
-  if (event.target.dataset?.name !== "ahead") return;
-  cal.ahead = event.target.value;
+  if (event.target.dataset?.name !== "ahead" && event.target.id !== "aheadMany") return;
+  cal.ahead = [Math.max(1, Math.min(999, parseInt($("#aheadMany").value, 10) || 1)), $("[data-name=ahead]").value];
   $("#aheadStats").innerHTML = aheadStats();
 });
 
@@ -345,17 +365,21 @@ const searchLine = (title = "") => `<div class="searchLine" data-line>${box(titl
 WINDOWS.search = () => ({ title: "Search", wide: true, body: `
   ${group("Look through", choice("where", ["The budget", "Both", "The calendar"], "Both"))}
   <div class="field"><span class="label">Titles ${ask("<b>All</b> finds every entry with that title, <b>Costs</b> and <b>Gains</b> only those, and <b>Tracker</b> what one of your tracker's rows counts. <b>Exact</b> finds only that whole title. Left blank, it finds everything.")}</span>${searchLine()}${btn(`${icon("plus", 16)}Add Title`, "addLine|title", "small")}</div>
-  <div class="two">${field("From", dateBox("", "From"))}${field("To", dateBox("", "To"))}</div>
+  <div class="two">${field("From", dateBox("", "From"))}${field("To", dateBox("", "To"))}</div>${hint("Left blank, it's from the start to a month after today, with what's planned until then.")}
   <details class="keyBox"><summary>More Filters ${icon("down", 16)}</summary><div class="two">${field("Refraction Type", list(["Any", "Regular", "Hidden", "Transfer"]))}${field("Equity account", list(["Any", "None", ...ACCOUNT_NAMES]))}${group("From time", timeBox("", "From time"))}${group("To time", timeBox("", "To time"))}</div></details>
   ${buttons(btn("Search", "runSearch", "main"))}
   <div id="found" aria-live="polite"></div>` });
 ACTIONS.runSearch = (button) => {
   const words = $$("[data-search]", button.closest("dialog")).map((input) => input.value.trim().toLowerCase()).filter(Boolean);
   const all = Object.entries(ENTRIES).flatMap(([n, entries]) => entries.map((entry, i) => ({ n: +n + SLIDE, i, entry }))).filter(({ entry }) => !words.length || words.some((word) => entry.title.toLowerCase().includes(word))).reverse();
-  const menuRow = ({ n, i, entry }) => `<li class="row"><button type="button" class="tick" role="checkbox" aria-checked="${entry.type !== "transfer"}" aria-label="Count ${esc(entry.title)}" data-amount="${entry.amount}" data-do="flip|addFound"><span class="tickBox" aria-hidden="true">${icon("check", 16)}</span></button><button type="button" class="rowMain" data-entry="money|${n}|${i}" data-do="open|entry|${n}|${i}"><span class="rowLead">${mark(kindOf(entry), 18)}</span><span class="rowWords"><span class="rowName">${esc(entry.title)}</span><span class="rowAbout">${DAY_NAMES[dateAt(n).getDay()].slice(0, 3)} ${dateText(dateAt(n))}</span></span><span class="rowRight tone-${kindOf(entry)}">${money(entry.amount)}</span></button></li>`;
+  const menuRow = ({ n, i, entry }) => `<li class="row"><button type="button" class="tick" role="checkbox" aria-checked="${entry.type !== "transfer"}" aria-label="Count ${esc(entry.title)}" data-amount="${entry.amount}" data-do="flip|addFound"><span class="tickBox" aria-hidden="true">${icon("check", 16)}</span></button><button type="button" class="rowMain" data-entry="money|${n}|${i}" data-do="open|entry|${n}|${i}"><span class="rowLead">${mark(kindOf(entry), 18)}</span><span class="rowWords"><span class="rowName">${esc(entry.title)}</span><span class="rowAbout">${DAY_NAMES[dateAt(n).getDay()].slice(0, 3)} ${dateText(dateAt(n))}</span></span><span class="rowRight ${toneFor(entry)}">${money(entry.amount)}</span></button></li>`;
   const ahead = all.filter(({ n }) => n > TODAY_AT), before = all.filter(({ n }) => n <= TODAY_AT);
-  $("#found").innerHTML = all.length ? `<div class="foundTotal"><span>${all.length} found</span><b id="foundTotal"></b></div>${ahead.length ? `<h3>Coming Up</h3><ul class="rows">${ahead.map(menuRow).join("")}</ul>` : ""}${before.length ? `<h3>Today And Before</h3><ul class="rows">${before.map(menuRow).join("")}</ul>` : ""}${buttons(btn("Go To Equity", "go|bob/data"))}` : `<p class="empty">Nothing in these five weeks has that title. Try Groceries, or leave it blank.</p>`;
+  $("#found").innerHTML = all.length ? `<div class="foundTotal"><span>${all.length} found</span><b id="foundTotal"></b></div>${tick("Check all", false, "checkFound")}${ahead.length ? `<h3>Coming Up</h3><ul class="rows">${ahead.map(menuRow).join("")}</ul>` : ""}${before.length ? `<h3>Today And Before</h3><ul class="rows">${before.map(menuRow).join("")}</ul>` : ""}${buttons(btn("Go To Equity", "open|equityOn"), ask("Every account's balance on the search's last day."))}` : `<p class="empty">Nothing in these five weeks has that title. Try Groceries, or leave it blank.</p>`;
   if (all.length) ACTIONS.addFound();
+};
+ACTIONS.checkFound = (button) => {
+  for (const one of $$("#found [data-amount]")) one.setAttribute("aria-checked", button.getAttribute("aria-checked"));
+  ACTIONS.addFound();
 };
 ACTIONS.addFound = () => {
   const total = $$("#found [data-amount][aria-checked=true]").reduce((sum, one) => sum + +one.dataset.amount, 0);
