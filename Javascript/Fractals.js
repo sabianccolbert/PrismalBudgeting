@@ -59,7 +59,8 @@ window.Fractals = (() => {
   let store = {
     quick: false,
     load: () => call(`/api/fractals${iconsQuery()}`),
-    save: async (id, fractal, event, sharesFrom = null) => (await live(id)) || call("/api/fractals/event", { ...(id ? { id } : {}), fractal, event, ...(sharesFrom ? { sharesFrom } : {}) }),
+    // (back: Undo putting a repeating entry back, with the days that passed its change or delete saved: see putEntry)
+    save: async (id, fractal, event, sharesFrom = null, back = null) => (await live(id)) || call("/api/fractals/event", { ...(id ? { id } : {}), fractal, event, ...(sharesFrom ? { sharesFrom } : {}), ...(back ? { back } : {}) }),
     // (takeBack: Undo taking back an entry's own creation, so the API keeps none of its days: none were anyone's past)
     remove: async (id, { takeBack = false } = {}) => (await live(id)) || call("/api/fractals/event/delete", { id, ...(takeBack ? { takeBack: true } : {}) }),
     archive: (from, to) => call(`/api/fractals/archive?from=${from}&to=${to}`),
@@ -79,7 +80,7 @@ window.Fractals = (() => {
       });
       let answer = null;
       try { answer = await response.json(); } catch {}
-      if (response.status === 401 && !store.quick && typeof signedOutElsewhere === "function") signedOutElsewhere();
+      if (response.status === 401 && !store.quick && typeof signedOutElsewhere === "function") signedOutElsewhere(token);
       // (Near the account's calendar reads for now, from a Quick Calendar icon's linked fractals: Limits.fromApi)
       if (answer && answer.limitNote) Limits.fromApi(answer.limitNote);
       return { ok: response.ok, status: response.status, data: answer };
@@ -144,15 +145,28 @@ window.Fractals = (() => {
   }
 
   // The calendar, from the API (again, when fresh); resolves to it, or null when it couldn't load
-  function load(fresh = false) {
+  // (One that a change here overtook isn't used: it may be from before the change, whose own answer is the newer copy)
+  let changesMade = 0;
+  let lastLoaded = "";
+  function load(fresh = false, onlyIfNew = false) {
     if (data && !fresh) return Promise.resolve(data);
     if (loading) return loading;
+    const changesBefore = changesMade;
     loading = store.load().then((result) => {
-      if (result.ok && result.data && Array.isArray(result.data.fractals)) took(result.data);
+      if (!result.ok || !result.data || !Array.isArray(result.data.fractals) || (data && changesMade !== changesBefore)) return data;
+      const text = JSON.stringify(result.data);
+      if (!data || !onlyIfNew || text !== lastLoaded) took(result.data);
+      lastLoaded = text;
       return data;
     }).finally(() => { loading = null; });
     return loading;
   }
+
+  // The calendar read again while its page stays open: nothing is drawn again unless something changed
+  const look = () => load(true, true);
+
+  // Is a calendar here, or one entry, shared with another account (from either side)?
+  const withOthers = () => !!data && [...data.fractals, ...data.events].some(item => item.sharedBy || item.fractal === SHARED || (Array.isArray(item.people) && item.people.length > 0));
 
   // A change to the calendar: the answer is the calendar as it is now. Resolves to the request's result.
   async function change(route, body) {
@@ -162,8 +176,11 @@ window.Fractals = (() => {
       if (stopped) return stopped;
     }
     const before = data ? counts(data) : null;
+    changesMade++;
     const result = await call(`/api/fractals/${route}`, body);
     if (result.ok && result.data && Array.isArray(result.data.fractals)) {
+      changesMade++;
+      lastLoaded = "";
       took(result.data);
       if (before) nearLimits(before, counts(data));
     }
@@ -2634,7 +2651,7 @@ window.Fractals = (() => {
     if (!result.ok || !result.data) return { ok: false, message: problem(result, "Couldn't save it. Please try again.") };
     if (Array.isArray(result.data.fractals)) took(result.data);
     if (result.data.error) return { ok: false, message: result.data.error };
-    noteChange(result.data.saved, before, entryNow(result.data.saved), sharesFrom);
+    noteChange(result.data.saved, before, entryNow(result.data.saved), sharesFrom, result.data.passed);
     const problems = [];
     for (const who of invites) {
       const shared = await change("share", { event: result.data.saved, to: who });
@@ -3004,10 +3021,12 @@ window.Fractals = (() => {
   // Copy is one) is noted while the action is made, and becomes one step in the same list as the budget's (Process
   // Budget.js, UNDO + REDO): { label, calendar: [{ id, before, after, people, sharesFrom }] }, each side the entry as the
   // API keeps it, { fractal, event } (storedOf), read back once it's saved, or null (before: it was added; after: it was
-  // deleted). Undo puts each back, newest first, while each is still as the action left it (when one changed since, it
-  // says so and lets the step go, like the budget's); Redo makes the action again. An entry back after a delete, or
-  // added again by Redo, is a new one (its new id goes in the step), shared again with the people it had, who are invited
-  // again. The Quick Calendar page records none (it has no Undo).
+  // deleted). A change to (or a delete of) a repeating entry saves its days that passed as entries of their own first, so
+  // it never reaches them: the change keeps those entries' ids (passed), and the day the entry lands from after it (left),
+  // so Undo takes them back with it. Undo puts each back, newest first, while each is still as the action left it (when
+  // one changed since, it says so and lets the step go, like the budget's); Redo makes the action again. An entry back
+  // after a delete, or added again by Redo, is a new one (its new id goes in the step), shared again with the people it
+  // had, who are invited again. The Quick Calendar page records none (it has no Undo).
 
   let recording = null; // The changes being noted, while an action that can be undone is being made
 
@@ -3024,11 +3043,15 @@ window.Fractals = (() => {
   const withoutFrom = ({ from, ...event }) => event;
   const sameEntry = (a, b) => (!a || !b ? !a && !b : sortedJson({ fractal: a.fractal, event: withoutFrom(a.event) }) === sortedJson({ fractal: b.fractal, event: withoutFrom(b.event) }));
 
-  // Note one entry's change, once it's saved (before and after: entryNow's, or null)
-  function noteChange(id, before, after, sharesFrom = null) {
+  // Note one entry's change, once it's saved (before and after: entryNow's, or null; passed: the API's, the ids of the
+  // entries its days that passed were saved as)
+  function noteChange(id, before, after, sharesFrom = null, passed = null) {
     if (!recording) return;
-    recording.push({ id, before: before && { fractal: before.fractal, event: before.event }, after: after && { fractal: after.fractal, event: after.event }, people: before ? before.people : [], ...(sharesFrom ? { sharesFrom } : {}) });
+    recording.push({ id, ...savedDays(passed, after), before: before && { fractal: before.fractal, event: before.event }, after: after && { fractal: after.fractal, event: after.event }, people: before ? before.people : [], ...(sharesFrom ? { sharesFrom } : {}) });
   }
+
+  // What a noted change keeps of the days its entry saved (passed) and the day it lands from after it (left)
+  const savedDays = (passed, after) => ({ passed: Array.isArray(passed) ? passed : [], left: (after && after.event.from) || null });
 
   // Delete an entry, noted for Undo. Resolves to the request's result.
   async function removeEvent(id) {
@@ -3036,7 +3059,7 @@ window.Fractals = (() => {
     const result = await store.remove(id);
     if (result.ok && result.data && !result.data.error) {
       if (Array.isArray(result.data.fractals)) took(result.data);
-      noteChange(id, before, null);
+      noteChange(id, before, null, null, result.data.passed);
     }
     return result;
   }
@@ -3061,13 +3084,17 @@ window.Fractals = (() => {
   }
 
   // Put one entry to a version: { fractal, event }, or null to delete it (made: it isn't there now, so it's added).
-  // Resolves to { ok, id, message }.
+  // Resolves to { ok, id, message, and what it saved (savedDays) }.
   async function putEntry(item, version, made) {
+    // (A repeating one put back as it was before its change or delete takes the days that saved back with it, and lands
+    // from where it did then)
+    const back = version && version === item.before && version.event.repeat ? { from: version.event.from || null, left: made ? null : item.left || null, days: item.passed || [] } : null;
     // (Undo of one that was added takes it back whole: takeBack)
-    const result = !version ? await store.remove(item.id, { takeBack: !item.before }) : await store.save(made ? null : item.id, version.fractal, version.event, made && item.sharesFrom ? item.sharesFrom : null);
+    const result = !version ? await store.remove(item.id, { takeBack: !item.before }) : await store.save(made ? null : item.id, version.fractal, version.event, made && item.sharesFrom ? item.sharesFrom : null, back);
     if (!result.ok || !result.data || result.data.error) return { ok: false, message: (result.data && result.data.error) || problem(result, "Couldn't reach your calendar. Check your connection, then try again.") };
     if (Array.isArray(result.data.fractals)) took(result.data);
-    return { ok: true, id: version && made ? result.data.saved : item.id };
+    const id = version && made ? result.data.saved : item.id;
+    return { ok: true, id, ...savedDays(result.data.passed, version ? entryNow(id) : null) };
   }
 
   // Take a step of calendar changes back (undo) or forward again (redo). Resolves to { ok, message, stale (it can't be
@@ -3093,11 +3120,11 @@ window.Fractals = (() => {
         // (Back as they were, newest first)
         for (const back of taken.reverse()) {
           const put = await putEntry(back, undoing ? back.after : back.before, !(undoing ? back.before : back.after));
-          if (put.ok) back.id = put.id;
+          if (put.ok) Object.assign(back, { id: put.id, passed: put.passed, left: put.left });
         }
         return { ok: false, message: done.message };
       }
-      item.id = done.id;
+      Object.assign(item, { id: done.id, passed: done.passed, left: done.left });
       taken.push(item);
       // (Made again after a delete: shared with whoever it was then)
       if (to && !from) for (const name of item.people || []) await change("share", { event: item.id, to: name });
@@ -3310,7 +3337,7 @@ window.Fractals = (() => {
         item.prepend(handle);
         list.append(item);
       });
-      for (const invitation of data.invitations) list.append(invitationItem(invitation));
+      list.append(...data.fractalInvitations.map(fractalInvitationItem), ...data.invitations.map(invitationItem));
       const drawn = container.querySelector(":scope > .fractalManagerList");
       if (drawn) drawn.replaceWith(list);
       else container.append(list);
@@ -3820,6 +3847,8 @@ window.Fractals = (() => {
   return {
     SHARED,
     load,
+    look,
+    withOthers,
     change,
     call,
     took,
@@ -3873,7 +3902,6 @@ window.Fractals = (() => {
     tryLink,
     swatch,
     occurrences,
-    occurrencesBetween,
-    nameOf
+    occurrencesBetween
   };
 })();

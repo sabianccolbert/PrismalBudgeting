@@ -50,7 +50,7 @@ const Calendars = (() => {
       throw new CalendarReadError("Couldn't reach the server. Please try again.");
     }
     if (response.status === 401) {
-      signedOutElsewhere();
+      signedOutElsewhere(token);
       throw new CalendarReadError("You've been signed out. Please log in again.");
     }
     if (!response.ok) {
@@ -1167,10 +1167,11 @@ const Calendars = (() => {
       weeks.get(key).bonuses += bonus.amount;
       bonus.check = checkFor(bonus.date);
     }
-    // A rule's extra per shift goes with the shift's first piece
+    // A rule's extra per shift goes with the shift's first piece (one from before counting starts isn't here: its extra was
+    // that paycheck's, not the first one counted)
     for (const shift of shifts) {
       const first = shift.pieces?.[0];
-      if (!first || !first.rule || !first.rule.extraShift) continue;
+      if (!first || first.part > 1 || !first.rule || !first.rule.extraShift) continue;
       first.extraShift = first.rule.extraShift;
       first.extraTaxFree = first.rule.shiftTaxFree;
       if (!first.extraTaxFree) weeks.get(weekOf(first.day, first.version)).extras += first.extraShift;

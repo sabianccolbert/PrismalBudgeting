@@ -49,13 +49,14 @@ window.LineGraph = (function () {
     return el;
   };
 
-  // Short money for the axis: "$1.2K", "-$450", "$1.5M"
+  // Short money for the axis: "$1.2K", "-$450", "$1.5M" (an amount that rounds up to the next one says it: "$1.0M", never
+  // "$1000K")
   function shortMoney(value) {
     const size = Math.abs(value);
     const sign = value < 0 ? "-" : "";
-    if (size >= 1e6) return `${sign}$${(size / 1e6).toFixed(size >= 1e7 ? 0 : 1)}M`;
-    if (size >= 1e4) return `${sign}$${Math.round(size / 1000)}K`;
-    if (size >= 1000) return `${sign}$${(size / 1000).toFixed(1)}K`;
+    if (size >= 999500) return `${sign}$${(size / 1e6).toFixed(size >= 9.95e6 ? 0 : 1)}M`;
+    if (size >= 9950) return `${sign}$${Math.round(size / 1000)}K`;
+    if (size >= 999.5) return `${sign}$${(size / 1000).toFixed(1)}K`;
     return `${sign}$${Math.round(size)}`;
   }
 

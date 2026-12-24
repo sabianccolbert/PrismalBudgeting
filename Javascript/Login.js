@@ -99,7 +99,7 @@ function birthdateProblem(date) {
 const SIGNED_OUT_REASONS = {
   idle: "You were signed out after 15 minutes without activity, to keep your budget safe. Please sign in again.",
   expired: "You've been signed out (your session ended, or it was signed out from another device). Please sign in again.",
-  everywhere: "You've been signed out on every device, and your Quick Budget icons were turned off.",
+  everywhere: "You've been signed out on every device, and your home screen icons and outside apps' keys were turned off.",
   quickKey: "That Quick Budget icon doesn't work anymore: your password changed, the icon was replaced or turned off, or the budget it adds to was deleted or isn't shared with you anymore. Delete it, then sign in and tap Quick Budget on Home to make a new one."
 };
 

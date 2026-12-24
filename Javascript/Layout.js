@@ -324,8 +324,11 @@ function canZoom(EL, BUTTON) {
 }
 
 window.FloatingWindows = {
-  // EL has just been shown: it grows out of BUTTON
+  // EL has just been shown: on the part of the page that's on the screen now, it grows out of BUTTON. (The screen layer
+  // stays where its first window opened, and the page may have been scrolled since: --SCREEN_DOWN is how far, which a
+  // large window's, Help's, and Search's top count from. A small one is placed by its button: Budget UI.js positionNear.)
   zoomOpen(EL, BUTTON) {
+    EL.style.setProperty("--SCREEN_DOWN", `${window.ScreenLayer.size().top}px`);
     if (EL.zoomAnimation) EL.zoomAnimation.cancel();
     EL.zoomAnimation = null;
     if (!canZoom(EL, BUTTON)) return;
@@ -712,11 +715,26 @@ function isBackForwardNavigation(EVENT) {
   }
 }
 
+/* GROUP: The page that opened this one */
+// Its address ("" for none). A page the site loaded again gives itself as the one that opened it, so each page's is kept
+// for the tab, and Back still leads to the page before it.
+const CAME_FROM_KEY = "prismal_came_from"; // { "/how-it-works.html": the page that opened it, ... }
+const CAME_FROM = (() => {
+  try {
+    const KEPT = JSON.parse(readSession(CAME_FROM_KEY)) || {};
+    const OPENER = document.referrer ? new URL(document.referrer) : null;
+    if (OPENER && OPENER.origin === location.origin && OPENER.pathname === location.pathname) return String(KEPT[location.pathname] || "");
+    KEPT[location.pathname] = document.referrer;
+    writeSession(CAME_FROM_KEY, JSON.stringify(KEPT));
+  } catch {}
+  return document.referrer;
+})();
+
 /* GROUP: Referrer analysis */
 // Determine whether the referrer is internal, and whether it was the Menu page or the Homepage.
 // This controls whether certain back buttons should appear and what "back" should mean.
 function getReferrerInfo() {
-  const REFERRER = document.referrer;
+  const REFERRER = CAME_FROM;
 
   let IS_INTERNAL_REFERRER = false; // True if referrer is same-origin
   let CAME_FROM_MENU_PAGE = false;  // True if referrer path matches /menu
@@ -807,6 +825,7 @@ function writeStored(KEY, VALUE) {
 function disableDocumentScroll() {
   const CONTAINER = getTransitionContainer();
 
+  document.documentElement.classList.remove("canScroll");
   document.documentElement.style.overflowY = "hidden";
   document.body.style.overflowY = "hidden";
 
@@ -814,10 +833,11 @@ function disableDocumentScroll() {
 }
 
 /* GROUP: Restore scroll after transitions/load */
-// Put scroll back on the document.
+// Put scroll back on the document. (html.canScroll: How It Works' wide tables scroll sideways again too, budgetStyle.css)
 function enableDocumentScroll() {
   const CONTAINER = getTransitionContainer();
 
+  document.documentElement.classList.add("canScroll");
   document.documentElement.style.overflowY = "auto";
   document.body.style.overflowY = "visible";
   if (CONTAINER) CONTAINER.style.overflowY = "hidden";
@@ -953,8 +973,10 @@ function slideIn() {
   whenSpotDrawn().then(() => requestAnimationFrame(() => {
     holdSpot();
     CONTAINER.classList.add("ready");
-    // Scrolling comes back when the slide says it's done: finished, cut short, or none at all (reduced motion)
-    whenAnimationsDone(CONTAINER).then(() => { if (!IS_TRANSITION_ACTIVE) enableDocumentScroll(); });
+    // Scrolling comes back when the slide says it's done: finished, cut short, or none at all (reduced motion). By a
+    // tab, only the page under the header and the tabs slides, so that's what's waited for.
+    const MOVING = document.documentElement.classList.contains("tabSlide") ? firstSlidingPart() || CONTAINER : CONTAINER;
+    whenAnimationsDone(MOVING).then(() => { if (!IS_TRANSITION_ACTIVE) enableDocumentScroll(); });
   }));
 }
 
@@ -970,11 +992,7 @@ function setUpBackButton() {
 
   // The Menu's pages: Back goes to the page that opened this one (the Menu, unless another of the site's pages did)
   const MENU_BACK = document.getElementById("menuBack");
-  if (MENU_BACK && IS_INTERNAL_REFERRER && !CAME_FROM_LOGIN_PAGE) {
-    try {
-      if (new URL(REFERRER).pathname !== location.pathname) MENU_BACK.href = REFERRER;
-    } catch {}
-  }
+  if (MENU_BACK && IS_INTERNAL_REFERRER && !CAME_FROM_LOGIN_PAGE) MENU_BACK.href = REFERRER;
 
   // Some pages may have different back buttons; use whichever exists.
   const HOME_BACK = document.getElementById("homeBack");
@@ -989,16 +1007,8 @@ function setUpBackButton() {
     return;
   }
 
-  // If internal referrer exists, show back and store it for "back" keyword navigation.
-  if (IS_INTERNAL_REFERRER && REFERRER) {
-    BACK_LINK.hidden = false;
-    writeStored("homepageBackUrl", REFERRER);
-    return;
-  }
-
-  // External/unknown referrer: hide and clear stored back URL.
-  BACK_LINK.hidden = true;
-  writeStored("homepageBackUrl", null);
+  // One of the site's pages opened this one: Back goes to it (the "back" keyword, transitionTo). Otherwise it hides.
+  BACK_LINK.hidden = !IS_INTERNAL_REFERRER;
 }
 
 /* #endregion 3) PAGE LOAD (SLIDE-IN + BACK BUTTON) */
@@ -1092,12 +1102,10 @@ function transitionTo(ADDRESS, useReplace = false, WAY) {
   if (!ADDRESS) return;
 
   /* GROUP: "back" keyword support */
-  if (ADDRESS === "back") {
-    ADDRESS = readStored("homepageBackUrl") || "/";
-  }
+  if (ADDRESS === "back") ADDRESS = getReferrerInfo().IS_INTERNAL_REFERRER ? CAME_FROM : "/";
   // (The browser's own back: the page it goes to is the one that opened this one, as far as the page can tell)
   const IN_HISTORY = ADDRESS === HISTORY_BACK;
-  const REFERRED = IN_HISTORY && getReferrerInfo().IS_INTERNAL_REFERRER ? document.referrer : "";
+  const REFERRED = IN_HISTORY && getReferrerInfo().IS_INTERNAL_REFERRER ? CAME_FROM : "";
 
   /* GROUP: Which way, and the note for the next page */
   const TO = IN_HISTORY ? (REFERRED ? pageOf(REFERRED) : null) : pageOf(ADDRESS);
@@ -1491,11 +1499,18 @@ const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_ti
   "prismal_theme", "prismal_custom_theme", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
-  "prismal_browser", "prismal_icon_theme", "prismal_quicklists_icons"];
+  "prismal_browser", "prismal_icon_theme", "prismal_icon_own_themes", "prismal_quicklists_icons"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));
-    Object.keys(sessionStorage).filter(KEY => KEY.startsWith("prismal_undo_") || KEY === "prismal_budget" || KEY === "prismal_folds_open").forEach(KEY => sessionStorage.removeItem(KEY));
+  } catch {}
+  clearTabData();
+}
+
+// What this tab alone keeps for the account: its Undo lists, its open budget, the sections opened, and where Back goes
+function clearTabData() {
+  try {
+    Object.keys(sessionStorage).filter(KEY => KEY.startsWith("prismal_undo_") || ["prismal_budget", "prismal_folds_open", CAME_FROM_KEY].includes(KEY)).forEach(KEY => sessionStorage.removeItem(KEY));
   } catch {}
 }
 
@@ -1539,17 +1554,32 @@ if (window.PUBLIC_PAGE && readStored("prismal_jwt") && !signedInNow()) {
 
 /* GROUP: Alarms (a calendar entry's alert with its Alarm switch on) */
 // When an alarm's notification comes, the service worker (sw.js) tells every open page: it rings (Sounds.js) and shows a
-// box over the page with the alarm's title and Stop, until Stop is tapped or the notification is dismissed (on any
-// device of this browser: sw.js says so). Stop closes the notification too. window.PrismalAlarm.ring() is the same, for a
-// test.
+// box over the page with the alarm's title and Stop, until Stop is tapped on one of them (it tells the others, OTHERS)
+// or the notification is dismissed (sw.js says so). Stop closes the notification too. window.PrismalAlarm.ring() is the
+// same, for a test.
 window.PrismalAlarm = (function alarms() {
   let BOX = null;
   let TAG = "";
+  let OTHERS = null; // The browser's other open pages, while it rings
+
+  // Stop was tapped: here, and on every other page ringing for the same alarm
+  function stopEverywhere() {
+    if (OTHERS) OTHERS.postMessage(TAG);
+    stop();
+  }
+  // Stop pressed on another open page stops this one's alarm too, when it's the same alarm
+  function listenToOthers() {
+    if (OTHERS || typeof BroadcastChannel !== "function") return;
+    OTHERS = new BroadcastChannel("prismal_alarm");
+    OTHERS.onmessage = (EVENT) => { if (EVENT.data === TAG) stop(); };
+  }
 
   function stop() {
     if (window.Sounds && Sounds.stopAlarm) Sounds.stopAlarm();
     if (BOX) BOX.remove();
     BOX = null;
+    if (OTHERS) OTHERS.close();
+    OTHERS = null;
     if (TAG && "serviceWorker" in navigator) {
       const CLOSING = TAG;
       navigator.serviceWorker.getRegistration().then(REGISTRATION => {
@@ -1561,6 +1591,7 @@ window.PrismalAlarm = (function alarms() {
 
   function ring(MESSAGE) {
     TAG = MESSAGE.tag || "";
+    listenToOthers();
     const HEARD = !!(window.Sounds && Sounds.startAlarm && Sounds.startAlarm());
     if (!BOX) {
       BOX = document.createElement("section");
@@ -1577,7 +1608,7 @@ window.PrismalAlarm = (function alarms() {
       STOP.type = "button";
       STOP.className = "budgetButton primary alarmStop";
       STOP.textContent = "Stop";
-      STOP.addEventListener("click", stop);
+      STOP.addEventListener("click", stopEverywhere);
       BOX.append(TITLE, BODY, HINT, STOP);
       (window.ScreenLayer && ScreenLayer.notes ? ScreenLayer.notes : document.body).appendChild(BOX);
     }
@@ -1586,6 +1617,7 @@ window.PrismalAlarm = (function alarms() {
     const HINT = BOX.querySelector(".alarmHint");
     HINT.textContent = HEARD ? "" : "Tap anywhere on the page to hear it.";
     HINT.hidden = HEARD;
+    if (!HEARD) document.addEventListener("pointerdown", () => { HINT.hidden = true; }, { once: true, capture: true });
     BOX.querySelector(".alarmStop").focus({ preventScroll: true });
   }
 

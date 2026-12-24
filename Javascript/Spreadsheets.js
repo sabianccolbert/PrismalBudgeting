@@ -47,7 +47,7 @@ const Spreadsheets = (() => {
       throw new SheetReadError("Couldn't reach the server. Please try again.");
     }
     if (response.status === 401) {
-      signedOutElsewhere();
+      signedOutElsewhere(token);
       throw new SheetReadError("You've been signed out. Please log in again.");
     }
     if (!response.ok) {
@@ -364,26 +364,43 @@ const Spreadsheets = (() => {
     return text === "" ? null : { t: "s", v: text };
   }
 
-  // A .csv (or tab-separated) file: one tab, every cell text. The separator is whichever of comma, tab, or
-  // semicolon (Europe's spreadsheets use it) the first line has most of. Like the other formats, only the first
-  // MAX_ROWS rows and MAX_COLUMNS columns are read.
+  // A .csv (or tab-separated) file: one tab, every cell text. The separator is whichever of tab, semicolon (Europe's
+  // spreadsheets use it), or comma splits the biggest share of its first CSV_LOOK_ROWS rows, then makes the most cells a
+  // row: a title in the first row with a comma in it, or amounts like 900,00, don't say which it is by themselves. Like
+  // the other formats, only the first MAX_ROWS rows and MAX_COLUMNS columns are read.
+  const CSV_LOOK_ROWS = 50;
   function readCsv(bytes, name) {
     const text = new TextDecoder().decode(bytes).replace(/^\uFEFF/, "");
-    const firstLine = text.slice(0, text.search(/\r?\n|$/));
-    const counts = [",", "\t", ";"].map(separator => [separator, firstLine.split(separator).length]);
-    const separator = counts.sort((a, b) => b[1] - a[1])[0][1] > 1 ? counts[0][0] : ",";
+    const [{ separator }] = ["\t", ";", ","].map(separator => {
+      const rows = new Set();
+      const split = new Set();
+      let cells = 0;
+      eachCsvCell(text, separator, CSV_LOOK_ROWS, (row, col, cell) => {
+        if (col > 1 || cell !== "") rows.add(row);
+        if (col > 1) { split.add(row); cells++; }
+      });
+      return { separator, share: split.size / (rows.size || 1), wide: cells / (rows.size || 1) };
+    }).sort((a, b) => b.share - a.share || b.wide - a.wide);
     const tab = { name: name || "Sheet1", hidden: false, cells: new Map() };
+    eachCsvCell(text, separator, MAX_ROWS, (row, col, cell) => {
+      if (cell !== "" && col <= MAX_COLUMNS) setCell(tab, row, col, { t: "s", v: cell });
+    });
+    return { tabs: [tab] };
+  }
+
+  // Each cell of a .csv file's first rows, in order: found(row, column, its text), both from 1 (quotes, doubled quotes,
+  // and line breaks inside quotes)
+  function eachCsvCell(text, separator, rows, found) {
     let row = 1;
     let col = 1;
     let cell = "";
     let quoted = false;
-    // The cell that just ended goes in its tab (empty ones and ones past the last column don't)
     const finishCell = () => {
-      if (cell !== "" && col <= MAX_COLUMNS) setCell(tab, row, col, { t: "s", v: cell });
+      found(row, col, cell);
       cell = "";
       col++;
     };
-    for (let i = 0; i < text.length && row <= MAX_ROWS; i++) {
+    for (let i = 0; i < text.length && row <= rows; i++) {
       const char = text[i];
       if (quoted) {
         if (char !== '"') cell += char;
@@ -403,7 +420,6 @@ const Spreadsheets = (() => {
       }
     }
     if (cell !== "") finishCell();
-    return { tabs: [tab] };
   }
 
   // Put a cell in its tab (rows and columns from 1)

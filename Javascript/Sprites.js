@@ -53,6 +53,25 @@
     return img;
   }
 
+  // Punctuation that touches an emoji: a line can break on either side of an image, which would leave a period by itself
+  // at the start of the next line, so it's held with its image (stylesheet.css .spriteHold)
+  const OPENS = /[([{"'\u201C\u2018]+$/;
+  const CLOSES = /^[.,;:!?)\]}"'\u201D\u2019\u2026]+/;
+
+  // The same for icons alone in a <code> (How It Works), whose punctuation is in the text beside it
+  const ONLY_ICONS = /^[\u2757\u2716\u2B55\u2714\u2795\u2705\u26D4\u2747\u2734\u2666\uFE0F]+$/;
+  function holdCode(code) {
+    const [before, after] = [code.previousSibling, code.nextSibling];
+    const opens = before && before.nodeType === Node.TEXT_NODE ? (OPENS.exec(before.data) || [""])[0] : "";
+    const closes = after && after.nodeType === Node.TEXT_NODE ? (CLOSES.exec(after.data) || [""])[0] : "";
+    if (opens) before.data = before.data.slice(0, -opens.length);
+    if (closes) after.data = after.data.slice(closes.length);
+    const held = document.createElement("span");
+    held.className = "spriteHold";
+    code.replaceWith(held);
+    held.append(opens, code, closes);
+  }
+
   // One text node: its emoji become images (the text around them stays text)
   function swap(textNode) {
     const text = textNode.data;
@@ -61,12 +80,21 @@
     const pieces = document.createDocumentFragment();
     let from = 0;
     for (const match of text.matchAll(FIND)) {
-      if (match.index > from) pieces.append(text.slice(from, match.index));
-      pieces.append(spriteImage(match[1]));
-      from = match.index + match[0].length;
+      const end = match.index + match[0].length;
+      const opens = (OPENS.exec(text.slice(from, match.index)) || [""])[0];
+      const closes = (CLOSES.exec(text.slice(end)) || [""])[0];
+      if (match.index - opens.length > from) pieces.append(text.slice(from, match.index - opens.length));
+      if (opens || closes) {
+        const held = document.createElement("span");
+        held.className = "spriteHold";
+        held.append(opens, spriteImage(match[1]), closes);
+        pieces.append(held);
+      } else pieces.append(spriteImage(match[1]));
+      from = end + closes.length;
     }
     if (from < text.length) pieces.append(text.slice(from));
     parent.replaceChild(pieces, textNode);
+    if (parent.nodeName === "CODE" && ONLY_ICONS.test(text) && parent.parentNode) holdCode(parent);
   }
 
   // Every text node with an emoji under (or at) node

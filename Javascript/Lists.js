@@ -14,7 +14,7 @@
 //   - The page's top card: Undo, Redo, and + (New Item: a list in any group). Under it, the Groups card: Groups (which
 //     group shows, kept for this tab), Edit Lists (the group's lists shut, each with its order and Delete), and Edit
 //     Groups (a window doing the same for groups).
-//   - Quick Lists, at the bottom of the page, makes a no-login icon of the lists for the home screen
+//   - Quick Lists, in the page's top card, makes a no-login icon of the lists for the home screen
 //     (openQuickListsSetup). Its page (Quick Lists.js) draws and changes the lists with the same code, sending each
 //     change with its key instead of making it a step for Undo (useStore).
 
@@ -75,15 +75,15 @@ window.Lists = (() => {
   // Where the items that repeat are listed (an icon's page can't open the Recurring page)
   const recurringPage = () => (store ? "Prismal Planning's Recurring page" : "the Recurring page");
 
-  // A change to the lists: one step for Undo, logged as "📝 Lists" (work can run more than once on an icon's page, each
-  // time on the lists as they are then)
+  // A change to the lists: one step for Undo, logged as "📝 Lists" (work can run more than once, each time on the lists as
+  // they are then: on an icon's page, and when someone else saved first)
   const run = (label, work) => {
     const change = () => {
       const result = work();
       if (new TextEncoder().encode(JSON.stringify(kitchenData)).length > MAX_TABLE_BYTES) throw new BudgetInputError(LISTS_FULL);
       return result || {};
     };
-    return store ? store.run(change) : runBudgetAction("📝 Lists", change, { label, dates: [] });
+    return store ? store.run(change) : runBudgetAction("📝 Lists", change, { label, dates: [], again: true });
   };
 
   // The group, list, and item a change is about, as they are when it runs (each throws when it's gone)
@@ -753,7 +753,7 @@ window.Lists = (() => {
   }
 
   // Quick Lists: an icon for the phone's home screen that opens these lists with no login. First how it looks (Quick
-  // Icon.js's Customize window, a list to start, so Next keeps it as it is), then what the icon can do, and Set It Up
+  // Icon.js's window for its picture, a list to start, so Next keeps it as it is), then what the icon can do, and Set It Up
   // makes its key with that look (the API's lists.js) and opens its page, showing how to add it to the home screen.
   function openQuickListsSetup(origin) {
     QuickIcon.openEditor({
@@ -761,7 +761,7 @@ window.Lists = (() => {
       kind: "lists",
       title: "Quick Lists Icon",
       saveLabel: "Next",
-      intro: "First, how the icon looks on your home screen. Tap Next to keep this one, or pick its picture and colors. Customize, at the bottom of the icon's own page, changes it later.",
+      intro: "First, how the icon looks on your home screen. Tap Next to keep this one, or pick its picture and colors. A phone keeps the picture an icon is added with, so for another one later, make a new icon.",
       onSave: (look) => {
         showQuickListsSetup(origin, look);
         return { ok: true, keepOpen: true }; // (The next window takes this one's place)
@@ -819,9 +819,13 @@ window.Lists = (() => {
       document.getElementById("quickListsButton")?.addEventListener("click", (event) => openQuickListsSetup(event.currentTarget));
     }
     window.workspaceReady.then((loaded) => {
-      if (!loaded) return;
-      const status = document.getElementById("dataStatus");
-      if (status && window.PAGE === "lists") status.hidden = true;
+      // (The Recurring page says so itself: Budget Pages.js)
+      const status = window.PAGE === "lists" ? document.getElementById("dataStatus") : null;
+      if (!loaded) {
+        if (status) status.textContent = "Couldn't load your budget data. Please refresh to try again.";
+        return;
+      }
+      if (status) status.hidden = true;
       const quick = document.getElementById("quickListsButton");
       if (quick && window.PAGE === "lists") quick.hidden = budgetViewOnly();
       // (An address naming a list, #list-<id>, like a list item's reminder's, shows that list's group)

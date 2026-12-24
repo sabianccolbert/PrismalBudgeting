@@ -3342,12 +3342,13 @@ function relabel(fieldEl, label, hint) {
 }
 
 // New account (index null, from edit mode) or change the tapped one: its kind (Car, Mortgage, Credit Card, Debit, or Other: see
-// ACCOUNT_KINDS), with tips on it, and a new one can start from an Accrual Calculator gem; its name, its balance today (typing
-// one sets its starting amount, so no entry is made), its max (optional: the most it can hold, like a credit card's limit,
-// shown after its balance), then under a line its interest (with Separate Interest, Interest today under it), then under
-// another its escrow, and every entry for it, to change. A change to one of its entries while it's open redraws them, and
-// the balance follows it unless a new one was typed (Save only sets the balance when one was). Once a new one is made, it asks
-// about adding a recurring entry for it (askAddRecurring).
+// ACCOUNT_KINDS), with tips on it, and a new one can start from an Accrual Calculator gem; its name, its balance today (a new
+// account's is its starting amount; a changed one's difference goes on today as a Hidden Catchup entry), its max
+// (optional: the most it can hold, like a credit card's limit, shown after its balance), then under a line its interest
+// (with Separate Interest, Interest today under it), then under another its escrow, and every entry for it, to change.
+// A change to one of its entries while it's open redraws them, and the balance follows it unless a new one was typed
+// (Save only sets the balance when one was). Once a new one is made, it asks about adding a recurring entry for it
+// (askAddRecurring).
 function openAccountPanel(origin, index) {
   const existing = index === null ? null : accountsData.list[index];
   const summary = existing ? accountSummaries().find(account => account.index === index) : null;
@@ -3358,7 +3359,10 @@ function openAccountPanel(origin, index) {
     title: existing ? "Change Account" : "New Account",
     build(form, panel) {
       const OTHER_NAME = "Investments, HSA, a loan...";
-      const BALANCE_HINT = "What's in the account today (Negative for money owed, like a credit card's or a loan's). Changing it doesn't add an entry: Hidden and Transfer entries with this account picked add to it from here.";
+      const BALANCE_HINT = "What's in the account today (Negative for money owed, like a credit card's or a loan's). Hidden and Transfer entries with this account picked add to it from here.";
+      // (One with nothing in it yet starts from what's typed, the same as a new one: accountEntry)
+      const started = !!summary && (Math.abs(summary.today) >= 0.005 || summary.start !== 0 || summary.entries.some(entry => entry.date <= today));
+      const CATCHUP_HINT = "Changing it adds the difference today, as a ✖️ Hidden entry titled Catchup.";
       const name = BudgetUI.textField({ label: "Name", value: existing ? existing[0] : "", placeholder: OTHER_NAME, maxLength: MAX_ACCOUNT_NAME });
       // With Separate Interest, the interest owed (or earned) is a balance of its own, beside the rest (Balance today)
       const owedNow = summary?.interest?.separate ? summary.owed ?? 0 : 0;
@@ -3369,6 +3373,7 @@ function openAccountPanel(origin, index) {
         signs: BudgetUI.BALANCE_SIGNS,
         hint: BALANCE_HINT
       });
+      if (started) balance.el.append(BudgetUI.element("p", "panelHint", CATCHUP_HINT));
       // Max: typed like a cash register (blank for none)
       const currentMax = existing ? accountMax(existing) : null;
       const MAX_HINT = "The most it can hold, like a credit card's limit. Its balance then shows over it, like $500.00/$2000.00.";

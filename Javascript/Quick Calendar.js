@@ -380,7 +380,7 @@
         : "Couldn't reach the server. Check your connection, then open this page again.";
       return;
     }
-    if ("theme" in result.data) window.Themes?.fromIcon(result.data.theme); // (The theme its browser last sent it: Boot.js)
+    if ("theme" in result.data) window.Themes?.fromIcon(result.data.theme, result.data.look); // (The theme its browser last sent it, or its own: Boot.js)
     startShowing(result.data, result.data.look);
   })();
 
@@ -406,7 +406,7 @@
     if (!asked) return wait();
     asked.then((result) => {
       if (result.ok && result.data && Array.isArray(result.data.fractals)) {
-        if ("theme" in result.data) window.Themes?.fromIcon(result.data.theme);
+        if ("theme" in result.data) window.Themes?.fromIcon(result.data.theme, result.data.look);
         window.Fractals.took(result.data);
         window.Fractals.readLinked();
         showCopy("fresh");
@@ -432,7 +432,12 @@
     status.hidden = true;
     // This icon's own look (a calendar until another is picked), in the links a phone reads when the page is added to its
     // home screen, and its Customize button
-    window.QuickIcon?.wirePage({ kind: "calendar", look, send: (picked) => window.Fractals.call("/api/quickcal/look", { key, look: picked }) });
+    window.QuickIcon?.wirePage({
+      kind: "calendar",
+      look,
+      send: (picked) => window.Fractals.call("/api/quickcal/look", { key, look: picked }),
+      kept: (saved) => keepIconLook("quickcal", key, saved)
+    });
     document.getElementById("quickCalendarControls").hidden = false;
     document.getElementById("calendarCard").hidden = false;
     window.Fractals.wireShards();

@@ -33,7 +33,6 @@
   const AMBIENT_BED_MAX_S = 3.2;
   const AMBIENT_BED_SHARE = 0.3;
   const AMBIENT_BED_LOWPASS = 3800; // Hz: the bed's twinkles sound farther off
-  const MUSIC_PAGES = ["home", "recurring", "accounts", "bob", "menu", "spreadsheets", "calculator", "logs", "business", "settings", "snapshot"];
 
   // This device's choices (Settings)
   const EFFECTS_KEY = "prismal_sound_effects"; // "off" when turned off
@@ -48,7 +47,7 @@
   };
 
   const effectsOn = () => read(EFFECTS_KEY) !== "off";
-  const musicOn = () => read(MUSIC_KEY) !== "off" && MUSIC_PAGES.includes(window.PAGE) && !window.PUBLIC_PAGE;
+  const musicOn = () => read(MUSIC_KEY) !== "off" && !window.PUBLIC_PAGE;
 
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   let context = null;
@@ -240,11 +239,11 @@
     musicTimers.bed = musicTimers.now = 0;
   }
 
-  // Off the screen, nothing plays; back on it, it starts again at the next tap
+  // Off the screen, nothing plays but a ringing alarm; back on it, the music starts again at the next tap
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       stopMusic();
-      suspend();
+      if (!alarm) suspend();
     }
   });
 
@@ -387,6 +386,7 @@
     try {
       if (navigator.audioSession) navigator.audioSession.type = "ambient";
     } catch (e) {}
+    if (document.visibilityState === "hidden") suspend();
   }
 
   /* ---------- For Settings and Layout.js ---------- */

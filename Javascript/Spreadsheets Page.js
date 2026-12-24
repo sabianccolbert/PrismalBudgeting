@@ -545,6 +545,7 @@ function openSheetPanel(id, origin) {
             };
             const fromCol = box("From column", current ? Spreadsheets.columnLetters(current.fromCol) : "", false);
             const fromRow = box("From row", current ? String(current.fromRow) : "", true);
+            fromCol.removeAttribute("maxlength"); // (A range typed or pasted whole goes here: takeRange)
             const toCol = box("To column (optional)", current && (current.toCol !== current.fromCol || current.toRow !== current.fromRow) ? Spreadsheets.columnLetters(current.toCol) : "", false);
             const toRow = box("To row (optional)", current && (current.toCol !== current.fromCol || current.toRow !== current.fromRow) ? String(current.toRow) : "", true);
             const cellRow = (words, col, row) => {
@@ -569,17 +570,25 @@ function openSheetPanel(id, origin) {
             buttons.push({ label: "Cancel", onClick: () => picker.close() });
             pickForm.append(tab.el, tabField, cellsField, found, BudgetUI.buttonRow(buttons));
 
-            // Typing "B2:B50" (or "B2") in the first column box fills in all four
-            fromCol.addEventListener("input", () => {
-              const parts = Spreadsheets.parseRange(fromCol.value.trim());
-              if (parts && /\d/.test(fromCol.value)) {
-                fromCol.value = Spreadsheets.columnLetters(parts.fromCol);
-                fromRow.value = String(parts.fromRow);
-                const one = parts.fromCol === parts.toCol && parts.fromRow === parts.toRow;
-                toCol.value = one ? "" : Spreadsheets.columnLetters(parts.toCol);
-                toRow.value = one ? "" : String(parts.toRow);
-              }
-            });
+            // "B2:B50" (or "B2") in the first column box fills in all four: at once when it's pasted, or once the box is left
+            // (or the cells are used) when it's typed, since "B2" could be the start of more
+            const wholeRange = () => Spreadsheets.parseRange(fromCol.value.replace(/\s+/g, ""));
+            const takeRange = () => {
+              const parts = wholeRange();
+              if (!parts) return;
+              fromCol.value = Spreadsheets.columnLetters(parts.fromCol);
+              fromRow.value = String(parts.fromRow);
+              const one = parts.fromCol === parts.toCol && parts.fromRow === parts.toRow;
+              toCol.value = one ? "" : Spreadsheets.columnLetters(parts.toCol);
+              toRow.value = one ? "" : String(parts.toRow);
+            };
+            fromCol.addEventListener("input", (event) => { if (event.inputType === "insertFromPaste" || event.inputType === "insertFromDrop") takeRange(); });
+            fromCol.addEventListener("change", () => { takeRange(); describe(); });
+            // What the four boxes say (the first column box's alone, with a whole range in it): { range } or { error }
+            const rangeNow = () => {
+              const parts = wholeRange();
+              return Spreadsheets.rangeFromParts(parts || { fromCol: fromCol.value, fromRow: fromRow.value, toCol: toCol.value, toRow: toRow.value });
+            };
             [fromCol, toCol].forEach(input => input.addEventListener("input", () => {
               if (/^[a-z]+$/.test(input.value)) input.value = input.value.toUpperCase();
             }));
@@ -589,7 +598,7 @@ function openSheetPanel(id, origin) {
             // "= Bills!B2:B50: 49 cells, like Rent, Phone, Internet" (or what's wrong)
             function describe() {
               found.classList.remove("isProblem");
-              const range = Spreadsheets.rangeFromParts({ fromCol: fromCol.value, fromRow: fromRow.value, toCol: toCol.value, toRow: toRow.value });
+              const range = rangeNow();
               const sheetTab = Spreadsheets.findTab(draft.workbook, tab.value());
               if (!fromCol.value.trim() && !fromRow.value.trim()) {
                 found.textContent = "";
@@ -616,7 +625,8 @@ function openSheetPanel(id, origin) {
               event.preventDefault();
               picker.setError("");
               if (!tab.value()) return picker.setError("Pick a tab, or type its name.");
-              const range = Spreadsheets.rangeFromParts({ fromCol: fromCol.value, fromRow: fromRow.value, toCol: toCol.value, toRow: toRow.value });
+              takeRange();
+              const range = rangeNow();
               if (range.error) return picker.setError(range.error);
               const picked = describe();
               if (!picked) return picker.setError(`There's no tab called "${tab.value()}" in the spreadsheet. Tap one of its tabs.`);

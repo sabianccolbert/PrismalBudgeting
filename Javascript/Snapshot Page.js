@@ -72,7 +72,7 @@
     homeCard.scrollIntoView({ block: "nearest", behavior: window.lessMotion() ? "auto" : "smooth" });
   }
 
-  // Add To Home Screen: how the icon looks first (Quick Icon.js's Customize window, starting from Snapshot's own), then what
+  // Add To Home Screen: how the icon looks first (Quick Icon.js's window for its picture, from Snapshot's own), then what
   // a no-login icon means (anyone with it sees this budget's Snapshot), then its key with that look, and the page opened
   // with it, showing how to add it. Or Keep The Login: the steps for the page as it is, with that look in its icon links.
   function openHomeScreenSetup(origin) {
@@ -81,7 +81,7 @@
       kind: "snapshot",
       title: "Snapshot Icon",
       saveLabel: "Next",
-      intro: "First, how the icon looks on your home screen. Tap Next to keep this one, or pick its picture and colors. A no-login icon's own page has Customize at the bottom to change it later.",
+      intro: "First, how the icon looks on your home screen. Tap Next to keep this one, or pick its picture and colors. A phone keeps the picture an icon is added with, so for another one later, make a new icon.",
       onSave: (look) => {
         showHomeScreenChoice(origin, look);
         return { ok: true, keepOpen: true }; // (The next window takes this one's place)
@@ -162,7 +162,8 @@
         } catch (e) {
           return { ok: false, status: 0, data: null };
         }
-      }
+      },
+      kept: (saved) => keepIconLook("snapshot", window.SNAPSHOT_KEY, saved)
     });
     if (new URLSearchParams(location.search).has("setup")) {
       document.getElementById("homeScreenLogin").hidden = true;
@@ -521,9 +522,9 @@
     },
     // One Calendar Fractal's next 7 days (ref: its id)
     "calendar.fractal": {
-      title: (ref) => `${(window.Fractals && window.Fractals.nameOf(ref)) || "A Calendar"}: The Next 7 Days`,
+      title: (ref) => `${(window.Fractals && window.Fractals.nameOf(fractalOf(ref))) || "A Calendar"}: The Next 7 Days`,
       render(body, ref, keep) {
-        calendarBody(body, today, addDays(today, 6), ref, keep);
+        calendarBody(body, today, addDays(today, 6), fractalOf(ref), keep);
       }
     },
     "equity.total": {
@@ -650,6 +651,9 @@
       return field ? `${field.label} ${field.unit && field.unit.startsWith("$") ? formatMoney(value) : value}` : "";
     }).filter(Boolean);
   }
+
+  // The Calendar Fractal a card's ref names, by its id (a card keeps every ref as text, and a fractal's id is a number)
+  const fractalOf = (ref) => window.Fractals?.data()?.fractals.find(fractal => String(fractal.id) === String(ref))?.id ?? ref;
 
   // The calendar's entries (Fractals.js) from one day through another, each day's under it
   function calendarBody(body, from, to, fractalId = null, keep = {}) {

@@ -217,8 +217,9 @@ S.readSavedStarfield = function readSavedStarfield() {
     return null;
   }
 
-  // Regenerate if parsed data is not a usable array.
+  // Regenerate if any of it isn't a star with a place.
   if (!Array.isArray(PARSED_STARS) || !PARSED_STARS.length) return null;
+  if (!PARSED_STARS.every((STAR) => STAR && Number.isFinite(STAR.x) && Number.isFinite(STAR.y))) return null;
 
   /* GROUP: Load meta */
   let SAVED_META = null;
@@ -438,8 +439,9 @@ S.bindSliderAndNumberInput = function bindSliderAndNumberInput(
     return Number(SNAPPED.toFixed(DECIMAL_PLACES));
   };
 
-  // Apply a value to UI + settings in one place.
-  const APPLY_VALUE = (VALUE) => {
+  // Apply a value to UI + settings in one place. STILL_TYPING: the number box is left as it's typed (it's tidied once
+  // it's done, or a "0." on its way to 0.5 would be put right too soon).
+  const APPLY_VALUE = (VALUE, STILL_TYPING = false) => {
 
     // Convert incoming value to number.
     VALUE = Number(VALUE);
@@ -454,7 +456,7 @@ S.bindSliderAndNumberInput = function bindSliderAndNumberInput(
     SLIDER.value = String(VALUE);
 
     // Write number input value if present.
-    if (NUMBER_INPUT) NUMBER_INPUT.value = String(VALUE);
+    if (NUMBER_INPUT && !STILL_TYPING) NUMBER_INPUT.value = String(VALUE);
 
     // Apply into settings via callback.
     APPLY_SETTING_VALUE(VALUE);
@@ -470,10 +472,10 @@ S.bindSliderAndNumberInput = function bindSliderAndNumberInput(
   // Wire slider changes.
   SLIDER.addEventListener("input", () => APPLY_VALUE(SLIDER.value));
 
-  // Wire number input changes if present.
+  // Wire number input changes if present. (An empty box, or one that isn't a number yet, keeps the slider's value.)
   if (NUMBER_INPUT) {
-    NUMBER_INPUT.addEventListener("input", () => APPLY_VALUE(NUMBER_INPUT.value));
-    NUMBER_INPUT.addEventListener("change", () => APPLY_VALUE(NUMBER_INPUT.value));
+    NUMBER_INPUT.addEventListener("input", () => { if (NUMBER_INPUT.value !== "") APPLY_VALUE(NUMBER_INPUT.value, true); });
+    NUMBER_INPUT.addEventListener("change", () => APPLY_VALUE(NUMBER_INPUT.value === "" ? SLIDER.value : NUMBER_INPUT.value));
   }
 
   // Wire stepper buttons if present.

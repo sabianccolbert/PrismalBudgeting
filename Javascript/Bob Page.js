@@ -200,7 +200,9 @@ function openLinkedWindow() {
 // The card a link's #spot names comes into view once the page has slid in (its cards are made after the budget loads,
 // so Layout.js may not have found it), open when it folds (an older link's #dataCard is In Bank And Equity now)
 function showLinkedCard() {
-  const id = location.hash ? decodeURIComponent(location.hash.slice(1)) : "";
+  if (!location.hash) return;
+  let id = location.hash.slice(1);
+  try { id = decodeURIComponent(id); } catch {}
   const spot = document.getElementById(id === "dataCard" ? "balancesCard" : id);
   if (!spot) return;
   for (const fold of folds.values()) if (fold.el === spot) fold.open();

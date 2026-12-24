@@ -2885,10 +2885,6 @@ const BudgetUI = (() => {
     });
   }
 
-  // The title of the entry that makes a day's In Bank match the bank's (search() and the spending numbers know it
-  // as "catch up" in any spelling)
-  const CATCHUP_TITLE = "Catchup";
-
   // In Bank tapped on a zoomed calendar day (Home's, or one zoomed in as a guest): type what the bank says, and the
   // difference goes on that day as a Regular entry titled Catchup (adding into one that's already there), so that day and
   // the ones after it follow. It's the purchases (or gains) that slipped by, so it counts as a cost or gain like they
@@ -3202,7 +3198,8 @@ const BudgetUI = (() => {
       return el;
     }
     // (A recurring entry's day deleted or moved by itself: "⭕️✔️ Deleted • Rent", or the day it moved to, "Moved 12/05 • Rent";
-    // changed by itself: "⭕️✔️ $-30.00 Changed • Rent", after a percent when it has one: "$-30.00 (10%) Changed • Rent")
+    // changed by itself: "⭕️✔️ -$30.00 Changed • Rent", after a percent when it has one: "-$30.00 (10%) Changed •
+    // Rent")
     const gone = date ? goneWords(date, line) : "";
     const changed = !gone && !!date && changedRecurringDay(date, line);
     const words = shownLine(line).split(" ");
