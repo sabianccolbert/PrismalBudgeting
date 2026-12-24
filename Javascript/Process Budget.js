@@ -334,7 +334,7 @@ async function loadWorkspace() {
     }
     // The session ended (signed out everywhere, a new password, or it expired): sign out here too
     if (response.status === 401) {
-      signedOutElsewhere();
+      signedOutElsewhere(token);
       return false;
     }
     // The budget this tab had open was deleted, or isn't shared with the account anymore
@@ -409,7 +409,13 @@ async function useLoadedBudget(data, requestedAt) {
   markChangedTables(loadSnapshot);
   isDailyUpdate = false;
 
-  const allSaved = await saveChanges();
+  const allSaved = await saveChanges(true);
+  // (Another tab or device saved the day's update first: the page loads again with theirs. Nothing anyone did here is
+  // lost by that, so it says nothing, and a note waiting to be shown waits for that load.)
+  if (budgetConflict) {
+    reloadForNewerBudget(null);
+    return true;
+  }
 
   // Only mark the days as processed once the processed data is stored. If a save failed,
   // the database still has the old calendar AND the old date, so the next load redoes them.
@@ -2152,10 +2158,13 @@ async function makeChangesAgain(mine = null) {
   const items = unsavedChanges;
   const rowsLike = (mark) => logsData.slice(1).filter(row => logMark(row) === mark).length;
   // (Refused whole, that is: parts of a save that went in, a table at a time, would be there twice)
-  const whole = !!items && dataRevision === unsavedSince && !unsavableTables.has("logs") && items.every(item => item.tries < CHANGE_TRIES);
+  // (None at all: what waited was only the day's update, worked out as the page opened, and the newest budget has it)
+  const none = !!items && !items.length;
+  const whole = none || (!!items && dataRevision === unsavedSince && !unsavableTables.has("logs") && items.every(item => item.tries < CHANGE_TRIES));
   const here = whole ? items.map(item => rowsLike(item.mark)) : [];
   if (!whole || !(await takeNewestBudget())) {
-    reloadForNewerBudget();
+    if (none) reloadForNewerBudget(null);
+    else reloadForNewerBudget();
     return null;
   }
   const left = items.filter((item, i) => rowsLike(item.mark) < here[i]);
@@ -9563,7 +9572,7 @@ async function budgetApi(endpoint, payload, save = false) {
     try { data = await res.json(); } catch (e) {}
     // (An account near one of the API's limits, like its test notifications: see Limits.fromApi)
     if (data && data.limitNote) Limits.fromApi(data.limitNote);
-    if (res.status === 401) signedOutElsewhere();
+    if (res.status === 401) signedOutElsewhere(token);
     // (Can Edit was turned off since this page loaded: what it couldn't save never will be)
     if (save && res.status === 403 && data && data.viewOnly) reloadForNewerBudget("refused");
     if (res.status === 404 && data && data.budgetGone && BUDGET_ROUTES.test(endpoint)) {
@@ -9583,10 +9592,12 @@ async function budgetApi(endpoint, payload, save = false) {
 // The session ended on the server (Sign Out Everywhere, a new password on another device, or it ran
 // out), so this page signs out too instead of trying to save again and again. Nothing more is saved
 // (the server would refuse it), and the login page says why. It slides right, like any sign-out.
+// refused: the sign-in (token) the server refused. When this browser has a newer one by now, that one stays.
 let signingOut = false;
-function signedOutElsewhere() {
+function signedOutElsewhere(refused) {
   // (A Snapshot icon's page has no session of its own: whatever login this browser holds is left alone)
   if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || SNAPSHOT_KEY) return;
+  if (typeof useNewerSignIn === "function" && useNewerSignIn(refused)) return;
   signingOut = true;
   workspaceLoaded = false;
   if (typeof clearSignedInData === "function") clearSignedInData();
@@ -12702,13 +12713,14 @@ function retryUnsavedChanges() {
 }
 
 // This page's copy is out of date (the budget was saved on another device or tab), so it reloads
-// rather than save over the newer one. The page says why after it reloads (notice: a BUDGET_NOTICES name).
+// rather than save over the newer one. The page says why after it reloads (notice: a BUDGET_NOTICES name; null when
+// nothing done here was lost, which leaves a note already waiting as it is).
 let reloadingBudget = false;
 function reloadForNewerBudget(notice = saveUnanswered ? "maybe" : "conflict") {
   if (reloadingBudget) return;
   reloadingBudget = true;
   workspaceLoaded = false; // Nothing more is saved, and leaving doesn't ask about unsaved changes
-  rememberBudgetNotice(notice);
+  if (notice) rememberBudgetNotice(notice);
   window.location.reload();
 }
 
@@ -12922,7 +12934,8 @@ async function takeNewestBudget() {
 function loadInPlace() {
   const run = budgetQueue.then(async () => {
     if (!workspaceLoaded || savingNow || hasUnsavedChanges() || budgetConflict || liveUpdateWaits()) return null;
-    if (!SNAPSHOT_KEY && !localStorage.getItem("prismal_jwt")) return null;
+    const token = localStorage.getItem("prismal_jwt");
+    if (!SNAPSHOT_KEY && !token) return null;
     let response;
     try {
       response = await fetchBudget();
@@ -12934,7 +12947,7 @@ function loadInPlace() {
       return null;
     }
     if (response.status === 401) {
-      signedOutElsewhere();
+      signedOutElsewhere(token);
       return null;
     }
     if (await budgetIsGone(response)) return null;
@@ -12994,4 +13007,4 @@ if (window.PAGE !== "quick") {
 // The Quick Budget, Quick Calendar, and Quick Lists pages only borrow the helpers here: they have no login, so they never
 // load a budget.
 window.workspaceReady = window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" ? Promise.resolve(false) : loadWorkspace();
-window.workspaceReady.then(loaded => { if (loaded) showRememberedBudgetNotice(); });
+window.workspaceReady.then(loaded => { if (loaded && !reloadingBudget) showRememberedBudgetNotice(); });

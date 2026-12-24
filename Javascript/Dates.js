@@ -1016,9 +1016,13 @@ const TimePicker = (() => {
   const hourWords = (hour) => (shown.twelve ? String(((hour + 11) % 12) + 1) : pad(hour));
 
   // Give a time box the picker. (It says it opens a window, but not whether it's open: a time box can't be "expanded",
-  // and the window takes the focus when it opens.)
+  // and the window takes the focus when it opens.) It's read-only, so nothing of the device's opens for it, except in
+  // Firefox on a computer, where the keyboard can't get to a read-only time box: there the keys that would change it do
+  // nothing instead.
+  const keysNeedItOpen = () => CSS.supports("-moz-appearance", "none") && window.matchMedia("(any-pointer: fine)").matches;
+  const EDITS = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
   function attach(input, { label = input.getAttribute("aria-label") || "Time", required = false } = {}) {
-    input.readOnly = true;
+    input.readOnly = !keysNeedItOpen();
     input.classList.add("hasTimePicker");
     input.setAttribute("aria-haspopup", "dialog");
     input.timePicker = { label, required };
@@ -1030,10 +1034,15 @@ const TimePicker = (() => {
     });
     // (Enter opens it too, instead of sending the form)
     input.addEventListener("keydown", (event) => {
-      if (input.disabled || (shown && shown.input === input) || ![" ", "Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
-      event.preventDefault();
-      open(input);
+      if (input.disabled || (shown && shown.input === input)) return;
+      if ([" ", "Enter", "ArrowDown", "ArrowUp"].includes(event.key)) {
+        event.preventDefault();
+        open(input);
+      } else if (EDITS.includes(event.key) || (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey)) {
+        event.preventDefault();
+      }
     });
+    for (const type of ["paste", "cut"]) input.addEventListener(type, (event) => event.preventDefault());
     return input;
   }
 

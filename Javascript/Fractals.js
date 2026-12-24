@@ -80,7 +80,7 @@ window.Fractals = (() => {
       });
       let answer = null;
       try { answer = await response.json(); } catch {}
-      if (response.status === 401 && !store.quick && typeof signedOutElsewhere === "function") signedOutElsewhere();
+      if (response.status === 401 && !store.quick && typeof signedOutElsewhere === "function") signedOutElsewhere(token);
       // (Near the account's calendar reads for now, from a Quick Calendar icon's linked fractals: Limits.fromApi)
       if (answer && answer.limitNote) Limits.fromApi(answer.limitNote);
       return { ok: response.ok, status: response.status, data: answer };

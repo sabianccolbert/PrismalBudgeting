@@ -69,6 +69,24 @@ function openAsOtherAccount() {
   window.location.reload();
 }
 
+// The server refused a request's sign-in (refused, its token). When another tab signed in since it was asked, this
+// browser's sign-in is a newer one, which isn't ended with it: the page opens again as whoever that is, or, for the same
+// account with changes still to save, stays (they're sent again with it: Process Budget.js retryUnsavedChanges). false
+// when there's no newer one.
+function useNewerSignIn(refused) {
+  const token = localStorage.getItem('prismal_jwt');
+  if (!refused || !token || token === refused) return false;
+  if (localStorage.getItem('prismal_username') !== ACCOUNT_ON_LOAD) {
+    openAsOtherAccount();
+    return true;
+  }
+  if (openingAgain || (typeof workspaceLoaded !== 'undefined' && workspaceLoaded && hasUnsavedChanges())) return true;
+  openingAgain = true;
+  if (typeof workspaceLoaded !== 'undefined') workspaceLoaded = false;
+  window.location.reload();
+  return true;
+}
+
 // 2. A tap, key, scroll, or mouse move counts as activity. Checked and saved at most every 5 seconds
 // (mouse moves come dozens of times a second).
 function updateActivity() {

@@ -120,7 +120,7 @@ window.Budgets = (() => {
       });
       let data = null;
       try { data = await response.json(); } catch {}
-      if (response.status === 401 && typeof signedOutElsewhere === "function") signedOutElsewhere();
+      if (response.status === 401 && typeof signedOutElsewhere === "function") signedOutElsewhere(token);
       return { ok: response.ok, status: response.status, data };
     } catch {
       return { ok: false, status: 0, data: null };

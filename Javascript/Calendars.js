@@ -50,7 +50,7 @@ const Calendars = (() => {
       throw new CalendarReadError("Couldn't reach the server. Please try again.");
     }
     if (response.status === 401) {
-      signedOutElsewhere();
+      signedOutElsewhere(token);
       throw new CalendarReadError("You've been signed out. Please log in again.");
     }
     if (!response.ok) {
