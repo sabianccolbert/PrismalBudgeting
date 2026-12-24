@@ -26,42 +26,49 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "2690777577",
+    "/Javascript/Bob Page.js": "8f6ab1ca51",
     "/Javascript/Budget Pages.js": "8310780f2a",
-    "/Javascript/Budget Search.js": "7e85f6a904",
-    "/Javascript/Budget UI.js": "379901bc76",
-    "/Javascript/Budgets.js": "d8167bb61d",
-    "/Javascript/Calendar Page.js": "8bfbaaa527",
+    "/Javascript/Budget Search.js": "37864917c7",
+    "/Javascript/Budget UI.js": "ead98b84d5",
+    "/Javascript/Budgets.js": "41b12c2d63",
+    "/Javascript/Calendar Look.js": "b44d2c9baa",
+    "/Javascript/Calendar Page.js": "9f8a4bd8ca",
     "/Javascript/Calendars Page.js": "9fca52a3d5",
     "/Javascript/Calendars.js": "089529d964",
+    "/Javascript/Classic Days.js": "2f73a198d5",
+    "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "374a164f00",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Fractals.js": "1aeb05a66d",
+    "/Javascript/Dock.js": "8183da6b98",
+    "/Javascript/Fractals.js": "02143cdf43",
+    "/Javascript/Frame.js": "bc4ee057e3",
     "/Javascript/Holidays.js": "eba1fab331",
+    "/Javascript/Icons.js": "e0f0f5c704",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f69756b172",
-    "/Javascript/Kitchen.js": "44e33e7b59",
-    "/Javascript/Layout.js": "f7fa244d51",
+    "/Javascript/Kitchen.js": "d339b9dfe7",
+    "/Javascript/Layout.js": "e5c28d214f",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "6d82de57dd",
-    "/Javascript/Lists.js": "820fe09b49",
+    "/Javascript/Lists.js": "b22827ff02",
     "/Javascript/Login.js": "e8482074c7",
     "/Javascript/Notifications.js": "0cad206366",
+    "/Javascript/Open Day.js": "07503eea2d",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "544fc84329",
-    "/Javascript/Quick Calendar.js": "cfe82c0a68",
+    "/Javascript/Process Budget.js": "ac2e0e8df7",
+    "/Javascript/Quick Calendar.js": "6a3be87c66",
     "/Javascript/Quick Entry.js": "becfc07377",
-    "/Javascript/Quick Icon.js": "f48f8a3538",
+    "/Javascript/Quick Icon.js": "02f4fea402",
     "/Javascript/Quick Lists.js": "c6765d9b76",
-    "/Javascript/Recipes Page.js": "d9b16e852c",
+    "/Javascript/Recipes Page.js": "1e4d556753",
     "/Javascript/Session.js": "db2dcab759",
-    "/Javascript/Settings Page.js": "ca236cbf75",
+    "/Javascript/Settings Page.js": "d23cefe934",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "ea3a0c237d",
+    "/Javascript/Snapshot Page.js": "0cb3bd147a",
     "/Javascript/Sounds.js": "8bfdf488a6",
     "/Javascript/Spreadsheets Page.js": "246f0c1a7a",
     "/Javascript/Spreadsheets.js": "796342cd5c",
-    "/Javascript/Sprites.js": "2ed59ae624",
+    "/Javascript/Sprites.js": "09b7f6c93b",
     "/Javascript/Starfield Setup.js": "01d4122a3f",
     "/Javascript/Taxes.js": "f93e2f7579",
     "/Resources/Bob.webp": "63c7f6554d",
@@ -109,7 +116,10 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/themes.css": "2768af58a9"
+    "/budgetStyle.css": "32293d5597",
+    "/classic.css": "95057bb1d5",
+    "/stylesheet.css": "33582bac18",
+    "/themes.css": "74b5299476"
   };
   // </stamp:files>
 
@@ -163,13 +173,16 @@
 
   // A page that's gone sends an old bookmark on to where it is now (search engines still get the 404, so they drop the old
   // address): the menu folder's old capital M, the Tracker and History pages (on Bob's page and Home now), Jeremy's (Bob's
-  // now), and the site notes (How It Works)
+  // now), the site notes (How It Works), and the new look's preview (testing/), whose every page is the site's own now
   const MOVED = { "/menu/tracker": "/menu/bob.html", "/menu/jeremy": "/menu/bob.html", "/menu/history": "/", "/future-proofing": "/how-it-works.html" };
+  const FOLDERS_MOVED = [[/^\/Menu(?=\/|$)/, "/menu"], [/^\/testing(?=\/|$)/i, ""]];
   let forwarded = false; // (Then the rest of this page's start is skipped: the browser stops reading it to go on)
   if (window.PAGE === "notfound") {
     const path = location.pathname;
     const bare = path.replace(/\.html$/, "").replace(/\/$/, "");
-    const moved = MOVED[bare.toLowerCase()] || (/^\/Menu(\/|$)/.test(path) ? `/menu${path.slice(5) || "/"}` : null);
+    const folder = FOLDERS_MOVED.find(([was]) => was.test(path));
+    // (One slash at its start, whatever was typed: two would name another site)
+    const moved = MOVED[bare.toLowerCase()] || (folder ? `${folder[1]}${path.replace(folder[0], "")}`.replace(/^\/*/, "/") : null);
     if (moved && moved !== path) {
       forwarded = true;
       location.replace(`${moved}${location.search}${location.hash}`);
@@ -202,6 +215,98 @@
   } catch (e) {
     storage = null;
   }
+
+  /* ===============================
+   *  2a) THE SIGNED-IN PAGES
+   * =============================== */
+  // The tabs: Home, then the three pages the account picked in Settings (Layout.js TABS keeps this device's copy of them
+  // in TABS_KEY, so a page knows them before it shows), or Kitchen, Lists, and Bob. TAB_CHOICES: the pages that can be
+  // one (the Menu's pages; the API's themes.js has the same list).
+  const TAB_CHOICES = ["recipes", "lists", "bob", "recurring", "accounts", "calculator", "payments", "logs", "spreadsheets", "business", "taxes", "settings"];
+  const DEFAULT_TABS = ["recipes", "lists", "bob"];
+  const TABS_KEY = "prismal_tabs";
+  const keptTabs = (() => {
+    try {
+      const kept = JSON.parse(storage.getItem(TABS_KEY) || "null");
+      return Array.isArray(kept) && kept.length === 3 && kept.every(page => TAB_CHOICES.includes(page)) && new Set(kept).size === 3 ? kept : DEFAULT_TABS;
+    } catch (e) {
+      return DEFAULT_TABS;
+    }
+  })();
+  const TAB_PAGES = ["home", ...keptTabs];
+  // Each of them: its name (and a short one for its tab), what it's for (in the Menu, Settings, and Classic's info cards, where a line of its own is shorter),
+  // and its icon, Modern's (Icons.js) and Classic's image (picture: a picture of Bob, in both)
+  const PAGE_INFO = {
+    home: { name: "Home", href: "/", icon: "home", image: "/Resources/Icons/Home.webp" },
+    recipes: { name: "Kitchen", href: "/menu/recipes.html", icon: "kitchen", image: "/Resources/Icons/Recipes.svg", about: "Your Pantry, your recipes, and the foods you use" },
+    lists: { name: "Lists", href: "/menu/lists.html", icon: "lists", image: "/Resources/Icons/Lists.svg", about: "Shopping and anything else to keep track of, in groups" },
+    bob: { name: "Bob", href: "/menu/bob.html", picture: "/Resources/Bob.webp", about: "What to keep in mind, worked out from your budget" },
+    recurring: { name: "Recurring Entries", short: "Recurring", href: "/menu/recurring.html", icon: "repeat", image: "/Resources/Icons/Recurring.webp", about: "Everything that repeats: your paychecks and bills, your calendar entries, and your meals" },
+    accounts: { name: "Equity", href: "/menu/accounts.html", icon: "scale", image: "/Resources/Icons/Accounts.webp", about: "Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months", line: "Savings, cash, loans, and cards outside your budget's account" },
+    spreadsheets: { name: "Budgets, Calendars & Spreadsheets", short: "Budgets", href: "/menu/spreadsheets.html", icon: "folder", image: "/Resources/Icons/Calendar.webp", about: "Your budgets and calendar fractals, and connecting a spreadsheet's bills or the calendar your shifts are on" },
+    calculator: { name: "Paycheck Calculator", short: "Paycheck", href: "/menu/calculator.html", icon: "calc", image: "/Resources/Icons/Wallet.webp", about: "Take-home pay from your hours and taxes" },
+    payments: { name: "Accrual Calculator", short: "Accrual", href: "/menu/payments.html", icon: "graph", image: "/Resources/Icons/Accounts.webp", about: "When a loan or card is paid off, or savings reach a goal, and what paying extra does" },
+    logs: { name: "Change Logs", short: "Logs", href: "/menu/logs.html", icon: "log", image: "/Resources/Icons/Undo.webp", about: "Every change to your budget" },
+    business: { name: "Business", href: "/menu/business.html", icon: "store", image: "/Resources/Icons/Wallet.webp", about: "Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year" },
+    taxes: { name: "Taxes", href: "/menu/taxes.html", picture: "/Resources/Bob.webp", about: "Bob's questions about your year, then a step-by-step plan for filing your taxes" },
+    settings: { name: "Settings", href: "/settings.html", icon: "gear", image: "/Resources/Icons/Settings.webp", about: "Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account" }
+  };
+  Object.assign(window, { PAGE_INFO, TAB_PAGES, TAB_CHOICES, DEFAULT_TABS, TABS_KEY });
+
+  /* ===============================
+   *  2b) STYLE (this device)
+   * =============================== */
+  // The site has two styles, picked in Settings beside the theme and kept on this device: Modern (a bar at the top, a dock at
+  // the bottom, and the calendar's water: tide.css) and Classic (a header with a button for each page, the tabs, and cards:
+  // classic.css). They share the pages, the scripts, and everything the budget does. What only one of them has is marked:
+  //   - In a page, Modern's parts have data-style="modern", and Classic's are in a <template data-style="classic"> beside
+  //     them. The page is Modern's as it's written, and Classic Page.js swaps them as the browser reads it, before it shows.
+  //   - The stylesheets are the page's own links for Modern, and CLASSIC_SHEETS for Classic.
+  //   - The scripts ask window.STYLE where they differ, and STYLE_SCRIPTS (section 6) are the ones only one of them loads.
+  // A home screen icon's app that keeps its own storage (an iPhone's) takes the style its address was made with.
+  const STYLES = ["modern", "classic"];
+  const DEFAULT_STYLE = "modern";
+  const STYLE_KEY = "prismal_style";
+  window.LOOK_SEEN_KEY = "prismal_look_seen"; // This device's style was picked, or its window for picking it was shown (Calendar Page.js showWelcome)
+  function savedStyle() {
+    let kept = null;
+    try { kept = storage.getItem(STYLE_KEY); } catch (e) {}
+    const style = kept || pageParams.get("style");
+    return STYLES.includes(style) ? style : DEFAULT_STYLE;
+  }
+  const pageParams = new URLSearchParams(location.search);
+  const STYLE = savedStyle();
+  const CLASSIC = STYLE === "classic";
+  window.STYLE = STYLE;
+  document.documentElement.classList.add(`${STYLE}Style`);
+  // (404, the Privacy Policy, and signing in need only the first, and How It Works only the first two: they have no theme)
+  const CLASSIC_SHEETS = ["/stylesheet.css", "/budgetStyle.css", "/themes.css"]
+    .slice(0, { notfound: 1, privacy: 1, login: 1, guide: 2 }[window.PAGE] || 3).concat("/classic.css");
+  function dressClassic() {
+    // (Written in rather than added, so the browser waits for them before it goes on, like the page's own)
+    document.write(CLASSIC_SHEETS.map(sheet => `<link rel="stylesheet" href="${window.assetUrl(sheet)}">`).join("")
+      + `<script src="${window.assetUrl("/Javascript/Classic Page.js")}"></scr` + "ipt>");
+  }
+  if (CLASSIC) dressClassic();
+  else document.addEventListener("DOMContentLoaded", () => document.querySelectorAll('template[data-style="classic"]').forEach(part => part.remove()), { once: true });
+  // Keeps a style on this device, and opens the page again in it, at spot when it's given (an element's id there). False when
+  // this browser won't keep it.
+  window.setStyle = function setStyle(style, spot = "") {
+    if (!STYLES.includes(style)) return false;
+    try {
+      storage.setItem(STYLE_KEY, style); // (Modern too: an icon's address can have the other one in it)
+      storage.setItem(window.LOOK_SEEN_KEY, "1");
+    } catch (e) {
+      return false;
+    }
+    if (style === STYLE) return true;
+    if (spot) history.replaceState(history.state, "", `${location.pathname}${location.search}#${spot}`);
+    location.reload();
+    return true;
+  };
+  // (A page the browser kept, shown again after the style changed)
+  window.addEventListener("pageshow", (event) => { if (event.persisted && savedStyle() !== STYLE) location.reload(); });
+
   // Settings' Reduced Motion, kept on this device whoever signs in on it: the starfield holding still (STILL_STARS_KEY),
   // and the other animations off (LESS_MOTION_KEY: pages sliding, windows zooming open, days zooming). A
   // device that asks for less motion on its own gets both, and no starfield at all (stylesheet.css section 11).
@@ -289,7 +394,6 @@
   // tab's session storage, so a reload of that page still counts.
   let hasResetCode = false;
   try { hasResetCode = !!sessionStorage.getItem("prismal_reset_token"); } catch (e) {}
-  const pageParams = new URLSearchParams(location.search);
   const isEmailLink = PAGE === "login" && (pageParams.has("reset") || pageParams.has("verify") || pageParams.has("sheet-email") || hasResetCode);
 
   // Where a page goes when it can't stay signed in (signed out, or its sign-in over): the login page, or in a home screen
@@ -362,7 +466,7 @@
   // Custom is a theme of the person's own (Settings' Custom window): one of the others to start from (its data-theme),
   // with five colors of their own (the page behind the cards, the cards, the words, the glow, and what's chosen) worked
   // out into the tokens on html itself (customTokens), and if they like, small or sharp corners, another font, other
-  // stars, and gray or glowing icons (html's data-corners and data-icons, themes.css). (themes.css's header lists
+  // stars, and gray or glowing icons. (themes.css's header lists
   // everything a new theme needs.)
   const THEMES = ["prismal", "professional", "dark", "spooky", "elements", "poison", "blue", "fall", "winter", "festive", "floral", "digital", "love", "clovers", "playful", "mechanical", "custom"];
   const BASE_THEMES = THEMES.filter(theme => theme !== "custom");
@@ -404,6 +508,7 @@
     rounded: "ui-rounded, 'SF Pro Rounded', 'Main Font', sans-serif",
     digital: 'ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace'
   };
+  const CUSTOM_CORNERS = { small: "0.45", sharp: "0" }; // How round: tide.css's --round
   // Which theme's stars each Stars choice borrows (dots: Professional's on light cards, Dark's on dark ones)
   const CUSTOM_STARS = { stars: "prismal", embers: "spooky", elements: "elements", bubbles: "poison", leaves: "fall", snow: "winter", ornaments: "festive", flowers: "floral", pixels: "digital", hearts: "love", clovers: "clovers", eggs: "playful", gears: "mechanical" };
   const ICON_PAGE_KIND = PAGE === "quick" || PAGE === "quickcal" || PAGE === "quicklists" || !!SNAPSHOT_KEY;
@@ -556,7 +661,6 @@
   const rgbColor = (rgb) => `rgb(${rgbText(rgb)})`;
   const WHITE = [255, 255, 255];
   const BLACK = [0, 0, 0];
-  const SLATE = [15, 23, 42];
   // How easy one color is to read on another (the contrast ratio of the accessibility guidelines: 1 to 21)
   const luminance = (rgb) => rgb.map(value => value / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
     .reduce((sum, c, at) => sum + c * [0.2126, 0.7152, 0.0722][at], 0);
@@ -565,21 +669,24 @@
     return (high + 0.05) / (low + 0.05);
   };
 
-  // Are a Custom theme's cards light (so shadows stay dark, but halos, boxes, and wells go light)? And are they the other
-  // lightness from the theme it starts from's (light cards on a dark theme, or dark ones on a light theme)?
+  // Are a Custom theme's cards light (dark words and a pale red, whichever theme it starts from)?
   const lightCards = (custom) => lightness(rgbOf(custom.cards)) > 0.6;
+  // ---------- Classic's colors for a Custom theme ----------
+
+  // Is a Custom theme's lightness the other one from the theme it starts from's (light cards on a dark theme, or dark ones on
+  // a light theme)? Its icons are its choice, or gray when it keeps the theme's but is flipped (the theme's icons are
+  // made for its own cards).
+  const SLATE = [15, 23, 42];
   const flipped = (custom) => lightCards(custom) !== LIGHT_THEMES.includes(custom.base);
-  // A Custom theme's icons: its choice, or gray when it keeps the theme's but its cards are the other lightness (the
-  // theme's icons are made for its own cards)
   const iconsFor = (custom) => (custom.icons === "theme" && flipped(custom) ? "gray" : custom.icons);
   // Costs, gains, placeholders, and Delete's words for light cards (Professional's) and for dark ones (Prismal's)
-  const LIGHT_CARD_SHADES = {
+  const CLASSIC_LIGHT_SHADES = {
     "--NEGATIVE_TEXT": "#b91c1c", "--POSITIVE_TEXT": "#047857", "--ZERO_TEXT": "#94a3b8", "--PLACEHOLDER_TEXT": "#9a4708", "--DANGER_TEXT": "#b91c1c",
     "--YELLOW_RGB": "202, 138, 4", "--PLACEHOLDER_COLOR": "rgba(100, 116, 139, 0.7)",
     "--NEGATIVE_DAY_FILL": "linear-gradient(180deg, #fee2e2, #fff1f2)", "--NEGATIVE_DAY_SOLID": "linear-gradient(180deg, #fee2e2, #fff1f2)",
     "--NEGATIVE_DAY_EDGE": "rgba(220, 38, 38, 0.55)", "--NEGATIVE_GLOW_FILL": "linear-gradient(rgba(220, 38, 38, 0.1), rgba(220, 38, 38, 0.1))"
   };
-  const DARK_CARD_SHADES = {
+  const CLASSIC_DARK_SHADES = {
     "--NEGATIVE_TEXT": "#ff8a95", "--NEGATIVE_ON_RED": "#ffb0b9", "--POSITIVE_TEXT": "#5ee39a", "--ZERO_TEXT": "#6f7396", "--PLACEHOLDER_TEXT": "#ffd447", "--DANGER_TEXT": "#d98a94",
     "--YELLOW_RGB": "255, 205, 40", "--PLACEHOLDER_COLOR": "rgba(90, 90, 90, 0.5)",
     "--NEGATIVE_DAY_FILL": "linear-gradient(180deg, rgba(122, 14, 48, 0.68) 0%, rgba(122, 14, 48, 0) 50%)",
@@ -587,8 +694,8 @@
     "--NEGATIVE_GLOW_FILL": "radial-gradient(ellipse at center, rgba(255, 70, 90, 0.5) 0%, rgba(200, 20, 50, 0.28) 50%, rgba(90, 0, 30, 0.1) 85%, transparent 100%)"
   };
 
-  // A Custom theme's tokens (stylesheet.css section 1, and budgetStyle.css's), worked out from its five colors
-  function customTokens(custom) {
+  // Its tokens (stylesheet.css section 1, and budgetStyle.css's), worked out from its five colors
+  function classicTokens(custom) {
     const page = rgbOf(custom.background);
     const card = rgbOf(custom.cards);
     const text = rgbOf(custom.words);
@@ -664,20 +771,108 @@
       // color of its words
       "--RING_FILL": `conic-gradient(from 200deg, ${rgbColor(glow)}, ${rgbColor(glowLight)}, ${rgbColor(mix(glow, pick, 0.35))}, ${rgbColor(glow)})`,
       "--PRIMARY_ICON": darkWords ? "brightness(0) invert(0.08)" : "brightness(0) invert(1)",
-      // The page behind the cards (themes.css CUSTOM: a glow at the top left, darker at the bottom right)
+      // The page behind the cards (classic.css's Custom: a glow at the top left, darker at the bottom right)
       "--CUSTOM_BG": rgbColor(page),
       "--CUSTOM_BG_GLOW": rgba(glow, light ? 0.1 : 0.22),
       "--CUSTOM_BG_DEEP": rgbColor(mix(page, BLACK, light ? 0.06 : 0.35))
     };
     // Cards lighter or darker than the theme it starts from take costs, gains, placeholders, and Delete's words in shades
     // made for them (a dark theme's are too pale on light cards, and a light theme's too dark on dark ones)
-    if (flipped(custom)) Object.assign(tokens, light ? LIGHT_CARD_SHADES : DARK_CARD_SHADES);
+    if (flipped(custom)) Object.assign(tokens, light ? CLASSIC_LIGHT_SHADES : CLASSIC_DARK_SHADES);
     if (custom.font !== "theme") tokens["--FONT"] = CUSTOM_FONTS[custom.font];
     // Gray icons: dark on light cards, light on dark ones; glowing: the same, with the glow around them
     const iconGray = light ? "grayscale(1) brightness(0.32)" : "grayscale(1) brightness(1.7)";
     const icons = iconsFor(custom);
     if (icons === "gray") tokens["--ICON_FILTER"] = iconGray;
     if (icons === "glowing") tokens["--ICON_FILTER"] = `${iconGray} drop-shadow(0 0 6px ${rgba(glow, 0.8)})`;
+    return tokens;
+  }
+
+  // ---------- Modern's ----------
+
+  // The colors that say something (costs, gains, a day's glows, the graphs' lines) for light cards (Professional's) and for
+  // dark ones (Prismal's): a Custom theme takes them by how light its cards are, not by the theme it starts from
+  const LIGHT_CARD_SHADES = {
+    "--cost": "#83270e", "--gain": "#085130", "--down": "#c8202f", "--up": "#0b7a41", "--low": "#8f0e25", "--meal": "#6c3b00", "--yellow": "#624000",
+    "--blue": "#184389", "--pink": "#82155c", "--gold": "#5d4100", "--teal": "#074e4b", "--gray": "#434753",
+    "--redGlow": "rgba(255, 70, 100, 0.44)", "--orangeGlow": "rgba(255, 140, 20, 0.62)", "--yellowGlow": "rgba(255, 204, 0, 0.66)",
+    "--below": "rgba(150, 18, 50, 0.95)", "--onBelow": "#ffe3e7", "--shade": "rgba(24, 24, 48, 0.5)", "--lift": "0 2px 12px rgba(15, 23, 42, 0.16)",
+    "--s1": "#3557d6", "--s2": "#c2571a", "--s3": "#0f8768", "--s4": "#b03fb0", "--s5": "#8a6d00",
+    "--TINT_RGB": "15, 23, 42", "--YELLOW_RGB": "98, 64, 0", "--SHADE_RGB": "24, 24, 48"
+  };
+  const DARK_CARD_SHADES = {
+    "--cost": "#ffb3a6", "--gain": "#86ecb8", "--down": "#ff7272", "--up": "#3fdc85", "--low": "#ff9aa5", "--meal": "#ffcf96", "--yellow": "#ffe14a",
+    "--blue": "#a9d0ff", "--pink": "#ffa6dc", "--gold": "#ffd98a", "--teal": "#8fe6e0", "--gray": "#d2d2de",
+    "--redGlow": "rgba(212, 20, 64, 0.82)", "--orangeGlow": "rgba(255, 132, 20, 0.56)", "--yellowGlow": "rgba(255, 214, 40, 0.58)",
+    "--below": "rgba(122, 16, 52, 0.88)", "--onBelow": "#ffc2c9", "--shade": "rgba(3, 2, 20, 0.66)", "--lift": "0 4px 22px rgba(0, 0, 0, 0.45)",
+    "--s1": "#5a78f5", "--s2": "#d9702a", "--s3": "#1fa884", "--s4": "#c653c6", "--s5": "#a8891a",
+    "--TINT_RGB": "255, 255, 255", "--YELLOW_RGB": "255, 225, 74", "--SHADE_RGB": "0, 0, 0"
+  };
+
+  // COLOR a little at a time toward another until it reads on every one of UNDER by at least ENOUGH (or is that other)
+  function readableOn(color, toward, under, enough) {
+    for (let share = 0; share < 1; share += 0.05) {
+      const tried = mix(color, toward, share);
+      if (under.every(one => contrast(tried, one) >= enough)) return tried;
+    }
+    return toward;
+  }
+
+  // A Custom theme's colors (tide.css section 1's names, which give the older sheets theirs), worked out from its five
+  function customTokens(custom) {
+    const card = rgbOf(custom.cards);
+    const text = rgbOf(custom.words);
+    // (Words sit right on the page as well as on cards, so a page they don't read on goes toward the cards until they do)
+    const page = readableOn(rgbOf(custom.background), card, [text], 8);
+    const glow = rgbOf(custom.glow);
+    const pick = rgbOf(custom.chosen);
+    const light = lightCards(custom);
+    // What's raised, picked, or chosen is the card with some of the words or the glow in it, never so much that the words
+    // stop reading on it
+    const raised = mix(card, text, 0.08);
+    const picked = readableOn(mix(card, glow, 0.35), card, [text], 4.5);
+    const words = readableOn(mix(text, card, 0.12), text, [page, card, raised], 7);
+    const soft = readableOn(mix(text, card, 0.3), text, [page, card, raised, picked], 4.5);
+    // The recommended button is the glow, its words black or white, whichever reads better (and the glow a little lighter or
+    // darker where neither does)
+    const ink = contrast(BLACK, glow) > contrast(WHITE, glow) ? [16, 16, 20] : WHITE;
+    const act = readableOn(glow, ink === WHITE ? BLACK : WHITE, [ink], 4.6);
+    const edge = readableOn(glow, text, [page, card, raised], 4.5);
+    const chosen = readableOn(pick, text, [page, card], 3);
+    const line = mix(card, text, 0.24);
+    const field = mix(card, light ? WHITE : BLACK, light ? 0.6 : 0.4);
+    const tokens = {
+      ...(light ? LIGHT_CARD_SHADES : DARK_CARD_SHADES),
+      "--bg": rgbColor(page),
+      "--panel": rgbColor(card),
+      "--raised": rgbColor(raised),
+      "--field": rgbColor(field),
+      "--line": rgbColor(line),
+      "--edges": rgbColor(readableOn(mix(card, text, 0.4), text, [page, card, field], 3)),
+      "--text": rgbColor(words),
+      "--bright": rgbColor(text),
+      "--soft": rgbColor(soft),
+      "--act": rgbColor(act),
+      "--onAct": rgbColor(ink),
+      "--link": rgbColor(edge),
+      "--focus": rgbColor(readableOn(light ? [10, 102, 200] : [70, 200, 255], text, [page, card], 3)),
+      "--water": rgba(glow, 0.3),
+      "--waterEdge": rgbColor(edge),
+      "--deep": rgba(pick, 0.24),
+      "--accent": rgbColor(chosen),
+      "--icons": rgbColor(custom.icons === "gray" ? soft : edge),
+      "--picked": rgbColor(picked),
+      "--ring": `conic-gradient(${rgbColor(glow)}, ${rgbColor(mix(glow, WHITE, 0.4))}, ${rgbColor(pick)}, ${rgbColor(glow)})`,
+      "--GLOW_RGB": rgbText(edge),
+      "--GLOW_LIGHT_RGB": rgbText(edge),
+      "--PICK_RGB": rgbText(pick),
+      "--HALO_RGB": rgbText(page),
+      "--WELL_RGB": rgbText(field),
+      "--INSET_RGB": rgbText(light ? raised : field)
+    };
+    if (custom.icons === "glowing") tokens["--iconGlow"] = `drop-shadow(0 0 5px ${rgba(glow, 0.9)})`;
+    if (custom.font !== "theme") tokens["--font"] = CUSTOM_FONTS[custom.font];
+    if (custom.corners !== "theme") tokens["--round"] = CUSTOM_CORNERS[custom.corners];
     return tokens;
   }
 
@@ -699,7 +894,7 @@
 
   // Show this page's theme: its data-theme, a Custom theme's tokens and choices, the browser's color around the page,
   // and the starfield's look
-  // The cards' waves (budgetStyle.css CARD WAVES): soft waves like the Lowest card's, in four shapes, each in the theme's
+  // The cards' waves (classic.css CARD WAVES): soft waves like the Lowest card's, in four shapes, each in the theme's
   // glow over its chosen color, made here so every theme (a Custom one too) colors them itself. On html, as
   // --CARD_WAVE_1 to --CARD_WAVE_4.
   const CARD_WAVES = [
@@ -728,19 +923,21 @@
     else root.dataset.theme = base;
     root.classList.toggle("customTheme", !!custom);
     root.classList.toggle("lightCards", custom ? lightCards(custom) : LIGHT_THEMES.includes(base));
-    const tokens = custom ? customTokens(custom) : {};
+    const tokens = custom ? (CLASSIC ? classicTokens(custom) : customTokens(custom)) : {};
     CUSTOM_SET.forEach(name => { if (!(name in tokens)) root.style.removeProperty(name); });
     CUSTOM_SET.clear();
     Object.entries(tokens).forEach(([name, value]) => {
       root.style.setProperty(name, value);
       CUSTOM_SET.add(name);
     });
-    const palette = custom || THEME_PALETTES[base] || THEME_PALETTES.prismal;
-    setCardWaves(root, palette.glow, palette.chosen, custom ? lightCards(custom) : LIGHT_THEMES.includes(base));
-    const choices = { corners: custom ? custom.corners : "theme", icons: custom ? iconsFor(custom) : "theme" };
-    for (const [part, choice] of Object.entries(choices)) {
-      if (choice !== "theme") root.dataset[part] = choice;
-      else delete root.dataset[part];
+    if (CLASSIC) {
+      const palette = custom || THEME_PALETTES[base] || THEME_PALETTES.prismal;
+      setCardWaves(root, palette.glow, palette.chosen, custom ? lightCards(custom) : LIGHT_THEMES.includes(base));
+      const choices = { corners: custom ? custom.corners : "theme", icons: custom ? iconsFor(custom) : "theme" };
+      for (const [part, choice] of Object.entries(choices)) {
+        if (choice !== "theme") root.dataset[part] = choice;
+        else delete root.dataset[part];
+      }
     }
     root.style.colorScheme = custom ? (lightCards(custom) ? "light" : "dark") : "";
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -768,13 +965,13 @@
     // The Custom theme this device keeps (null when it has none yet), and one with every part as it should be
     custom: savedCustom,
     tidyCustom,
-    // What a link from this page adds to hand on its look ("look=fall", and a Custom theme's parts; "" for Prismal's)
+    // What a link from this page adds to hand on its look ("look=fall", and a Custom theme's parts; "" for Prismal's), and its
+    // style ("style=classic")
     lookQuery() {
       const shown = shownTheme();
-      if (shown === "prismal") return "";
-      if (shown !== "custom") return `look=${shown}`;
-      const custom = handedLook()?.custom || savedCustom();
-      return custom ? `look=custom&custom=${encodeURIComponent(JSON.stringify(custom))}` : "";
+      const custom = shown === "custom" ? handedLook()?.custom || savedCustom() : null;
+      const theme = shown === "prismal" || (shown === "custom" && !custom) ? "" : custom ? `look=custom&custom=${encodeURIComponent(JSON.stringify(custom))}` : `look=${shown}`;
+      return [theme, CLASSIC ? "style=classic" : ""].filter(Boolean).join("&");
     },
     // The starfield's look on this page (Starfield Setup.js): { name, colors }
     starLook: () => shownLook,
@@ -897,27 +1094,12 @@
   document.documentElement.classList.add(PAGE === "home" ? "homeJs" : "otherJs");
 
   // Which way this page slides in. A link or button of the site's that opened it left a note for this tab (Layout.js
-  // slideWay): the page slides in the way the last one slid out, from the right, the left, or the top, or (between the
-  // budget's four pages, by a tab) the header and the tabs are already in place and only the rest of the page slides
-  // in. Layout.js takes the class off once it's in. Anything else (Back, Forward, a reload, or a link from somewhere
-  // else) slides it up into view.
-  const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop", tab: "tabSlide" };
-  // The tabs: Home, then the three pages the account picked in Settings (Layout.js TABS keeps this device's copy of them
-  // in TABS_KEY, so a page knows them before it shows), or Kitchen, Lists, and Bob. TAB_CHOICES: the pages that can be
-  // one (the Menu's pages; the API's themes.js has the same list).
-  const TAB_CHOICES = ["recipes", "lists", "bob", "recurring", "accounts", "calculator", "payments", "logs", "spreadsheets", "business", "taxes", "settings"];
-  const DEFAULT_TABS = ["recipes", "lists", "bob"];
-  const TABS_KEY = "prismal_tabs";
-  const keptTabs = (() => {
-    try {
-      const kept = JSON.parse(storage.getItem(TABS_KEY) || "null");
-      return Array.isArray(kept) && kept.length === 3 && kept.every(page => TAB_CHOICES.includes(page)) && new Set(kept).size === 3 ? kept : DEFAULT_TABS;
-    } catch (e) {
-      return DEFAULT_TABS;
-    }
-  })();
-  const TAB_PAGES = ["home", ...keptTabs];
-  Object.assign(window, { TAB_PAGES, TAB_CHOICES, DEFAULT_TABS, TABS_KEY });
+  // slideWay): the page slides in the way the last one slid out, from the right, the left, or the top, or (from another
+  // page with the same frame) the frame is already in place and only the rest slides in: what's between Modern's bar and
+  // dock, or what's under Classic's tabs. Layout.js takes the class off once it's in. Anything else (Back, Forward, a
+  // reload, or a link from somewhere else) slides it up into view.
+  const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop",
+    ...(CLASSIC ? { tab: "tabSlide" } : { frameLeft: "frameSlide fromRight", frameRight: "frameSlide fromLeft" }) };
   let slide = null;
   try {
     slide = JSON.parse(sessionStorage.getItem("prismal_slide") || "null");
@@ -926,21 +1108,30 @@
   let navigationType = "navigate";
   try { navigationType = performance.getEntriesByType("navigation")[0].type; } catch (e) {}
   const slideClass = slide && slide.page === PAGE && navigationType === "navigate" && Math.abs(Date.now() - slide.at) < 30000 && SLIDE_CLASSES[slide.way];
-  if (slideClass && (slideClass !== "tabSlide" || (TAB_PAGES.includes(PAGE) && !FRONT_PAGE))) document.documentElement.classList.add(slideClass);
-  // On the budget's four pages, the top card slides in first and the cards under it follow (stylesheet.css section 10)
-  if (TAB_PAGES.includes(PAGE) && !FRONT_PAGE && !window.lessMotion()) document.documentElement.classList.add("cardsFollow");
+  const inFrame = !!slideClass && /^(tab|frame)/.test(slide.way);
+  if (slideClass && !(inFrame && (FRONT_PAGE || (CLASSIC && !TAB_PAGES.includes(PAGE))))) document.documentElement.classList.add(...slideClass.split(" "));
+  // On Classic's tabs, the top card slides in first and the cards under it follow (classic.css section 1)
+  if (CLASSIC && TAB_PAGES.includes(PAGE) && !FRONT_PAGE && !window.lessMotion()) document.documentElement.classList.add("cardsFollow");
 
   /* ===============================
    *  6) Append page scripts at END
    * =============================== */
   // Starfield Setup goes first, so the stars start right away (Boot.js has already started its worker, see
   // above), and it has to come before Keyboard and Layout, which use window.STARFIELD. Limits next: every limit,
-  // which the scripts after it name theirs from. Then Sprites, so the emoji's images (the entry types, and In Bank,
-  // Gains, Costs, and Transfers) are in before the page slides in. Sounds plays the site's sound effects and music.
+  // which the scripts after it name theirs from. Then Icons (the line drawings), and Sprites, so the emoji's images (the
+  // entry types, and In Bank, Gains, Costs, and Transfers) are in before the page slides in. The style's frame goes just
+  // before Layout, which asks it how pages slide and where their tabs go (Classic's is in already: section 2b). Sounds plays the site's sound effects and music.
+  // STYLE_SCRIPTS: the ones only this style has. Its frame; how the weeks look (before Process Budget.js, which wires
+  // them); and a day's cell and the day that's open (after it).
+  const STYLE_SCRIPTS = CLASSIC
+    ? { frame: [], weeks: [], days: ["/Javascript/Classic Days.js"] }
+    : { frame: ["/Javascript/Dock.js"], weeks: ["/Javascript/Calendar Look.js"], days: ["/Javascript/Open Day.js"] };
   const GLOBAL_SCRIPTS = [
     "/Javascript/Starfield Setup.js",
     "/Javascript/Limits.js",
+    "/Javascript/Icons.js",
     "/Javascript/Sprites.js",
+    ...STYLE_SCRIPTS.frame,
     "/Javascript/Layout.js",
     "/Javascript/Sounds.js",
     "/Javascript/Keyboard Starfield.js",
@@ -949,7 +1140,7 @@
 
   // Quick Budget, Quick Calendar, and Quick Lists borrow the budget helpers and forms without loading a budget (see Quick
   // Entry.js, Quick Calendar.js, and Quick Lists.js)
-  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal", "quicklists"];
+  const BUDGET_PAGES = ["home", "menu", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal", "quicklists"];
 
   // The script that draws each budget page (the menu data pages share Budget Pages.js)
   const PAGE_SCRIPTS = {
@@ -999,8 +1190,6 @@
       // Which budget the page opens, and the budget picker over the header's buttons (before Process Budget, which asks
       // it which budget to load)
       scripts.push("/Javascript/Budgets.js");
-      // The Menu page shows no budget, but its picker's list and Share open the same panels as the budget pages'
-      if (page === "menu") scripts.push("/Javascript/Budget UI.js");
     }
     if (page === "notfound") {
       scripts.push("/Javascript/Debug.js");
@@ -1009,7 +1198,9 @@
     // then draws itself: the calendar page, settings, or the menu data pages (the front page shows none)
     if (BUDGET_PAGES.includes(page) && !frontPage) {
       scripts.push("/Javascript/Dates.js"); // Days stored, shown, typed, and picked (Process Budget.js uses it)
+      scripts.push(...STYLE_SCRIPTS.weeks.filter(() => page === "home" || page === "quickcal"));
       scripts.push("/Javascript/Process Budget.js");
+      scripts.push(...STYLE_SCRIPTS.days);
       scripts.push("/Javascript/Budget UI.js");
       // The budget's recipes, Pantry, and meals: every signed-in budget page (a meal's day uses the Pantry, and the
       // reminders' plan counts them), and the Quick Calendar page, which shows the Meals fractal
@@ -1052,9 +1243,11 @@
       if (page === "snapshot" && !keyed) scripts.push("/Javascript/Lists.js");
       // (A Quick Lists icon's page draws and changes its lists with it)
       if (page === "quicklists") scripts.push("/Javascript/Lists.js");
-      if (page !== "recurring") scripts.push(PAGE_SCRIPTS[page] || "/Javascript/Budget Pages.js");
+      if (page !== "recurring" && page !== "menu") scripts.push(PAGE_SCRIPTS[page] || "/Javascript/Budget Pages.js");
       // The Budgets, Calendars & Spreadsheets page's calendars
       if (page === "spreadsheets") scripts.push("/Javascript/Calendars Page.js");
+      // What the buttons around the page do: New Entry, Undo, and Modern's Search and count of changes
+      if (!isPublic) scripts.push("/Javascript/Frame.js");
     }
     return scripts;
   }

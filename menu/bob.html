@@ -2,10 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=dbd690a29b">
+    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=16ed0a0dae">
-    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=fe882be11f">
     <title>Prismal Planning - Bob</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -38,48 +39,24 @@
   <body>
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
-      <header>
-        <div class="brand">
-          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
-          <div class="brandText">
-            <p class="logo" translate="no"><span class="logoStrong">Prismal</span> Planning</p>
-            <p class="tagline">Track • Plan • Learn</p>
-          </div>
-        </div>
-        <nav class="navButtons" aria-label="Snapshot, menu, and logout">
-          <a class="navButton" href="/snapshot.html">
-            <img class="navIcon" src="/Resources/Icons/Snapshot.svg?v=fe2019cd62" alt="">
-            <span>Snapshot</span>
-          </a>
-          <a class="navButton" href="/menu/">
-            <img class="navIcon" src="/Resources/Icons/Menu.webp?v=d60f1cd0ff" alt="">
-            <span>Menu</span>
-          </a>
-          <a id="logoutButton" class="navButton logoutButton" href="logout">
-            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
-            <span>Logout</span>
-          </a>
-        </nav>
-      </header>
-      <main>
-        <!-- The budget's four pages, as tabs (the one showing glows), beside this page's name -->
-        <div class="pageTop">
-          <nav class="pageTabs" aria-label="Budget pages">
-            <a class="pageTab" href="/"><img class="tabIcon" src="/Resources/Icons/Home.webp?v=995586f434" alt=""><span>Home</span></a>
-            <a class="pageTab" href="/menu/recipes.html"><img class="tabIcon" src="/Resources/Icons/Recipes.svg?v=5583bfc710" alt=""><span>Kitchen</span></a>
-            <a class="pageTab" href="/menu/lists.html"><img class="tabIcon" src="/Resources/Icons/Lists.svg?v=d351162b6f" alt=""><span>Lists</span></a>
-            <a class="pageTab" href="/menu/bob.html" aria-current="page"><img class="tabIcon tabPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
-          </nav>
-          <div data-page-info class="controlsCard pageControls">
-            <div class="cardHeader">
-              <span class="cardIcon pictureIcon"><img src="/Resources/Bob.webp?v=63c7f6554d" alt=""></span>
-              <div class="cardHeading">
-                <h1 id="pageTitle" class="cardTitle">Bob</h1>
-                <p id="pageSubtitle" class="cardSubtitle">What to keep in mind, worked out from your budget</p>
-              </div>
+      <header class="topBar">
+        <a class="topLogo" href="/" aria-label="Prismal Planning, Home"><img class="brand-icon" src="/Resources/Prismal.webp?v=b498fd3810" alt=""></a>
+        <div class="topLeft">
+          <div class="topTitle">
+            <a id="menuBack" class="iconButton" href="/" aria-label="Back" title="Back"><svg class="icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></a>
+            <div class="topName">
+              <h1>Bob</h1>
+              <p>He looks ahead, so you can</p>
             </div>
           </div>
         </div>
+        <div class="topTools" role="group" aria-label="Search, changes, and help">
+          <button id="searchButton" class="iconButton" type="button" aria-label="Search" title="Search" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5"/></svg></button>
+          <button id="changesButton" class="changesButton" type="button" aria-haspopup="dialog" aria-controls="changesBox" aria-expanded="false" aria-label="Changes: Undo, Redo, and the Change Logs"><svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg><b id="changesCount" translate="no">0</b></button>
+          <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false" aria-label="Help" title="Help">?</button>
+        </div>
+      </header>
+      <main>
         <div id="panelSlot"></div>
         <!-- PROGRAMMING NOTE: the very top card (the one with Bob's picture) gives a breakdown of the highlights from
              every card on this page that's on, and every card has a help button (a "?" in a circle) to the right of its
@@ -94,8 +71,6 @@
         <p id="dataStatus" class="dataStatus">Loading...</p>
         <div id="dataView" class="bobCards"></div>
 
-        <!-- Help: opens this page's help, floating over the page (Layout.js) -->
-        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Bob Help</h3>
           <p>Bob looks over your budget for you. His card on Home keeps to the basics (days below $0, uncommon recurring entries, Upcoming entries, and the day's affirmation), and tapping it opens this page, where he works out the rest. It's also in the Menu.</p>
@@ -172,5 +147,17 @@
         </section>
       </main>
     </div>
+    <!-- The dock (Dock.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" data-style="modern" aria-label="Pages">
+      <div class="dockIn">
+        <a class="dockTab" data-page="home" href="/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
+        <a class="dockTab" data-page="recipes" href="/menu/recipes.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>
+        <a class="dockTab" data-page="lists" href="/menu/lists.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>Lists</span></a>
+        <button id="addEntryButton" class="newEntryButton" type="button" aria-label="New Entry" title="New Entry"><span class="newEntryPlus"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>
+        <a class="dockTab" data-page="bob" href="/menu/bob.html" aria-current="page"><img class="dockPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
+        <a class="dockTab" data-page="snapshot" href="/snapshot.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Snapshot</span></a>
+        <a class="dockTab" data-page="menu" href="/menu/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></a>
+      </div>
+    </nav>
   </body>
 </html>

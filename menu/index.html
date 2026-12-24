@@ -2,10 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=dbd690a29b">
+    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=16ed0a0dae">
-    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=fe882be11f">
     <title>Prismal Planning - Menu</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -39,47 +40,107 @@
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
 
-      <header>
-        <div class="brand">
-          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
-          <div class="brandText stacked">
-            <h1>Menu</h1>
-            <h2 translate="no">Prismal Planning</h2>
+      <header class="topBar">
+        <a class="topLogo" href="/" aria-label="Prismal Planning, Home"><img class="brand-icon" src="/Resources/Prismal.webp?v=b498fd3810" alt=""></a>
+        <div class="topLeft">
+          <div class="topTitle">
+            <a id="menuBack" class="iconButton" href="/" aria-label="Back" title="Back"><svg class="icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></a>
+            <div class="topName">
+              <h1>Menu</h1>
+              <p>Everything else</p>
+            </div>
           </div>
         </div>
-        <nav class="navButtons" aria-label="Pages">
-          <a class="navButton" href="/snapshot.html">
-            <img class="navIcon" src="/Resources/Icons/Snapshot.svg?v=fe2019cd62" alt="">
-            <span>Snapshot</span>
-          </a>
-          <a class="navButton" href="/">
-            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
-            <span>Home</span>
-          </a>
-          <a id="logoutButton" class="navButton logoutButton" href="logout">
-            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
-            <span>Logout</span>
-          </a>
-        </nav>
+        <div class="topTools" role="group" aria-label="Search, changes, and help">
+          <button id="searchButton" class="iconButton" type="button" aria-label="Search" title="Search" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5"/></svg></button>
+          <button id="changesButton" class="changesButton" type="button" aria-haspopup="dialog" aria-controls="changesBox" aria-expanded="false" aria-label="Changes: Undo, Redo, and the Change Logs"><svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg><b id="changesCount" translate="no">0</b></button>
+          <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false" aria-label="Help" title="Help">?</button>
+        </div>
       </header>
       <main>
-        <!-- Kitchen, Lists, and Bob are tabs on Home (and on each other) instead, and the tracker is in Bob's Data card.
-             Settings is last (the header's Snapshot button took its place). -->
-        <nav class="menuLinks" aria-label="Menu">
-          <a class="menuLink" href="/menu/recurring.html"><span class="menuLinkName">Recurring Entries</span><span class="menuLinkAbout">Everything that repeats: your paychecks and bills, your calendar entries, and your meals</span></a>
-          <a class="menuLink" href="/menu/accounts.html"><span class="menuLinkName">Equity</span><span class="menuLinkAbout">Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months</span></a>
-          <a class="menuLink" href="/menu/spreadsheets.html"><span class="menuLinkName">Budgets, Calendars &amp; Spreadsheets</span><span class="menuLinkAbout">Your budgets and calendar fractals, and connecting a spreadsheet's bills or the calendar your shifts are on</span></a>
-          <a class="menuLink" href="/menu/calculator.html"><span class="menuLinkName">Paycheck Calculator</span><span class="menuLinkAbout">Take-home pay from your hours and taxes</span></a>
-          <a class="menuLink" href="/menu/payments.html"><span class="menuLinkName">Accrual Calculator</span><span class="menuLinkAbout">When a loan or card is paid off, or savings reach a goal, and what paying extra does</span></a>
-          <a class="menuLink" href="/menu/logs.html"><span class="menuLinkName">Change Logs</span><span class="menuLinkAbout">Every change to your budget</span></a>
-          <!-- Only for a budget with Business Mode on (Budgets.js showBusinessLink) -->
-          <a id="businessLink" class="menuLink" href="/menu/business.html" hidden><span class="menuLinkName">Business</span><span class="menuLinkAbout">Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year</span></a>
-          <a class="menuLink" href="/menu/taxes.html"><span class="menuLinkName hasPicture"><img class="menuLinkPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Taxes</span></span><span class="menuLinkAbout">Bob's questions about your year, then a step-by-step plan for filing your taxes</span></a>
-          <a class="menuLink" href="/settings.html"><span class="menuLinkName">Settings</span><span class="menuLinkAbout">Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account</span></a>
-          <!-- The new look's working copy of the site (testing/), with a budget and settings of its own -->
-          <a class="menuLink" href="/testing/"><span class="menuLinkName">Testing</span><span class="menuLinkAbout">Try the site's new look, every page of it, on a copy of your budget. Nothing there changes your own</span></a>
+        <template data-style="classic">
+          <!-- Kitchen, Lists, and Bob are tabs on Home (and on each other) instead, and the tracker is in Bob's Data card.
+               Settings is last (the header's Snapshot button took its place). -->
+          <nav class="menuLinks" aria-label="Menu">
+            <a class="menuLink" href="/menu/recurring.html"><span class="menuLinkName">Recurring Entries</span><span class="menuLinkAbout">Everything that repeats: your paychecks and bills, your calendar entries, and your meals</span></a>
+            <a class="menuLink" href="/menu/accounts.html"><span class="menuLinkName">Equity</span><span class="menuLinkAbout">Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months</span></a>
+            <a class="menuLink" href="/menu/spreadsheets.html"><span class="menuLinkName">Budgets, Calendars &amp; Spreadsheets</span><span class="menuLinkAbout">Your budgets and calendar fractals, and connecting a spreadsheet's bills or the calendar your shifts are on</span></a>
+            <a class="menuLink" href="/menu/calculator.html"><span class="menuLinkName">Paycheck Calculator</span><span class="menuLinkAbout">Take-home pay from your hours and taxes</span></a>
+            <a class="menuLink" href="/menu/payments.html"><span class="menuLinkName">Accrual Calculator</span><span class="menuLinkAbout">When a loan or card is paid off, or savings reach a goal, and what paying extra does</span></a>
+            <a class="menuLink" href="/menu/logs.html"><span class="menuLinkName">Change Logs</span><span class="menuLinkAbout">Every change to your budget</span></a>
+            <!-- Only for a budget with Business Mode on (Budgets.js showBusinessLink) -->
+            <a id="businessLink" class="menuLink" href="/menu/business.html" hidden><span class="menuLinkName">Business</span><span class="menuLinkAbout">Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year</span></a>
+            <a class="menuLink" href="/menu/taxes.html"><span class="menuLinkName hasPicture"><img class="menuLinkPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Taxes</span></span><span class="menuLinkAbout">Bob's questions about your year, then a step-by-step plan for filing your taxes</span></a>
+            <a class="menuLink" href="/settings.html"><span class="menuLinkName">Settings</span><span class="menuLinkAbout">Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account</span></a>
+          </nav>
+        </template>
+
+        <!-- Says so when the budget doesn't load (Frame.js) -->
+        <p id="dataStatus" class="dataStatus" role="status" hidden></p>
+
+        <!-- Every page that isn't on the dock to start (one of the account's Front Page Tabs hides here, and Kitchen, Lists, or
+             Bob comes back when it's none of them: Frame.js arrangeMenu), and what else there is, in four groups -->
+        <nav class="menuGroups" aria-label="Menu" data-style="modern">
+          <section id="menuMoney" class="menuGroup" aria-labelledby="menuMoneyHeading">
+            <h2 id="menuMoneyHeading">Money</h2>
+            <ul class="menuLinks">
+              <li><a class="menuLink" href="/menu/recurring.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M5 11V9.5A3.5 3.5 0 0 1 8.5 6H19M16 3l3 3-3 3M19 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3"/></svg><span class="menuLinkWords"><span class="menuLinkName">Recurring Entries</span><span class="menuLinkAbout">Your paychecks, bills, and everything else that repeats</span></span></a></li>
+              <li><a class="menuLink" href="/menu/accounts.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z"/></svg><span class="menuLinkWords"><span class="menuLinkName">Equity</span><span class="menuLinkAbout">Savings, cash, loans, and cards outside your budget's account</span></span></a></li>
+              <li><a class="menuLink" href="/menu/calculator.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M5 3.5h14v17H5zM8 7h8M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg><span class="menuLinkWords"><span class="menuLinkName">Paycheck Calculator</span><span class="menuLinkAbout">Take-home pay from your hours and taxes</span></span></a></li>
+              <li><a class="menuLink" href="/menu/payments.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-5 3 3 5-7"/></svg><span class="menuLinkWords"><span class="menuLinkName">Accrual Calculator</span><span class="menuLinkAbout">When it's paid off, or saved up</span></span></a></li>
+              <li><a id="businessLink" hidden class="menuLink" href="/menu/business.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9.5 20v-6h5v6"/></svg><span class="menuLinkWords"><span class="menuLinkName">Business</span><span class="menuLinkAbout">Revenue, expenses, assets, and each owner's part</span></span></a></li>
+              <li><a class="menuLink" href="/menu/taxes.html"><img class="menuLinkPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span class="menuLinkWords"><span class="menuLinkName">Taxes</span><span class="menuLinkAbout">Get ready to file, with Bob</span></span></a></li>
+            </ul>
+          </section>
+          <section id="menuBudget" class="menuGroup" aria-labelledby="menuBudgetHeading">
+            <h2 id="menuBudgetHeading">Your Budget</h2>
+            <ul class="menuLinks">
+              <li><a class="menuLink" href="/menu/spreadsheets.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M3.5 6h6l2 2.5h9V19h-17z"/></svg><span class="menuLinkWords"><span class="menuLinkName">Budgets, Calendars &amp; Spreadsheets</span><span class="menuLinkAbout">Sharing, your calendars, and connecting a spreadsheet's or a work calendar's entries</span></span></a></li>
+              <li><a class="menuLink" href="/menu/logs.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M6 3.5h9l4 4v13H6zM9 11h7M9 15h7M14.5 3.5V8H19"/></svg><span class="menuLinkWords"><span class="menuLinkName">Change Logs</span><span class="menuLinkAbout">Every change to your budget, and who made it</span></span></a></li>
+              <li><a class="menuLink" href="/settings.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg><span class="menuLinkWords"><span class="menuLinkName">Settings</span><span class="menuLinkAbout">Reminders, icons, sounds, themes, and your account</span></span></a></li>
+            </ul>
+          </section>
+          <section id="menuIcons" class="menuGroup" aria-labelledby="menuIconsHeading">
+            <h2 id="menuIconsHeading">For Your Home Screen</h2>
+            <ul class="menuLinks">
+              <li><a class="menuLink" href="/#quickEntryButton"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8.5-11H12z"/></svg><span class="menuLinkWords"><span class="menuLinkName">Quick Budget</span><span class="menuLinkAbout">An icon that adds an entry with no login</span></span></a></li>
+              <li><a class="menuLink" href="/#quickCalendarButton"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3.5V7M16 3.5V7"/></svg><span class="menuLinkWords"><span class="menuLinkName">Quick Calendar</span><span class="menuLinkAbout">An icon for your calendar, with no login</span></span></a></li>
+              <li><a class="menuLink" href="/menu/lists.html#quickListsButton"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span class="menuLinkWords"><span class="menuLinkName">Quick Lists</span><span class="menuLinkAbout">An icon for your lists, with no login</span></span></a></li>
+              <li><a class="menuLink" href="/snapshot.html#snapshotHomeScreen"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span class="menuLinkWords"><span class="menuLinkName">Snapshot</span><span class="menuLinkAbout">An icon for the numbers you pick</span></span></a></li>
+            </ul>
+          </section>
+          <section id="menuMore" class="menuGroup" aria-labelledby="menuMoreHeading">
+            <h2 id="menuMoreHeading">More</h2>
+            <ul class="menuLinks">
+              <li><a class="menuLink" href="/how-it-works.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M5 4h14v10l-5 6H5zM14 20v-6h5"/></svg><span class="menuLinkWords"><span class="menuLinkName">How Prismal Planning Works</span><span class="menuLinkAbout">Every page, rule, and feature</span></span></a></li>
+              <li><a class="menuLink" href="/privacy and terms.html"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span class="menuLinkWords"><span class="menuLinkName">Privacy &amp; Terms</span><span class="menuLinkAbout">What's kept, and what isn't</span></span></a></li>
+              <li><a id="logoutButton" class="menuLink logoutButton" href="logout"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg><span class="menuLinkWords"><span class="menuLinkName">Logout</span><span class="menuLinkAbout">Signs out of this browser</span></span></a></li>
+            </ul>
+          </section>
         </nav>
+
+        <section id="helpView" class="budgetCard helpView" data-style="modern" aria-labelledby="helpTitle" hidden>
+          <h3 id="helpTitle">Menu Help</h3>
+          <ul>
+            <li><strong>The dock</strong> at the bottom goes to Home, three pages you pick, Snapshot, and here. Pick the three in Settings, under Front Page Tabs. A page on the dock isn't listed here.</li>
+            <li><strong>+</strong> in the middle of the dock adds a new entry from any page.</li>
+            <li><strong>The bar at the top</strong> has your budgets (tap the open one's name), Search, and the counter: Undo, Redo, and what your other devices changed.</li>
+            <li><strong>?</strong> on every page says what's on it.</li>
+          </ul>
+        </section>
       </main>
     </div>
+    <!-- The dock (Dock.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" data-style="modern" aria-label="Pages">
+      <div class="dockIn">
+        <a class="dockTab" data-page="home" href="/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
+        <a class="dockTab" data-page="recipes" href="/menu/recipes.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>
+        <a class="dockTab" data-page="lists" href="/menu/lists.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>Lists</span></a>
+        <button id="addEntryButton" class="newEntryButton" type="button" aria-label="New Entry" title="New Entry"><span class="newEntryPlus"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>
+        <a class="dockTab" data-page="bob" href="/menu/bob.html"><img class="dockPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
+        <a class="dockTab" data-page="snapshot" href="/snapshot.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Snapshot</span></a>
+        <a class="dockTab" data-page="menu" href="/menu/" aria-current="page"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></a>
+      </div>
+    </nav>
   </body>
 </html>

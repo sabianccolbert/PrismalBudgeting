@@ -1,263 +1,4 @@
-/* How a day looks (its fill and edge, and today's and a day below $0's) is in stylesheet.css's tokens (--DAY_FILL and
-   the rest): the date picker draws its days the same way. */
 
-/* Static hit area (keeps the original bounds) */
-.elastic-table td {
-  position: relative;
-  padding: 0;
-  vertical-align: top;
-  text-align: left;
-  font-size: 1vmin;
-  transition: transform 0.25s ease-in-out, box-shadow 0.25s ease-in-out, z-index 0.25s ease-in-out;
-  z-index: 1;
-}
-
-/* Table Layout: as wide as its card, and five weeks tall (15% of the screen's height for each week) */
-.elastic-table {
-  width: 100%;
-  height: 75vh;
-  table-layout: fixed;
-
-  /* Separate days, with a small gap between them */
-  border-collapse: separate;
-  border-spacing: clamp(2px, 0.55vw, 7px);
-
-  /* Prevent text highlighting while drag-zooming on PC */
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* The actual element that scales, zooms, and tilts: a small glass tile with a faint blue edge (drawn inside it, so it
-   takes no room) */
-.cell-content {
-  pointer-events: none;
-  background: var(--DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--DAY_EDGE);
-  border-radius: var(--DAY_RADIUS);
-  padding: 4px;
-  box-sizing: border-box;
-
-  /* Entries never wrap: a day cuts them off at its edges, with "..." (zoomed or magnified too) */
-  white-space: nowrap;
-  overflow: hidden;
-
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column; /* One element per line (date, system lines, entries) */
-  align-items: flex-start;
-  justify-content: flex-start;
-  /* No will-change here: it kept a graphics layer for each of the calendar's days at all times, and phones (Safari
-     especially) ran out of room for them, leaving parts of days unpainted until the calendar was touched.
-     A zoom gets its layer while it runs. */
-  transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
-/* A day's lines keep their height (more lines than fit are cut off at its bottom, or scroll when it's zoomed on a phone) */
-.cell-content > * {
-  flex-shrink: 0;
-}
-
-/* A day cuts a line too long for it short, with "..." at its edge: zoomed or magnified on a computer too, so nothing in
-   it runs over the days beside it (tapping a line shows it whole). A phone's zoomed day cuts its lines at the screen's
-   edge instead (below). */
-.elastic-table td:not(.is-fullZoom) .cell-content > :not(.cell-action-btn):not(.cellView) {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/*
- * PC Mouse Interaction (Magnifying Glass Effect): holding the mouse down on a day magnifies it
- * (Process Budget.js adds .is-magnified)
- */
-/* 1. Base hover effect (keeps z-index clean on PC) */
-@media (hover: hover) and (pointer: fine) {
-  .elastic-table td:hover {
-    z-index: 10;
-  }
-}
-
-/* 2. The held day stays above the ones next to it (solid: see below), magnified */
-.elastic-table td.is-magnified {
-  z-index: 20;
-}
-
-.elastic-table td.is-magnified .cell-content {
-  transform: scale(2);
-  transition: transform 0.1s ease-out;
-  overflow: visible;
-  user-select: none; /* Prevents text highlighting while dragging */
-  -webkit-user-select: none;
-}
-
-/* Edit mode: Stays zoomed until clicked outside. It gets a shadow that follows its round corners, so it pops out. */
-.elastic-table td.is-editing {
-  transform: scale(2); /* Zoom level */
-  z-index: 60; /* Above the other days and the dimmed page (.dayZoomBackdrop) */
-  position: relative;
-  transition: transform 0.4s cubic-bezier(0.33, 0, 0.2, 1);
-  filter: drop-shadow(0 8px 12px rgba(var(--SHADE_RGB), 0.6));
-}
-
-/* A zoomed day on a computer is as tall as its lines (at least as tall as the day) */
-.elastic-table td.is-editing .cell-content {
-  overflow: visible;
-}
-
-.elastic-table td.is-editing:not(.is-fullZoom) .cell-content {
-  height: auto;
-  min-height: 100%;
-}
-
-/* A zoomed or magnified day is solid, so the page behind doesn't show through its entries (today still glows, and a
-   day below $0 stays red: see Calendar days below) */
-.elastic-table td.is-editing:not(.is-fullZoom) .cell-content,
-.elastic-table td.is-magnified .cell-content {
-  background: var(--DAY_SOLID);
-}
-
-/* How much a day is zoomed: 2 on a computer (scaled, so the v inside divides by it to stay the same size on
-   screen); on phones, whatever fills the screen (Process Budget.js sets it) */
-.elastic-table td.is-editing,
-.elastic-table td.is-magnified {
-  --zoom: 2;
-}
-
-/* Phones: a tapped day is as wide as most of the screen and as tall as its lines (Process Budget.js works out where and
-   how big), over a dimmed page. It's laid out at that size (its spacing and corners times --zoom, its text times
-   --zoomText) instead of scaled up from the tiny day, so its text is sharp. Its content is as big as the screen (--viewW
-   by --viewH, moved to the screen's top left corner; taller, for a day taller than the screen, which the page scrolls to,
-   since it's part of the page), and draws the day itself (::before) at --dayX, --dayY, --dayW by --dayH, with its lines
-   starting inside it: a line too long for the screen ends in "..." at the screen's edge (tapping it shows it whole).
-   Only Process Budget.js's grow and shrink animations scale it. */
-.elastic-table td.is-editing.is-fullZoom {
-  transform: none;
-  z-index: 60;
-  background-color: transparent;
-  box-shadow: none;
-  filter: none; /* The day it draws has its own shadow (a filter here would shade every line too) */
-  transition: none;
-}
-
-.elastic-table td.is-editing.is-fullZoom .cell-content {
-  z-index: 0; /* The day (::before) goes under its lines, not under the page */
-  width: var(--viewW, 100vw);
-  height: var(--viewH, 100vh);
-  /* The lines start inside the day; under the last one, room for the space under the day */
-  padding:
-    calc(var(--dayY, 0px) + 4px * var(--zoomText, 1))
-    calc(4px * var(--zoomText, 1))
-    calc(var(--viewH, 100vh) - var(--dayY, 0px) - var(--dayH, 0px))
-    calc(var(--dayX, 0px) + 4px * var(--zoomText, 1));
-  font-size: calc(1em * var(--zoomText, var(--zoom, 1)));
-  overflow: visible; /* (It doesn't scroll: the page does, which it's part of) */
-  pointer-events: auto; /* It covers the screen now, so taps land on it (Process Budget.js closes it for ones beside the day) */
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-.elastic-table td.is-editing.is-fullZoom .cell-content::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: var(--dayY, 0px);
-  left: var(--dayX, 0px);
-  width: var(--dayW, 100%);
-  height: var(--dayH, 100%);
-  /* Like every day, but solid here, so the page behind doesn't show through its entries. Its edge is an inset
-     shadow, not a border, so the v stays in the very corner. */
-  background: var(--DAY_SOLID);
-  border-radius: calc(var(--DAY_RADIUS) * var(--zoom, 1));
-  box-shadow: inset 0 0 0 1px rgba(var(--GLOW_LIGHT_RGB), 0.4), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
-}
-
-/* Its lines stop at the screen's right edge (with a little room, and the content's padding after them), ending in "..."
-   when they're longer, so nothing in it reaches past the screen sideways */
-.elastic-table td.is-editing.is-fullZoom .cell-content > :not(.cell-action-btn):not(.cellView) {
-  max-width: calc(var(--viewW, 100vw) - var(--dayX, 0px) - 8px * var(--zoomText, 1) - 2vw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Today keeps its glow, and red days stay red, when zoomed */
-.elastic-table td.is-editing.is-fullZoom.isToday .cell-content::before {
-  background: var(--GLOW_FILL), var(--DAY_SOLID);
-  box-shadow: inset 0 0 0 1px var(--GLOW_EDGE), 0 0 14px rgba(var(--GLOW_RGB), 0.65);
-}
-
-.elastic-table td.is-editing.is-fullZoom.isNegative .cell-content::before {
-  background: var(--NEGATIVE_DAY_SOLID);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
-}
-
-.elastic-table td.is-editing.is-fullZoom.isToday.isNegative .cell-content::before {
-  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 14px rgba(255, 50, 70, 0.6);
-}
-
-/* The page dims under a zoomed day (on a computer too), and its lines get a dark edge, so entries running past
-   its edges are easy to read over the page */
-.dayZoomBackdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 55;
-  display: none;
-  background: rgba(var(--SHADE_RGB), 0.7);
-}
-
-.elastic-table td.is-editing .cell-content {
-  text-shadow: 0 0 3px rgb(var(--HALO_RGB)), 0 0 6px rgb(var(--HALO_RGB));
-}
-
-.dayZoomBackdrop.shown {
-  display: block;
-}
-
-/* Two fingers on a phone's zoomed day are its own pinch, never the page's zoom (Process Budget.js's PINCHING THE ZOOMED
-   DAY). Its hours scroll sideways on their own, so they say it too. */
-.elastic-table td.ownsPinch:not(.isZoomClosing),
-.elastic-table td.ownsPinch:not(.isZoomClosing) .dayTimesScroll {
-  touch-action: pan-x pan-y;
-}
-
-.elastic-table td:not(.is-editing):not(.is-magnified) {
-  z-index: 1;
-}
-
-/* Reduced motion (the device's, or Settings' animations switch: html.lessMotion): days zoom and magnify without easing
-   into it */
-@media (prefers-reduced-motion: reduce) {
-  .elastic-table td,
-  .elastic-table td .cell-content,
-  .elastic-table td.is-editing,
-  .elastic-table td.is-magnified .cell-content {
-    transition: none;
-  }
-}
-
-html.lessMotion .elastic-table td,
-html.lessMotion .elastic-table td .cell-content,
-html.lessMotion .elastic-table td.is-editing,
-html.lessMotion .elastic-table td.is-magnified .cell-content {
-  transition: none;
-}
-
-/* Anchor the first column so it zooms to the right */
-.elastic-table td:first-child,
-.elastic-table td:first-child .cell-content {
-  transform-origin: left center;
-}
-
-/* Anchor the last column so it zooms to the left */
-.elastic-table td:last-child,
-.elastic-table td:last-child .cell-content {
-  transform-origin: right center;
-}
 
 /* A zoomed day's round buttons in its top right corner: × (close) in the corner, + (New Entry on that day) to its
    left, and ? (the day's Help) left of that, each a glass circle like the site's other buttons. Their sizes are divided by the day's zoom, so on screen
@@ -269,239 +10,11 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   --DAY_BUTTON_INSET: 4px;
 }
 
-.cell-action-btn {
-  position: absolute;
-  top: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
-  right: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
-  box-sizing: border-box;
-  width: calc(var(--DAY_BUTTON_SPOT) / var(--zoom, 1));
-  height: calc(var(--DAY_BUTTON_SPOT) / var(--zoom, 1));
-  margin: 0 !important;
-  padding: 0 !important;
-  pointer-events: auto;
-  background: var(--GLASS_BUTTON);
-  border: calc(1.5px / var(--zoom, 1)) solid var(--GLASS_LINE_BRIGHT);
-  border-radius: 50%;
-  outline: none;
-  box-shadow: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--TEXT_BRIGHT);
-  font-size: calc(var(--DAY_BUTTON_SIZE) / var(--zoom, 1));
-  line-height: 1;
-  font-family: sans-serif;
-  text-shadow: none;
-  cursor: pointer;
-  z-index: 5;
-
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.2s ease, visibility 0.2s ease, transform var(--SLOW_TRANSFORM), border-color var(--SLOW_BORDER);
-}
-
-.cell-action-btn.cellAdd {
-  right: calc((2 * var(--DAY_BUTTON_INSET) + var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
-}
-
-.cell-action-btn.cellHelp {
-  right: calc((3 * var(--DAY_BUTTON_INSET) + 2 * var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
-  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.85 / var(--zoom, 1));
-}
-
-.cell-action-btn:hover,
-.cell-action-btn:focus-visible {
-  transform: scale(1.08);
-  border-color: var(--GLOW_EDGE);
-  box-shadow: var(--HOVER_SHADOW);
-}
-
-.elastic-table td.is-magnified .cell-action-btn,
-.elastic-table td.is-editing .cell-action-btn {
-  opacity: 1;
-  visibility: visible;
-}
-
-/* A phone's zoomed day isn't scaled, so its buttons are just their size, in the top right corner of the day it draws. On a
-   page still pinch-zoomed in, that size is divided by the page's zoom (--pinch, set with the day's), like its words, so
-   on the screen they're the same as ever. */
-.elastic-table td.is-fullZoom .cell-action-btn {
-  top: calc(var(--dayY, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
-  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
-  right: auto;
-  width: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
-  height: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
-  border-width: calc(1.5px / var(--pinch, 1));
-  font-size: calc(var(--DAY_BUTTON_SIZE) / var(--pinch, 1));
-}
-
-.elastic-table td.is-fullZoom .cell-action-btn.cellAdd {
-  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - 2 * (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
-}
-
-.elastic-table td.is-fullZoom .cell-action-btn.cellHelp {
-  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - 3 * (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
-  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.85 / var(--pinch, 1));
-}
-
 /* On Home, what the calendar shows (the header's three buttons again: Process Budget.js cellViewButtons), on the zoomed
    day's first row, to the left of its ? (so its date, these, and the round buttons line up). Sized like the round
    buttons, divided by the day's zoom. Its date line stops short of them, ending in "..." on a narrow phone. */
 :root {
   --DAY_VIEW_WIDTH: 84px;
-}
-
-.cellView {
-  position: absolute;
-  top: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
-  right: calc((4 * var(--DAY_BUTTON_INSET) + 3 * var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
-  z-index: 5;
-  display: flex;
-  box-sizing: border-box;
-  width: calc(var(--DAY_VIEW_WIDTH) / var(--zoom, 1));
-  height: calc(var(--DAY_BUTTON_SPOT) / var(--zoom, 1));
-  overflow: hidden;
-  background: var(--GLASS_BUTTON);
-  border: calc(1.5px / var(--zoom, 1)) solid var(--GLASS_LINE_BRIGHT);
-  border-radius: calc(var(--DAY_BUTTON_SPOT) / 2 / var(--zoom, 1));
-  text-shadow: none;
-  pointer-events: auto; /* (A day's content takes no taps of its own: its buttons do, like the round ones) */
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.2s ease, visibility 0.2s ease;
-}
-
-.elastic-table td.is-editing .cellView {
-  opacity: 1;
-  visibility: visible;
-}
-
-.cellViewButton {
-  flex: 1 1 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(1px / var(--zoom, 1));
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  background: none;
-  border: none;
-  color: var(--TEXT_BRIGHT);
-  font-family: inherit;
-  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.78 / var(--zoom, 1));
-  font-weight: bold;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.cellViewButton + .cellViewButton {
-  border-left: calc(1px / var(--zoom, 1)) solid var(--GLASS_LINE_BRIGHT);
-}
-
-.cellViewButton .buttonIcon {
-  width: 0.95em;
-  height: 0.95em;
-  margin: 0;
-}
-
-.cellViewButton[aria-pressed="true"] {
-  background: var(--PICK_FILL);
-}
-
-.cellViewButton:focus-visible {
-  outline: calc(2px / var(--zoom, 1)) solid var(--GLOW_EDGE);
-  outline-offset: calc(-2px / var(--zoom, 1));
-}
-
-.elastic-table td.is-editing:has(.cellView) .cell-content > .lineDate {
-  padding-right: calc((var(--DAY_VIEW_WIDTH) + 3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
-}
-
-/* A computer's zoomed day is the day itself, doubled, so beside these there's only room for the short day of the week
-   ("Mon"), and the date line keeps to the day's width, ending in "..." if it still doesn't fit (its padding keeps it
-   clear of the buttons) */
-.elastic-table td.is-editing:not(.is-fullZoom):has(.cellView) .cell-content > .lineDate {
-  box-sizing: border-box;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.elastic-table td.is-editing:not(.is-fullZoom):has(.cellView) .lineWeekdayFull {
-  display: none;
-}
-
-.elastic-table td.is-editing:not(.is-fullZoom):has(.cellView) .lineWeekday:not(.lineWeekdayFull) {
-  display: inline;
-}
-
-/* One too narrow even for that (Process Budget.js placeCellView) gives them the left of the round buttons' row, with the
-   date under them, the day's whole width */
-.elastic-table td.is-editing.cellViewOwnRow .cellView {
-  right: auto;
-  left: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
-}
-
-.elastic-table td.is-editing.cellViewOwnRow:has(.cellView) .cell-content > .lineDate {
-  padding-right: 0;
-  margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
-}
-
-.elastic-table td.is-fullZoom .cellView {
-  top: calc(var(--dayY, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
-  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET) + var(--DAY_VIEW_WIDTH)) / var(--pinch, 1));
-  right: auto;
-  width: calc(var(--DAY_VIEW_WIDTH) / var(--pinch, 1));
-  height: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
-  border-width: calc(1.5px / var(--pinch, 1));
-  border-radius: calc(var(--DAY_BUTTON_SPOT) / 2 / var(--pinch, 1));
-}
-
-.elastic-table td.is-fullZoom .cellViewButton {
-  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.78 / var(--pinch, 1));
-}
-
-.elastic-table td.is-fullZoom .cellViewButton + .cellViewButton {
-  border-left-width: calc(1px / var(--pinch, 1));
-}
-
-/* (A phone's date stops short of the round buttons, and of the view checks where the day has them) */
-.elastic-table td.is-fullZoom.is-editing .cell-content > .lineDate {
-  padding-right: calc((3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
-  box-sizing: border-box;
-}
-
-.elastic-table td.is-fullZoom.is-editing:has(.cellView) .cell-content > .lineDate {
-  padding-right: calc((var(--DAY_VIEW_WIDTH) + 3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
-}
-
-/* (The narrowest phones, where not even the short date fits beside them: the view buttons at the left of the round
-   buttons' row, and the date under it. Process Budget.js fitZoomedDay) */
-.elastic-table td.is-fullZoom.is-editing.cellViewOwnRow .cellView {
-  left: calc(var(--dayX, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
-}
-
-.elastic-table td.is-fullZoom.is-editing.cellViewOwnRow:has(.cellView) .cell-content > .lineDate {
-  padding-right: 0;
-  margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
-}
-
-/* A phone's zoomed day whose date doesn't fit beside its buttons with its day of the week in full has it short ("Thu"),
-   like a computer's (Process Budget.js fitZoomedDay) */
-.elastic-table td.is-editing.dayDateShort .lineWeekdayFull {
-  display: none;
-}
-
-.elastic-table td.is-editing.dayDateShort .lineWeekday:not(.lineWeekdayFull) {
-  display: inline;
-}
-
-/* A phone's zoomed day: its date is on the buttons' line, as tall as they are and as far from the day's top, so its middle
-   is theirs (the day's lines start 4px * --zoomText down: the date comes up the rest of the way) */
-.elastic-table td.is-fullZoom.is-editing:not(.cellViewOwnRow) .cell-content > .lineDate {
-  margin-top: calc(var(--DAY_BUTTON_INSET) / var(--pinch, 1) - 4px * var(--zoomText, 1));
-  line-height: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
 }
 
 /*========================================*
@@ -528,41 +41,6 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   /* New Entry's ring hovered (the chosen color's neon), and in a theme, the ring itself (its glow's colors, themes.css) */
   --RING_HOVER_FILL: conic-gradient(from 200deg, #ff2a2a, #ff6a1a, #ffb03a, #ff6a1a, #ff2a2a);
   --RING_FILL: conic-gradient(from 200deg, rgb(var(--GLOW_RGB)), rgb(var(--GLOW_LIGHT_RGB)), rgb(var(--GLOW_RGB)));
-}
-
-/* Page links on the Menu page: a glass card each, with its name and what it's for */
-.menuLinks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: clamp(10px, 2vmin, 18px);
-  width: min(94vw, 760px);
-  margin: 2vmin auto 4vmin;
-}
-
-.menuLinks a.menuLink {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35em;
-  margin: 0;
-  padding: 1em 1.2em;
-  font-size: clamp(14px, 2.8vmin, 18px);
-  text-align: left;
-  text-decoration: none;
-  background: var(--GLASS);
-  border: 1px solid var(--GLASS_LINE);
-  border-radius: var(--GLASS_RADIUS);
-  box-shadow: var(--GLASS_SHADOW);
-  transition: transform var(--SLOW_TRANSFORM), box-shadow var(--SLOW_SHADOW), border-color var(--SLOW_BORDER);
-}
-
-.menuLinks a.menuLink:hover,
-.menuLinks a.menuLink:focus-visible {
-  transform: scale(1.03);
-  text-shadow: none;
-  outline: none;
-  border-color: var(--GLOW_EDGE);
-  background: var(--GLOW_FILL), var(--GLASS);
-  box-shadow: var(--GLOW_SHADOW);
 }
 
 .menuLinkName {
@@ -857,41 +335,6 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   }
 }
 
-/* The weekdays over the days */
-.elastic-table th {
-  height: 1px; /* As short as its words (the table's height goes to the days) */
-  padding: 0 0 0.8vmin;
-  font-size: clamp(9px, 2vmin, 14px);
-  font-weight: normal;
-  text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--TEXT_DIM);
-}
-
-/* The guest row (Process Budget.js ONE DAY AFTER ANOTHER): seven days laid over a row of the page's days, for a day
-   the five weeks showing don't have (one a zoomed day was swiped on to). Only the one that's zoomed (or shrinking back)
-   shows, or can be tapped. */
-.elastic-table.guestDays {
-  position: absolute;
-  height: auto;
-  margin: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.elastic-table.guestDays td:is(.is-editing, .isZoomClosing) {
-  visibility: visible;
-  pointer-events: auto;
-}
-
-/* Only a day of the budget's own calendar can have its In Bank set (History's and the days after the calendar's
-   can't): a guest day, or a day of Home's calendar once it's moved, says which it is (data-kind) */
-.elastic-table td[data-kind]:not([data-kind="calendar"]) .lineInBank {
-  pointer-events: none;
-  cursor: default;
-}
-
 /* Recurring Entries fits the screen, with no sideways scrolling, and Change Logs does on a wide one (on a narrower one it
    scrolls sideways, so Details keeps its room): column titles can take two lines, and the title (or action) column gets
    the room that's left, left-aligned, its text cut short with "..." (Budget Pages.js clippedCell: tapping it shows it
@@ -1163,32 +606,6 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
  *  ENTRY LINES (calendar, history, panels)
  *========================================*/
 
-.lineDate {
-  font-weight: bold;
-  color: var(--TEXT_BRIGHT);
-}
-
-/* After the date, its day of the week (Budget UI.js dateLine): shortened ("Fri") on a day, and in full ("Friday") once
-   the day is zoomed */
-.lineWeekday {
-  font-weight: normal;
-  color: var(--TEXT_DIM);
-}
-
-/* (On a day below $0, which turns red, the dim grey is too faint: it's as bright as the date) */
-.elastic-table td.isNegative .lineWeekday {
-  color: var(--TEXT_BRIGHT);
-}
-
-.lineWeekdayFull,
-.elastic-table td.is-editing .lineWeekday:not(.lineWeekdayFull) {
-  display: none;
-}
-
-.elastic-table td.is-editing .lineWeekdayFull {
-  display: inline;
-}
-
 /* An entry's words follow its amount: a gain green, a cost red, and $0.00 a darker grey. The lines the budget writes
    itself (In Bank, Gains, Costs) stay the day's light grey (a day below $0 turns red itself). Placeholders are yellow
    whatever their amount (at the end). */
@@ -1200,17 +617,6 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
 .lineEntry.negative,
 .negative {
   color: var(--NEGATIVE_TEXT);
-}
-
-/* A cost in a day below $0, or one glowing orange or yellow: a lighter red, so it stands out on the day's own color (a
-   placeholder stays yellow; the light themes keep their own red, dark enough on their pale days) */
-.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.negative:not(.isPlaceholder) {
-  color: var(--NEGATIVE_ON_RED);
-}
-
-/* A placeholder there: its yellow, or the theme's brighter one where its own is too dim for the day's color (Dark) */
-.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.isPlaceholder {
-  color: var(--PLACEHOLDER_ON_RED, var(--PLACEHOLDER_TEXT));
 }
 
 .lineEntry.isZero,
@@ -1226,166 +632,6 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   text-underline-offset: 0.12em;
 }
 
-/* A reminder square (Budget UI.js renderDayLine): before an entry's line on a zoomed day and in List Mode, while the
-   entry glows its day for its reminders (yellow with a black square; blue with a white one once tapped), before the
-   line's sprite and inside the day (one past its edge would be a tap on what's behind the day, closing it). A day
-   that isn't zoomed hides it (its glow says enough there). On a day it's in the room left of the line, so the line
-   starts where the day's other lines do: a phone's zoomed day has that room, and a computer's makes it (below). */
-.lineRow {
-  --SQUARE: 1.1em;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-/* (Out of the line's way: placed where the row starts, centered on it, then moved left by its own size. The row itself
-   isn't positioned, so its cut-off at the day's edge doesn't cut the square off.) */
-.elastic-table .lineRow > .reminderSquare {
-  position: absolute;
-  margin: 0 0 0 calc(-1 * var(--SQUARE) - 0.08em);
-}
-
-/* A computer's zoomed day has a few pixels left of its lines, so one with a square makes room for it */
-.elastic-table td.is-editing:not(.is-fullZoom) .cell-content:has(> .lineRow) {
-  padding-left: calc(4px + 1.15em);
-}
-
-/* A phone's zoomed day: the room left of its lines, made a little wider when that's smaller than the square */
-.elastic-table td.is-editing.is-fullZoom .cell-content:has(> .lineRow) {
-  padding-left: calc(var(--dayX, 0px) + max(4px * var(--zoomText, 1), 1.3em));
-}
-
-.lineRow > .lineEntry {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* (Sized by its line's words: every button's own size, 5vmin, isn't the line's) */
-.reminderSquare {
-  position: relative;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--SQUARE);
-  height: var(--SQUARE);
-  margin: 0 0.15em 0 0;
-  padding: 0;
-  font-size: inherit;
-  background: none;
-  border: none;
-  border-radius: 0.2em;
-  box-shadow: none;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: transform 0.12s ease-out;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.reminderSquare:hover {
-  transform: scale(1.12);
-  border: none;
-  box-shadow: none;
-}
-
-.reminderSquare:active {
-  transform: scale(0.92);
-}
-
-/* (A bigger spot to tap than the square itself, within the line's height and the day) */
-.reminderSquare::before {
-  content: "";
-  position: absolute;
-  inset: -0.2em -0.1em -0.2em -0.15em;
-}
-
-.reminderSquareImage {
-  display: block;
-  width: 1.05em;
-  height: 1.05em;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  object-fit: contain;
-  background: none;
-  box-shadow: none;
-  transform: none;
-}
-
-.reminderSquare:focus-visible {
-  outline: 2px solid var(--GLOW_EDGE);
-  outline-offset: 1px;
-}
-
-.elastic-table td:not(.is-editing) .reminderSquare {
-  display: none;
-}
-
-/* Calendar days: today glows (a blue-violet radial gradient from its center, a bright edge, and a glow around it),
-   and a day below $0 turns red (today glows red then). Not a phone's zoomed day: its content is as big as the screen
-   and draws the day itself (::before, above). */
-.elastic-table td.isToday:not(.is-fullZoom) .cell-content {
-  background: var(--GLOW_FILL), var(--DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--GLOW_EDGE), 0 0 12px rgba(var(--GLOW_RGB), 0.65);
-}
-
-.elastic-table td.isNegative:not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 8px rgba(255, 40, 60, 0.3);
-}
-
-.elastic-table td.isToday.isNegative:not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px rgba(255, 50, 70, 0.6);
-}
-
-/* ...and solid while a computer zooms or magnifies them */
-.elastic-table td.isToday:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--GLOW_FILL), var(--DAY_SOLID);
-}
-
-.elastic-table td.isNegative:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_DAY_SOLID);
-}
-
-.elastic-table td.isToday.isNegative:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
-}
-
-/* Entries are tappable once their day is zoomed (sized with the text, so they look the same at any zoom), and so is
-   the day's In Bank (a day in History's is a record: see the guest row) */
-.elastic-table td.is-editing .lineEntry,
-.elastic-table td.is-editing .lineInBank {
-  pointer-events: auto;
-  cursor: pointer;
-  border-radius: 0.3em;
-  padding: 0 0.2em;
-  margin: 0 -0.2em;
-}
-
-.elastic-table td.is-editing .lineEntry:hover,
-.elastic-table td.is-editing .lineInBank:hover {
-  background: rgba(var(--TINT_RGB), 0.1);
-}
-
-/* Date picking: tap a day to fill the waiting date field (its calendar button opens the date picker instead) */
-body.datePicking .elastic-table {
-  outline: 2px dashed rgba(var(--PICK_RGB), 0.55);
-  outline-offset: 6px;
-  border-radius: 6px;
-}
-
-body.datePicking .elastic-table td {
-  cursor: crosshair;
-}
-
-.elastic-table td.pickedFlash .cell-content {
-  animation: pickedFlash 0.7s ease-out;
-}
-
 @keyframes pickedFlash {
   from { box-shadow: 0 0 0 3px var(--LINK_LIGHT), 0 0 22px var(--LINK_LIGHT); }
   to   { box-shadow: 0 0 0 0 transparent; }
@@ -1398,15 +644,6 @@ body.datePicking .elastic-table td {
   visibility: hidden;
 }
 
-.elastic-table td.isTapAdded .cell-content,
-.calendarList .listDay.isTapAdded {
-  box-shadow: inset 0 0 0 3px rgba(var(--PICK_RGB), 0.95), 0 0 14px rgba(var(--PICK_RGB), 0.55);
-}
-
-body.tapAdding .calendarList .listDay {
-  cursor: crosshair;
-}
-
 .tapAddBar {
   position: absolute;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -1416,6 +653,7 @@ body.tapAdding .calendarList .listDay {
   align-items: center;
   justify-content: center;
   gap: 0.3em 0.9em;
+  box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 24px);
   padding: 0.6em 0.8em 0.6em 1.2em;
@@ -2585,135 +1823,6 @@ button.dropdownBox:focus-visible {
  *  page's own buttons. Under them, the page in a glass card with its icon and title.
  */
 
-.pageTop {
-  display: grid;
-  grid-template-columns: clamp(98px, 27vw, 230px) minmax(0, 1fr);
-  gap: clamp(8px, 1.6vw, 18px);
-  width: var(--PAGE_WIDTH);
-  margin: 0 auto clamp(10px, 2.2vmin, 22px);
-}
-
-.pageTabs {
-  position: relative; /* The glow sliding to a tab that was tapped (below) */
-  display: flex;
-  flex-direction: column;
-  gap: clamp(5px, 1vmin, 10px);
-}
-
-/* A tab: its icon and name on glass. Tabs share the column's height, so they line up with the card beside them. Each is
-   its own layer (isolation), so its glow's light (::after, below) goes between its glass and its words. */
-.pageTabs a.pageTab {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  gap: 0.55em;
-  box-sizing: border-box;
-  min-height: 2.6em;
-  margin: 0;
-  padding: 0.45em 0.7em;
-  font-size: clamp(11px, 3vw, 16px);
-  line-height: 1.1;
-  text-align: left;
-  text-decoration: none;
-  color: var(--BASE_COLOR);
-  background: var(--GLASS);
-  border: 1px solid var(--GLASS_LINE);
-  border-radius: 12px;
-  box-shadow: var(--GLASS_SHADOW);
-  transition: transform var(--SLOW_TRANSFORM), box-shadow var(--SLOW_SHADOW), border-color var(--SLOW_BORDER), color var(--SLOW_COLOR);
-}
-
-.pageTabs a.pageTab:hover,
-.pageTabs a.pageTab:focus-visible {
-  transform: none;
-  color: var(--TEXT_BRIGHT);
-  text-shadow: none;
-  outline: none;
-  border-color: var(--GLASS_LINE_BRIGHT);
-  box-shadow: var(--GLASS_SHADOW), 0 0 10px rgba(var(--GLOW_RGB), 0.35);
-}
-
-/* The page that's showing glows: a bright edge and its glow, a blue-violet radial gradient from its center (::after), and
-   a neon dot on its left edge (::before) */
-.pageTabs a.pageTab[aria-current="page"] {
-  color: var(--TEXT_BRIGHT);
-  border-color: var(--GLOW_EDGE);
-  box-shadow: 0 0 16px rgba(var(--GLOW_RGB), 0.55);
-  cursor: default;
-}
-
-.pageTabs a.pageTab::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--GLOW_FILL);
-  box-shadow: inset 0 0 12px rgba(var(--GLOW_RGB), 0.25);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.pageTabs a.pageTab[aria-current="page"]::after {
-  opacity: 1;
-}
-
-.pageTabs a.pageTab[aria-current="page"]::before,
-.tabGlow::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: -3px;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: linear-gradient(var(--NEON_CYAN), var(--NEON_VIOLET));
-  box-shadow: 0 0 8px var(--NEON_BLUE);
-}
-
-/* A tab tapped: while the page slides out, the bright edge, its glow, and the dot (a copy of them, Layout.js
-   glideTabGlow) slide over to it, and the light inside fades out of the tab it left and into the tapped one (in
-   --GLIDE_TIME, as long as the slide), so the tapped tab ends up just like the next page's current tab */
-.tabGlow {
-  position: absolute;
-  z-index: 1;
-  box-sizing: border-box;
-  border: 1px solid var(--GLOW_EDGE);
-  border-radius: 12px;
-  box-shadow: 0 0 16px rgba(var(--GLOW_RGB), 0.55);
-  pointer-events: none;
-}
-
-.pageTabs.isGliding a.pageTab[aria-current="page"] {
-  color: var(--BASE_COLOR);
-  border-color: var(--GLASS_LINE);
-  box-shadow: var(--GLASS_SHADOW);
-}
-
-.pageTabs.isGliding a.pageTab[aria-current="page"]::before {
-  content: none;
-}
-
-.pageTabs.isGliding a.pageTab::after,
-.pageTabs.isGliding .tabIcon {
-  transition: opacity var(--GLIDE_TIME, 0.45s) ease, filter var(--GLIDE_TIME, 0.45s) ease;
-}
-
-.pageTabs.isGliding a.pageTab[aria-current="page"]::after {
-  opacity: 0;
-}
-
-.pageTabs.isGliding a.pageTab.isGlideTarget {
-  color: var(--TEXT_BRIGHT);
-}
-
-.pageTabs.isGliding a.pageTab.isGlideTarget::after {
-  opacity: 1;
-}
-
 .tabIcon {
   flex-shrink: 0;
   width: 1.3em;
@@ -2721,29 +1830,6 @@ button.dropdownBox:focus-visible {
   border-radius: 0;
   object-fit: contain;
   opacity: 0.85;
-}
-
-.pageTab[aria-current="page"] .tabIcon,
-.pageTabs.isGliding .pageTab.isGlideTarget .tabIcon {
-  opacity: 1;
-  filter: drop-shadow(0 0 4px rgba(var(--GLOW_LIGHT_RGB), 0.8));
-}
-
-.pageTabs.isGliding .pageTab[aria-current="page"] .tabIcon {
-  opacity: 0.85;
-  filter: drop-shadow(0 0 4px rgba(var(--GLOW_LIGHT_RGB), 0));
-}
-
-/* The narrowest phones: the tabs two by two, over the page's buttons (side by side, the buttons wouldn't fit) */
-@media (max-width: 359px) {
-  .pageTop {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pageTabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 /* The page's buttons, on glass beside the tabs */
@@ -2830,11 +1916,6 @@ button.dropdownBox:focus-visible {
 main > [data-page-info] {
   width: var(--PAGE_WIDTH);
   margin: 0 auto clamp(10px, 2.2vmin, 22px);
-}
-
-/* The Menu doesn't list a page that's one of the tabs */
-.menuLinks .menuLink[data-is-tab] {
-  display: none;
 }
 
 /* Settings' Front Page Tabs: Home (always the first), then a box for each of the other three */
@@ -3307,25 +2388,6 @@ main > [data-page-info] {
  *  HOME: THE CALENDAR'S BUTTONS
  *========================================*/
 
-/* Undo over Redo at the left, New Entry (the prism) in the middle with Search (a round button) under it, and Quick
-   Entry over Quick Calendar at the right. Each side's buttons are as wide as each other. */
-.controlsCard.homeControls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-areas:
-    "undo new quick"
-    "redo new quickcal"
-    ".    search .";
-  align-items: center;
-  gap: clamp(6px, 1.4vmin, 14px) clamp(6px, 2vw, 28px);
-  font-size: clamp(11px, 2.9vw, 16px);
-}
-
-.homeControls .budgetButton {
-  font-size: 1em;
-  padding: 0.5em clamp(0.5em, 1.6vw, 1.2em);
-}
-
 .homeUndo   { grid-area: undo;   justify-self: start; width: min(100%, 10em); }
 .homeRedo   { grid-area: redo;   justify-self: start; width: min(100%, 10em); }
 .homeSearch { grid-area: search; justify-self: center; }
@@ -3334,10 +2396,6 @@ main > [data-page-info] {
 
 /* Phones: Undo and Redo only as wide as they need, so Quick Budget and Quick Calendar get the rest */
 @media (max-width: 560px) {
-  .controlsCard.homeControls {
-    grid-template-columns: auto auto minmax(0, 1fr);
-    column-gap: 6px;
-  }
 
   .homeUndo,
   .homeRedo,
@@ -3345,30 +2403,6 @@ main > [data-page-info] {
     justify-self: stretch;
     width: auto;
   }
-}
-
-/* Search: just its magnifying glass, in a circle */
-.homeControls .budgetButton.homeSearch {
-  justify-content: center;
-  width: 2.6em;
-  height: 2.6em;
-  padding: 0;
-  border-radius: 50%;
-}
-
-/* Quick Budget (and the Lists page's Quick Lists) glows: a blue-violet radial gradient from its center and a bright edge (a recommended button, .primary,
-   looks the same), and glows a little more under the pointer */
-.budgetButton.homeQuick,
-.budgetButton.listsQuick {
-  color: var(--PRIMARY_TEXT);
-  background: var(--GLOW_FILL), var(--RECOMMENDED_FILL);
-  border-color: var(--GLOW_EDGE);
-  box-shadow: var(--GLOW_SHADOW);
-}
-
-.budgetButton.homeQuick:not(:disabled):hover,
-.budgetButton.listsQuick:not(:disabled):hover {
-  box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
 }
 
 /* New Entry: the prism, with a + on it, and its name under it */
@@ -3391,62 +2425,11 @@ main > [data-page-info] {
   box-shadow: none;
 }
 
-/* The prism: a thin neon ring (NewEntryRing.webp, in Prismal's own colors) around a solid disk that glows like Quick
-   Entry, with the + on it. Every other theme paints the ring in its own colors in the picture's shape (--RING_FILL,
-   themes.css). */
-.newEntryPrism {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: clamp(52px, 13vw, 84px);
-  height: clamp(52px, 13vw, 84px);
-  border-radius: 50%;
-}
-
-/* The disk: a blue-violet radial gradient from its center over Quick Budget's blue-to-violet, its edge under the ring.
-   Its glow spreads from there, so it hugs the ring. */
-.newEntryPrism::before {
-  content: "";
-  position: absolute;
-  inset: 11%;
-  border-radius: 50%;
-  background: var(--GLOW_FILL), linear-gradient(90deg, rgb(30, 47, 139), rgb(80, 36, 145));
-  box-shadow: 0 0 16px 2px rgba(var(--GLOW_RGB), 0.45), inset 0 0 12px rgba(var(--GLOW_RGB), 0.35);
-  transition: box-shadow var(--SLOW_SHADOW);
-}
-
 .newEntryRing {
   position: absolute;
   inset: 0;
   border-radius: 50%;
   background: url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752") center / 100% 100% no-repeat;
-}
-
-/* Hovered or focused: the ring turns the chosen color (red to orange to gold), it glows that color, and so does the
-   disk's edge */
-.newEntryPrism::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: 50%;
-  background: var(--RING_HOVER_FILL);
-  -webkit-mask: url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752") center / 100% 100% no-repeat;
-  mask: url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752") center / 100% 100% no-repeat;
-  opacity: 0;
-  transition: opacity var(--SLOW_SHADOW);
-}
-
-.newEntryButton:hover .newEntryPrism::before,
-.newEntryButton:focus-visible .newEntryPrism::before {
-  box-shadow: 0 0 20px 4px rgba(var(--PICK_RGB), 0.6), inset 0 0 16px 2px rgba(var(--PICK_RGB), 0.6);
-}
-
-.newEntryButton:hover .newEntryPrism::after,
-.newEntryButton:focus-visible .newEntryPrism::after {
-  opacity: 1;
 }
 
 .newEntryPlus {
@@ -3467,7 +2450,6 @@ main > [data-page-info] {
 .controlsCard .tableToolbar .budgetButton {
   font-size: 1em;
 }
-
 
 /* Steps for each kind of phone (Layout.js wireDeviceGuide): a list picks the kind, and only its part shows. Without
    JavaScript, every part shows under its own name. */
@@ -3912,44 +2894,6 @@ html.lessMotion .budgetPanel.prismFlash {
  *  HOME: THE CALENDAR'S HEADER, AND CALENDAR FRACTALS (Calendar Page.js, Fractals.js)
  *========================================*/
 
-/* Over the calendar: at the left, what it shows ($ the budget, both, or the calendar's entries) and the Calendar
-   Fractals list; at the right, Today, the month with its ‹ and ›, the year, and a date to go to. On a phone the two
-   sides stack. */
-.calendarHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: clamp(6px, 1.4vmin, 12px) clamp(8px, 2vw, 20px);
-  margin: 0 0 clamp(8px, 1.6vmin, 16px);
-  padding: 0 clamp(2px, 0.6vw, 6px);
-  font-size: clamp(11px, 2.9vw, 15px);
-}
-
-.calendarShows,
-.calendarNav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4em;
-  min-width: 0;
-}
-
-.calendarNav {
-  justify-content: flex-end;
-  margin-left: auto;
-}
-
-.calendarHeader .budgetButton,
-.calendarHeader .selectInput,
-.calendarHeader .dateInput {
-  font-size: 1em;
-}
-
-.calendarHeader .budgetButton {
-  padding: 0.4em 0.75em;
-}
-
 /* The three checks (Fractals.js viewChecks): $ (the budget's lines), a calendar (Calendar Fractals' entries), and the
    Kitchen's mark (meals), each on or off. One that's on has a tick and the picked glow; one that's off is dimmer. */
 .calendarView {
@@ -3985,15 +2929,6 @@ html.lessMotion .budgetPanel.prismFlash {
   box-shadow: 0 0 10px rgba(var(--PICK_RGB), 0.6);
 }
 
-/* On a zoomed day there's no room for the ticks: one that's on is filled, as before */
-.cellView .viewTick {
-  display: none;
-}
-
-.cellViewButton[aria-pressed="false"] {
-  opacity: 0.55;
-}
-
 /* The Kitchen's mark (the Kitchen tab's icon), for meals */
 .iconRecipes {
   background-image: url("/Resources/Icons/Recipes.svg?v=5583bfc710");
@@ -4006,16 +2941,6 @@ html.lessMotion .budgetPanel.prismFlash {
   min-width: 2.6em;
   justify-content: center;
   font-weight: bold;
-}
-
-/* What In Bank shows (Calendar Page.js fillShownAccountPickers): a small list beside Calendar Fractals, and one on the
-   Lowest card, once the budget has an Equity account */
-.calendarShows .shownAccountPick {
-  width: auto;
-  max-width: 12em;
-  min-width: 0;
-  padding: 0.35em 0.6em;
-  font-size: 0.9em;
 }
 
 /* The Lowest card's list looks like its Look Ahead button: a glass pill, with a small ▾ drawn in the words' color */
@@ -4084,241 +3009,6 @@ button.fractalPicker[aria-expanded="true"] {
   box-shadow: var(--HOVER_SHADOW);
 }
 
-/* Today glows while the calendar is on this week */
-.calendarNav .budgetButton.isCurrent {
-  border-color: var(--GLOW_EDGE);
-  box-shadow: var(--GLOW_SHADOW);
-}
-
-.calendarNav .calendarStep {
-  min-width: 2.1em;
-  padding-left: 0.4em;
-  padding-right: 0.4em;
-  font-size: 1.15em;
-  line-height: 1;
-}
-
-/* The month and the year: lists (the month's wide enough for September) */
-.calendarNav .calendarMonth {
-  width: auto;
-  min-width: 7.4em;
-}
-
-.calendarNav .calendarYear {
-  width: auto;
-  min-width: 4.6em;
-}
-
-/* Home's count of other devices' edits (Calendar Page.js OTHER DEVICES' EDITS): a round button, a grey 0, or a red
-   count with a red edge */
-.calendarNav a.otherEdits {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 2.3em;
-  font-weight: bold;
-  color: var(--TEXT_DIM);
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.calendarNav a.otherEdits.hasEdits {
-  color: var(--NEGATIVE_TEXT);
-  border-color: var(--NEGATIVE_DAY_EDGE);
-}
-
-/* List Mode's switch: its word stays on one line */
-.calendarNav .listModeSwitch {
-  gap: 0.4em;
-  white-space: nowrap;
-}
-
-/* Home on a phone: the header's buttons are one set that wraps, so List Mode sits with what the calendar shows (after In
-   Bank and the ?) instead of on a row of its own under the month, and Today, the month, and the year keep their row.
-   Up to 540px: wider, the first row is full and List Mode would be on its own row either way. (Quick Calendar's header,
-   with no List Mode, keeps its two groups.) */
-@media (max-width: 540px) {
-  .calendarHeader:has(#listModeSwitch) {
-    justify-content: flex-start;
-    gap: 0.45em 0.4em;
-  }
-
-  .calendarHeader:has(#listModeSwitch) > .calendarShows,
-  .calendarHeader:has(#listModeSwitch) > .calendarNav {
-    display: contents;
-  }
-
-  .calendarHeader:has(#listModeSwitch) > .calendarNav > * {
-    order: 2;
-  }
-
-  .calendarHeader:has(#listModeSwitch) > .calendarNav > .listModeSwitch {
-    order: 1;
-  }
-
-  /* (A line break before Today, so it never joins List Mode's row apart from the month) */
-  .calendarHeader:has(#listModeSwitch)::after {
-    content: "";
-    flex-basis: 100%;
-    height: 0;
-    order: 1;
-  }
-}
-
-/* List Mode (Calendar Page.js LIST MODE): the days as one list that scrolls, as tall as the table it stands in for, each
-   day's name staying at the top while its entries scroll under it */
-.calendarList {
-  position: relative;
-  max-height: 75vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 0.2em;
-  font-size: clamp(13px, 3.4vw, 16px);
-}
-
-.listDay {
-  padding: 0 0 0.5em;
-  border-bottom: 1px solid var(--PANEL_LINE);
-}
-
-.listDay.isPast {
-  opacity: 0.62;
-}
-
-.listDayHead {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.45em 0.2em 0.3em;
-  background: var(--LIST_FILL);
-}
-
-.listDayName {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-size: 1em;
-  color: var(--TEXT_BRIGHT);
-  overflow-wrap: anywhere;
-}
-
-.listDayName .listWeekday {
-  color: var(--TEXT_DIM);
-  font-weight: normal;
-}
-
-/* Today glows, like its day on the calendar; a day below $0 is red */
-.listDay.isToday .listDayName {
-  color: var(--TEXT_HOT);
-  text-shadow: var(--TITLE_GLOW);
-}
-
-.listDay.isToday .listDayHead {
-  box-shadow: inset 3px 0 0 var(--GLOW_EDGE);
-}
-
-.listDay.isNegative .listDayHead {
-  box-shadow: inset 3px 0 0 var(--NEGATIVE_DAY_EDGE);
-}
-
-/* A day's + (a new entry on it), like a zoomed day's */
-button.listDayAdd {
-  flex: 0 0 auto;
-  width: 1.9em;
-  height: 1.9em;
-  margin: 0;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--GLASS_BUTTON);
-  border: 1.5px solid var(--GLASS_LINE_BRIGHT);
-  color: var(--TEXT_BRIGHT);
-  font-size: 1em;
-  line-height: 1;
-  font-family: sans-serif;
-  cursor: pointer;
-}
-
-button.listDayAdd:hover,
-button.listDayAdd:focus-visible {
-  border-color: var(--GLOW_EDGE);
-  box-shadow: var(--HOVER_SHADOW);
-  outline: none;
-}
-
-/* A day's lines: whole (they wrap, unlike a day on the calendar), and an entry can be tapped */
-.listDay > :is(.lineSystem, .lineEntry, .lineEvent) {
-  margin: 0.15em 0.2em 0 0.6em;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* (An entry with a reminder square: the square in the day's left margin, its words wrapping like the others') */
-.listDay > .lineRow {
-  margin: 0.15em 0.2em 0 0.6em;
-}
-
-.listDay > .lineRow > .lineEntry {
-  overflow: visible;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.listDay > :is(.lineEntry, .lineInBank, .lineEvent) {
-  cursor: pointer;
-}
-
-.listDayEmpty {
-  margin: 0.15em 0.2em 0 0.6em;
-  color: var(--TEXT_DIM);
-  font-size: 0.9em;
-}
-
-/* With only the calendar's entries showing, the budget's lines are put away, like on the table (their reminder squares
-   too) */
-.calendarCard[data-view="calendar"] .calendarList :is(.lineSystem, .lineEntry, .lineRow) {
-  display: none;
-}
-
-/* Days that passed are duller (not while one is zoomed or magnified) */
-.elastic-table td.isPast:not(.is-editing):not(.is-magnified) .cell-content {
-  opacity: 0.58;
-}
-
-/* What the calendar shows: with only the calendar's entries, or only the Kitchen's meals, the budget's lines are put
-   away, with their reminder squares (a day keeps its date) */
-.calendarCard[data-view="calendar"] .elastic-table :is(.lineSystem, .lineEntry, .lineRow) {
-  display: none;
-}
-
-/* A calendar entry as a line: a block of its fractal's color (Fractals.js sets it, and black or white words to read on
-   it), with a small calendar, when it is, and its title */
-.lineEvent {
-  align-self: stretch;
-  box-sizing: border-box;
-  margin-top: 0.12em;
-  padding: 0 0.3em;
-  border-radius: 0.3em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow: none;
-}
-
-.lineEvent .eventTime {
-  font-weight: bold;
-}
-
-/* An entry a Quick Calendar icon added that hasn't joined the calendar yet (the Quick Calendar page shows them) */
-.fractalEvent.isWaiting {
-  outline: 1px dashed currentColor;
-  outline-offset: -2px;
-  opacity: 0.85;
-}
-
 /* The Quick Calendar page's New Calendar Entry, with how many entries are waiting beside it (and Quick Lists' New Item,
    with whose lists they are) */
 /* (As wide as the calendar's card under it, with gaps in vmin: in em they were the body's big size) */
@@ -4339,311 +3029,11 @@ button.listDayAdd:focus-visible {
   line-height: 1.4;
 }
 
-/* The small calendar before an entry's words, drawn in the words' own color */
-.eventSprite {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  margin-right: 0.3em;
-  vertical-align: -0.14em;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2.5'/%3E%3Cpath d='M3.5 9.5h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2.5'/%3E%3Cpath d='M3.5 9.5h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-/* A zoomed day's List switch and its times only show on a zoomed day; with List off, the times take the lines' place */
-.elastic-table td:not(.is-editing) :is(.dayListSwitch, .dayTimes) {
-  display: none;
-}
-
-.elastic-table td.is-editing:not(.eventsAsList) .cell-content > :is(.lineEvent:not(.lineMeal), .nowLine) {
-  display: none;
-}
-
-/* A meal (Fractals.js mealLine): a line like the budget's entries, under them and over the calendar's entries, with a
-   small mark in the meals' color, and no block of color behind it */
-.lineEvent.lineMeal {
-  margin-top: 0;
-  padding: 0;
-  border-radius: 0;
-  color: var(--TEXT_BRIGHT);
-  background: none;
-  text-shadow: inherit;
-}
-
-.mealMark {
-  display: inline-block;
-  width: 0.55em;
-  height: 0.55em;
-  margin-right: 0.35em;
-  vertical-align: 0.08em;
-  border-radius: 50%;
-  background: var(--MEAL_MARK, currentColor);
-  box-shadow: 0 0 4px var(--MEAL_MARK, transparent);
-}
-
-.elastic-table td.is-editing :is(.fractalEvent, .dayListSwitch, .dayTimesScroll) {
-  pointer-events: auto;
-}
-
-.elastic-table td.is-editing .fractalEvent {
-  cursor: pointer;
-}
-
-.elastic-table td.is-editing .fractalEvent:hover,
-.elastic-table td.is-editing .fractalEvent:focus-visible {
-  filter: brightness(1.15);
-  outline: none;
-}
-
-.dayListSwitch {
-  align-self: flex-start;
-  margin: 0.3em 0 0.2em;
-  font-size: 0.85em;
-  text-shadow: none;
-}
-
-.dayListSwitch .pillSwitch {
-  --SWITCH_H: 22px;
-}
-
-/* (A computer's zoomed day is drawn at twice its size, so its switch is made half as big to match) */
-.elastic-table td.is-editing:not(.is-fullZoom) .dayListSwitch .pillSwitch {
-  zoom: 0.5;
-}
-
-/* The times use the day's left margin for their hours, so the blocks get the room (-4px: the day's padding, .cell-content) */
-.dayTimes {
-  align-self: stretch;
-  box-sizing: border-box;
-  margin-top: 0.2em;
-  margin-left: -4px;
-  text-shadow: none;
-}
-
-/* The entries that take all day, in a row over the times */
-.dayTimes .dayChip {
-  margin-bottom: 0.15em;
-}
-
-/* The times: the hours down the left and the blocks beside them. It's as tall as its hours, so the page scrolls, never
-   the day. */
-.dayTimesScroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  padding: 0.6em 0 0.7em;
-}
-
-.dayTimesGrid {
-  position: relative;
-  display: flex;
-  min-width: 100%;
-  width: max-content;
-}
-
-/* The hours have no background of their own: the day shows behind them in whatever color it is (today's glow, red below
-   $0, yellow for reminders, orange when the Pantry runs short). The blocks beside them share the day's width, so none
-   ever scrolls under them. */
-.dayHours {
-  position: relative;
-  z-index: 3;
-  flex: 0 0 auto;
-  width: 2.8em;
-}
-
-/* (Each label sits at its hour in the day's own text size, the same as the blocks, with smaller words inside it) */
-.dayHour {
-  position: absolute;
-  right: 0.3em;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--TEXT_DIM);
-  transform: translateY(-50%);
-}
-
-.dayHour span {
-  font-size: 0.66em;
-}
-
-/* A faint line at each hour */
-.dayBlocks {
-  position: relative;
-  flex: 1 1 auto;
-  background: repeating-linear-gradient(to bottom, rgba(var(--TINT_RGB), 0.16) 0, rgba(var(--TINT_RGB), 0.16) 1px, transparent 1px, transparent calc(2.2em * var(--hourScale, 1)));
-  border-bottom: 1px solid rgba(var(--TINT_RGB), 0.16);
-}
-
 /* A repeating entry's day deleted or moved by itself (Fractals.js goneLine, and a recurring budget entry's $0.00 blocker:
    Budget UI.js renderEntryLine): dimmed, on the day it would have landed */
-.lineEntry.isGone,
-.lineEvent.isGone {
+.lineEntry.isGone{
   opacity: 0.55;
   cursor: default;
-}
-
-.eventGone {
-  font-weight: bold;
-}
-
-/* An entry's block, with a dark edge so blocks side by side tell apart: each is placed and sized by Fractals.js timesBlock
-   (its left and width: a share of the day, or a column of its own past three across) */
-.timeBlock,
-.timeTravel {
-  position: absolute;
-  box-sizing: border-box;
-  border-radius: 0.35em;
-}
-
-.timeBlock {
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 0.1em 0.35em;
-  overflow: hidden;
-  line-height: 1.15;
-  box-shadow: 0 0 0 1px rgba(var(--SHADE_RGB), 0.55);
-}
-
-.timeBlockTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: bold;
-}
-
-/* A short block (under an hour, Fractals.js: a line for its title and no more) has no room above or below its title: a
-   half hour is just tall enough for the line's letters */
-.timeBlock[data-short] {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-.timeBlockTime {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.8em;
-  opacity: 0.85;
-}
-
-/* A block over another in its lane (past three across, Fractals.js layOut): a stronger edge, so where it starts shows */
-.timeBlock.isOver {
-  box-shadow: 0 0 0 1px rgba(var(--SHADE_RGB), 0.8), -2px 0 6px rgba(var(--SHADE_RGB), 0.6);
-}
-
-/* A title that doesn't fit shows more of itself (Fractals.js fitTitles): a short block reaches right, over the columns
-   beside it (over the blocks there, under the now-line), with a stronger edge; a tall, narrow one's title runs down it,
-   sideways; another tall one's title wraps onto the lines it has. Past that, "..." */
-.timeBlock.isReaching {
-  z-index: 5;
-  box-shadow: 0 0 0 1px rgba(var(--SHADE_RGB), 0.85), 0 2px 8px rgba(var(--SHADE_RGB), 0.6);
-}
-
-.timeBlock.isUpright {
-  padding: 0.25em 0.1em;
-}
-
-.timeBlock.isUpright .timeBlockTitle {
-  writing-mode: vertical-rl;
-  align-self: flex-start; /* (At the left edge: stretched, sideways words would start at the block's right) */
-  flex: 0 1 auto;
-  min-height: 0;
-  max-height: 100%;
-  font-size: 0.9em;
-}
-
-.timeBlock.isUpright .timeBlockTime {
-  display: none;
-}
-
-.timeBlock.isWrapped .timeBlockTitle {
-  display: -webkit-box;
-  flex: 0 0 auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--lines, 2);
-  line-clamp: var(--lines, 2);
-}
-
-/* The time now, on today (Fractals.js nowLine): a line across the blocks with the time at its left, and among a list's
-   lines, a line with the time before it */
-.nowLine {
-  position: relative;
-  box-sizing: border-box;
-  height: 0;
-  border-top: 2px solid var(--NOW_LINE, #ff4d6d);
-  pointer-events: none;
-}
-
-.dayBlocks > .nowLine {
-  position: absolute;
-  left: -0.35em;
-  right: 0;
-  z-index: 6;
-}
-
-.dayBlocks > .nowLine::before {
-  content: "";
-  position: absolute;
-  top: -0.3em;
-  left: 0;
-  width: 0.5em;
-  height: 0.5em;
-  margin-top: -1px;
-  border-radius: 50%;
-  background: var(--NOW_LINE, #ff4d6d);
-}
-
-.nowTime {
-  position: absolute;
-  top: -0.6em;
-  right: 0.2em;
-  padding: 0 0.3em;
-  font-size: 0.62em;
-  line-height: 1.2;
-  font-weight: bold;
-  color: #fff;
-  background: #d1193e; /* (A deeper red than the line, so its small white time is easy to read) */
-  border-radius: 0.4em;
-  text-shadow: none;
-}
-
-/* Among lines (a zoomed day's List, and List Mode), it takes a little room of its own */
-.cell-content > .nowLine,
-.listDay .nowLine {
-  align-self: stretch;
-  margin: 0.55em 0 0.4em;
-}
-/* Travel time: dimmer, above the block, with a dashed edge, and over any block under it (taps go through to that one) */
-.timeTravel {
-  z-index: 2;
-  pointer-events: none;
-  border: 1px dashed rgba(var(--TINT_RGB), 0.5);
-  border-bottom: none;
-  border-radius: 0.35em 0.35em 0 0;
-}
-
-/* A phone's zoomed day draws the day inside a screen-wide box: its calendar entries stay as wide as the day */
-.elastic-table td.is-editing.is-fullZoom .cell-content > :is(.lineEvent, .dayTimes) {
-  align-self: flex-start;
-  width: calc(var(--dayW, 100%) - 8px * var(--zoomText, 1));
-  max-width: none;
-}
-
-.elastic-table td.is-editing.is-fullZoom .cell-content > .dayTimes {
-  margin-left: calc(-4px * var(--zoomText, 1));
-  width: calc(var(--dayW, 100%) - 4px * var(--zoomText, 1));
-}
-
-.elastic-table td.is-editing.is-fullZoom .cell-content > .nowLine {
-  align-self: flex-start;
-  width: calc(var(--dayW, 100%) - 8px * var(--zoomText, 1));
-}
-
-.elastic-table td.is-editing.is-fullZoom .cell-content > .dayTimes {
-  overflow: visible;
 }
 
 /* The Calendar Fractals list (a small window under the picker), and a fractal's color. (Its words are the window's size,
@@ -6163,11 +4553,6 @@ html.lessMotion .sheetForm.isOpening {
   gap: 0.5em;
 }
 
-/* Home's calendar header's ? and what it opens, under the header */
-.calendarHeaderHelp {
-  margin: 0.3em 0 0.6em;
-}
-
 /* A goal's How You'll Get There (Bob Page.js goalPlanFields): the one Bob worked out is dimmer and slanted, so the two you
    filled in stand out */
 .goalPlan .isWorkedOut,
@@ -7505,8 +5890,6 @@ html.lessMotion .foldChevron {
 }
 
 /* (Held down, an entry opens its quick menu: a phone's own text selection and its callout stay out of the way) */
-.elastic-table td.is-editing :is(.lineEntry, .fractalEvent),
-#calendarList :is(.lineEntry, .fractalEvent),
 .accountEntryButton {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -9189,10 +7572,6 @@ button.snapshotChoice:focus-visible {
     margin-left: 0;
     margin-right: 0;
   }
-
-  .menuLinks {
-    width: var(--PAGE_WIDTH);
-  }
 }
 
 /*========================================*
@@ -9215,54 +7594,6 @@ button.snapshotChoice:focus-visible {
   --SHORT_TEXT: #ffb366;
 }
 
-/* A day the Pantry doesn't have enough for (Settings' switch on, while Meals shows) glows orange, and one that's also
-   below $0 is red at its top and orange at its bottom; solid while it's zoomed or magnified, like a red day */
-.elastic-table td.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--MEAL_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 8px rgba(255, 150, 40, 0.3);
-}
-
-.elastic-table td.isToday.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--GLOW_FILL), var(--MEAL_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 12px rgba(255, 150, 40, 0.6);
-}
-
-.elastic-table td.isNegative.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--RED_ORANGE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 8px rgba(255, 90, 50, 0.35);
-}
-
-.elastic-table td.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--MEAL_DAY_SOLID);
-}
-
-.elastic-table td.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--RED_ORANGE_DAY_SOLID);
-}
-
-.elastic-table td.is-editing.is-fullZoom.isMealShort .cell-content::before {
-  background: var(--MEAL_DAY_SOLID);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
-}
-
-.elastic-table td.is-editing.is-fullZoom.isNegative.isMealShort .cell-content::before {
-  background: var(--RED_ORANGE_DAY_SOLID);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
-}
-
-/* (The dim weekday is too faint on the orange too) */
-.elastic-table td.isMealShort .lineWeekday {
-  color: var(--TEXT_BRIGHT);
-}
-
-.listDay.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--MEAL_DAY_EDGE);
-}
-
-.listDay.isNegative.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--NEGATIVE_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
-}
-
 /* A day with an entry that has reminders glows yellow (Calendar Page.js, remindedToday: from when they're set until its
    day passes, unless the entry's OK stopped it): a yellow edge and glow on any day, and a yellow fill on one that isn't
    red or orange already (light cards' versions are at the end). */
@@ -9270,25 +7601,6 @@ button.snapshotChoice:focus-visible {
   --REMIND_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.5) 0%, rgba(200, 170, 0, 0) 55%);
   --REMIND_DAY_EDGE: rgba(255, 220, 60, 0.95);
   --REMIND_DAY_GLOW: rgba(255, 220, 60, 0.55);
-}
-
-.elastic-table td.isReminded:not(.is-fullZoom) .cell-content {
-  outline: 2px solid var(--REMIND_DAY_EDGE);
-  outline-offset: -2px;
-}
-
-.elastic-table td.isReminded:not(.isNegative):not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--REMIND_DAY_FILL);
-  box-shadow: 0 0 12px var(--REMIND_DAY_GLOW);
-}
-
-.elastic-table td.isToday.isReminded:not(.isNegative):not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--REMIND_DAY_FILL);
-}
-
-.elastic-table td.is-editing.is-fullZoom.isReminded .cell-content::before {
-  outline: 2px solid var(--REMIND_DAY_EDGE);
-  outline-offset: -2px;
 }
 
 /* Yellow with the other colors: yellow at the top left, orange at the top right, and red along the bottom. Yellow and
@@ -9307,76 +7619,6 @@ button.snapshotChoice:focus-visible {
     linear-gradient(90deg, rgba(200, 170, 0, 0.6) 0%, rgba(150, 70, 0, 0.75) 100%);
   --THREE_DAY_SOLID: linear-gradient(180deg, rgba(112, 12, 44, 0) 35%, rgb(112, 12, 44) 100%),
     linear-gradient(90deg, rgb(72, 58, 3), rgb(106, 50, 4));
-}
-
-.elastic-table td.isReminded:not(.isNegative):not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded:not(.isNegative):not(.isMealShort) .cell-content::before {
-  background: var(--REMIND_DAY_SOLID);
-}
-
-.elastic-table td.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom) .cell-content {
-  background: var(--YELLOW_ORANGE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
-}
-
-.elastic-table td.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom) .cell-content {
-  background: var(--YELLOW_RED_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
-}
-
-.elastic-table td.isReminded.isNegative.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--THREE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
-}
-
-.elastic-table td.isReminded.isMealShort:not(.isNegative):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isMealShort:not(.isNegative) .cell-content::before {
-  background: var(--YELLOW_ORANGE_DAY_SOLID);
-}
-
-.elastic-table td.isReminded.isNegative:not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative:not(.isMealShort) .cell-content::before {
-  background: var(--YELLOW_RED_DAY_SOLID);
-}
-
-.elastic-table td.isReminded.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative.isMealShort .cell-content::before {
-  background: var(--THREE_DAY_SOLID);
-}
-
-/* (Today keeps its glow over any of them) */
-.elastic-table td.isToday.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--YELLOW_ORANGE_DAY_FILL);
-}
-
-.elastic-table td.isToday.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--YELLOW_RED_DAY_FILL);
-}
-
-.elastic-table td.isToday.isReminded.isNegative.isMealShort:not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--THREE_DAY_FILL);
-}
-
-/* (The dim weekday is too faint on the yellow too) */
-.elastic-table td.isReminded .lineWeekday {
-  color: var(--TEXT_BRIGHT);
-}
-
-.listDay.isReminded.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
-}
-
-.listDay.isReminded.isNegative .listDayHead {
-  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--NEGATIVE_DAY_EDGE);
-}
-
-.listDay.isReminded.isNegative.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE), inset 9px 0 0 var(--NEGATIVE_DAY_EDGE);
-}
-
-.listDay.isReminded .listDayHead {
-  outline: 2px solid var(--REMIND_DAY_EDGE);
-  outline-offset: -2px;
 }
 
 /* The Kitchen tab's cards: each heading is a button that opens and closes it, with how many it has and an arrow. The
@@ -10067,11 +8309,6 @@ html.lightCards {
 
 .listsNewItem {
   margin-left: 0.2em;
-}
-
-.listsNewItem .newEntryPrism {
-  width: 2.9em;
-  height: 2.9em;
 }
 
 .listsNewItem .newEntryPlus {

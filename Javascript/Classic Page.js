@@ -81,10 +81,10 @@ window.PageFrame = (() => {
 
   const ICONS = "/Resources/Icons/";
   const BUTTONS = {
-    Snapshot: ["/testing/snapshot.html", "Snapshot.svg"],
-    Menu: ["/testing/menu/", "Menu.webp"],
-    Back: ["/testing/menu/", "BackNav.webp"],
-    Home: ["/testing/", "HomeNav.webp"],
+    Snapshot: ["/snapshot.html", "Snapshot.svg"],
+    Menu: ["/menu/", "Menu.webp"],
+    Back: ["/menu/", "BackNav.webp"],
+    Home: ["/", "HomeNav.webp"],
     Logout: ["logout", "Logout.webp"]
   };
   // The pages with their name in their info card: the header has the site's there
@@ -290,7 +290,7 @@ window.PageFrame = (() => {
       const NAME = make("span", INFO.picture ? "menuLinkName hasPicture" : "menuLinkName", INFO.picture ? "" : INFO.name);
       if (INFO.picture) NAME.append(image(INFO.picture, "menuLinkPicture"), make("span", "", INFO.name));
       LINK.append(NAME, make("span", "menuLinkAbout", INFO.about));
-      LINKS.insertBefore(LINK, LINKS.querySelector('a.menuLink[href="/testing/settings.html"]'));
+      LINKS.insertBefore(LINK, LINKS.querySelector('a.menuLink[href="/settings.html"]'));
     }
   };
 })();

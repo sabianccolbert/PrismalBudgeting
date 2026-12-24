@@ -15,10 +15,10 @@ window.Frame = (() => {
 
   // The calendar and the kitchen's windows (New Entry's calendar entries and meals, and undoing them), in order
   const ENTRY_SCRIPTS = [
-    [() => typeof Calendars !== "undefined", "/testing/Javascript/Calendars.js"],
-    [() => window.Holidays, "/testing/Javascript/Holidays.js"],
-    [() => window.Fractals, "/testing/Javascript/Fractals.js"],
-    [() => window.KitchenUI, "/testing/Javascript/Kitchen UI.js"]
+    [() => typeof Calendars !== "undefined", "/Javascript/Calendars.js"],
+    [() => window.Holidays, "/Javascript/Holidays.js"],
+    [() => window.Fractals, "/Javascript/Fractals.js"],
+    [() => window.KitchenUI, "/Javascript/Kitchen UI.js"]
   ];
 
   const loading = new Map(); // A script's address -> the promise it's in
@@ -87,7 +87,7 @@ window.Frame = (() => {
     const first = () => busy(button, async () => {
       await entryScripts();
       try {
-        await bring("/testing/Javascript/Budget Search.js");
+        await bring("/Javascript/Budget Search.js");
       } catch (error) {
         return BudgetUI.showToast("Couldn't open Search. Please try again.", true);
       }
@@ -120,9 +120,9 @@ window.Frame = (() => {
     mine.id = "myChanges";
     const others = element("a", "otherEdits");
     others.id = "otherEdits";
-    others.href = "/testing/menu/logs.html";
+    others.href = "/menu/logs.html";
     const logs = element("a", "budgetButton", "Open Change Logs");
-    logs.href = "/testing/menu/logs.html";
+    logs.href = "/menu/logs.html";
     const links = element("div", "panelButtons");
     links.append(logs);
     box.append(title, steps, element("h4", "", "Here, Since This Tab Opened"), mine, element("h4", "", "On Your Other Devices"), others, links);
@@ -189,36 +189,6 @@ window.Frame = (() => {
     window.workspaceReady.then(drawCounter);
   }
 
-  // ---------- The Testing side's own button ----------
-
-  // What Testing is, and the way back to the site
-  function wireTesting() {
-    // (Modern's bar, or Classic's header)
-    const tools = document.querySelector(".topTools") || document.querySelector("header .brandText");
-    if (!window.TESTING_SIDE || !tools) return;
-    const button = element("button", "testingTag", "Testing");
-    button.type = "button";
-    button.setAttribute("aria-haspopup", "dialog");
-    const about = element("section", "budgetCard helpView toolBox");
-    about.id = "testingBox";
-    about.hidden = true;
-    about.setAttribute("aria-labelledby", "testingTitle");
-    const title = element("h3", "", "You're In Testing");
-    title.id = "testingTitle";
-    const back = element("a", "budgetButton primary", "Back To The Site");
-    back.href = "/";
-    const links = element("div", "panelButtons");
-    links.append(back);
-    about.append(title,
-      element("p", "", "This is the site's new look, working (Style And Theme, in Settings, switches this device between it and the look the site has now). It has a budget and settings of its own, picked the first time it opened, so what you change here stays here."),
-      element("p", "", "If you picked one of the site's own budgets instead (its name is at the top), changes to it are real ones, on both sides."),
-      element("p", "", "Your account, and who you share budgets with, are the same on both sides, and so are the reminders your phone gets: they come from the site's budget."),
-      links);
-    ScreenLayer.element.append(about);
-    button.addEventListener("click", () => window.openMadeHelp(about, button));
-    tools.append(button);
-  }
-
   // The Menu shows nothing of the budget, but the buttons around it need it
   function wireMenuStatus() {
     const status = window.PAGE === "menu" ? byId("dataStatus") : null;
@@ -230,7 +200,6 @@ window.Frame = (() => {
     });
   }
 
-  wireTesting();
   wireMenuStatus();
   wireCounter();
   wireSearchButton();

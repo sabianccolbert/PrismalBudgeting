@@ -13,7 +13,8 @@ window.Fractals = (() => {
   const VIEW_KEY = "prismal_calendar_view";   // Whether Home's calendar shows the budget's lines and the Calendar Fractals'
                                               // entries: "budget", "both", "calendar", or "none" (Meals: checked or not)
   const OFF_KEY = "prismal_fractals_off";     // The fractals unchecked here: [id, ...] ("shared" for Shared With You)
-  const LIST_KEY = "prismal_calendar_list";   // "1": a zoomed day lists its calendar entries instead of drawing blocks
+  const LIST_KEY = "prismal_calendar_list";   // "1": an open day lists its calendar entries instead of drawing blocks
+  const HOURS_KEY = "prismal_day_hours";     // "1": an open day shows all 24 hours, not only the ones its entries are in
   const ICONS_KEY = "prismal_quickcal_icons"; // The Quick Calendar icons this device made or used (the starts of their keys' hashes)
   const VIEWS = ["budget", "both", "calendar", "none"];
 
@@ -24,8 +25,8 @@ window.Fractals = (() => {
   const MAX_NOTES = LIMITS.note;
   const MAX_ALERTS = LIMITS.alerts;
   const DAY_MINUTES = 1440;
-  const HOUR_EM = 2.2;         // How tall an hour is beside a zoomed day's times
-  // A length that many hours down a zoomed day's times, at the hour's height now (Process Budget.js squeezes its grid's
+  const HOUR_EM = 2.2;         // How tall an hour is beside an open day's times
+  // A length that many hours down an open day's times, at the hour's height now (Classic Days.js squeezes its grid's
   // --hourScale while two fingers pinch the day, so all 24 hours fit)
   const hoursDown = (hours) => `calc(${+(hours * HOUR_EM).toFixed(4)}em * var(--hourScale, 1))`;
   const MIN_BLOCK_MINUTES = 30; // The shortest a block is drawn (so its title fits)
@@ -362,6 +363,7 @@ window.Fractals = (() => {
 
   // Does a zoomed day list its calendar entries (instead of drawing them beside the hours)?
   const listMode = () => read(LIST_KEY) === "1";
+  const allHours = () => CLASSIC_STYLE || read(HOURS_KEY) === "1"; // (A Classic day always shows them all)
 
   // A fractal by its id: the account's or the budget's, a linked one, Holidays, or Meals (null for none)
   function fractalById(fractalId) {
@@ -392,9 +394,6 @@ window.Fractals = (() => {
     const luminance = 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
     return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? "#000000" : "#ffffff";
   }
-
-  // A color with some of the page showing through it
-  const seeThrough = (hex, alpha) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${alpha})`;
 
   //#endregion
 
@@ -720,13 +719,6 @@ window.Fractals = (() => {
   // #region A DAY'S CALENDAR ENTRIES
   // =====================================================================
 
-  // The small calendar before an entry's words (drawn in the words' own color: budgetStyle.css .eventSprite)
-  function sprite() {
-    const mark = el("span", "eventSprite");
-    mark.setAttribute("aria-hidden", "true");
-    return mark;
-  }
-
   // What every drawn entry carries, so a tap knows which one it is and which day's
   function mark(node, part) {
     node.classList.add("fractalEvent");
@@ -737,32 +729,40 @@ window.Fractals = (() => {
     if (part.event.ownDay) node.dataset.own = part.event.ownDay;
     // (One a Quick Calendar icon added that hasn't joined the calendar yet has a dashed edge)
     node.classList.toggle("isWaiting", !!part.event.waiting);
-    const color = colorOf(part.event.fractal);
-    node.style.color = textOn(color);
-    return color;
+    colorIn(node, part);
   }
 
-  // An entry as a line: its calendar mark, when it is, and its title, in a block of its fractal's color
+  // Its fractal's color, and black or white words to read on it, for its style's sheet to draw it in
+  function colorIn(node, part) {
+    const color = colorOf(part.event.fractal);
+    node.style.setProperty("--eventColor", color);
+    node.style.setProperty("--eventWords", textOn(color));
+  }
+
+  // An entry as a line: its calendar mark, when it is, and its title, in its fractal's color
   function eventLine(part) {
     if (part.gone) return goneLine(part);
     if (isMeal(part)) return mealLine(part);
     const line = BudgetUI.noTranslate(el("div", "lineEvent fractalPart"));
-    line.style.background = mark(line, part);
-    line.append(sprite(), el("span", "eventTime", partWords(part)), " ", ...changedWords(part), part.event.title);
+    mark(line, part);
+    line.append(window.Icons.mark("event", "eventSprite"), el("span", "eventTime", partWords(part)), " ", ...changedWords(part), part.event.title);
     line.setAttribute("aria-label", `${part.event.title}, ${partWords(part, false)}${part.changed ? ", changed by itself" : ""}`);
     return line;
   }
 
-  // A meal as a line, drawn like the budget's entries (no block of color: a mark in the meals' color, and the day's own
-  // words), between them and the calendar's entries. It stays a line on a zoomed day that draws blocks.
+  // The foods a meal's day runs short of (their names), and whether it does
+  const shortOf = (part) => (window.Kitchen ? window.Kitchen.mealShortOf(part.event.meal, part.on || part.day) : []);
+  const isShortMeal = (part) => isMeal(part) && shortOf(part).length > 0;
+
+  // A meal as a line, drawn like the budget's entries (its mark, a bowl, is empty when the Pantry is short for it), before
+  // the calendar's entries. On an open day, it says what's short.
   function mealLine(part) {
     const line = BudgetUI.noTranslate(el("div", "lineEvent lineMeal fractalPart"));
-    line.style.setProperty("--MEAL_MARK", mark(line, part));
-    line.style.color = "";
-    const icon = el("span", "mealMark");
-    icon.setAttribute("aria-hidden", "true");
-    line.append(icon, ...changedWords(part), part.event.title);
-    line.setAttribute("aria-label", `${part.event.title}, a meal${part.changed ? ", changed by itself" : ""}`);
+    mark(line, part);
+    const short = part.gone ? [] : shortOf(part);
+    line.append(window.Icons.mark(short.length ? "short" : "meal", "mealMark"), ...changedWords(part), part.event.title);
+    if (short.length) line.dataset.about = `The Pantry is short: ${short.join(", ")}`;
+    line.setAttribute("aria-label", `${part.event.title}, a meal${part.changed ? ", changed by itself" : ""}${short.length ? `. The Pantry is short: ${short.join(", ")}` : ""}`);
     return line;
   }
 
@@ -776,9 +776,7 @@ window.Fractals = (() => {
   // moved to, "Moved 12/05 • Title", dimmed. It isn't one to tap: its own day is.
   function goneLine(part) {
     const line = BudgetUI.noTranslate(el("div", "lineEvent fractalPart isGone"));
-    const color = colorOf(part.event.fractal);
-    line.style.background = color;
-    line.style.color = textOn(color);
+    colorIn(line, part);
     line.append(el("span", "eventGone", part.gone === "deleted" ? "Deleted" : `Moved ${showDay(dayOf(part.gone))}`), ` • ${part.event.title}`);
     line.setAttribute("aria-label", part.gone === "deleted" ? `${part.event.title}, deleted on this day` : `${part.event.title}, moved to ${showWeekdayDate(dayOf(part.gone))}`);
     return line;
@@ -867,16 +865,23 @@ window.Fractals = (() => {
     return line;
   }
 
-  // A zoomed day's times: the hours down the left (midnight to midnight), and a block for each entry with a time, in its
-  // fractal's color with a little of the page showing through, its travel time dimmer above it (over anything under it).
+  // An open day's times: the hours down the left (an hour before its first entry to an hour after its last, or midnight to
+  // midnight with All 24 Hours on), and a block for each entry with a time, in its fractal's color, its travel time dimmer
+  // above it (over anything under it).
   // Blocks share the width up to SIDE_BY_SIDE across, and past that go over one another (see layOut); a title that doesn't
   // fit shows more of itself once the day has its size (fitTitles). On today, a line across it at the time now. It's as tall
   // as its hours, so the page scrolls, never the day.
   function timesBlock(parts, date) {
     const { blocks } = layOut(parts);
+    const all = allHours();
+    const first = all ? 0 : Math.max(0, Math.floor(Math.min(...blocks.map(block => block.from)) / 60) - 1);
+    const last = all ? 24 : Math.min(24, Math.ceil(Math.max(...blocks.map(block => block.end)) / 60) + 1);
     const scroller = el("div", "dayTimesScroll");
     const grid = el("div", "dayTimesGrid");
+    // (The grid is the whole day, moved up so its first hour showing is at the top)
+    scroller.style.height = hoursDown(last - first);
     grid.style.height = hoursDown(24);
+    grid.style.marginTop = hoursDown(-first);
     const hours = el("div", "dayHours");
     for (let hour = 0; hour <= 24; hour++) {
       const label = el("span", "dayHour");
@@ -892,22 +897,19 @@ window.Fractals = (() => {
       const wide = `${(block.span / block.columns) * 100}%`;
       const left = inset ? `calc(${share} + ${inset}em)` : share;
       const width = inset ? `calc(${wide} - ${inset}em)` : wide;
-      const color = colorOf(block.part.event.fractal);
       if (block.from < block.start) {
         const travel = el("div", "timeTravel");
         travel.style.top = hoursDown(block.from / 60);
         travel.style.height = hoursDown((block.start - block.from) / 60);
         travel.style.left = left;
         travel.style.width = width;
-        travel.style.background = seeThrough(color, 0.35);
+        colorIn(travel, block.part);
+        if (!CLASSIC_STYLE) travel.append(el("span", "", `${block.start - block.from} min to get there`));
         travel.setAttribute("aria-hidden", "true");
         area.append(travel);
       }
       const node = BudgetUI.noTranslate(el("div", "timeBlock"));
       mark(node, block.part);
-      // (A little of the day shows through; solid while it reaches over other blocks, so its words read as they're colored)
-      node.style.background = node.dataset.fill = seeThrough(color, 0.86);
-      node.dataset.solid = seeThrough(color, 1);
       node.style.top = hoursDown(block.start / 60);
       node.style.height = hoursDown((block.end - block.start) / 60);
       node.style.left = node.dataset.left = left;
@@ -927,7 +929,7 @@ window.Fractals = (() => {
       area.append(node);
     }
     const now = nowOn(date);
-    if (now !== null) {
+    if (now !== null && now >= first * 60 && now <= last * 60) {
       const line = nowLine(now);
       line.classList.remove("fractalPart");
       line.style.top = hoursDown(now / 60);
@@ -969,7 +971,7 @@ window.Fractals = (() => {
   // there has to stay in sight: another block's title (one starting while it's there), a title that runs down its block,
   // or another short block's reach. A taller one turns its title sideways, down the block, when the block is taller than
   // it is wide, or else lets it wrap onto the lines the block has. Past that, its title ends in "..." as always. Each block
-  // starts again from where layOut put it. Not while a pinch squeezes the day's hours (--hourScale, Process Budget.js's
+  // starts again from where layOut put it. Not while a pinch squeezes a Classic day's hours (--hourScale, Classic Days.js's
   // PINCHING THE ZOOMED DAY), which changes their size on every frame: they're fitted again once they're back to it.
   function fitTitles(area) {
     const areaWidth = area.clientWidth;
@@ -980,7 +982,6 @@ window.Fractals = (() => {
       node.style.left = node.dataset.left;
       node.style.width = node.dataset.width;
       node.style.zIndex = node.dataset.z || "";
-      node.style.background = node.dataset.fill;
       node.style.removeProperty("--lines");
     }
     // (Everything measured at once, as layOut put it, then changed, then measured once more for the reaches)
@@ -1033,7 +1034,6 @@ window.Fractals = (() => {
       block.node.style.left = `${(from / areaWidth) * 100}%`;
       block.node.style.width = `${((to - from) / areaWidth) * 100}%`;
       block.node.style.zIndex = ""; // (Over whatever it reaches across: budgetStyle.css .isReaching)
-      block.node.style.background = block.node.dataset.solid;
       block.node.classList.add("isReaching");
       reaches.push({ left: from, right: to, top: block.top, bottom });
     }
@@ -1048,8 +1048,8 @@ window.Fractals = (() => {
     return later === -1 ? parts.length : later;
   }
 
-  // Draw a day's calendar entries into its cell (a day of Home's calendar, or a guest day), after the budget's lines: a
-  // line for each, and for a zoomed day, its List switch and its times. Nothing while the calendar shows only the budget.
+  // Draw a day's calendar entries into its cell, after the budget's lines, a line for each. The open day has them in
+  // sections of their own (drawOpenSections). Nothing while the calendar shows only the budget.
   function renderDay(td, date) {
     const content = td.querySelector(".cell-content");
     if (!content) return;
@@ -1057,21 +1057,26 @@ window.Fractals = (() => {
     td.classList.remove("hasEvents");
     if (!data || view() === "budget") return;
     const parts = eventsOn(date);
-    if (parts.length === 0) return;
-    td.classList.add("hasEvents");
-    const before = content.querySelector(".cell-action-btn");
-    const add = (node) => content.insertBefore(node, before);
-    const zoomed = td.classList.contains("is-editing");
-    // (On a zoomed day, today's lines have the now-line among them)
-    const nowAt = zoomed ? nowIndex(parts, date) : null;
-    parts.forEach((part, index) => {
-      if (index === nowAt) add(nowLine(nowOn(date)));
-      add(eventLine(part));
-    });
-    if (nowAt === parts.length) add(nowLine(nowOn(date)));
-    if (!zoomed) return;
+    td.classList.toggle("hasEvents", parts.length > 0);
+    if (!td.classList.contains("is-editing")) addLines(content, parts.map(eventLine));
+    else if (CLASSIC_STYLE) drawZoomedParts(td, content, parts, date);
+    else drawOpenSections(content.querySelector(".openBody"), parts, date);
+  }
 
-    // The zoomed day: List (the lines above) or blocks (the all-day ones in a row, then the times)
+  // A day's calendar lines after its budget's (and before a Classic day's own buttons, which come last)
+  function addLines(content, lines) {
+    const buttons = content.querySelector(".cell-action-btn");
+    lines.forEach(line => content.insertBefore(line, buttons));
+  }
+
+  // A Classic day zoomed in: a line for each entry (today's with the now-line among them), and its List switch. With List
+  // off, the all-day ones in a row and then the times take the lines' place (classic.css).
+  function drawZoomedParts(td, content, parts, date) {
+    if (parts.length === 0) return;
+    const lines = parts.map(eventLine);
+    const nowAt = nowIndex(parts, date);
+    if (nowAt !== null) lines.splice(nowAt, 0, nowLine(nowOn(date)));
+    addLines(content, lines);
     const listSwitch = BudgetUI.checkboxField({ label: "List", checked: listMode() });
     listSwitch.el.classList.add("dayListSwitch", "fractalPart");
     listSwitch.input.addEventListener("change", () => {
@@ -1090,7 +1095,7 @@ window.Fractals = (() => {
         times.append(chip);
       }
       if (timed.length > 0) times.append(timesBlock(timed, date));
-      add(times);
+      addLines(content, [times]);
     }
     // Each line (a List's, or an all-day one over the times) is a stop for the Tab key that Enter or Space opens, like
     // the budget's entries and the blocks (a line hidden behind the blocks is skipped)
@@ -1100,21 +1105,85 @@ window.Fractals = (() => {
     });
   }
 
-  // A day just zoomed in (Process Budget.js zoomDay): its switch and times go in before it's measured. While the
-  // calendar shows only its own entries, the page then scrolls to the day's first block when it's below the screen (the
-  // hours start at midnight, and most days start later).
+  // The open day's calendar entries (beside their hours, or as a list) and its meals, each a section with its name, while the
+  // calendar shows them
+  function drawOpenSections(body, parts, date) {
+    if (!body) return;
+    const shown = shows();
+    const section = (name, title, ...more) => {
+      const made = el("div", `${name} fractalPart`);
+      const head = el("div", "openTitle");
+      head.append(el("h3", "", title), ...more);
+      made.append(head);
+      body.append(made);
+      return made;
+    };
+    // (Each entry's line is a stop for the Tab key that Enter or Space opens, like the budget's entries and the blocks)
+    const line = (part) => {
+      const made = eventLine(part);
+      made.classList.remove("fractalPart");
+      if (!part.gone) {
+        made.tabIndex = 0;
+        made.setAttribute("role", "button");
+      }
+      return made;
+    };
+    if (shown.calendar) {
+      const events = parts.filter(part => !isMeal(part));
+      const timed = events.filter(part => !part.whole);
+      const asList = listMode();
+      const toggle = (label, key, on, className) => {
+        const field = BudgetUI.checkboxField({ label, checked: on });
+        field.el.classList.add(className);
+        field.input.dataset.stop = className;
+        field.input.addEventListener("change", () => {
+          write(key, field.input.checked ? "1" : null);
+          document.dispatchEvent(new CustomEvent("fractals:changed"));
+          requestAnimationFrame(() => document.querySelector(`td.is-editing .${className} input`)?.focus({ preventScroll: true }));
+        });
+        return field.el;
+      };
+      const switches = timed.length === 0 ? [] : [toggle("List", LIST_KEY, asList, "dayListSwitch"), ...(asList ? [] : [toggle("All 24 Hours", HOURS_KEY, allHours(), "dayHoursSwitch")])];
+      const box = section("openHours", "Calendar", ...switches);
+      if (events.length === 0) box.append(el("p", "panelHint", "Nothing on the calendar on this day."));
+      else if (asList || timed.length === 0) {
+        const lines = events.map(line);
+        const nowAt = nowIndex(events, date);
+        if (nowAt !== null) lines.splice(nowAt, 0, nowLine(nowOn(date)));
+        box.append(...lines);
+      } else {
+        box.append(...events.filter(part => part.whole).map(line), timesBlock(timed, date));
+      }
+    }
+    if (shown.meals) {
+      const meals = parts.filter(isMeal);
+      const box = section("openMeals", "Meals");
+      if (meals.length === 0) box.append(el("p", "panelHint", "No meals on this day."));
+      box.append(...meals.map(line));
+      if (meals.some(isShortMeal)) {
+        const more = el("a", "textLink", "See The Shopping List");
+        more.href = "/menu/lists.html#list-shopping";
+        box.append(more);
+      }
+    }
+  }
+
+  // A day just opened (Open Day.js openDayOf, or Classic Days.js zoomDay, where its switch and times go in before it's
+  // measured). While the calendar shows only its own entries with all 24 hours, the page then scrolls to the day's first
+  // block when it's below the screen (the hours start at midnight, and most days start later).
   function dayZoomed(td) {
-    const time = typeof dayTime === "function" ? dayTime(td) : null;
-    if (time === null) return;
-    renderDay(td, new Date(time));
-    if (view() !== "calendar") return;
-    // (Once its zoom says it's done, so where the block is measured is where it stays: Layout.js)
-    whenAnimationsDone(td).then(() => {
+    const time = dayTime(td);
+    if (CLASSIC_STYLE && time !== null) renderDay(td, new Date(time));
+    if (view() !== "calendar" || !allHours()) return;
+    const look = () => {
       const first = td.classList.contains("is-editing") ? td.querySelector(".timeBlock") : null;
       if (!first) return;
       const top = first.getBoundingClientRect().top;
       if (top > window.innerHeight * 0.7) window.scrollBy({ top: top - window.innerHeight * 0.35, behavior: window.lessMotion && window.lessMotion() ? "auto" : "smooth" });
-    });
+    };
+    // (Once a Classic day's zoom says it's done, so where the block is measured is where it stays: Layout.js)
+    if (CLASSIC_STYLE) whenAnimationsDone(td).then(look);
+    else look();
   }
 
   // An entry as it's kept, by its id (a linked fractal's, Holidays', or a meal, from the days drawn), or null. own: a
@@ -1153,7 +1222,7 @@ window.Fractals = (() => {
     if (found) openEvent(node, found.event, found.day);
   }
 
-  // A tap on an entry of a zoomed day opens it (not the tap that zooms the day, or one while it shrinks back)
+  // A tap on the open day's entry opens it
   document.addEventListener("click", (event) => {
     const node = event.target.closest && event.target.closest(".elastic-table .fractalEvent");
     const td = node && node.closest("td");
@@ -2104,7 +2173,14 @@ window.Fractals = (() => {
     const invitations = data ? data.invitations.length + data.fractalInvitations.length : 0;
     picker.querySelector(".budgetPickerName").textContent = "Calendar Fractals";
     picker.querySelector(".budgetPickerDot").hidden = invitations === 0;
-    picker.setAttribute("aria-label", `Calendar Fractals: ${shown} of ${all} showing.${invitations > 0 ? ` ${invitations} invitation${invitations === 1 ? "" : "s"}.` : ""} Pick which show`);
+    const waiting = invitations > 0 ? ` ${invitations} invitation${invitations === 1 ? "" : "s"}.` : "";
+    picker.setAttribute("aria-label", `Calendar Fractals: ${shown} of ${all} showing.${waiting} Pick which show`);
+    // (Modern's Home has the picker in a window, View: the button that opens it has the dot too)
+    const opener = document.querySelector(`[data-toggle="${picker.closest(".toolBox")?.id}"]`);
+    if (!opener) return;
+    opener.querySelector(".budgetPickerDot").hidden = invitations === 0;
+    if (waiting) opener.setAttribute("aria-label", `${opener.textContent.trim()}:${waiting}`);
+    else opener.removeAttribute("aria-label");
   }
 
   // Wire the dropdown button beside the calendar's buttons
@@ -2517,7 +2593,7 @@ window.Fractals = (() => {
       label: "Travel time",
       options: TRAVEL_CHOICES.map(minutes => ({ value: minutes, label: minutes === 0 ? "None" : minutes < 60 ? `${minutes} minutes` : `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}` })),
       value: event && TRAVEL_CHOICES.includes(event.travel) ? event.travel : 0,
-      hint: "Shows dimmer above its time on a zoomed day."
+      hint: `Shows dimmer above its time on ${OPENED_DAY}.`
     });
     const location = locationField(event ? event.location : null, { maps: true });
 
@@ -3877,6 +3953,7 @@ window.Fractals = (() => {
     listLines,
     openLine,
     dayZoomed,
+    isShortMeal,
     wirePicker,
     openList,
     openFractal,

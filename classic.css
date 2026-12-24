@@ -19,27 +19,6 @@
   color: #ec7dff;
 }
 
-/* On the Testing side, its name under the site's, which says what it is (Frame.js) */
-header .brandText {
-  position: relative;
-}
-
-header .brandText button.testingTag {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: fit-content;
-  min-height: 0;
-  margin: 4px 0 0;
-  padding: 3px 11px;
-  border: 1px dashed #ffd84a;
-  border-radius: 14px;
-  background: none;
-  box-shadow: none;
-  color: #ffd84a;
-  font-size: 13px;
-}
-
 /* A page that's leaving takes no taps: one on its moving header or cards would act on a page that's already going (a
    Logout tapped as the page slid away signed out, and the next page opened signed out) */
 #transitionContainer.slide-out,

@@ -10,9 +10,10 @@
 //     href="/stylesheet.css?v=..." or url("/Fonts/MainFont-Latin.woff2?v=..."). An address without ?v= is
 //     left alone, so add ?v= to a new one to opt it in. A file that doesn't exist yet (like an image still
 //     to be made) gets an empty fingerprint until it does.
-//   - FILE_VERSIONS in Javascript/Boot.js (and in testing/'s own Boot.js, with its own scripts): every script in Javascript/, every image in Resources/Sprites/ and
-//     Resources/Icons/, Bob's picture (the tabs and pages' icons Layout.js draws), every sound in Resources/Sounds/, the starfield's Resources/Star.webp, and themes.css (the login page's, when Quick Budget
-//     hands its theme on; testing/'s has all four of its Classic style's), which pages load through Boot.js's assetUrl.
+//   - FILE_VERSIONS in Javascript/Boot.js: every script in Javascript/, every image in Resources/Sprites/ and
+//     Resources/Icons/, Bob's picture (the tabs and pages' icons Layout.js draws), every sound in Resources/Sounds/, the
+//     starfield's Resources/Star.webp, and the sheets the Classic style loads (themes.css is the login page's too, when Quick
+//     Budget hands its theme on), which pages load through Boot.js's assetUrl.
 // A stylesheet can also carry a small image inside it, so it paints with the page's first frame instead of a
 // moment later: url("data:image/webp;base64,...") /* inline: /Resources/Background.webp */. The data is
 // rewritten from the named file, so the two always match.
@@ -32,12 +33,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CHECK = process.argv.includes("--check");
 const TEXT_FILES = /\.(html|css|js|mjs|json|svg|txt|xml|webmanifest)$/i;
 const STAMPED_LINK = /(["'(])(\/[^"'()?#\r\n]+?)\?v=([A-Za-z0-9._-]*)/g;
-// The site's Boot.js, and Testing's (testing/, the site in its new look), which has scripts and themes of its own
-const SHARED = "Resources\\/(Sprites|Icons)\\/[^/]+\\.(webp|png|svg)|Resources\\/Bob\\.webp|Resources\\/Sounds\\/[^/]+\\.mp3|Resources\\/Star\\.webp";
-const BOOTS = ["", "testing/"].map(side => ({
-  path: `${side}Javascript/Boot.js`,
-  loads: new RegExp(`^(${side}Javascript\\/[^/]+\\.js|${SHARED}|${side}${side ? "(stylesheet|budgetStyle|themes|classic)" : "themes"}\\.css)$`)
-}));
+const BOOT = "Javascript/Boot.js";
+const LOADED_BY_BOOT = /^(Javascript\/[^/]+\.js|Resources\/(Sprites|Icons)\/[^/]+\.(webp|png|svg)|Resources\/Bob\.webp|Resources\/Sounds\/[^/]+\.mp3|Resources\/Star\.webp|(stylesheet|budgetStyle|themes|classic)\.css)$/;
 
 // The site's files (paths from the root, with /): what's staged when checking, what's on disk otherwise
 function siteFiles() {
@@ -115,14 +112,14 @@ function stampLinks(text) {
 }
 
 // Boot.js's FILE_VERSIONS, between its <stamp:files> lines
-function stampBoot(text, boot) {
+function stampBoot(text) {
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
-  const loaded = [...files].filter(path => boot.loads.test(path) && path !== boot.path).sort();
+  const loaded = [...files].filter(path => LOADED_BY_BOOT.test(path) && path !== BOOT).sort();
   const lines = loaded.map(path => `    "/${path}": "${fingerprint(path)}"`);
   const block = `  const FILE_VERSIONS = {${newline}${lines.join("," + newline)}${newline}  };`;
   const pattern = /(\/\/ <stamp:files>[^\r\n]*\r?\n)[\s\S]*?(\r?\n[ \t]*\/\/ <\/stamp:files>)/;
   if (!pattern.test(text)) {
-    problems.push(`${boot.path} doesn't have its "// <stamp:files>" and "// </stamp:files>" lines, so its list can't be stamped.`);
+    problems.push(`${BOOT} doesn't have its "// <stamp:files>" and "// </stamp:files>" lines, so its list can't be stamped.`);
     return text;
   }
   return text.replace(pattern, (match, start, end) => start + block + end);
@@ -134,7 +131,7 @@ const sheets = [...files].filter(path => /\.css$/i.test(path)).sort();
 const pages = [...files].filter(path => /\.html$/i.test(path)).sort();
 for (const path of sheets) stampedText.set(path, stampLinks(stampInlined(read(path).toString("utf8"))));
 for (const path of pages) stampedText.set(path, stampLinks(read(path).toString("utf8")));
-for (const boot of BOOTS) if (files.has(boot.path)) stampedText.set(boot.path, stampBoot(read(boot.path).toString("utf8"), boot));
+if (files.has(BOOT)) stampedText.set(BOOT, stampBoot(read(BOOT).toString("utf8")));
 
 const outOfDate = [...stampedText].filter(([path, text]) => text !== read(path).toString("utf8")).map(([path]) => path);
 

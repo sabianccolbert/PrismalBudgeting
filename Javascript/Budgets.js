@@ -95,6 +95,13 @@ window.Budgets = (() => {
     window.location.replace(window.location.pathname + window.location.search);
   }
 
+  // Back (or Forward) can show a page just as it was left, on the budget this tab had then: it opens again with the one the
+  // tab has now (a page still holding changes that weren't saved stays as it is)
+  window.addEventListener("pageshow", (event) => {
+    const now = event.persisted && opened ? readTab() : null;
+    if (now && now.id !== opened.id && !(typeof hasChangesToSave === "function" && hasChangesToSave())) reopenPage();
+  });
+
   // The budget this page asked for isn't the account's to open anymore (it was deleted, or isn't shared with it): the page
   // opens the account's last (or first) budget instead, and says why
   function gone() {
@@ -211,22 +218,29 @@ window.Budgets = (() => {
 
   let picker = null;
 
-  // Above the header's buttons (signed-in pages)
+  // Where it goes on a signed-in page: first in Modern's bar, or above Classic's header buttons
+  function pickerPlace() {
+    return document.querySelector(".topBar .topLeft") || document.querySelector("#transitionContainer > header .navButtons");
+  }
+
   function placePicker() {
-    const nav = document.querySelector("#transitionContainer > header .navButtons");
-    if (!nav || picker) return;
-    const side = document.createElement("div");
-    side.className = "headerSide";
+    const place = pickerPlace();
+    if (!place || picker) return;
     picker = document.createElement("button");
     picker.type = "button";
     picker.id = "budgetPicker";
     picker.className = "budgetPicker";
     picker.setAttribute("aria-haspopup", "dialog");
     picker.setAttribute("aria-expanded", "false");
-    picker.innerHTML = '<span class="budgetPickerName" translate="no"></span><span class="budgetPickerDot" hidden></span><span class="budgetPickerArrow" aria-hidden="true">▾</span>';
+    picker.innerHTML = '<span class="budgetPickerName" translate="no"></span><span class="budgetPickerDot" hidden></span>';
+    if (window.STYLE === "classic") picker.append(Object.assign(el("span", "budgetPickerArrow", "▾"), { ariaHidden: "true" }));
+    else picker.append(window.Icons.icon("down", 14));
     picker.addEventListener("click", openList);
-    nav.replaceWith(side);
-    side.append(picker, nav);
+    if (window.STYLE === "classic") {
+      const side = el("div", "headerSide");
+      place.replaceWith(side);
+      side.append(picker, place);
+    } else place.prepend(picker);
     showPicker();
   }
 

@@ -7,7 +7,8 @@
          site's own address only, once any code is gone. -->
     <meta name="referrer" content="no-referrer">
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=dbd690a29b">
+    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=fe882be11f">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
     <title>Prismal Planning - Login</title>
     <link rel="canonical" href="https://prismalplanning.org/login.html">
@@ -41,7 +42,7 @@
   <body>
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
-      <header>
+      <header class="pageBar">
         <div class="brand">
           <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
           <div class="brandText">
@@ -50,12 +51,12 @@
         </div>
         <nav class="navButtons" aria-label="Pages">
           <a class="navButton" href="/">
-            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
             <span>Home</span>
           </a>
         </nav>
       </header>
-      <main>
+      <main class="quickPage">
         <article class="authCard">
           <!-- Login.js shows the groups each mode needs: login, create, forgot, reset -->
           <form id="auth-form">
