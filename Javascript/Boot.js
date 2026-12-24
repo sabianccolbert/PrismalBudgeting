@@ -117,7 +117,7 @@
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
     "/budgetStyle.css": "32293d5597",
-    "/classic.css": "95057bb1d5",
+    "/classic.css": "27d1f10b86",
     "/stylesheet.css": "33582bac18",
     "/themes.css": "74b5299476"
   };

@@ -422,7 +422,8 @@ button.plainButton:hover { background: var(--raised); transform: none; }
 .dock button.newEntryButton:hover { transform: scale(1.07); }
 .dock button.newEntryButton[aria-busy="true"] { opacity: 0.7; }
 .frontPage .dock, .snapshotKey .dock, .noJs .dock, .noStorage .dock { display: none; }
-.frontPage :is(.topLeft, .figures, .topTools), .snapshotKey :is(.topTools, .budgetPicker, #menuBack) { display: none; }
+/* (A bar's class more than the phone's rules below, which show its left side again) */
+.frontPage .topBar :is(.topLeft, .figures, .topTools), .snapshotKey .topBar :is(.topTools, .budgetPicker, #menuBack) { display: none; }
 
 /* The room under the page's end that the dock covers */
 #transitionContainer > footer { padding: 34px 16px calc(96px + env(safe-area-inset-bottom)); text-align: center; }

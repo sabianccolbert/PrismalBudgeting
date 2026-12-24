@@ -3224,6 +3224,10 @@ html[data-theme="clovers"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
   filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(2.6) sepia(1) saturate(2.2) hue-rotate(80deg) drop-shadow(0 0 4px rgba(155, 232, 168, 0.4)) !important;
 }
 
+html[data-theme="clovers"] .choiceList .budgetButton[aria-checked="true"] .choiceDetail:not(.negative) {
+  color: var(--TEXT_BRIGHT);
+}
+
 html[data-theme="clovers"] .logoutButton span {
   color: #a8ecb4;
 }
