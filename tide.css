@@ -1612,7 +1612,7 @@ html[data-theme="blue"] {
   --yellowGlow: rgba(255, 214, 40, 0.42);
 }
 /* (Its pages are a brighter blue than the other dark themes', so a red day's corners are fainter for the words over them) */
-:root[data-theme="blue"]:not(.lightCards) :is(.elastic-table:not(.guestDays) td, .listDay, .dayGlass).isNegative { --orangeGlow: rgba(255, 132, 20, 0.4); --yellowGlow: rgba(255, 214, 40, 0.28); }
+:root[data-theme="blue"]:not(.lightCards) :is(.elastic-table:not(.guestDays) td, .listDay, .dayGlass).isNegative { --orangeGlow: rgba(255, 132, 20, 0.4); --yellowGlow: rgba(255, 214, 40, 0.24); --low: #ffe9ec; }
 
 /*---------- Fall: pumpkin orange and maple red on warm brown ----------*/
 html[data-theme="fall"] {

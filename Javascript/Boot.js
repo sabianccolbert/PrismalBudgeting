@@ -58,7 +58,7 @@
     "/Javascript/Process Budget.js": "ac2e0e8df7",
     "/Javascript/Quick Calendar.js": "6a3be87c66",
     "/Javascript/Quick Entry.js": "becfc07377",
-    "/Javascript/Quick Icon.js": "02f4fea402",
+    "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
     "/Javascript/Recipes Page.js": "1e4d556753",
     "/Javascript/Session.js": "db2dcab759",
@@ -832,12 +832,14 @@
     const raised = mix(card, text, 0.08);
     const picked = readableOn(mix(card, glow, 0.35), card, [text], 4.5);
     const words = readableOn(mix(text, card, 0.12), text, [page, card, raised], 7);
-    const soft = readableOn(mix(text, card, 0.3), text, [page, card, raised, picked], 4.5);
+    // (Quieter words and links sit on the page's picture too, which is a little lighter or darker than the page's color)
+    const soft = readableOn(readableOn(mix(text, card, 0.3), text, [card, raised, picked], 4.5), text, [page], 6);
     // The recommended button is the glow, its words black or white, whichever reads better (and the glow a little lighter or
     // darker where neither does)
     const ink = contrast(BLACK, glow) > contrast(WHITE, glow) ? [16, 16, 20] : WHITE;
     const act = readableOn(glow, ink === WHITE ? BLACK : WHITE, [ink], 4.6);
     const edge = readableOn(glow, text, [page, card, raised], 4.5);
+    const link = readableOn(edge, text, [page], 6);
     const chosen = readableOn(pick, text, [page, card], 3);
     const line = mix(card, text, 0.24);
     const field = mix(card, light ? WHITE : BLACK, light ? 0.6 : 0.4);
@@ -854,7 +856,7 @@
       "--soft": rgbColor(soft),
       "--act": rgbColor(act),
       "--onAct": rgbColor(ink),
-      "--link": rgbColor(edge),
+      "--link": rgbColor(link),
       "--focus": rgbColor(readableOn(light ? [10, 102, 200] : [70, 200, 255], text, [page, card], 3)),
       "--water": rgba(glow, 0.3),
       "--waterEdge": rgbColor(edge),

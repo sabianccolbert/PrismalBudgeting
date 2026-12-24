@@ -401,8 +401,9 @@
           const result = await onSave(picked);
           panel.setBusy(false);
           if (!result.ok) return panel.setError(result.message);
-          if (style !== window.STYLE && !window.setStyle(style)) return panel.setError("This browser isn't keeping site data, so the style can't be saved.");
-          panel.close();
+          if (style === window.STYLE) return panel.close();
+          // (The page opens again in it, window and all: closing it first would go back a step, which stops that)
+          if (!window.setStyle(style)) panel.setError("This browser isn't keeping site data, so the style can't be saved.");
         });
       }
     });
