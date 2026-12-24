@@ -123,9 +123,9 @@ const BudgetUI = (() => {
       // (Back closes it, when it's the one on top: Layout.js BACK)
       window.BackLayers?.opened(panel, () => { if (currentPanel && currentPanel.panel === panel) closePanel(); });
       if (size === "small") {
-        positionNear(panel, origin);
+        positionNear(api);
         if (typeof ResizeObserver === "function") {
-          api.resizes = new ResizeObserver(() => { if (panel.isConnected && !panel.classList.contains("isClosing")) positionNear(panel, api.origin); });
+          api.resizes = new ResizeObserver(() => { if (panel.isConnected && !panel.classList.contains("isClosing")) positionNear(api); });
           api.resizes.observe(panel);
         }
       }
@@ -217,7 +217,10 @@ const BudgetUI = (() => {
   // Small panels sit just below their origin (or above it near the bottom of the screen), kept on the screen: in the
   // screen layer's own pixels, placed again when the screen moves (like a phone's keyboard coming up). The panel's size
   // is its layout's (offsetWidth and offsetHeight), not its box on the screen, which is still small while it zooms open.
-  function positionNear(panel, origin) {
+  // One whose origin was above the screen as it opened (Home's View button, once the page is scrolled down View's
+  // window) starts at the screen's top instead (api.highest).
+  function positionNear(api) {
+    const { panel, origin } = api;
     const margin = 8;
     const layer = window.ScreenLayer;
     const area = layer ? layer.size() : { top: 0, width: document.documentElement.clientWidth, height: window.innerHeight };
@@ -225,9 +228,10 @@ const BudgetUI = (() => {
     // (An origin that's gone, like a redrawn day's entry, leaves the panel where it is, kept on the screen)
     const rect = !origin || !origin.isConnected ? { ...box, bottom: box.top - margin, top: box.top - margin, width: box.width }
       : layer ? layer.rectOf(origin) : origin.getBoundingClientRect();
+    if (api.highest === undefined) api.highest = origin?.isConnected && rect.height && rect.bottom < area.top ? area.top + margin : 0;
     let left = rect.left + rect.width / 2 - box.width / 2;
     left = Math.max(margin, Math.min(left, area.width - box.width - margin));
-    let top = rect.bottom + margin;
+    let top = Math.max(rect.bottom + margin, api.highest);
     if (top + box.height > area.top + area.height - margin) {
       top = rect.top - box.height - margin > area.top + margin ? rect.top - box.height - margin : area.top + Math.max(margin, area.height - box.height - margin);
     }
@@ -237,7 +241,7 @@ const BudgetUI = (() => {
 
   // The open small panel follows the screen (it stays by its origin while that's still there)
   window.ScreenLayer?.onChange(() => {
-    if (currentPanel && currentPanel.panel.classList.contains("small") && currentPanel.origin) positionNear(currentPanel.panel, currentPanel.origin);
+    if (currentPanel && currentPanel.panel.classList.contains("small") && currentPanel.origin) positionNear(currentPanel);
   });
 
   // Run a change from a window's Save (or whatever sends its form): the window waits, busy, while its change is made,

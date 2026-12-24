@@ -193,7 +193,8 @@ window.Frame = (() => {
 
   // What Testing is, and the way back to the site
   function wireTesting() {
-    const tools = document.querySelector(".topTools, header .brandText");
+    // (Modern's bar, or Classic's header)
+    const tools = document.querySelector(".topTools") || document.querySelector("header .brandText");
     if (!window.TESTING_SIDE || !tools) return;
     const button = element("button", "testingTag", "Testing");
     button.type = "button";

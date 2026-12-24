@@ -287,6 +287,7 @@ window.CalendarLook = (() => {
       const cell = event.target.closest("td");
       if (!cell || event.button !== 0 || !event.isPrimary || BudgetUI.datePickActive() || !showsMarks()) return;
       if (event.pointerType === "mouse") event.preventDefault(); // (Sliding doesn't select the days' words)
+      else window.takeHold(event); // (The hold is the glass's, not the calendar's Share: Layout.js)
       glass.touch = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
       clearTimeout(glass.timer);
       glass.timer = setTimeout(() => moveGlass(cell), glass.touch ? HOLD_MS.touch : HOLD_MS.mouse);

@@ -903,7 +903,7 @@ function findSpot(ID) {
 // Resolves once the address's #spot is drawn and showing, or after SPOT_WAIT_MS at the most (at once with no spot)
 function whenSpotDrawn() {
   const ID = addressSpotId();
-  if (!ID) return Promise.resolve();
+  if (!ID || document.getElementById(ID)?.closest(".toolBox")) return Promise.resolve();
   // (A budget page's cards are drawn once its budget is in)
   const READY = window.workspaceReady ? Promise.resolve(window.workspaceReady).catch(() => {}).then(() => new Promise(DONE => requestAnimationFrame(DONE))) : Promise.resolve();
   const DRAWN = READY.then(() => (findSpot(ID) ? null : new Promise((DONE) => {
@@ -1936,11 +1936,13 @@ const OWN_PRESS = "a:not([data-hold-shares]), button, input, select, textarea, l
 // The card a hold or right-click on TARGET is for, when it can be shared and TARGET has no tap or hold of its own
 function shareableCard(TARGET) {
   if (!(TARGET instanceof Element)) return null;
-  const CARD = TARGET.closest(".budgetCard, .infoCard");
+  // (Modern keeps Lowest's card in a window its button opens: a .toolBox, which can be shared like the page's cards)
+  const CARD = TARGET.closest(".budgetCard, .infoCard, .toolBox [data-card-name]");
   if (!CARD || !CARD.id) return null;
+  // (A calendar's day is the calendar's to share, as in Classic, where a day that isn't open takes no touches of its own)
   const OWN = TARGET.closest(OWN_PRESS);
-  if (OWN && CARD.contains(OWN)) return null;
-  if (CARD.closest(".budgetPanel, .helpView, [data-no-share]")) return null;
+  if (OWN && CARD.contains(OWN) && !OWN.matches(".elastic-table .cell-content")) return null;
+  if (CARD.closest(".budgetPanel, .helpView:not(.toolBox), [data-no-share]") || CARD.matches(".toolBox")) return null;
   if (window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || new URLSearchParams(location.search).has("key")) return null;
   return CARD;
 }
@@ -2134,6 +2136,12 @@ wireFolds();
 
 // Open every fold around a spot (and the spot itself, when it's a fold), then scroll to it
 function revealSpot(SPOT) {
+  // (One in a window its button opens, like Modern's Lowest: the window opens)
+  const BOX = SPOT.closest(".toolBox");
+  if (BOX) {
+    if (BOX.getClientRects().length === 0) document.querySelector(`[data-toggle="${BOX.id}"]`)?.click();
+    return;
+  }
   for (let FOLD = SPOT.closest("[data-fold]"); FOLD; FOLD = FOLD.parentElement?.closest("[data-fold]")) {
     wireFold(FOLD);
     if (FOLD.classList.contains("isFolded")) showFold(FOLD, true);

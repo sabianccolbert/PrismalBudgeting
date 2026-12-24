@@ -218,7 +218,7 @@ window.PageFrame = (() => {
     ICON.append(image(imageOf(INFO), ""));
     const HEADING = make("div", "cardHeading");
     const TITLE = make(NAMED_BELOW.includes(PAGE) ? "h1" : "h2", "cardTitle", INFO.name);
-    const ABOUT = make("p", "cardSubtitle", INFO.about);
+    const ABOUT = make("p", "cardSubtitle", INFO.line || INFO.about);
     HEADING.append(TITLE, ABOUT);
     // (Budget Pages.js writes the budget's name or an Equity count there on the pages with buttons of their own)
     if (!document.getElementById("pageTitle") && !CARD.matches(".pageInfo")) {
