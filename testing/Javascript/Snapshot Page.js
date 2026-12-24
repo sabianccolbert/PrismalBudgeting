@@ -135,7 +135,7 @@
     rememberSnapshotIcon(window.SNAPSHOT_KEY); // (This device's own: Settings sends it this browser's theme)
     // Home goes on when this browser is signed in, and to the login page when it isn't (keeping this page's theme), worked
     // out as it's tapped, since this page can stay open for days (like Quick Budget's: Quick Entry.js)
-    const home = document.querySelector(".topBar .topLogo");
+    const home = document.querySelector(".topBar .topLogo, .navButtons .snapshotHome");
     const homeAddress = () => {
       if (signedInNow()) return "/testing/";
       const look = window.Themes ? Themes.lookQuery() : "";

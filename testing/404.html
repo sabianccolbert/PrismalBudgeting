@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="robots" content="noindex">
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/testing/debug.css?v=f248812512">
     <title>Prismal Planning - 404 Not Found</title>
@@ -40,7 +41,7 @@
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
 
-      <header>
+      <header class="pageBar">
         <div class="brand">
           <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
           <div class="brandText">
@@ -49,12 +50,12 @@
         </div>
         <nav class="navButtons" aria-label="Pages">
           <a class="navButton" href="/testing/">
-            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
             <span>Home</span>
           </a>
         </nav>
       </header>
-      <main>
+      <main class="quickPage missingPage">
         <p class="notFoundNote">There's no page at this address. Tap Home to go back to Prismal Planning.</p>
       </main>
       <footer>

@@ -2,11 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/budgetStyle.css?v=34c8d430b8">
-    <link rel="stylesheet" href="/testing/themes.css?v=e4da25a941">
-    <link rel="stylesheet" href="/testing/tide.css?v=ee1b9a83c4">
+    <link rel="stylesheet" data-style="modern" href="/testing/budgetStyle.css?v=31f6619f75">
+    <link rel="stylesheet" data-style="modern" href="/testing/themes.css?v=feadf3458a">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <title>Prismal Planning - Change Logs</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -69,7 +69,7 @@
           <h3 id="helpTitle">Change Logs Help</h3>
           <p>Change Logs is a record of every change to your budget, newest first: when it was made (Time), how long it took (Took), what it was (Action), and what it changed (Details). In a budget that's shared, Details also say who made each change (By:). The newest 1,000 are kept. The newest 100 show first, and older ones come in as you reach the end of the page (or tap Show Older Changes there); Search looks through all of them.</p>
           <ul>
-            <li><strong>Tap a change</strong> to see what it changed: each day's entries taken off and put on, rows added to or taken off Recurring Entries, the tracker, or Equity, and the other parts it changed, each with a button to go there (a day opens on Home, zoomed in on it).</li>
+            <li><strong>Tap a change</strong> to see what it changed: each day's entries taken off and put on, rows added to or taken off Recurring Entries, the tracker, or Equity, and the other parts it changed, each with a button to go there (a day opens on Home<template data-style="classic">, zoomed in on it</template>).</li>
             <li><strong>New:</strong> changes made on your other devices, or by people you share the budget with, since you last looked here are highlighted, with New over their time.</li>
             <li>An entry's change says what it was and is now (like "Amount: was -$5.00, now -$8.00"), and Moved To only when it moved.</li>
             <li><strong>Added By</strong> says where a change came from: the device it was made on (name each device in Settings' Device Name), or, for a change someone else made in a budget you share, the name of their device (or their username). On a phone, the table scrolls sideways.</li>
@@ -81,7 +81,7 @@
             <li>It only works while everything that change touched is still as the change left it, so it never erases anything you changed since. Otherwise it says what changed (like a day), and nothing is undone.</li>
             <li>The Undo is a change of its own, with its own Undo, which puts the change back. A change that was undone says Undone.</li>
             <li>Searches, Upload A Backup, the daily update, connected spreadsheets and calendars updating themselves (the next read would only bring it back), the Accrual Calculator keeping its boxes, and very big changes (like renaming an account across years of History) have no Undo, and only the newest changes keep theirs.</li>
-            <li>Home's Undo and Redo (beside New Entry) take back your newest changes there, one at a time, in the tab they were made in.</li>
+            <li><span data-style="modern">Undo and Redo, on every page (the arrow with a number, at the top right), take back your newest changes</span><template data-style="classic">Home's Undo and Redo (beside New Entry) take back your newest changes there</template>, one at a time, in the tab they were made in.</li>
           </ul>
 
           <h4>Search</h4>
@@ -89,8 +89,8 @@
         </section>
       </main>
     </div>
-    <!-- The dock (Frame.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
-    <nav id="dock" class="dock" aria-label="Pages">
+    <!-- The dock (Dock.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" data-style="modern" aria-label="Pages">
       <div class="dockIn">
         <a class="dockTab" data-page="home" href="/testing/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
         <a class="dockTab" data-page="recipes" href="/testing/menu/recipes.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>

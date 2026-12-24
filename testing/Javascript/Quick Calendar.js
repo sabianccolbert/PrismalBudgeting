@@ -330,7 +330,8 @@
     // for one waiting, it opens as a tap opens it)
     const QUICK_LINES = ".fractalEvent, .dayMark[data-event]";
     BudgetUI.wireQuickMenus(document.querySelector(".elastic-table"), QUICK_LINES,
-      (target, point) => (window.CalendarLook.glassOn() ? false : window.Fractals.quickMenu(target, point)), BudgetUI.dayLineUnder(QUICK_LINES));
+      (target, point) => (target.closest("td")?.classList.contains("isZoomClosing") || window.CalendarLook?.glassOn() ? false : window.Fractals.quickMenu(target, point)),
+      BudgetUI.dayLineUnder(QUICK_LINES));
   }
 
   // The calendar's entries or the fractals checked changed: the days draw again (the open one too)
@@ -338,6 +339,7 @@
     if (!window.Fractals.data()) return;
     renderCalendar();
     refreshGuestDay();
+    if (CLASSIC_STYLE && activeEditCell) refitZoomedDay();
   });
 
   // Coming back to the page shows what changed on the calendar meanwhile (and which waiting entries joined it), and reads

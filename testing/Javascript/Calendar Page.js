@@ -21,6 +21,7 @@ window.workspaceReady.then((loaded) => {
   wireCalendar();
   wireCalendarHeader();
   wireGettingStarted();
+  showWelcome();
   wireQuickWaiting();
   wireCalendarWaiting();
   wireBobWarnings();
@@ -52,6 +53,7 @@ document.addEventListener("fractals:changed", () => {
   renderCalendar();
   renderCalendarWaiting();
   refreshGuestDay();
+  if (CLASSIC_STYLE && activeEditCell) refitZoomedDay(); // (The day itself is what's open there, at its new size)
 });
 
 // A reminder's bell tapped (REMINDER SQUARES in Process Budget.js) changes which days have the yellow bar: only the bars and
@@ -215,6 +217,40 @@ function isGettingStarted() {
   try { stored = localStorage.getItem(GETTING_STARTED_KEY); } catch (e) { return false; }
   if (!stored || !budgetInfo) return false;
   return stored === String(budgetInfo.id) || (stored === "1" && budgetInfo.first && budgetInfo.owned);
+}
+
+// A new account's first window: how the site looks here, its style and its theme, each shown as it's picked. It opens once,
+// over the Getting Started card (and again after the other style is picked, which opens the page again in it).
+function showWelcome() {
+  let waiting = null;
+  try { waiting = localStorage.getItem(WELCOME_KEY); } catch (e) { return; }
+  if (!waiting || window.Budgets?.busy()) return;
+  const again = (on) => {
+    try {
+      if (on) localStorage.setItem(WELCOME_KEY, "1");
+      else localStorage.removeItem(WELCOME_KEY);
+    } catch (e) {}
+  };
+  again(false);
+  BudgetUI.openPanel({
+    origin: null,
+    title: "Welcome! Pick Your Look",
+    build(form, panel) {
+      form.append(
+        BudgetUI.element("p", "panelText", "Pick how Prismal Planning looks on this device. Both can always be changed later in Settings, under Style And Theme."),
+        BudgetUI.field("Style", BudgetUI.styleChoices({ before: () => again(true) })),
+        BudgetUI.field("Theme", BudgetUI.pictureChoices({
+          label: "Theme",
+          choices: BudgetUI.THEME_INFO.map(theme => ({ ...theme, swatch: theme.key })),
+          picked: Themes.saved(),
+          onPick(theme) {
+            if (!Themes.set(theme)) BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
+          }
+        })),
+        BudgetUI.buttonRow([{ label: "Start Planning", kind: "primary", onClick: () => panel.close() }])
+      );
+    }
+  });
 }
 
 // The card is done for good (both steps are done, or it was hidden)
@@ -460,7 +496,7 @@ function renderCalendar() {
     td.dataset.col = c;
     drawDay(td, date, calendarData[r][c] ?? "");
   });
-  window.CalendarLook.drawWater(dayAt(0));
+  window.CalendarLook?.drawWater(dayAt(0));
   renderCalendarNav();
   renderCalendarList();
   BudgetUI.markTapAdded();
@@ -468,24 +504,27 @@ function renderCalendar() {
 
 // A day opened or closed: the weeks' heights change, and their water with them
 document.addEventListener("openday:changed", () => {
-  if (workspaceLoaded && gridDates[0]) window.CalendarLook.drawWater(dayAt(0));
+  if (workspaceLoaded && gridDates[0]) window.CalendarLook?.drawWater(dayAt(0));
 });
 
-// Taps on the calendar: filling a waiting date box, and an entry on a zoomed day
+// Taps on the calendar: filling a waiting date box, and the quick menu of an entry held down or right-clicked. (A tap that
+// opens a day or one of its entries is its style's: Open Day.js and Classic Days.js)
 function wireCalendar() {
   const calendarTable = document.querySelector(".elastic-table");
   if (!calendarTable) return;
 
-  // While a date field is waiting, tapping a day fills it in instead of zooming the day
+  // While a date field is waiting, tapping a day fills it in instead of opening the day
   calendarTable.addEventListener("click", BudgetUI.pickTappedDay, true);
 
-  // An entry right-clicked in the weeks (or held down, once they're zoomed in and its line shows): its quick menu (Edit,
-  // Move, Copy, Delete), for the line or the mark nearest the finger (BudgetUI.dayLineUnder). The day doesn't open. A day
-  // the calendar was moved to is read the way a tap reads it.
+  if (CLASSIC_STYLE) calendarTable.addEventListener("click", zoomedLineTap);
+
+  // An entry right-clicked in the weeks, or held down where its line shows: its quick menu (Edit, Move, Copy, Delete), for
+  // the line or the mark nearest the finger (BudgetUI.dayLineUnder). The day doesn't open. A day the calendar was moved to
+  // is read the way a tap reads it.
   const QUICK_LINES = ".lineEntry, .fractalEvent, .dayMark[data-line], .dayMark[data-event]";
   BudgetUI.wireQuickMenus(calendarTable, QUICK_LINES, (target, point) => {
     const td = target.closest("td");
-    if (!td || window.CalendarLook.glassOn()) return false;
+    if (!td || td.classList.contains("isZoomClosing") || window.CalendarLook?.glassOn()) return false;
     if (target.dataset.event) return window.Fractals?.quickMenu(target, point);
     const lineIndex = Number(target.dataset.line);
     if (td.dataset.row === undefined) {

@@ -2,11 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/budgetStyle.css?v=34c8d430b8">
-    <link rel="stylesheet" href="/testing/themes.css?v=e4da25a941">
-    <link rel="stylesheet" href="/testing/tide.css?v=ee1b9a83c4">
+    <link rel="stylesheet" data-style="modern" href="/testing/budgetStyle.css?v=31f6619f75">
+    <link rel="stylesheet" data-style="modern" href="/testing/themes.css?v=feadf3458a">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <title>Prismal Planning - Menu</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -59,9 +59,29 @@
         </div>
       </header>
       <main>
+        <template data-style="classic">
+          <!-- Kitchen, Lists, and Bob are tabs on Home (and on each other) instead, and the tracker is in Bob's Data card.
+               Settings is last (the header's Snapshot button took its place). -->
+          <nav class="menuLinks" aria-label="Menu">
+            <a class="menuLink" href="/testing/menu/recurring.html"><span class="menuLinkName">Recurring Entries</span><span class="menuLinkAbout">Everything that repeats: your paychecks and bills, your calendar entries, and your meals</span></a>
+            <a class="menuLink" href="/testing/menu/accounts.html"><span class="menuLinkName">Equity</span><span class="menuLinkAbout">Savings, cash, loans, and cards outside your budget's account, and what they'll have in six months</span></a>
+            <a class="menuLink" href="/testing/menu/spreadsheets.html"><span class="menuLinkName">Budgets, Calendars &amp; Spreadsheets</span><span class="menuLinkAbout">Your budgets and calendar fractals, and connecting a spreadsheet's bills or the calendar your shifts are on</span></a>
+            <a class="menuLink" href="/testing/menu/calculator.html"><span class="menuLinkName">Paycheck Calculator</span><span class="menuLinkAbout">Take-home pay from your hours and taxes</span></a>
+            <a class="menuLink" href="/testing/menu/payments.html"><span class="menuLinkName">Accrual Calculator</span><span class="menuLinkAbout">When a loan or card is paid off, or savings reach a goal, and what paying extra does</span></a>
+            <a class="menuLink" href="/testing/menu/logs.html"><span class="menuLinkName">Change Logs</span><span class="menuLinkAbout">Every change to your budget</span></a>
+            <!-- Only for a budget with Business Mode on (Budgets.js showBusinessLink) -->
+            <a id="businessLink" class="menuLink" href="/testing/menu/business.html" hidden><span class="menuLinkName">Business</span><span class="menuLinkAbout">Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year</span></a>
+            <a class="menuLink" href="/testing/menu/taxes.html"><span class="menuLinkName hasPicture"><img class="menuLinkPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Taxes</span></span><span class="menuLinkAbout">Bob's questions about your year, then a step-by-step plan for filing your taxes</span></a>
+            <a class="menuLink" href="/testing/settings.html"><span class="menuLinkName">Settings</span><span class="menuLinkAbout">Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account</span></a>
+          </nav>
+        </template>
+
+        <!-- Says so when the budget doesn't load (Frame.js) -->
+        <p id="dataStatus" class="dataStatus" role="status" hidden></p>
+
         <!-- Every page that isn't on the dock to start (one of the account's Front Page Tabs hides here, and Kitchen, Lists, or
              Bob comes back when it's none of them: Frame.js arrangeMenu), and what else there is, in four groups -->
-        <nav class="menuGroups" aria-label="Menu">
+        <nav class="menuGroups" aria-label="Menu" data-style="modern">
           <section id="menuMoney" class="menuGroup" aria-labelledby="menuMoneyHeading">
             <h2 id="menuMoneyHeading">Money</h2>
             <ul class="menuLinks">
@@ -100,7 +120,7 @@
           </section>
         </nav>
 
-        <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
+        <section id="helpView" class="budgetCard helpView" data-style="modern" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Menu Help</h3>
           <ul>
             <li><strong>The dock</strong> at the bottom goes to Home, three pages you pick, Snapshot, and here. Pick the three in Settings, under Front Page Tabs. A page on the dock isn't listed here.</li>
@@ -111,8 +131,8 @@
         </section>
       </main>
     </div>
-    <!-- The dock (Frame.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
-    <nav id="dock" class="dock" aria-label="Pages">
+    <!-- The dock (Dock.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" data-style="modern" aria-label="Pages">
       <div class="dockIn">
         <a class="dockTab" data-page="home" href="/testing/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
         <a class="dockTab" data-page="recipes" href="/testing/menu/recipes.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>

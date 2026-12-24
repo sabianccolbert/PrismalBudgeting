@@ -816,11 +816,6 @@ header .stacked h2 {
 .navIcon[src*="/BackNav."]  { filter: drop-shadow(0 0 6px rgba(255, 50, 40, 0.65)); }
 .navIcon[src*="/Logout."]   { filter: brightness(1.2) drop-shadow(0 0 6px rgba(230, 0, 200, 0.7)); }
 
-/* Logout's name is pink, like its icon */
-.logoutButton span {
-  color: #ec7dff;
-}
-
 /* #endregion 9) HEADER */
 
 /* #region 10) SLIDE-IN PAGE TRANSITION SYSTEM */

@@ -39,6 +39,12 @@ const BudgetUI = (() => {
   // closable: false leaves out the × and Escape. stacked: true opens it over the open panel (which waits
   // under it, and comes back when it closes) instead of closing that one.
   function openPanel({ origin, size = "large", title, build, closable = true, inline = false, stacked = false }) {
+    // (From a button in a window of the page's own, like Home's View: it takes that window's place, out of the same button)
+    const from = origin?.closest?.(".toolBox");
+    if (from) {
+      origin = from.helpButton;
+      closeHelp(true);
+    }
     if (stacked && currentPanel) {
       currentPanel.panel.inert = true;
       currentPanel.panel.classList.add("isUnder");
@@ -928,6 +934,79 @@ const BudgetUI = (() => {
     return { el: group, value: () => current, set, setOptions };
   }
 
+  // The site's themes (Boot.js Themes), each with a few words about it, and its two styles (Boot.js, STYLE)
+  const THEME_INFO = [
+    { key: "prismal", name: "Prismal", about: "The neon starfield" },
+    { key: "professional", name: "Professional", about: "Light and plain" },
+    { key: "dark", name: "Dark", about: "Professional, dark" },
+    { key: "spooky", name: "Spooky", about: "Sharp, dark, and red" },
+    { key: "elements", name: "Elements", about: "Fire, water, air, and earth" },
+    { key: "poison", name: "Poison", about: "Purple and green" },
+    { key: "blue", name: "Blue", about: "A medium blue" },
+    { key: "fall", name: "Fall", about: "Pumpkins and falling leaves" },
+    { key: "winter", name: "Winter", about: "Whites, blues, and snow" },
+    { key: "festive", name: "Festive", about: "Red, green, gold, and lights" },
+    { key: "floral", name: "Floral", about: "Pastel flowers" },
+    { key: "digital", name: "Digital", about: "Blocky, black and green" },
+    { key: "love", name: "Love", about: "Pastel pinks, reds, and hearts" },
+    { key: "clovers", name: "Clovers", about: "Dark green, light grey, and clovers" },
+    { key: "playful", name: "Playful", about: "Spring pastels, eggs, and chicks" },
+    { key: "mechanical", name: "Mechanical", about: "Steel, brass, and gears" }
+  ];
+  const STYLE_INFO = [
+    { key: "modern", name: "Modern", about: "A dock at the bottom, and your balance as water across the calendar" },
+    { key: "classic", name: "Classic", about: "A header with a button for each page, and tabs" }
+  ];
+
+  // A button with a picture over its name and a few words, one of several to pick from: a theme's colors (swatch: its name;
+  // custom: a Custom theme's parts, painted in its own colors), or a style's drawing (style)
+  function pictureChoice({ name, about = "", swatch = "", custom = null, style = "" }, onPick) {
+    const button = element("button", "budgetButton choice themeChoice");
+    button.type = "button";
+    button.setAttribute("role", "radio");
+    const picture = element("span", `themeSwatch${style ? " styleSwatch" : ""}`);
+    if (style) picture.append(window.Icons.styleDrawing(style));
+    else picture.dataset.swatch = swatch;
+    if (custom) picture.style.background = `linear-gradient(135deg, ${custom.background} 0%, ${custom.cards} 40%, ${custom.glow} 75%, ${custom.chosen} 100%)`;
+    button.append(picture, element("span", "choiceName", name));
+    if (about) button.append(element("span", "choiceDetail", about));
+    button.addEventListener("click", () => onPick(button));
+    return button;
+  }
+
+  // A list of them: choices are pictureChoice's, each with its key, and picked is the one that's on. className is what else
+  // the list is (an icon's smaller ones: "quickIconColors").
+  function pictureChoices({ label, choices, picked, onPick, className = "" }) {
+    const list = element("div", `choiceList themeChoices ${className}`.trim());
+    list.setAttribute("role", "radiogroup");
+    list.setAttribute("aria-label", label);
+    list.append(...choices.map((choice) => {
+      const button = pictureChoice(choice, () => {
+        list.querySelectorAll(".themeChoice").forEach(other => other.setAttribute("aria-checked", String(other === button)));
+        onPick(choice.key);
+      });
+      button.setAttribute("aria-checked", String(choice.key === picked));
+      return button;
+    }));
+    return list;
+  }
+
+  // The two styles to pick from (Settings, and a new account's first window). Picking the other one opens the page again in
+  // it (Boot.js setStyle), at spot, an element's id there; before runs just before that.
+  function styleChoices({ spot = "", before = null } = {}) {
+    return pictureChoices({
+      label: "Style",
+      className: "styleChoices",
+      picked: window.STYLE,
+      choices: STYLE_INFO.map(style => ({ ...style, style: style.key })),
+      onPick(style) {
+        if (style === window.STYLE) return;
+        if (before) before();
+        if (!window.setStyle(style, spot)) showToast("This browser isn't keeping site data, so the style can't be saved.", true);
+      }
+    });
+  }
+
   // An Equity account in a choiceList: its name, with its balance today under it (and the most it can hold, when it has a
   // max: "$500.00/$2000.00"), or just its name when there's no balance to show (Quick Budget with balances off)
   function accountChoice({ name, balance = null, max = null }, key = name) {
@@ -1458,14 +1537,20 @@ const BudgetUI = (() => {
   // An entry's bell, beside its line on the open day (and in List Mode), while its day has the yellow bar for its reminders
   // (REMINDER SQUARES in Process Budget.js): filled in until it's tapped (seen). Every bell on a day has to be tapped for
   // its bar to go, any of them can be tapped again to bring it back, and a reminder that comes on a later day brings it
-  // back by itself. Each tap is kept at once, on this device.
+  // back by itself. Each tap is kept at once, on this device. In Classic it's a square, yellow with a black square in it
+  // while its day glows yellow, and blue with a white one once it's seen.
+  const REMINDER_SQUARES = { glowing: "/Resources/Sprites/ReminderOn.webp", seen: "/Resources/Sprites/ReminderOff.webp" };
   function reminderSquare(date, title, sprite) {
     const button = element("button", "reminderSquare");
     button.type = "button";
-    button.append(window.Icons.mark("bell"));
+    if (CLASSIC_STYLE) button.append(Object.assign(element("img", "reminderSquareImage"), { alt: "", draggable: false }));
+    else button.append(window.Icons.mark("bell"));
     button.reminderOf = { date, title, sprite };
     showReminderSquare(button);
     button.addEventListener("click", (event) => {
+      // On a Classic day sliding away or shrinking back, a tap is the day's, as on its entries: it zooms back in (Classic
+      // Days.js)
+      if (button.closest("td")?.classList.contains("isZoomClosing")) return;
       event.preventDefault();
       event.stopPropagation();
       const glow = reminderGlow(date, title, sprite);
@@ -1480,11 +1565,14 @@ const BudgetUI = (() => {
     const { date, title, sprite } = button.reminderOf;
     const glow = reminderGlow(date, title, sprite);
     const seen = !!glow && glow.ok;
-    button.firstElementChild.dataset.mark = seen ? "seen" : "bell";
+    const picture = button.firstElementChild;
+    const src = CLASSIC_STYLE ? assetUrl(REMINDER_SQUARES[seen ? "seen" : "glowing"]) : "";
+    if (!CLASSIC_STYLE) picture.dataset.mark = seen ? "seen" : "bell";
+    else if (picture.getAttribute("src") !== src) picture.src = src;
     button.classList.toggle("isSeen", seen);
     button.setAttribute("aria-pressed", String(seen));
     button.setAttribute("aria-label", `Reminder seen: ${title}`);
-    button.title = seen ? "Seen: tap to put its day's yellow bar back" : "Tap once you've seen it";
+    button.title = !seen ? "Tap once you've seen it" : CLASSIC_STYLE ? "Seen: tap to glow its day again" : "Seen: tap to put its day's yellow bar back";
   }
 
   // Every square on the page (or in root) as its entry's glow is now (after a tap, here or on another copy of the day)
@@ -2216,7 +2304,7 @@ const BudgetUI = (() => {
       if (!shownMenu || shownMenu.el !== menu) return;
       shownMenu = null;
       document.removeEventListener("pointerdown", outside, true);
-      menu.removeEventListener("keydown", keys);
+      window.removeEventListener("keydown", keys, true);
       window.removeEventListener("scroll", away);
       window.removeEventListener("resize", resized);
       menu.remove();
@@ -2231,7 +2319,8 @@ const BudgetUI = (() => {
       window.addEventListener("scroll", away, { passive: true });
       window.addEventListener("resize", resized);
     });
-    menu.addEventListener("keydown", keys);
+    // (From the whole page: after a finger's press, the focus may not be in the menu)
+    window.addEventListener("keydown", keys, true);
     buttons[0]?.focus({ preventScroll: true });
   }
 
@@ -2302,14 +2391,15 @@ const BudgetUI = (() => {
 
   // wireQuickMenus' under for the calendar's weeks, whose days' lines and marks take no touches (the day takes them, and a tap
   // opens it): the one matching selector that's nearest the finger, when that's within LINE_REACH and it's nearer than any
-  // other (the day's date, or In Bank)
+  // other (the day's date, or In Bank). A Classic day that's zoomed takes its own touches, and the buttons it shows then
+  // (its view buttons and + and x) aren't lines.
   function dayLineUnder(selector) {
     return (target, x, y) => {
       const td = target.closest && target.closest("td");
-      if (!td) return null;
+      if (!td || (CLASSIC_STYLE && td.classList.contains("is-editing"))) return null;
       let nearest = null;
       let gap = LINE_REACH + 1;
-      for (const line of td.querySelectorAll(".cell-content > :not(.dayMarks), .dayMarks > *")) {
+      for (const line of td.querySelectorAll(".cell-content > :not(.dayMarks, .cell-action-btn, .cellView), .dayMarks > *")) {
         const box = line.getBoundingClientRect();
         if (box.height === 0) continue;
         const away = Math.max(box.top - y, y - box.bottom, 0) + (line.classList.contains("dayMark") ? Math.max(box.left - x, x - box.right, 0) : 0);
@@ -2557,7 +2647,7 @@ const BudgetUI = (() => {
 
   // What the "?" in the window that asks about moving an entry off a day before today explains
   const CATCHUP_HELP = [
-    ["What makes one: ", "tapping In Bank on a zoomed day and typing what your bank says adds a Regular entry titled Catchup on that day for the difference, so In Bank matches your bank."],
+    ["What makes one: ", `tapping In Bank on ${OPENED_DAY} and typing what your bank says adds a Regular entry titled Catchup on that day for the difference, so In Bank matches your bank.`],
     ["What it does: ", "that day's In Bank is then what your bank said. A change to a day before today, on or before your last Catchup, leaves In Bank as it is, since your bank already counted whatever really happened."],
     ["After it: ", "a change to a day after your last Catchup changes In Bank from that day on, and so does a change to today or a later day. With no Catchup yet, every change does."],
     ["An entry moved: ", "it leaves In Bank as it is on its old day when that day is on or before your last Catchup, and it counts on its new day when that day is after your last Catchup, or today or later."]
@@ -2986,9 +3076,11 @@ const BudgetUI = (() => {
   }
 
   // A tap on a calendar's day while a date box waits for one (the weeks' click, heard before the day's): the day fills the
-  // box instead of opening (Calendar Page.js and Quick Calendar.js)
+  // box instead of opening (Calendar Page.js and Quick Calendar.js). A zoomed Classic day's own buttons (+, x, and what the
+  // calendar shows) still do what they say, so the day can always be closed with a window open, except in Tap To Add:
+  // there every tap on a day adds it, and a + would put a new New Entry in place of the one being made.
   function pickTappedDay(event) {
-    if (!datePickActive()) return;
+    if (!datePickActive() || (!tapAdd && event.target.closest(".cell-action-btn, .cellView"))) return;
     const td = event.target.closest("td");
     const time = td ? dayTime(td) : null;
     if (time === null) return;
@@ -3056,7 +3148,7 @@ const BudgetUI = (() => {
     const panel = field.el.closest(".budgetPanel");
     if (!panel) return;
     endTapAdd();
-    // (The weeks are shorter over an open day)
+    // (The weeks are shorter over an open day, and a zoomed one covers the days around it)
     if (typeof activeEditCell !== "undefined" && activeEditCell && typeof closeZoomedDay === "function") closeZoomedDay(true);
     const bar = element("div", "tapAddBar");
     bar.setAttribute("role", "region");
@@ -3299,7 +3391,7 @@ const BudgetUI = (() => {
   //#endregion
 
   // =====================================================================
-  // #region UNDO + REDO (the bar's counter opens them on every page: the same steps, kept in Process Budget.js)
+  // #region UNDO + REDO (Modern's bar has them on every page, and Classic's Home, Kitchen, and Lists: the same steps, kept in Process Budget.js)
   // =====================================================================
   // A change to the calendar (its entries and quick entries) or the kitchen (recipes, the Pantry, meals, and foods) is one
   // step: Undo takes back the newest, whichever it was.
@@ -3445,6 +3537,10 @@ const BudgetUI = (() => {
     accountField,
     accountChoice,
     choiceList,
+    THEME_INFO,
+    pictureChoice,
+    pictureChoices,
+    styleChoices,
     dropdownList,
     isAccountType,
     termList,

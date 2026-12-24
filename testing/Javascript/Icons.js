@@ -52,19 +52,35 @@ window.Icons = (() => {
   };
   const SVG = "http://www.w3.org/2000/svg";
 
-  // An icon, size pixels wide and tall
-  function icon(name, size = 22) {
+  // The two styles, each a 72 by 40 drawing of a page: Modern's bar, weeks with the water across them, and dock; and
+  // Classic's header, tabs, and calendar
+  const STYLES_DRAWN = {
+    modern: "M4 5h14M58 5h10M6 10h60v18H6zM21 10v18M36 10v18M51 10v18M6 22c7-5 12 3 20 0s12-6 20-2 13 2 20-2M20 32.5h32a2.5 2.5 0 0 1 0 5H20a2.5 2.5 0 0 1 0-5z",
+    classic: "M6 3h60v8H6zM28 7h16M9 14h12v5H9zM23 14h12v5H23zM37 14h12v5H37zM51 14h12v5H51zM6 22h60v15H6zM6 29.5h60M21 22v15M36 22v15M51 22v15"
+  };
+
+  // A drawing's lines, for the words' color
+  function drawing(className, lines, width, height) {
     const svg = document.createElementNS(SVG, "svg");
-    svg.setAttribute("class", "icon");
+    svg.setAttribute("class", className);
     svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("width", size);
-    svg.setAttribute("height", size);
-    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     const path = document.createElementNS(SVG, "path");
-    path.setAttribute("d", DRAWN[name] || "");
+    path.setAttribute("d", lines || "");
     svg.append(path);
     return svg;
   }
+
+  // An icon, size pixels wide and tall
+  function icon(name, size = 22) {
+    const svg = drawing("icon", DRAWN[name], 24, 24);
+    svg.setAttribute("width", size);
+    svg.setAttribute("height", size);
+    return svg;
+  }
+
+  // A style's drawing ("modern" or "classic")
+  const styleDrawing = (name) => drawing("styleDrawing", STYLES_DRAWN[name], 72, 40);
 
   // An entry's mark by its kind ("cost", "hiddenUp"...), which says nothing by itself: the words beside it do
   function mark(kind, className = "") {
@@ -75,5 +91,5 @@ window.Icons = (() => {
     return span;
   }
 
-  return { icon, mark, has: (name) => name in DRAWN };
+  return { icon, mark, styleDrawing, has: (name) => name in DRAWN };
 })();

@@ -14,6 +14,7 @@ window.CalendarLook = (() => {
   // A day's entries by kind, in the order their marks show: regular entries first, then transfers, then hidden ones
   const KINDS = ["cost", "gain", "regular", "asset", "putin", "tookout", "transferOut", "transferIn", "transfer", "hiddenDown", "hiddenUp", "hidden"];
   const MOST_MARKS = 6; // A day has room for this many marks; with more, one fewer, and how many are left
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const BUSINESS_KINDS = { asset: "asset", contribution: "putin", distribution: "tookout" };
 
   // An entry's kind: its refraction type, and which way its money goes ($0.00 goes neither way)
@@ -113,7 +114,7 @@ window.CalendarLook = (() => {
     const top = el("div", "dayTop");
     top.translate = false;
     const first = date.getDate() === 1;
-    top.append(el("span", `dayNumber${first ? " isFirst" : ""}`, first ? `${MONTHS[date.getMonth()].slice(0, 3)} 1` : String(date.getDate())), window.Icons.mark("bell"));
+    top.append(el("span", `dayNumber${first ? " isFirst" : ""}`, first ? `${MONTHS[date.getMonth()]} 1` : String(date.getDate())), window.Icons.mark("bell"));
     if (balance !== null) {
       const bank = el("span", "dayBank");
       bank.append(el("span", "exact", formatMoney(balance)), el("span", "about", wholeMoney(balance)));
@@ -228,7 +229,8 @@ window.CalendarLook = (() => {
     card.classList.toggle("isZoomed", zoom > 0);
     card.classList.toggle("isZoomedMost", zoom > 1);
     card.classList.toggle("isPinched", zoom === 0 && (window.visualViewport?.scale ?? 1) > 1.08);
-    card.classList.toggle("hasOpenDay", !!activeEditCell);
+    // (The screen can be pinched before Process Budget.js, which has the open day, is in)
+    card.classList.toggle("hasOpenDay", typeof activeEditCell !== "undefined" && !!activeEditCell);
   }
   function setZoom(level) {
     zoom = Math.max(0, Math.min(2, Number(level) || 0));

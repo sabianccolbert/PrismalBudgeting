@@ -2,7 +2,8 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
     <title>Prismal Planning - Privacy Policy & Terms of Use</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
@@ -38,7 +39,7 @@
   <body>
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
-      <header>
+      <header class="pageBar">
         <div class="brand">
           <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
           <div class="brandText stacked">
@@ -48,15 +49,15 @@
         </div>
         <nav class="navButtons" aria-label="Pages">
           <a id="normalBack" class="navButton" href="back" hidden>
-            <img class="navIcon" src="/Resources/Icons/BackNav.webp?v=5fc649006a" alt="">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg>
             <span>Back</span>
           </a>
           <a class="navButton" href="/testing/">
-            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
             <span>Home</span>
           </a>
           <a id="logoutButton" class="navButton logoutButton" href="logout">
-            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>
             <span>Logout</span>
           </a>
         </nav>

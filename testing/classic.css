@@ -1,0 +1,3577 @@
+/*==============================================================*
+ *                           CLASSIC
+ *==============================================================*
+ *  The site's Classic style: a header with a button for each page, the tabs under it, and everything in cards. Settings'
+ *  Theme switches between it and Modern (tide.css), on each device (Boot.js STYLE). Both styles share stylesheet.css,
+ *  budgetStyle.css, and themes.css (each theme's picture behind the page), and this loads after them:
+ *
+ *  1) THE HEADER AND THE PAGES' SLIDE
+ *  2) THE CALENDAR, THE TABS, AND THE CARDS
+ *  3) THE THEMES: each one's colors, edges, and icons in this style
+ *==============================================================*/
+
+/*========================================*
+ *  1) THE HEADER AND THE PAGES' SLIDE
+ *========================================*/
+
+/* Logout's name is pink, like its icon */
+.logoutButton span {
+  color: #ec7dff;
+}
+
+/* On the Testing side, its name under the site's, which says what it is (Frame.js) */
+header .brandText {
+  position: relative;
+}
+
+header .brandText button.testingTag {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: fit-content;
+  min-height: 0;
+  margin: 4px 0 0;
+  padding: 3px 11px;
+  border: 1px dashed #ffd84a;
+  border-radius: 14px;
+  background: none;
+  box-shadow: none;
+  color: #ffd84a;
+  font-size: 13px;
+}
+
+/* A page that's leaving takes no taps: one on its moving header or cards would act on a page that's already going (a
+   Logout tapped as the page slid away signed out, and the next page opened signed out) */
+#transitionContainer.slide-out,
+#transitionContainer.tab-slide-out {
+  pointer-events: none;
+}
+
+/* A tab followed: everything but the header and the tabs slides down and out */
+#transitionContainer.tab-slide-out > main > :not(.pageTop),
+#transitionContainer.tab-slide-out .pageTop > :not(.pageTabs),
+#transitionContainer.tab-slide-out > footer {
+  transform: translateY(var(--SLIDE_DISTANCE));
+  transition: transform var(--SLIDE_DURATION) ease-in-out;
+}
+
+/* ...and on the next page, the header and the tabs are already in place while the rest slides up into view (at
+   rest, the parts have no transform at all: one would keep a zoomed day under the dimmed page) */
+html.tabSlide #transitionContainer,
+html.tabSlide #transitionContainer.ready {
+  transform: none;
+  transition: none;
+}
+
+html.tabSlide #transitionContainer > main > :not(.pageTop),
+html.tabSlide #transitionContainer .pageTop > :not(.pageTabs),
+html.tabSlide #transitionContainer > footer {
+  transition: transform var(--SLIDE_DURATION) ease-in-out;
+}
+
+html.tabSlide #transitionContainer:not(.ready) > main > :not(.pageTop),
+html.tabSlide #transitionContainer:not(.ready) .pageTop > :not(.pageTabs),
+html.tabSlide #transitionContainer:not(.ready) > footer {
+  transform: translateY(100vh);
+}
+
+html.cardsFollow #transitionContainer:not(.slide-out):not(.tab-slide-out) > main > :not(.pageTop),
+html.cardsFollow #transitionContainer:not(.slide-out):not(.tab-slide-out) > footer {
+  transition: transform var(--SLIDE_DURATION) ease-in-out var(--CARD_FOLLOW);
+}
+
+html.cardsFollow:not(.tabSlide) #transitionContainer:not(.ready) > main > :not(.pageTop),
+html.cardsFollow:not(.tabSlide) #transitionContainer:not(.ready) > footer {
+  transform: translateY(30vh);
+}
+
+html.cardsFollow.fromRight #transitionContainer:not(.ready) > main > :not(.pageTop),
+html.cardsFollow.fromRight #transitionContainer:not(.ready) > footer {
+  transform: translateX(30vw);
+}
+
+html.cardsFollow.fromLeft #transitionContainer:not(.ready) > main > :not(.pageTop),
+html.cardsFollow.fromLeft #transitionContainer:not(.ready) > footer {
+  transform: translateX(-30vw);
+}
+
+html.cardsFollow.fromTop #transitionContainer:not(.ready) > main > :not(.pageTop),
+html.cardsFollow.fromTop #transitionContainer:not(.ready) > footer {
+  transform: translateY(-30vh);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* As specific as the slide rules above (and after them), so these win: the page just appears.
+     Layout.js turns scrolling back on without waiting for a slide to end. */
+  .homeJs #transitionContainer,
+  .otherJs #transitionContainer,
+  html.fromRight #transitionContainer,
+  html.fromLeft #transitionContainer,
+  html.fromTop #transitionContainer,
+  .homeJs #transitionContainer.ready,
+  .otherJs #transitionContainer.ready,
+  .homeJs #transitionContainer.slide-out,
+  .otherJs #transitionContainer.slide-out,
+  .homeJs #transitionContainer.slide-out.toTop,
+  .otherJs #transitionContainer.slide-out.toTop,
+  .homeJs #transitionContainer.slide-out.toLeft,
+  .otherJs #transitionContainer.slide-out.toLeft,
+  .homeJs #transitionContainer.slide-out.toRight,
+  .otherJs #transitionContainer.slide-out.toRight,
+  #transitionContainer.tab-slide-out > main > :not(.pageTop),
+  #transitionContainer.tab-slide-out .pageTop > :not(.pageTabs),
+  #transitionContainer.tab-slide-out > footer,
+  html.tabSlide #transitionContainer > main > :not(.pageTop),
+  html.tabSlide #transitionContainer .pageTop > :not(.pageTabs),
+  html.tabSlide #transitionContainer > footer,
+  html.tabSlide #transitionContainer:not(.ready) > main > :not(.pageTop),
+  html.tabSlide #transitionContainer:not(.ready) .pageTop > :not(.pageTabs),
+  html.tabSlide #transitionContainer:not(.ready) > footer {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Settings' Reduced Motion, on this device (Boot.js gives html .lessMotion when its animations switch is on, or the
+   device asks for less motion): the same, with the starfield left as it is (its own switch holds it still instead,
+   Active Starfield.js) */
+html.lessMotion.homeJs #transitionContainer,
+html.lessMotion.otherJs #transitionContainer,
+html.lessMotion.fromRight #transitionContainer,
+html.lessMotion.fromLeft #transitionContainer,
+html.lessMotion.fromTop #transitionContainer,
+html.lessMotion.homeJs #transitionContainer.ready,
+html.lessMotion.otherJs #transitionContainer.ready,
+html.lessMotion.homeJs #transitionContainer.slide-out,
+html.lessMotion.otherJs #transitionContainer.slide-out,
+html.lessMotion.homeJs #transitionContainer.slide-out.toTop,
+html.lessMotion.otherJs #transitionContainer.slide-out.toTop,
+html.lessMotion.homeJs #transitionContainer.slide-out.toLeft,
+html.lessMotion.otherJs #transitionContainer.slide-out.toLeft,
+html.lessMotion.homeJs #transitionContainer.slide-out.toRight,
+html.lessMotion.otherJs #transitionContainer.slide-out.toRight,
+html.lessMotion #transitionContainer.tab-slide-out > main > :not(.pageTop),
+html.lessMotion #transitionContainer.tab-slide-out .pageTop > :not(.pageTabs),
+html.lessMotion #transitionContainer.tab-slide-out > footer,
+html.lessMotion.tabSlide #transitionContainer > main > :not(.pageTop),
+html.lessMotion.tabSlide #transitionContainer .pageTop > :not(.pageTabs),
+html.lessMotion.tabSlide #transitionContainer > footer,
+html.lessMotion.tabSlide #transitionContainer:not(.ready) > main > :not(.pageTop),
+html.lessMotion.tabSlide #transitionContainer:not(.ready) .pageTop > :not(.pageTabs),
+html.lessMotion.tabSlide #transitionContainer:not(.ready) > footer {
+  transform: none;
+  transition: none;
+}
+
+.cell-content:focus-visible {
+  outline-offset: -2px;
+}
+
+/*========================================*
+ *  2) THE CALENDAR, THE TABS, AND THE CARDS
+ *========================================*/
+
+/* How a day looks (its fill and edge, and today's and a day below $0's) is in stylesheet.css's tokens (--DAY_FILL and
+   the rest): the date picker draws its days the same way. */
+/* Static hit area (keeps the original bounds) */
+.elastic-table td {
+  position: relative;
+  padding: 0;
+  vertical-align: top;
+  text-align: left;
+  font-size: 1vmin;
+  transition: transform 0.25s ease-in-out, box-shadow 0.25s ease-in-out, z-index 0.25s ease-in-out;
+  z-index: 1;
+}
+
+/* Table Layout: as wide as its card, and five weeks tall (15% of the screen's height for each week) */
+.elastic-table {
+  width: 100%;
+  height: 75vh;
+  table-layout: fixed;
+
+  /* Separate days, with a small gap between them */
+  border-collapse: separate;
+  border-spacing: clamp(2px, 0.55vw, 7px);
+
+  /* Prevent text highlighting while drag-zooming on PC */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The actual element that scales, zooms, and tilts: a small glass tile with a faint blue edge (drawn inside it, so it
+   takes no room) */
+.cell-content {
+  pointer-events: none;
+  background: var(--DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--DAY_EDGE);
+  border-radius: var(--DAY_RADIUS);
+  padding: 4px;
+  box-sizing: border-box;
+
+  /* Entries never wrap: a day cuts them off at its edges, with "..." (zoomed or magnified too) */
+  white-space: nowrap;
+  overflow: hidden;
+
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column; /* One element per line (date, system lines, entries) */
+  align-items: flex-start;
+  justify-content: flex-start;
+  /* No will-change here: it kept a graphics layer for each of the calendar's days at all times, and phones (Safari
+     especially) ran out of room for them, leaving parts of days unpainted until the calendar was touched.
+     A zoom gets its layer while it runs. */
+  transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+/* A day's lines keep their height (more lines than fit are cut off at its bottom, or scroll when it's zoomed on a phone) */
+.cell-content > * {
+  flex-shrink: 0;
+}
+
+/* A day cuts a line too long for it short, with "..." at its edge: zoomed or magnified on a computer too, so nothing in
+   it runs over the days beside it (tapping a line shows it whole). A phone's zoomed day cuts its lines at the screen's
+   edge instead (below). */
+.elastic-table td:not(.is-fullZoom) .cell-content > :not(.cell-action-btn):not(.cellView) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .elastic-table td:hover {
+    z-index: 10;
+  }
+}
+
+/* 2. The held day stays above the ones next to it (solid: see below), magnified */
+.elastic-table td.is-magnified {
+  z-index: 20;
+}
+
+.elastic-table td.is-magnified .cell-content {
+  transform: scale(2);
+  transition: transform 0.1s ease-out;
+  overflow: visible;
+  user-select: none; /* Prevents text highlighting while dragging */
+  -webkit-user-select: none;
+}
+
+/* Edit mode: Stays zoomed until clicked outside. It gets a shadow that follows its round corners, so it pops out. */
+.elastic-table td.is-editing {
+  transform: scale(2); /* Zoom level */
+  z-index: 60; /* Above the other days and the dimmed page (.dayZoomBackdrop) */
+  position: relative;
+  transition: transform 0.4s cubic-bezier(0.33, 0, 0.2, 1);
+  filter: drop-shadow(0 8px 12px rgba(var(--SHADE_RGB), 0.6));
+}
+
+/* A zoomed day on a computer is as tall as its lines (at least as tall as the day) */
+.elastic-table td.is-editing .cell-content {
+  overflow: visible;
+}
+
+.elastic-table td.is-editing:not(.is-fullZoom) .cell-content {
+  height: auto;
+  min-height: 100%;
+}
+
+/* A zoomed or magnified day is solid, so the page behind doesn't show through its entries (today still glows, and a
+   day below $0 stays red: see Calendar days below) */
+.elastic-table td.is-editing:not(.is-fullZoom) .cell-content,
+.elastic-table td.is-magnified .cell-content {
+  background: var(--DAY_SOLID);
+}
+
+/* How much a day is zoomed: 2 on a computer (scaled, so the v inside divides by it to stay the same size on
+   screen); on phones, whatever fills the screen (Process Budget.js sets it) */
+.elastic-table td.is-editing,
+.elastic-table td.is-magnified {
+  --zoom: 2;
+}
+
+/* Phones: a tapped day is as wide as most of the screen and as tall as its lines (Process Budget.js works out where and
+   how big), over a dimmed page. It's laid out at that size (its spacing and corners times --zoom, its text times
+   --zoomText) instead of scaled up from the tiny day, so its text is sharp. Its content is as big as the screen (--viewW
+   by --viewH, moved to the screen's top left corner; taller, for a day taller than the screen, which the page scrolls to,
+   since it's part of the page), and draws the day itself (::before) at --dayX, --dayY, --dayW by --dayH, with its lines
+   starting inside it: a line too long for the screen ends in "..." at the screen's edge (tapping it shows it whole).
+   Only Process Budget.js's grow and shrink animations scale it. */
+.elastic-table td.is-editing.is-fullZoom {
+  transform: none;
+  z-index: 60;
+  background-color: transparent;
+  box-shadow: none;
+  filter: none; /* The day it draws has its own shadow (a filter here would shade every line too) */
+  transition: none;
+}
+
+.elastic-table td.is-editing.is-fullZoom .cell-content {
+  z-index: 0; /* The day (::before) goes under its lines, not under the page */
+  width: var(--viewW, 100vw);
+  height: var(--viewH, 100vh);
+  /* The lines start inside the day; under the last one, room for the space under the day */
+  padding:
+    calc(var(--dayY, 0px) + 4px * var(--zoomText, 1))
+    calc(4px * var(--zoomText, 1))
+    calc(var(--viewH, 100vh) - var(--dayY, 0px) - var(--dayH, 0px))
+    calc(var(--dayX, 0px) + 4px * var(--zoomText, 1));
+  font-size: calc(1em * var(--zoomText, var(--zoom, 1)));
+  overflow: visible; /* (It doesn't scroll: the page does, which it's part of) */
+  pointer-events: auto; /* It covers the screen now, so taps land on it (Process Budget.js closes it for ones beside the day) */
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.elastic-table td.is-editing.is-fullZoom .cell-content::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: var(--dayY, 0px);
+  left: var(--dayX, 0px);
+  width: var(--dayW, 100%);
+  height: var(--dayH, 100%);
+  /* Like every day, but solid here, so the page behind doesn't show through its entries. Its edge is an inset
+     shadow, not a border, so the v stays in the very corner. */
+  background: var(--DAY_SOLID);
+  border-radius: calc(var(--DAY_RADIUS) * var(--zoom, 1));
+  box-shadow: inset 0 0 0 1px rgba(var(--GLOW_LIGHT_RGB), 0.4), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
+}
+
+/* Its lines stop at the screen's right edge (with a little room, and the content's padding after them), ending in "..."
+   when they're longer, so nothing in it reaches past the screen sideways */
+.elastic-table td.is-editing.is-fullZoom .cell-content > :not(.cell-action-btn):not(.cellView) {
+  max-width: calc(var(--viewW, 100vw) - var(--dayX, 0px) - 8px * var(--zoomText, 1) - 2vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Today keeps its glow, and red days stay red, when zoomed */
+.elastic-table td.is-editing.is-fullZoom.isToday .cell-content::before {
+  background: var(--GLOW_FILL), var(--DAY_SOLID);
+  box-shadow: inset 0 0 0 1px var(--GLOW_EDGE), 0 0 14px rgba(var(--GLOW_RGB), 0.65);
+}
+
+.elastic-table td.is-editing.is-fullZoom.isNegative .cell-content::before {
+  background: var(--NEGATIVE_DAY_SOLID);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
+}
+
+.elastic-table td.is-editing.is-fullZoom.isToday.isNegative .cell-content::before {
+  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 14px rgba(255, 50, 70, 0.6);
+}
+
+/* The page dims under a zoomed day (on a computer too), and its lines get a dark edge, so entries running past
+   its edges are easy to read over the page */
+.dayZoomBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: none;
+  background: rgba(var(--SHADE_RGB), 0.7);
+}
+
+.elastic-table td.is-editing .cell-content {
+  text-shadow: 0 0 3px rgb(var(--HALO_RGB)), 0 0 6px rgb(var(--HALO_RGB));
+}
+
+.dayZoomBackdrop.shown {
+  display: block;
+}
+
+/* Two fingers on a phone's zoomed day are its own pinch, never the page's zoom (Process Budget.js's PINCHING THE ZOOMED
+   DAY). Its hours scroll sideways on their own, so they say it too. */
+.elastic-table td.ownsPinch:not(.isZoomClosing),
+.elastic-table td.ownsPinch:not(.isZoomClosing) .dayTimesScroll {
+  touch-action: pan-x pan-y;
+}
+
+.elastic-table td:not(.is-editing):not(.is-magnified) {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .elastic-table td,
+  .elastic-table td .cell-content,
+  .elastic-table td.is-editing,
+  .elastic-table td.is-magnified .cell-content {
+    transition: none;
+  }
+}
+
+html.lessMotion .elastic-table td,
+html.lessMotion .elastic-table td .cell-content,
+html.lessMotion .elastic-table td.is-editing,
+html.lessMotion .elastic-table td.is-magnified .cell-content {
+  transition: none;
+}
+
+/* Anchor the first column so it zooms to the right */
+.elastic-table td:first-child,
+.elastic-table td:first-child .cell-content {
+  transform-origin: left center;
+}
+
+/* Anchor the last column so it zooms to the left */
+.elastic-table td:last-child,
+.elastic-table td:last-child .cell-content {
+  transform-origin: right center;
+}
+
+.cell-action-btn {
+  position: absolute;
+  top: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
+  right: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
+  box-sizing: border-box;
+  width: calc(var(--DAY_BUTTON_SPOT) / var(--zoom, 1));
+  height: calc(var(--DAY_BUTTON_SPOT) / var(--zoom, 1));
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: auto;
+  background: var(--GLASS_BUTTON);
+  border: calc(1.5px / var(--zoom, 1)) solid var(--GLASS_LINE_BRIGHT);
+  border-radius: 50%;
+  outline: none;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--TEXT_BRIGHT);
+  font-size: calc(var(--DAY_BUTTON_SIZE) / var(--zoom, 1));
+  line-height: 1;
+  font-family: sans-serif;
+  text-shadow: none;
+  cursor: pointer;
+  z-index: 5;
+
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease, transform var(--SLOW_TRANSFORM), border-color var(--SLOW_BORDER);
+}
+
+.cell-action-btn.cellAdd {
+  right: calc((2 * var(--DAY_BUTTON_INSET) + var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
+}
+
+.cell-action-btn.cellHelp {
+  right: calc((3 * var(--DAY_BUTTON_INSET) + 2 * var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
+  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.85 / var(--zoom, 1));
+}
+
+.cell-action-btn:hover,
+.cell-action-btn:focus-visible {
+  transform: scale(1.08);
+  border-color: var(--GLOW_EDGE);
+  box-shadow: var(--HOVER_SHADOW);
+}
+
+.elastic-table td.is-magnified .cell-action-btn,
+.elastic-table td.is-editing .cell-action-btn {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* A phone's zoomed day isn't scaled, so its buttons are just their size, in the top right corner of the day it draws. On a
+   page still pinch-zoomed in, that size is divided by the page's zoom (--pinch, set with the day's), like its words, so
+   on the screen they're the same as ever. */
+.elastic-table td.is-fullZoom .cell-action-btn {
+  top: calc(var(--dayY, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
+  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+  right: auto;
+  width: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
+  height: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
+  border-width: calc(1.5px / var(--pinch, 1));
+  font-size: calc(var(--DAY_BUTTON_SIZE) / var(--pinch, 1));
+}
+
+.elastic-table td.is-fullZoom .cell-action-btn.cellAdd {
+  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - 2 * (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+}
+
+.elastic-table td.is-fullZoom .cell-action-btn.cellHelp {
+  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - 3 * (var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.85 / var(--pinch, 1));
+}
+
+.cellView {
+  position: absolute;
+  top: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
+  right: calc((4 * var(--DAY_BUTTON_INSET) + 3 * var(--DAY_BUTTON_SPOT)) / var(--zoom, 1));
+  z-index: 5;
+  display: flex;
+  box-sizing: border-box;
+  width: calc(var(--DAY_VIEW_WIDTH) / var(--zoom, 1));
+  height: calc(var(--DAY_BUTTON_SPOT) / var(--zoom, 1));
+  overflow: hidden;
+  background: var(--GLASS_BUTTON);
+  border: calc(1.5px / var(--zoom, 1)) solid var(--GLASS_LINE_BRIGHT);
+  border-radius: calc(var(--DAY_BUTTON_SPOT) / 2 / var(--zoom, 1));
+  text-shadow: none;
+  pointer-events: auto; /* (A day's content takes no taps of its own: its buttons do, like the round ones) */
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.elastic-table td.is-editing .cellView {
+  opacity: 1;
+  visibility: visible;
+}
+
+.cellViewButton {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1px / var(--zoom, 1));
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--TEXT_BRIGHT);
+  font-family: inherit;
+  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.78 / var(--zoom, 1));
+  font-weight: bold;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cellViewButton + .cellViewButton {
+  border-left: calc(1px / var(--zoom, 1)) solid var(--GLASS_LINE_BRIGHT);
+}
+
+.cellViewButton .buttonIcon {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0;
+}
+
+.cellViewButton[aria-pressed="true"] {
+  background: var(--PICK_FILL);
+}
+
+.cellViewButton:focus-visible {
+  outline: calc(2px / var(--zoom, 1)) solid var(--GLOW_EDGE);
+  outline-offset: calc(-2px / var(--zoom, 1));
+}
+
+.elastic-table td.is-editing:has(.cellView) .cell-content > .lineDate {
+  padding-right: calc((var(--DAY_VIEW_WIDTH) + 3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
+}
+
+/* A computer's zoomed day is the day itself, doubled, so beside these there's only room for the short day of the week
+   ("Mon"), and the date line keeps to the day's width, ending in "..." if it still doesn't fit (its padding keeps it
+   clear of the buttons) */
+.elastic-table td.is-editing:not(.is-fullZoom):has(.cellView) .cell-content > .lineDate {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.elastic-table td.is-editing:not(.is-fullZoom):has(.cellView) .lineWeekdayFull {
+  display: none;
+}
+
+.elastic-table td.is-editing:not(.is-fullZoom):has(.cellView) .lineWeekday:not(.lineWeekdayFull) {
+  display: inline;
+}
+
+/* One too narrow even for that (Process Budget.js placeCellView) gives them the left of the round buttons' row, with the
+   date under them, the day's whole width */
+.elastic-table td.is-editing.cellViewOwnRow .cellView {
+  right: auto;
+  left: calc(var(--DAY_BUTTON_INSET) / var(--zoom, 1));
+}
+
+.elastic-table td.is-editing.cellViewOwnRow:has(.cellView) .cell-content > .lineDate {
+  padding-right: 0;
+  margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
+}
+
+.elastic-table td.is-fullZoom .cellView {
+  top: calc(var(--dayY, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
+  left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET) + var(--DAY_VIEW_WIDTH)) / var(--pinch, 1));
+  right: auto;
+  width: calc(var(--DAY_VIEW_WIDTH) / var(--pinch, 1));
+  height: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
+  border-width: calc(1.5px / var(--pinch, 1));
+  border-radius: calc(var(--DAY_BUTTON_SPOT) / 2 / var(--pinch, 1));
+}
+
+.elastic-table td.is-fullZoom .cellViewButton {
+  font-size: calc(var(--DAY_BUTTON_SIZE) * 0.78 / var(--pinch, 1));
+}
+
+.elastic-table td.is-fullZoom .cellViewButton + .cellViewButton {
+  border-left-width: calc(1px / var(--pinch, 1));
+}
+
+/* (A phone's date stops short of the round buttons, and of the view checks where the day has them) */
+.elastic-table td.is-fullZoom.is-editing .cell-content > .lineDate {
+  padding-right: calc((3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+  box-sizing: border-box;
+}
+
+.elastic-table td.is-fullZoom.is-editing:has(.cellView) .cell-content > .lineDate {
+  padding-right: calc((var(--DAY_VIEW_WIDTH) + 3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+}
+
+/* (The narrowest phones, where not even the short date fits beside them: the view buttons at the left of the round
+   buttons' row, and the date under it. Process Budget.js fitZoomedDay) */
+.elastic-table td.is-fullZoom.is-editing.cellViewOwnRow .cellView {
+  left: calc(var(--dayX, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
+}
+
+.elastic-table td.is-fullZoom.is-editing.cellViewOwnRow:has(.cellView) .cell-content > .lineDate {
+  padding-right: 0;
+  margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--pinch, 1));
+}
+
+/* A phone's zoomed day whose date doesn't fit beside its buttons with its day of the week in full has it short ("Thu"),
+   like a computer's (Process Budget.js fitZoomedDay) */
+.elastic-table td.is-editing.dayDateShort .lineWeekdayFull {
+  display: none;
+}
+
+.elastic-table td.is-editing.dayDateShort .lineWeekday:not(.lineWeekdayFull) {
+  display: inline;
+}
+
+/* A phone's zoomed day: its date is on the buttons' line, as tall as they are and as far from the day's top, so its middle
+   is theirs (the day's lines start 4px * --zoomText down: the date comes up the rest of the way) */
+.elastic-table td.is-fullZoom.is-editing:not(.cellViewOwnRow) .cell-content > .lineDate {
+  margin-top: calc(var(--DAY_BUTTON_INSET) / var(--pinch, 1) - 4px * var(--zoomText, 1));
+  line-height: calc(var(--DAY_BUTTON_SPOT) / var(--pinch, 1));
+}
+
+/* Page links on the Menu page: a glass card each, with its name and what it's for */
+.menuLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: clamp(10px, 2vmin, 18px);
+  width: min(94vw, 760px);
+  margin: 2vmin auto 4vmin;
+}
+
+.menuLinks a.menuLink {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  margin: 0;
+  padding: 1em 1.2em;
+  font-size: clamp(14px, 2.8vmin, 18px);
+  text-align: left;
+  text-decoration: none;
+  background: var(--GLASS);
+  border: 1px solid var(--GLASS_LINE);
+  border-radius: var(--GLASS_RADIUS);
+  box-shadow: var(--GLASS_SHADOW);
+  transition: transform var(--SLOW_TRANSFORM), box-shadow var(--SLOW_SHADOW), border-color var(--SLOW_BORDER);
+}
+
+.menuLinks a.menuLink:hover,
+.menuLinks a.menuLink:focus-visible {
+  transform: scale(1.03);
+  text-shadow: none;
+  outline: none;
+  border-color: var(--GLOW_EDGE);
+  background: var(--GLOW_FILL), var(--GLASS);
+  box-shadow: var(--GLOW_SHADOW);
+}
+
+/* The weekdays over the days */
+.elastic-table th {
+  height: 1px; /* As short as its words (the table's height goes to the days) */
+  padding: 0 0 0.8vmin;
+  font-size: clamp(9px, 2vmin, 14px);
+  font-weight: normal;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--TEXT_DIM);
+}
+
+/* The guest row (Process Budget.js ONE DAY AFTER ANOTHER): seven days laid over a row of the page's days, for a day
+   the five weeks showing don't have (one a zoomed day was swiped on to). Only the one that's zoomed (or shrinking back)
+   shows, or can be tapped. */
+.elastic-table.guestDays {
+  position: absolute;
+  height: auto;
+  margin: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.elastic-table.guestDays td:is(.is-editing, .isZoomClosing) {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Only a day of the budget's own calendar can have its In Bank set (History's and the days after the calendar's
+   can't): a guest day, or a day of Home's calendar once it's moved, says which it is (data-kind) */
+.elastic-table td[data-kind]:not([data-kind="calendar"]) .lineInBank {
+  pointer-events: none;
+  cursor: default;
+}
+
+/*========================================*
+ *  ENTRY LINES (calendar, history, panels)
+ *========================================*/
+.lineDate {
+  font-weight: bold;
+  color: var(--TEXT_BRIGHT);
+}
+
+/* After the date, its day of the week (Budget UI.js dateLine): shortened ("Fri") on a day, and in full ("Friday") once
+   the day is zoomed */
+.lineWeekday {
+  font-weight: normal;
+  color: var(--TEXT_DIM);
+}
+
+/* (On a day below $0, which turns red, the dim grey is too faint: it's as bright as the date) */
+.elastic-table td.isNegative .lineWeekday {
+  color: var(--TEXT_BRIGHT);
+}
+
+.lineWeekdayFull,
+.elastic-table td.is-editing .lineWeekday:not(.lineWeekdayFull) {
+  display: none;
+}
+
+.elastic-table td.is-editing .lineWeekdayFull {
+  display: inline;
+}
+
+/* A cost in a day below $0, or one glowing orange or yellow: a lighter red, so it stands out on the day's own color (a
+   placeholder stays yellow; the light themes keep their own red, dark enough on their pale days) */
+.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.negative:not(.isPlaceholder) {
+  color: var(--NEGATIVE_ON_RED);
+}
+
+/* A placeholder there: its yellow, or the theme's brighter one where its own is too dim for the day's color (Dark) */
+.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.isPlaceholder {
+  color: var(--PLACEHOLDER_ON_RED, var(--PLACEHOLDER_TEXT));
+}
+
+/* A reminder square (Budget UI.js renderDayLine): before an entry's line on a zoomed day and in List Mode, while the
+   entry glows its day for its reminders (yellow with a black square; blue with a white one once tapped), before the
+   line's sprite and inside the day (one past its edge would be a tap on what's behind the day, closing it). A day
+   that isn't zoomed hides it (its glow says enough there). On a day it's in the room left of the line, so the line
+   starts where the day's other lines do: a phone's zoomed day has that room, and a computer's makes it (below). */
+.lineRow {
+  --SQUARE: 1.1em;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* (Out of the line's way: placed where the row starts, centered on it, then moved left by its own size. The row itself
+   isn't positioned, so its cut-off at the day's edge doesn't cut the square off.) */
+.elastic-table .lineRow > .reminderSquare {
+  position: absolute;
+  margin: 0 0 0 calc(-1 * var(--SQUARE) - 0.08em);
+}
+
+/* A computer's zoomed day has a few pixels left of its lines, so one with a square makes room for it */
+.elastic-table td.is-editing:not(.is-fullZoom) .cell-content:has(> .lineRow) {
+  padding-left: calc(4px + 1.15em);
+}
+
+/* A phone's zoomed day: the room left of its lines, made a little wider when that's smaller than the square */
+.elastic-table td.is-editing.is-fullZoom .cell-content:has(> .lineRow) {
+  padding-left: calc(var(--dayX, 0px) + max(4px * var(--zoomText, 1), 1.3em));
+}
+
+.lineRow > .lineEntry {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* (Sized by its line's words: every button's own size, 5vmin, isn't the line's) */
+.reminderSquare {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--SQUARE);
+  height: var(--SQUARE);
+  margin: 0 0.15em 0 0;
+  padding: 0;
+  font-size: inherit;
+  background: none;
+  border: none;
+  border-radius: 0.2em;
+  box-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.12s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reminderSquare:hover {
+  transform: scale(1.12);
+  border: none;
+  box-shadow: none;
+}
+
+.reminderSquare:active {
+  transform: scale(0.92);
+}
+
+/* (A bigger spot to tap than the square itself, within the line's height and the day) */
+.reminderSquare::before {
+  content: "";
+  position: absolute;
+  inset: -0.2em -0.1em -0.2em -0.15em;
+}
+
+.reminderSquareImage {
+  display: block;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  object-fit: contain;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.reminderSquare:focus-visible {
+  outline: 2px solid var(--GLOW_EDGE);
+  outline-offset: 1px;
+}
+
+.elastic-table td:not(.is-editing) .reminderSquare {
+  display: none;
+}
+
+/* Calendar days: today glows (a blue-violet radial gradient from its center, a bright edge, and a glow around it),
+   and a day below $0 turns red (today glows red then). Not a phone's zoomed day: its content is as big as the screen
+   and draws the day itself (::before, above). */
+.elastic-table td.isToday:not(.is-fullZoom) .cell-content {
+  background: var(--GLOW_FILL), var(--DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--GLOW_EDGE), 0 0 12px rgba(var(--GLOW_RGB), 0.65);
+}
+
+.elastic-table td.isNegative:not(.is-fullZoom) .cell-content {
+  background: var(--NEGATIVE_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 8px rgba(255, 40, 60, 0.3);
+}
+
+.elastic-table td.isToday.isNegative:not(.is-fullZoom) .cell-content {
+  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px rgba(255, 50, 70, 0.6);
+}
+
+/* ...and solid while a computer zooms or magnifies them */
+.elastic-table td.isToday:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
+  background: var(--GLOW_FILL), var(--DAY_SOLID);
+}
+
+.elastic-table td.isNegative:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
+  background: var(--NEGATIVE_DAY_SOLID);
+}
+
+.elastic-table td.isToday.isNegative:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
+  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
+}
+
+/* Entries are tappable once their day is zoomed (sized with the text, so they look the same at any zoom), and so is
+   the day's In Bank (a day in History's is a record: see the guest row) */
+.elastic-table td.is-editing .lineEntry,
+.elastic-table td.is-editing .lineInBank {
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 0.3em;
+  padding: 0 0.2em;
+  margin: 0 -0.2em;
+}
+
+.elastic-table td.is-editing .lineEntry:hover,
+.elastic-table td.is-editing .lineInBank:hover {
+  background: rgba(var(--TINT_RGB), 0.1);
+}
+
+/* Date picking: tap a day to fill the waiting date field (its calendar button opens the date picker instead) */
+body.datePicking .elastic-table {
+  outline: 2px dashed rgba(var(--PICK_RGB), 0.55);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+body.datePicking .elastic-table td {
+  cursor: crosshair;
+}
+
+.elastic-table td.pickedFlash .cell-content {
+  animation: pickedFlash 0.7s ease-out;
+}
+
+.elastic-table td.isTapAdded .cell-content,
+.calendarList .listDay.isTapAdded {
+  box-shadow: inset 0 0 0 3px rgba(var(--PICK_RGB), 0.95), 0 0 14px rgba(var(--PICK_RGB), 0.55);
+}
+
+body.tapAdding .calendarList .listDay {
+  cursor: crosshair;
+}
+
+/*========================================*
+ *  THE BUDGET'S FOUR PAGES (Home, Recurring Entries, History, Equity): TABS, BUTTONS, AND CARDS
+ *========================================*
+ *  Under the header: the four pages as tabs at the left (the one showing glows), beside a glass card with the
+ *  page's own buttons. Under them, the page in a glass card with its icon and title.
+ */
+.pageTop {
+  display: grid;
+  grid-template-columns: clamp(98px, 27vw, 230px) minmax(0, 1fr);
+  gap: clamp(8px, 1.6vw, 18px);
+  width: var(--PAGE_WIDTH);
+  margin: 0 auto clamp(10px, 2.2vmin, 22px);
+}
+
+.pageTabs {
+  position: relative; /* The glow sliding to a tab that was tapped (below) */
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 1vmin, 10px);
+}
+
+/* A tab: its icon and name on glass. Tabs share the column's height, so they line up with the card beside them. Each is
+   its own layer (isolation), so its glow's light (::after, below) goes between its glass and its words. */
+.pageTabs a.pageTab {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 0.55em;
+  box-sizing: border-box;
+  min-height: 2.6em;
+  margin: 0;
+  padding: 0.45em 0.7em;
+  font-size: clamp(11px, 3vw, 16px);
+  line-height: 1.1;
+  text-align: left;
+  text-decoration: none;
+  color: var(--BASE_COLOR);
+  background: var(--GLASS);
+  border: 1px solid var(--GLASS_LINE);
+  border-radius: 12px;
+  box-shadow: var(--GLASS_SHADOW);
+  transition: transform var(--SLOW_TRANSFORM), box-shadow var(--SLOW_SHADOW), border-color var(--SLOW_BORDER), color var(--SLOW_COLOR);
+}
+
+.pageTabs a.pageTab:hover,
+.pageTabs a.pageTab:focus-visible {
+  transform: none;
+  color: var(--TEXT_BRIGHT);
+  text-shadow: none;
+  outline: none;
+  border-color: var(--GLASS_LINE_BRIGHT);
+  box-shadow: var(--GLASS_SHADOW), 0 0 10px rgba(var(--GLOW_RGB), 0.35);
+}
+
+/* The page that's showing glows: a bright edge and its glow, a blue-violet radial gradient from its center (::after), and
+   a neon dot on its left edge (::before) */
+.pageTabs a.pageTab[aria-current="page"] {
+  color: var(--TEXT_BRIGHT);
+  border-color: var(--GLOW_EDGE);
+  box-shadow: 0 0 16px rgba(var(--GLOW_RGB), 0.55);
+  cursor: default;
+}
+
+.pageTabs a.pageTab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--GLOW_FILL);
+  box-shadow: inset 0 0 12px rgba(var(--GLOW_RGB), 0.25);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pageTabs a.pageTab[aria-current="page"]::after {
+  opacity: 1;
+}
+
+.pageTabs a.pageTab[aria-current="page"]::before,
+.tabGlow::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: linear-gradient(var(--NEON_CYAN), var(--NEON_VIOLET));
+  box-shadow: 0 0 8px var(--NEON_BLUE);
+}
+
+/* A tab tapped: while the page slides out, the bright edge, its glow, and the dot (a copy of them, Layout.js
+   glideTabGlow) slide over to it, and the light inside fades out of the tab it left and into the tapped one (in
+   --GLIDE_TIME, as long as the slide), so the tapped tab ends up just like the next page's current tab */
+.tabGlow {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1px solid var(--GLOW_EDGE);
+  border-radius: 12px;
+  box-shadow: 0 0 16px rgba(var(--GLOW_RGB), 0.55);
+  pointer-events: none;
+}
+
+.pageTabs.isGliding a.pageTab[aria-current="page"] {
+  color: var(--BASE_COLOR);
+  border-color: var(--GLASS_LINE);
+  box-shadow: var(--GLASS_SHADOW);
+}
+
+.pageTabs.isGliding a.pageTab[aria-current="page"]::before {
+  content: none;
+}
+
+.pageTabs.isGliding a.pageTab::after,
+.pageTabs.isGliding .tabIcon {
+  transition: opacity var(--GLIDE_TIME, 0.45s) ease, filter var(--GLIDE_TIME, 0.45s) ease;
+}
+
+.pageTabs.isGliding a.pageTab[aria-current="page"]::after {
+  opacity: 0;
+}
+
+.pageTabs.isGliding a.pageTab.isGlideTarget {
+  color: var(--TEXT_BRIGHT);
+}
+
+.pageTabs.isGliding a.pageTab.isGlideTarget::after {
+  opacity: 1;
+}
+
+.pageTab[aria-current="page"] .tabIcon,
+.pageTabs.isGliding .pageTab.isGlideTarget .tabIcon {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(var(--GLOW_LIGHT_RGB), 0.8));
+}
+
+.pageTabs.isGliding .pageTab[aria-current="page"] .tabIcon {
+  opacity: 0.85;
+  filter: drop-shadow(0 0 4px rgba(var(--GLOW_LIGHT_RGB), 0));
+}
+
+@media (max-width: 359px) {
+  .pageTop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pageTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The Menu doesn't list a page that's one of the tabs */
+.menuLinks .menuLink[data-is-tab] {
+  display: none;
+}
+
+/*========================================*
+ *  HOME: THE CALENDAR'S BUTTONS
+ *========================================*/
+/* Undo over Redo at the left, New Entry (the prism) in the middle with Search (a round button) under it, and Quick
+   Entry over Quick Calendar at the right. Each side's buttons are as wide as each other. */
+.controlsCard.homeControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    "undo new quick"
+    "redo new quickcal"
+    ".    search .";
+  align-items: center;
+  gap: clamp(6px, 1.4vmin, 14px) clamp(6px, 2vw, 28px);
+  font-size: clamp(11px, 2.9vw, 16px);
+}
+
+.homeControls .budgetButton {
+  font-size: 1em;
+  padding: 0.5em clamp(0.5em, 1.6vw, 1.2em);
+}
+
+@media (max-width: 560px) {
+  .controlsCard.homeControls {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    column-gap: 6px;
+  }
+}
+
+/* Search: just its magnifying glass, in a circle */
+.homeControls .budgetButton.homeSearch {
+  justify-content: center;
+  width: 2.6em;
+  height: 2.6em;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Quick Budget (and the Lists page's Quick Lists) glows: a blue-violet radial gradient from its center and a bright edge (a recommended button, .primary,
+   looks the same), and glows a little more under the pointer */
+.budgetButton.homeQuick,
+.budgetButton.listsQuick {
+  color: var(--PRIMARY_TEXT);
+  background: var(--GLOW_FILL), var(--RECOMMENDED_FILL);
+  border-color: var(--GLOW_EDGE);
+  box-shadow: var(--GLOW_SHADOW);
+}
+
+.budgetButton.homeQuick:not(:disabled):hover,
+.budgetButton.listsQuick:not(:disabled):hover {
+  box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
+}
+
+/* The prism: a thin neon ring (NewEntryRing.webp, in Prismal's own colors) around a solid disk that glows like Quick
+   Entry, with the + on it. Every other theme paints the ring in its own colors in the picture's shape (--RING_FILL,
+   themes.css). */
+.newEntryPrism {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: clamp(52px, 13vw, 84px);
+  height: clamp(52px, 13vw, 84px);
+  border-radius: 50%;
+}
+
+/* The disk: a blue-violet radial gradient from its center over Quick Budget's blue-to-violet, its edge under the ring.
+   Its glow spreads from there, so it hugs the ring. */
+.newEntryPrism::before {
+  content: "";
+  position: absolute;
+  inset: 11%;
+  border-radius: 50%;
+  background: var(--GLOW_FILL), linear-gradient(90deg, rgb(30, 47, 139), rgb(80, 36, 145));
+  box-shadow: 0 0 16px 2px rgba(var(--GLOW_RGB), 0.45), inset 0 0 12px rgba(var(--GLOW_RGB), 0.35);
+  transition: box-shadow var(--SLOW_SHADOW);
+}
+
+/* Hovered or focused: the ring turns the chosen color (red to orange to gold), it glows that color, and so does the
+   disk's edge */
+.newEntryPrism::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50%;
+  background: var(--RING_HOVER_FILL);
+  -webkit-mask: url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752") center / 100% 100% no-repeat;
+  mask: url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752") center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity var(--SLOW_SHADOW);
+}
+
+.newEntryButton:hover .newEntryPrism::before,
+.newEntryButton:focus-visible .newEntryPrism::before {
+  box-shadow: 0 0 20px 4px rgba(var(--PICK_RGB), 0.6), inset 0 0 16px 2px rgba(var(--PICK_RGB), 0.6);
+}
+
+.newEntryButton:hover .newEntryPrism::after,
+.newEntryButton:focus-visible .newEntryPrism::after {
+  opacity: 1;
+}
+
+/*========================================*
+ *  HOME: THE CALENDAR'S HEADER, AND CALENDAR FRACTALS (Calendar Page.js, Fractals.js)
+ *========================================*/
+/* Over the calendar: at the left, what it shows ($ the budget, both, or the calendar's entries) and the Calendar
+   Fractals list; at the right, Today, the month with its ‹ and ›, the year, and a date to go to. On a phone the two
+   sides stack. */
+.calendarHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(6px, 1.4vmin, 12px) clamp(8px, 2vw, 20px);
+  margin: 0 0 clamp(8px, 1.6vmin, 16px);
+  padding: 0 clamp(2px, 0.6vw, 6px);
+  font-size: clamp(11px, 2.9vw, 15px);
+}
+
+.calendarShows,
+.calendarNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+}
+
+.calendarNav {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.calendarHeader .budgetButton,
+.calendarHeader .selectInput,
+.calendarHeader .dateInput {
+  font-size: 1em;
+}
+
+.calendarHeader .budgetButton {
+  padding: 0.4em 0.75em;
+}
+
+/* On a zoomed day there's no room for the ticks: one that's on is filled, as before */
+.cellView .viewTick {
+  display: none;
+}
+
+.cellViewButton[aria-pressed="false"] {
+  opacity: 0.55;
+}
+
+/* What In Bank shows (Calendar Page.js fillShownAccountPickers): a small list beside Calendar Fractals, and one on the
+   Lowest card, once the budget has an Equity account */
+.calendarShows .shownAccountPick {
+  width: auto;
+  max-width: 12em;
+  min-width: 0;
+  padding: 0.35em 0.6em;
+  font-size: 0.9em;
+}
+
+/* Today glows while the calendar is on this week */
+.calendarNav .budgetButton.isCurrent {
+  border-color: var(--GLOW_EDGE);
+  box-shadow: var(--GLOW_SHADOW);
+}
+
+.calendarNav .calendarStep {
+  min-width: 2.1em;
+  padding-left: 0.4em;
+  padding-right: 0.4em;
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+/* The month and the year: lists (the month's wide enough for September) */
+.calendarNav .calendarMonth {
+  width: auto;
+  min-width: 7.4em;
+}
+
+.calendarNav .calendarYear {
+  width: auto;
+  min-width: 4.6em;
+}
+
+/* Home's count of other devices' edits (Calendar Page.js OTHER DEVICES' EDITS): a round button, a grey 0, or a red
+   count with a red edge */
+.calendarNav a.otherEdits {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.3em;
+  font-weight: bold;
+  color: var(--TEXT_DIM);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendarNav a.otherEdits.hasEdits {
+  color: var(--NEGATIVE_TEXT);
+  border-color: var(--NEGATIVE_DAY_EDGE);
+}
+
+/* List Mode's switch: its word stays on one line */
+.calendarNav .listModeSwitch {
+  gap: 0.4em;
+  white-space: nowrap;
+}
+
+@media (max-width: 540px) {
+  .calendarHeader:has(#listModeSwitch) {
+    justify-content: flex-start;
+    gap: 0.45em 0.4em;
+  }
+  .calendarHeader:has(#listModeSwitch) > .calendarShows,
+  .calendarHeader:has(#listModeSwitch) > .calendarNav {
+    display: contents;
+  }
+  .calendarHeader:has(#listModeSwitch) > .calendarNav > * {
+    order: 2;
+  }
+  .calendarHeader:has(#listModeSwitch) > .calendarNav > .listModeSwitch {
+    order: 1;
+  }
+  /* (A line break before Today, so it never joins List Mode's row apart from the month) */
+  .calendarHeader:has(#listModeSwitch)::after {
+    content: "";
+    flex-basis: 100%;
+    height: 0;
+    order: 1;
+  }
+}
+
+/* List Mode (Calendar Page.js LIST MODE): the days as one list that scrolls, as tall as the table it stands in for, each
+   day's name staying at the top while its entries scroll under it */
+.calendarList {
+  position: relative;
+  max-height: 75vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0.2em;
+  font-size: clamp(13px, 3.4vw, 16px);
+}
+
+.listDay {
+  padding: 0 0 0.5em;
+  border-bottom: 1px solid var(--PANEL_LINE);
+}
+
+.listDay.isPast {
+  opacity: 0.62;
+}
+
+.listDayHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.45em 0.2em 0.3em;
+  background: var(--LIST_FILL);
+}
+
+.listDayName {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1em;
+  color: var(--TEXT_BRIGHT);
+  overflow-wrap: anywhere;
+}
+
+.listDayName .listWeekday {
+  color: var(--TEXT_DIM);
+  font-weight: normal;
+}
+
+/* Today glows, like its day on the calendar; a day below $0 is red */
+.listDay.isToday .listDayName {
+  color: var(--TEXT_HOT);
+  text-shadow: var(--TITLE_GLOW);
+}
+
+.listDay.isToday .listDayHead {
+  box-shadow: inset 3px 0 0 var(--GLOW_EDGE);
+}
+
+.listDay.isNegative .listDayHead {
+  box-shadow: inset 3px 0 0 var(--NEGATIVE_DAY_EDGE);
+}
+
+/* A day's + (a new entry on it), like a zoomed day's */
+button.listDayAdd {
+  flex: 0 0 auto;
+  width: 1.9em;
+  height: 1.9em;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--GLASS_BUTTON);
+  border: 1.5px solid var(--GLASS_LINE_BRIGHT);
+  color: var(--TEXT_BRIGHT);
+  font-size: 1em;
+  line-height: 1;
+  font-family: sans-serif;
+  cursor: pointer;
+}
+
+button.listDayAdd:hover,
+button.listDayAdd:focus-visible {
+  border-color: var(--GLOW_EDGE);
+  box-shadow: var(--HOVER_SHADOW);
+  outline: none;
+}
+
+/* A day's lines: whole (they wrap, unlike a day on the calendar), and an entry can be tapped */
+.listDay > :is(.lineSystem, .lineEntry, .lineEvent) {
+  margin: 0.15em 0.2em 0 0.6em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* (An entry with a reminder square: the square in the day's left margin, its words wrapping like the others') */
+.listDay > .lineRow {
+  margin: 0.15em 0.2em 0 0.6em;
+}
+
+.listDay > .lineRow > .lineEntry {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.listDay > :is(.lineEntry, .lineInBank, .lineEvent) {
+  cursor: pointer;
+}
+
+.listDayEmpty {
+  margin: 0.15em 0.2em 0 0.6em;
+  color: var(--TEXT_DIM);
+  font-size: 0.9em;
+}
+
+/* With only the calendar's entries showing, the budget's lines are put away, like on the table (their reminder squares
+   too) */
+.calendarCard[data-view="calendar"] .calendarList :is(.lineSystem, .lineEntry, .lineRow) {
+  display: none;
+}
+
+/* Days that passed are duller (not while one is zoomed or magnified) */
+.elastic-table td.isPast:not(.is-editing):not(.is-magnified) .cell-content {
+  opacity: 0.58;
+}
+
+/* What the calendar shows: with only the calendar's entries, or only the Kitchen's meals, the budget's lines are put
+   away, with their reminder squares (a day keeps its date) */
+.calendarCard[data-view="calendar"] .elastic-table :is(.lineSystem, .lineEntry, .lineRow) {
+  display: none;
+}
+
+/* A calendar entry as a line: a block of its fractal's color, with black or white words to read on it (Fractals.js
+   colorIn), a small calendar, when it is, and its title */
+.lineEvent {
+  background: var(--eventColor);
+  color: var(--eventWords);
+  align-self: stretch;
+  box-sizing: border-box;
+  margin-top: 0.12em;
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: none;
+}
+
+.lineEvent .eventTime {
+  font-weight: bold;
+}
+
+/* An entry a Quick Calendar icon added that hasn't joined the calendar yet (the Quick Calendar page shows them) */
+.fractalEvent.isWaiting {
+  outline: 1px dashed currentColor;
+  outline-offset: -2px;
+  opacity: 0.85;
+}
+
+/* The small calendar before an entry's words, drawn in the words' own color */
+.eventSprite {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.14em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2.5'/%3E%3Cpath d='M3.5 9.5h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2.5'/%3E%3Cpath d='M3.5 9.5h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* A zoomed day's List switch and its times only show on a zoomed day; with List off, the times take the lines' place */
+.elastic-table td:not(.is-editing) :is(.dayListSwitch, .dayTimes) {
+  display: none;
+}
+
+.elastic-table td.is-editing:not(.eventsAsList) .cell-content > :is(.lineEvent:not(.lineMeal), .nowLine) {
+  display: none;
+}
+
+/* A meal (Fractals.js mealLine): a line like the budget's entries, under them and over the calendar's entries, with a
+   small mark in the meals' color, and no block of color behind it */
+.lineEvent.lineMeal {
+  margin-top: 0;
+  padding: 0;
+  border-radius: 0;
+  color: var(--TEXT_BRIGHT);
+  background: none;
+  text-shadow: inherit;
+}
+
+.mealMark {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.35em;
+  vertical-align: 0.08em;
+  border-radius: 50%;
+  background: var(--eventColor);
+  box-shadow: 0 0 4px var(--eventColor);
+}
+
+.elastic-table td.is-editing :is(.fractalEvent, .dayListSwitch, .dayTimesScroll) {
+  pointer-events: auto;
+}
+
+.elastic-table td.is-editing .fractalEvent {
+  cursor: pointer;
+}
+
+.elastic-table td.is-editing .fractalEvent:hover,
+.elastic-table td.is-editing .fractalEvent:focus-visible {
+  filter: brightness(1.15);
+  outline: none;
+}
+
+.dayListSwitch {
+  align-self: flex-start;
+  margin: 0.3em 0 0.2em;
+  font-size: 0.85em;
+  text-shadow: none;
+}
+
+.dayListSwitch .pillSwitch {
+  --SWITCH_H: 22px;
+}
+
+/* (A computer's zoomed day is drawn at twice its size, so its switch is made half as big to match) */
+.elastic-table td.is-editing:not(.is-fullZoom) .dayListSwitch .pillSwitch {
+  zoom: 0.5;
+}
+
+/* The times use the day's left margin for their hours, so the blocks get the room (-4px: the day's padding, .cell-content) */
+.dayTimes {
+  align-self: stretch;
+  box-sizing: border-box;
+  margin-top: 0.2em;
+  margin-left: -4px;
+  text-shadow: none;
+}
+
+/* The entries that take all day, in a row over the times */
+.dayTimes .dayChip {
+  margin-bottom: 0.15em;
+}
+
+/* The times: the hours down the left and the blocks beside them. It's as tall as its hours, so the page scrolls, never
+   the day. */
+.dayTimesScroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  padding: 0.6em 0 0.7em;
+}
+
+.dayTimesGrid {
+  position: relative;
+  display: flex;
+  min-width: 100%;
+  width: max-content;
+}
+
+/* The hours have no background of their own: the day shows behind them in whatever color it is (today's glow, red below
+   $0, yellow for reminders, orange when the Pantry runs short). The blocks beside them share the day's width, so none
+   ever scrolls under them. */
+.dayHours {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  width: 2.8em;
+}
+
+/* (Each label sits at its hour in the day's own text size, the same as the blocks, with smaller words inside it) */
+.dayHour {
+  position: absolute;
+  right: 0.3em;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--TEXT_DIM);
+  transform: translateY(-50%);
+}
+
+.dayHour span {
+  font-size: 0.66em;
+}
+
+/* A faint line at each hour */
+.dayBlocks {
+  position: relative;
+  flex: 1 1 auto;
+  background: repeating-linear-gradient(to bottom, rgba(var(--TINT_RGB), 0.16) 0, rgba(var(--TINT_RGB), 0.16) 1px, transparent 1px, transparent calc(2.2em * var(--hourScale, 1)));
+  border-bottom: 1px solid rgba(var(--TINT_RGB), 0.16);
+}
+
+/* A repeating entry's day deleted or moved by itself (Fractals.js goneLine, and a recurring budget entry's $0.00 blocker:
+   Budget UI.js renderEntryLine): dimmed, on the day it would have landed */
+.lineEntry.isGone,
+.lineEvent.isGone {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.eventGone {
+  font-weight: bold;
+}
+
+/* An entry's block, with a dark edge so blocks side by side tell apart: each is placed and sized by Fractals.js timesBlock
+   (its left and width: a share of the day, or a column of its own past three across) */
+.timeBlock,
+.timeTravel {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 0.35em;
+}
+
+.timeBlock {
+  background: color-mix(in srgb, var(--eventColor) 86%, transparent); /* (A little of the day shows through) */
+  color: var(--eventWords);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0.1em 0.35em;
+  overflow: hidden;
+  line-height: 1.15;
+  box-shadow: 0 0 0 1px rgba(var(--SHADE_RGB), 0.55);
+}
+
+.timeBlockTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: bold;
+}
+
+/* A short block (under an hour, Fractals.js: a line for its title and no more) has no room above or below its title: a
+   half hour is just tall enough for the line's letters */
+.timeBlock[data-short] {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.timeBlockTime {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8em;
+  opacity: 0.85;
+}
+
+/* A block over another in its lane (past three across, Fractals.js layOut): a stronger edge, so where it starts shows */
+.timeBlock.isOver {
+  box-shadow: 0 0 0 1px rgba(var(--SHADE_RGB), 0.8), -2px 0 6px rgba(var(--SHADE_RGB), 0.6);
+}
+
+/* A title that doesn't fit shows more of itself (Fractals.js fitTitles): a short block reaches right, over the columns
+   beside it (over the blocks there, under the now-line), with a stronger edge; a tall, narrow one's title runs down it,
+   sideways; another tall one's title wraps onto the lines it has. Past that, "..." */
+.timeBlock.isReaching {
+  background: var(--eventColor); /* (Solid, over the blocks beside it) */
+  z-index: 5;
+  box-shadow: 0 0 0 1px rgba(var(--SHADE_RGB), 0.85), 0 2px 8px rgba(var(--SHADE_RGB), 0.6);
+}
+
+.timeBlock.isUpright {
+  padding: 0.25em 0.1em;
+}
+
+.timeBlock.isUpright .timeBlockTitle {
+  writing-mode: vertical-rl;
+  align-self: flex-start; /* (At the left edge: stretched, sideways words would start at the block's right) */
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  font-size: 0.9em;
+}
+
+.timeBlock.isUpright .timeBlockTime {
+  display: none;
+}
+
+.timeBlock.isWrapped .timeBlockTitle {
+  display: -webkit-box;
+  flex: 0 0 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 2);
+  line-clamp: var(--lines, 2);
+}
+
+/* The time now, on today (Fractals.js nowLine): a line across the blocks with the time at its left, and among a list's
+   lines, a line with the time before it */
+.nowLine {
+  position: relative;
+  box-sizing: border-box;
+  height: 0;
+  border-top: 2px solid var(--NOW_LINE, #ff4d6d);
+  pointer-events: none;
+}
+
+.dayBlocks > .nowLine {
+  position: absolute;
+  left: -0.35em;
+  right: 0;
+  z-index: 6;
+}
+
+.dayBlocks > .nowLine::before {
+  content: "";
+  position: absolute;
+  top: -0.3em;
+  left: 0;
+  width: 0.5em;
+  height: 0.5em;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: var(--NOW_LINE, #ff4d6d);
+}
+
+.nowTime {
+  position: absolute;
+  top: -0.6em;
+  right: 0.2em;
+  padding: 0 0.3em;
+  font-size: 0.62em;
+  line-height: 1.2;
+  font-weight: bold;
+  color: #fff;
+  background: #d1193e; /* (A deeper red than the line, so its small white time is easy to read) */
+  border-radius: 0.4em;
+  text-shadow: none;
+}
+
+/* Among lines (a zoomed day's List, and List Mode), it takes a little room of its own */
+.cell-content > .nowLine,
+.listDay .nowLine {
+  align-self: stretch;
+  margin: 0.55em 0 0.4em;
+}
+
+/* Travel time: dimmer, above the block, with a dashed edge, and over any block under it (taps go through to that one) */
+.timeTravel {
+  background: color-mix(in srgb, var(--eventColor) 35%, transparent);
+  z-index: 2;
+  pointer-events: none;
+  border: 1px dashed rgba(var(--TINT_RGB), 0.5);
+  border-bottom: none;
+  border-radius: 0.35em 0.35em 0 0;
+}
+
+/* A phone's zoomed day draws the day inside a screen-wide box: its calendar entries stay as wide as the day */
+.elastic-table td.is-editing.is-fullZoom .cell-content > :is(.lineEvent, .dayTimes) {
+  align-self: flex-start;
+  width: calc(var(--dayW, 100%) - 8px * var(--zoomText, 1));
+  max-width: none;
+}
+
+.elastic-table td.is-editing.is-fullZoom .cell-content > .dayTimes {
+  margin-left: calc(-4px * var(--zoomText, 1));
+  width: calc(var(--dayW, 100%) - 4px * var(--zoomText, 1));
+}
+
+.elastic-table td.is-editing.is-fullZoom .cell-content > .nowLine {
+  align-self: flex-start;
+  width: calc(var(--dayW, 100%) - 8px * var(--zoomText, 1));
+}
+
+.elastic-table td.is-editing.is-fullZoom .cell-content > .dayTimes {
+  overflow: visible;
+}
+
+/* Home's calendar header's ? and what it opens, under the header */
+.calendarHeaderHelp {
+  margin: 0.3em 0 0.6em;
+}
+
+/* (Held down, an entry opens its quick menu: a phone's own text selection and its callout stay out of the way) */
+.elastic-table td.is-editing :is(.lineEntry, .fractalEvent),
+#calendarList :is(.lineEntry, .fractalEvent),
+.accountEntryButton {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (min-width: 1100px) and (orientation: landscape) {
+  .menuLinks {
+    width: var(--PAGE_WIDTH);
+  }
+}
+
+/* A day the Pantry doesn't have enough for (Settings' switch on, while Meals shows) glows orange, and one that's also
+   below $0 is red at its top and orange at its bottom; solid while it's zoomed or magnified, like a red day */
+.elastic-table td.isMealShort:not(.is-fullZoom) .cell-content {
+  background: var(--MEAL_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 8px rgba(255, 150, 40, 0.3);
+}
+
+.elastic-table td.isToday.isMealShort:not(.is-fullZoom) .cell-content {
+  background: var(--GLOW_FILL), var(--MEAL_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 12px rgba(255, 150, 40, 0.6);
+}
+
+.elastic-table td.isNegative.isMealShort:not(.is-fullZoom) .cell-content {
+  background: var(--RED_ORANGE_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 8px rgba(255, 90, 50, 0.35);
+}
+
+.elastic-table td.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
+  background: var(--MEAL_DAY_SOLID);
+}
+
+.elastic-table td.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
+  background: var(--RED_ORANGE_DAY_SOLID);
+}
+
+.elastic-table td.is-editing.is-fullZoom.isMealShort .cell-content::before {
+  background: var(--MEAL_DAY_SOLID);
+  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
+}
+
+.elastic-table td.is-editing.is-fullZoom.isNegative.isMealShort .cell-content::before {
+  background: var(--RED_ORANGE_DAY_SOLID);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
+}
+
+/* (The dim weekday is too faint on the orange too) */
+.elastic-table td.isMealShort .lineWeekday {
+  color: var(--TEXT_BRIGHT);
+}
+
+.listDay.isMealShort .listDayHead {
+  box-shadow: inset 3px 0 0 var(--MEAL_DAY_EDGE);
+}
+
+.listDay.isNegative.isMealShort .listDayHead {
+  box-shadow: inset 3px 0 0 var(--NEGATIVE_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
+}
+
+.elastic-table td.isReminded:not(.is-fullZoom) .cell-content {
+  outline: 2px solid var(--REMIND_DAY_EDGE);
+  outline-offset: -2px;
+}
+
+.elastic-table td.isReminded:not(.isNegative):not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--REMIND_DAY_FILL);
+  box-shadow: 0 0 12px var(--REMIND_DAY_GLOW);
+}
+
+.elastic-table td.isToday.isReminded:not(.isNegative):not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--GLOW_FILL), var(--REMIND_DAY_FILL);
+}
+
+.elastic-table td.is-editing.is-fullZoom.isReminded .cell-content::before {
+  outline: 2px solid var(--REMIND_DAY_EDGE);
+  outline-offset: -2px;
+}
+
+.elastic-table td.isReminded:not(.isNegative):not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded:not(.isNegative):not(.isMealShort) .cell-content::before {
+  background: var(--REMIND_DAY_SOLID);
+}
+
+.elastic-table td.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom) .cell-content {
+  background: var(--YELLOW_ORANGE_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
+}
+
+.elastic-table td.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom) .cell-content {
+  background: var(--YELLOW_RED_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
+}
+
+.elastic-table td.isReminded.isNegative.isMealShort:not(.is-fullZoom) .cell-content {
+  background: var(--THREE_DAY_FILL);
+  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
+}
+
+.elastic-table td.isReminded.isMealShort:not(.isNegative):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded.isMealShort:not(.isNegative) .cell-content::before {
+  background: var(--YELLOW_ORANGE_DAY_SOLID);
+}
+
+.elastic-table td.isReminded.isNegative:not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative:not(.isMealShort) .cell-content::before {
+  background: var(--YELLOW_RED_DAY_SOLID);
+}
+
+.elastic-table td.isReminded.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative.isMealShort .cell-content::before {
+  background: var(--THREE_DAY_SOLID);
+}
+
+/* (Today keeps its glow over any of them) */
+.elastic-table td.isToday.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--GLOW_FILL), var(--YELLOW_ORANGE_DAY_FILL);
+}
+
+.elastic-table td.isToday.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--GLOW_FILL), var(--YELLOW_RED_DAY_FILL);
+}
+
+.elastic-table td.isToday.isReminded.isNegative.isMealShort:not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--GLOW_FILL), var(--THREE_DAY_FILL);
+}
+
+/* (The dim weekday is too faint on the yellow too) */
+.elastic-table td.isReminded .lineWeekday {
+  color: var(--TEXT_BRIGHT);
+}
+
+.listDay.isReminded.isMealShort .listDayHead {
+  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
+}
+
+.listDay.isReminded.isNegative .listDayHead {
+  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--NEGATIVE_DAY_EDGE);
+}
+
+.listDay.isReminded.isNegative.isMealShort .listDayHead {
+  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE), inset 9px 0 0 var(--NEGATIVE_DAY_EDGE);
+}
+
+.listDay.isReminded .listDayHead {
+  outline: 2px solid var(--REMIND_DAY_EDGE);
+  outline-offset: -2px;
+}
+
+.listsNewItem .newEntryPrism {
+  width: 2.9em;
+  height: 2.9em;
+}
+
+/*========================================*
+ *  3) THE THEMES
+ *========================================*/
+
+/*==============================================================*
+ *                           THEMES
+ *==============================================================*
+ *
+ *  Settings' Theme, kept on each device (Boot.js gives html its data-theme, and Prismal, the site's own look, has
+ *  none). Each theme sets stylesheet.css's tokens (its section 1) and budgetStyle.css's (the panels' and entries'
+ *  colors) again, then changes what a token can't reach: the background, the icons, edges and corners, and the few
+ *  colors written out where they're used. The starfield's stars and colors are in Active Starfield.js (THEME_LOOKS).
+ *  The login page, the front page, and the pages for anyone (How It Works, the Privacy Policy) keep Prismal's look.
+ *
+ *   0) WHAT EVERY THEME STARTS FROM (New Entry's ring in the theme's own colors)
+ *   1) PROFESSIONAL AND DARK (what they share: a plain font, smaller corners, no glows)
+ *   2) PROFESSIONAL (light)
+ *   3) DARK
+ *   4) SPOOKY (sharp corners, a sharper font, dark with red)
+ *   5) ELEMENTS (fire, water, air, and earth; matte)
+ *   6) POISON (dark, purple and green)
+ *   7) BLUE (a medium blue)
+ *   8) FALL (pumpkin orange, maple red, and gold on warm brown)
+ *   9) WINTER (light: white frost, icy blues, and snow)
+ *  10) FESTIVE (pine green, cranberry red, and gold, with lights)
+ *  11) FLORAL (light: pastel pink, lavender, and mint, with flowers)
+ *  12) DIGITAL (blocky: square corners, a terminal's font, black with green)
+ *  13) LOVE (light: pastel pinks and reds, with hearts)
+ *  14) CLOVERS (dark green, light greys and light greens, with clovers)
+ *  15) PLAYFUL (light: spring pastels, a green hill, and painted eggs)
+ *  16) MECHANICAL (steel, brass, rivets, and gears)
+ *  17) LIGHT CARDS (what Professional, Winter, Floral, Love, Playful, and a Custom theme with light cards share)
+ *  18) CUSTOM (the person's own: one of the others, with their colors and choices)
+ *  19) WHAT EVERY THEME CHANGES THE SAME WAY
+ *  20) THE THEME PICKER AND THE CUSTOM WINDOW (Settings)
+ *
+ *  ADDING A THEME (everything a new one needs):
+ *   - Boot.js (3b THEME): its name in THEMES (before "custom"), its five colors in THEME_PALETTES (the first is also
+ *     the browser's color around the page, like a phone's status bar), and, for dark words on light cards, its name
+ *     in LIGHT_THEMES (so region 17 applies, and Custom works out light cards' colors from it).
+ *   - Here: its region, after the last theme's. Set every token in stylesheet.css section 1 and budgetStyle.css's
+ *     :root (copy the theme most like it: a dark one from Fall, a light one from Winter), html's background-color (all
+ *     that shows when the device asks for less motion and the starfield is hidden), #constellations' background, the
+ *     icons' filter (starting with brightness(var(--ICON_LIFT, 1)), so dark icons are lifted first), Logout's color,
+ *     Lowest's wave (or add it to region 19's list of plain ones), and New Entry's ring (--RING_FILL, in region 0's
+ *     shape). Sharp or square corners keep New Entry round (region 19) unless the theme shapes it too, as Digital does.
+ *     Its swatch goes in region 20, and its name in this list.
+ *   - Active Starfield.js: its look in THEME_LOOKS (its sprites, from SPRITE_KINDS or new ones drawn there, the colors
+ *     of the lines between stars, the pointer's ring, and the paddles, and for a light page, the color stars fade
+ *     toward instead of black).
+ *   - Settings Page.js: its name and a few words in THEME_INFO (before Custom). New stars or a new font can be offered
+ *     to Custom too: CUSTOM_PARTS there, and CUSTOM_CHOICES, CUSTOM_STARS, and CUSTOM_FONTS in Boot.js.
+ *   - How It Works: the Themes section, the list in Things Every Page Shares, the Theme glossary entry, the FAQ (in the
+ *     JSON-LD at the top and on the page), and prismal_theme's values; and llms.txt and stylesheet.css's header.
+ *   - Look at it on every page and window, at a phone's width and a computer's, and in Safari.
+ *==============================================================*/
+/* New Entry's ring: the theme's glow colors (budgetStyle.css --RING_FILL, unless the theme gives its own), in the shape
+   of Prismal's ring picture (region 19), and the chosen color while it's hovered */
+html:is([data-theme], .customTheme) {
+  --RING_HOVER_FILL: conic-gradient(from 200deg, rgb(var(--PICK_RGB)), var(--PICK_EDGE), rgb(var(--PICK_RGB)));
+}
+
+html:is([data-theme="professional"], [data-theme="dark"]) {
+  --FONT: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --GLASS_RADIUS: 10px;
+  --DAY_RADIUS: 6px;
+  --PANEL_RADIUS: 10px;
+  --TITLE_GLOW: none;
+  --SHADOW: 0 0 0 transparent;
+}
+
+/* Buttons and boxes have small round corners instead of being pills (switches stay pills) */
+html:is([data-theme="professional"], [data-theme="dark"]) :is(button, input:not([type="checkbox"]), select, textarea, a.budgetButton) {
+  border-radius: 8px;
+}
+
+html:is([data-theme="professional"], [data-theme="dark"]) :is(.budgetPanel, .datePicker, .timePicker) {
+  border-radius: 12px;
+}
+
+html:is([data-theme="professional"], [data-theme="dark"]) :is(.navButtons a.navButton, .pageTabs a.pageTab, .tabGlow) {
+  border-radius: 10px;
+}
+
+/* No glow under the line, the logo, or a negative amount */
+html:is([data-theme="professional"], [data-theme="dark"]) hr {
+  box-shadow: none;
+}
+
+html:is([data-theme="professional"], [data-theme="dark"]) header .brand-icon {
+  filter: none;
+}
+
+/* Light and plain: white cards with thin gray edges on a pale blue-gray, dark words, one blue for what's chosen,
+   recommended, or showing, and dark gray icons */
+html[data-theme="professional"] {
+  color-scheme: light;
+  background-color: #eef2f7;
+
+  --PICK_SHADOW: 0 0 0 2px rgba(37, 99, 235, 0.35);
+  --HOVER_SHADOW: 0 2px 8px rgba(15, 23, 42, 0.12);
+
+  --LINK_LIGHT: #1d4ed8;
+  --LINK_DARK: #1e3a8a;
+  --BASE_COLOR: #334155;
+  --TEXT_BRIGHT: #0f172a;
+  --TEXT_DIM: #526075;
+
+  --NEON_BLUE: #2563eb;
+  --NEON_VIOLET: #7c3aed;
+  --NEON_CYAN: #0891b2;
+  --NEON_PINK: #db2777;
+
+  --GLASS: linear-gradient(180deg, #ffffff, #fbfcfe);
+  --GLASS_BUTTON: #ffffff;
+  --GLASS_LINE: rgba(15, 23, 42, 0.12);
+  --GLASS_LINE_BRIGHT: rgba(15, 23, 42, 0.22);
+  --GLASS_SHADOW: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.06);
+
+  --GLOW_FILL: linear-gradient(rgba(37, 99, 235, 0.1), rgba(37, 99, 235, 0.1));
+  --GLOW_EDGE: #2563eb;
+  --GLOW_SHADOW: 0 0 0 1px rgba(37, 99, 235, 0.25);
+  --RECOMMENDED_FILL: linear-gradient(#2563eb, #2563eb);
+  --PRIMARY_TEXT: #ffffff;
+  --DARK_BUTTON: #f1f5f9;
+  --DANGER_TEXT: #b91c1c;
+  --PICK_FILL: linear-gradient(rgba(37, 99, 235, 0.12), rgba(37, 99, 235, 0.12));
+  --PLACEHOLDER_COLOR: rgba(100, 116, 139, 0.7);
+  --EDGE_GRADIENT: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  --HOVER_GRADIENT: linear-gradient(180deg, #ffffff, #ffffff);
+  --FLOAT_SHADOW: 0 12px 32px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.06);
+
+  --DAY_FILL: linear-gradient(180deg, #ffffff, #f8fafc);
+  --DAY_SOLID: linear-gradient(180deg, #ffffff, #f8fafc);
+  --DAY_EDGE: rgba(15, 23, 42, 0.12);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #fee2e2, #fff1f2);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #fee2e2, #fff1f2);
+  --NEGATIVE_DAY_EDGE: rgba(220, 38, 38, 0.55);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(220, 38, 38, 0.1), rgba(220, 38, 38, 0.1));
+
+  --GLOW_RGB: 37, 99, 235;
+  --GLOW_LIGHT_RGB: 96, 165, 250;
+  --PICK_RGB: 37, 99, 235;
+  --SHADE_RGB: 15, 23, 42;
+  --HALO_RGB: 255, 255, 255;
+  --WELL_RGB: 255, 255, 255;
+  --INSET_RGB: 203, 213, 225;
+  --TINT_RGB: 15, 23, 42;
+  --YELLOW_RGB: 202, 138, 4;
+  --BOX_FILL: #ffffff;
+  --PICK_EDGE: #2563eb;
+  --LIST_FILL: #ffffff;
+  --TEXT_HOT: #0f172a;
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(15, 23, 42, 0.18) 20%, rgba(15, 23, 42, 0.18) 80%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #2563eb, #3b82f6);
+  --TILE_FILL: #eff6ff;
+
+  --PANEL_DEEP: #f1f5f9;
+  --PANEL_SOFT: rgba(15, 23, 42, 0.03);
+  --PANEL_DARK: #f8fafc;
+  --PANEL_LINE: rgba(15, 23, 42, 0.08);
+  --PANEL_BORDER: rgba(15, 23, 42, 0.14);
+  --NEGATIVE_TEXT: #b91c1c;
+  --POSITIVE_TEXT: #047857;
+  --ZERO_TEXT: #94a3b8;
+  --PLACEHOLDER_TEXT: #9a4708;
+  --RING_FILL: conic-gradient(from 200deg, #dbeafe, #ffffff, #bfdbfe, #ffffff, #dbeafe);
+}
+
+/* Icons: dark gray (each theme's icon colors start by lifting a dark icon, like the calendar's, the way Prismal does:
+   --ICON_LIFT, budgetStyle.css) */
+html[data-theme="professional"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.32) !important;
+}
+
+html[data-theme="professional"] .logoutButton span {
+  color: #be185d;
+}
+
+/* (What every light theme shares, like darker shades of what's written out light for a dark page: region 13) */
+/* Professional, dark: charcoal cards with faint edges, light gray words, one blue, and light gray icons */
+html[data-theme="dark"] {
+  background-color: #0f1115;
+
+  --PICK_SHADOW: 0 0 0 2px rgba(56, 139, 253, 0.45);
+  --HOVER_SHADOW: 0 2px 10px rgba(0, 0, 0, 0.45);
+
+  --LINK_LIGHT: #58a6ff;
+  --LINK_DARK: #1f4e8c;
+  --BASE_COLOR: #c9d1d9;
+  --TEXT_BRIGHT: #f0f3f6;
+  --TEXT_DIM: #8b949e;
+
+  --NEON_BLUE: #388bfd;
+  --NEON_VIOLET: #8957e5;
+  --NEON_CYAN: #39c5cf;
+  --NEON_PINK: #db61a2;
+
+  --GLASS: linear-gradient(180deg, #1b1f26, #171a20);
+  --GLASS_BUTTON: #21262d;
+  --GLASS_LINE: rgba(240, 246, 252, 0.1);
+  --GLASS_LINE_BRIGHT: rgba(240, 246, 252, 0.2);
+  --GLASS_SHADOW: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.3);
+
+  --GLOW_FILL: linear-gradient(rgba(56, 139, 253, 0.14), rgba(56, 139, 253, 0.14));
+  --GLOW_EDGE: #388bfd;
+  --GLOW_SHADOW: 0 0 0 1px rgba(56, 139, 253, 0.35);
+  --RECOMMENDED_FILL: linear-gradient(#1a63d6, #1a63d6);
+  --PRIMARY_TEXT: #ffffff;
+  --DARK_BUTTON: #161b22;
+  --DANGER_TEXT: #ff7b72;
+  --PICK_FILL: linear-gradient(rgba(56, 139, 253, 0.18), rgba(56, 139, 253, 0.18));
+  --PLACEHOLDER_COLOR: rgba(139, 148, 158, 0.6);
+  --EDGE_GRADIENT: linear-gradient(135deg, #1f6feb, #58a6ff);
+  --HOVER_GRADIENT: linear-gradient(180deg, #1c2128, #1c2128);
+  --FLOAT_SHADOW: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(240, 246, 252, 0.08);
+
+  --DAY_FILL: linear-gradient(180deg, #1c2129, #171b22);
+  --DAY_SOLID: linear-gradient(180deg, #1c2129, #171b22);
+  --DAY_EDGE: rgba(240, 246, 252, 0.08);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #3d1519, #2a1014);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #3d1519, #2a1014);
+  --NEGATIVE_DAY_EDGE: rgba(248, 81, 73, 0.6);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(248, 81, 73, 0.12), rgba(248, 81, 73, 0.12));
+
+  --GLOW_RGB: 56, 139, 253;
+  --GLOW_LIGHT_RGB: 121, 192, 255;
+  --PICK_RGB: 56, 139, 253;
+  --WELL_RGB: 13, 17, 23;
+  --TINT_RGB: 240, 246, 252;
+  --YELLOW_RGB: 210, 153, 34;
+  --BOX_FILL: #0d1117;
+  --PICK_EDGE: #388bfd;
+  --LIST_FILL: #161b22;
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(240, 246, 252, 0.16) 20%, rgba(240, 246, 252, 0.16) 80%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #1f6feb, #58a6ff);
+  --TILE_FILL: #161b22;
+
+  --PANEL_DEEP: #21262d;
+  --PANEL_SOFT: rgba(240, 246, 252, 0.03);
+  --PANEL_DARK: #0d1117;
+  --PANEL_LINE: rgba(240, 246, 252, 0.08);
+  --PANEL_BORDER: rgba(240, 246, 252, 0.14);
+  --NEGATIVE_TEXT: #ff7b72;
+  --POSITIVE_TEXT: #3fb950;
+  --ZERO_TEXT: #6e7681;
+  --PLACEHOLDER_TEXT: #d29922;
+  --PLACEHOLDER_ON_RED: #e3b341;
+  --RING_FILL: conic-gradient(from 200deg, #1f6feb, #79c0ff, #388bfd, #1f6feb);
+}
+
+/* Icons: light gray */
+html[data-theme="dark"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(1.7) !important;
+}
+
+html[data-theme="dark"] .logoutButton span {
+  color: #f472b6;
+}
+
+/* Sharp corners and a sharper font, near-black with blood red, an ember orange for what's chosen, a moon, red mist,
+   and red icons */
+html[data-theme="spooky"] {
+  background-color: #070405;
+
+  --FONT: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --SHADOW: 0 0 20px rgba(255, 30, 30, 0.75);
+  --PICK_SHADOW: 0 0 16px rgba(255, 90, 20, 0.75);
+  --HOVER_SHADOW: 0 0 12px rgba(220, 20, 30, 0.45);
+
+  --LINK_LIGHT: #ff2a2a;
+  --LINK_DARK: #5a0000;
+  --BASE_COLOR: #d8c9c4;
+  --TEXT_BRIGHT: #f5ebe6;
+  --TEXT_DIM: #a08c88;
+
+  --NEON_BLUE: #ff3030;
+  --NEON_VIOLET: #9c0f1f;
+  --NEON_CYAN: #ff7a3c;
+  --NEON_PINK: #ff2a6a;
+  --TITLE_GLOW: 0 0 14px rgba(255, 30, 30, 0.38);
+
+  --GLASS: linear-gradient(180deg, rgba(20, 8, 9, 0.92), rgba(9, 4, 5, 0.95));
+  --GLASS_BUTTON: rgba(22, 7, 8, 0.88);
+  --GLASS_LINE: rgba(190, 25, 35, 0.26);
+  --GLASS_LINE_BRIGHT: rgba(230, 45, 55, 0.45);
+  --GLASS_SHADOW: 0 10px 28px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 60, 60, 0.08);
+  --GLASS_RADIUS: 2px;
+  --DAY_RADIUS: 1px;
+  --PANEL_RADIUS: 2px;
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(220, 20, 30, 0.36) 0%, rgba(150, 10, 20, 0.2) 45%, rgba(80, 0, 10, 0.07) 75%, rgba(40, 0, 6, 0.03) 100%);
+  --GLOW_EDGE: rgba(255, 70, 70, 0.9);
+  --GLOW_SHADOW: 0 0 16px rgba(220, 20, 30, 0.42), inset 0 0 12px rgba(220, 20, 30, 0.18);
+  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(100, 0, 10, 0.82), rgba(150, 8, 20, 0.82));
+  --DARK_BUTTON: rgba(10, 3, 4, 0.9);
+  --DANGER_TEXT: #ff8a7a;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 120, 40, 0.42) 0%, rgba(220, 50, 10, 0.22) 50%, rgba(120, 20, 0, 0.08) 85%, transparent 100%);
+  --EDGE_GRADIENT: linear-gradient(135deg, #8b0000 0%, #ff2a2a 50%, #ff7a1a 100%);
+  --HOVER_GRADIENT: linear-gradient(160deg, rgba(28, 6, 8, 0.98) 0%, rgba(16, 4, 5, 0.98) 50%, rgba(9, 3, 4, 0.98) 100%);
+  --FLOAT_SHADOW: 0 16px 40px rgba(0, 0, 0, 0.85), 0 0 26px rgba(170, 0, 12, 0.2);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(44, 8, 10, 0.6) 0%, rgba(44, 8, 10, 0) 50%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(30, 7, 9), rgb(10, 3, 4));
+  --DAY_EDGE: rgba(200, 30, 40, 0.2);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(150, 0, 30, 0.78) 0%, rgba(150, 0, 30, 0) 50%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(130, 0, 26), rgb(48, 0, 10));
+  --NEGATIVE_DAY_EDGE: rgba(255, 50, 60, 0.9);
+
+  --GLOW_RGB: 220, 20, 30;
+  --GLOW_LIGHT_RGB: 255, 90, 80;
+  --PICK_RGB: 255, 90, 20;
+  --WELL_RGB: 10, 3, 4;
+  --YELLOW_RGB: 255, 154, 60;
+  --PICK_EDGE: #ff6a1a;
+  --LIST_FILL: rgb(18, 5, 6);
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(200, 20, 30, 0.55) 25%, rgba(255, 90, 40, 0.48) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #8b0000, #ff2a2a);
+  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(200, 20, 30, 0.24), rgba(12, 4, 5, 0.95));
+
+  --PANEL_DEEP: rgba(60, 8, 12, 0.7);
+  --PANEL_SOFT: rgba(42, 6, 9, 0.35);
+  --PANEL_DARK: rgba(10, 3, 4, 0.72);
+  --PANEL_LINE: rgba(200, 30, 40, 0.15);
+  --PANEL_BORDER: rgba(230, 50, 60, 0.32);
+  --NEGATIVE_TEXT: #ff4d4d;
+  --NEGATIVE_ON_RED: #ff9a9a;
+  --POSITIVE_TEXT: #b9d98c;
+  --ZERO_TEXT: #7a6464;
+  --PLACEHOLDER_TEXT: #ff9a3c;
+  --RING_FILL: conic-gradient(from 200deg, #8b0000, #ff2a2a, #ff7a1a, #ff2a2a, #8b0000);
+}
+
+/* Every corner sharp (the logo stays round) */
+html[data-theme="spooky"] *,
+html[data-theme="spooky"] *::before,
+html[data-theme="spooky"] *::after {
+  border-radius: 2px !important;
+}
+
+html[data-theme="spooky"] header .brand-icon {
+  border-radius: 50% !important;
+  filter: drop-shadow(0 0 10px rgba(255, 0, 0, 0.5));
+}
+
+/* Icons: blood red */
+html[data-theme="spooky"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(5) hue-rotate(-40deg) brightness(0.95) drop-shadow(0 0 6px rgba(255, 0, 0, 0.6)) !important;
+}
+
+html[data-theme="spooky"] .logoutButton span {
+  color: #ff6a6a;
+}
+
+html[data-theme="spooky"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(200, 20, 30, 0.11)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(255, 90, 40, 0.09)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* Matte: flat earthy cards with no glows or shine, fire (terracotta), water (teal), air (pale sky), and earth (moss) in
+   the corners of a grainy charcoal, and muted icons */
+html[data-theme="elements"] {
+  background-color: #1e1b18;
+
+  --SHADOW: 0 0 0 transparent;
+  --PICK_SHADOW: 0 0 0 2px rgba(208, 100, 59, 0.5);
+  --HOVER_SHADOW: 0 3px 10px rgba(0, 0, 0, 0.4);
+
+  --LINK_LIGHT: #e8865c;
+  --LINK_DARK: #6b2e17;
+  --BASE_COLOR: #e2d9cc;
+  --TEXT_BRIGHT: #f6f0e7;
+  --TEXT_DIM: #b8afa2;
+
+  --NEON_BLUE: #3a87a8;
+  --NEON_VIOLET: #7d8b45;
+  --NEON_CYAN: #a7c4cf;
+  --NEON_PINK: #d0643b;
+  --TITLE_GLOW: none;
+
+  --GLASS: linear-gradient(180deg, rgba(46, 41, 36, 0.94), rgba(40, 36, 32, 0.95));
+  --GLASS_BUTTON: rgba(56, 50, 44, 0.96);
+  --GLASS_LINE: rgba(226, 217, 204, 0.12);
+  --GLASS_LINE_BRIGHT: rgba(226, 217, 204, 0.28);
+  --GLASS_SHADOW: 0 6px 16px rgba(0, 0, 0, 0.35);
+  --GLASS_RADIUS: 12px;
+
+  --GLOW_FILL: linear-gradient(rgba(58, 135, 168, 0.3), rgba(58, 135, 168, 0.3));
+  --GLOW_EDGE: #6fa9c0;
+  --GLOW_SHADOW: 0 0 0 1px rgba(58, 135, 168, 0.55);
+  --RECOMMENDED_FILL: linear-gradient(90deg, #9a4526, #a85f2c);
+  --PRIMARY_TEXT: #fff8ef;
+  --DARK_BUTTON: rgba(30, 27, 24, 0.95);
+  --DANGER_TEXT: #e7a08a;
+  --PICK_FILL: linear-gradient(rgba(208, 100, 59, 0.28), rgba(208, 100, 59, 0.28));
+  --EDGE_GRADIENT: linear-gradient(135deg, #b5532f, #d0643b 50%, #e0a24f);
+  --HOVER_GRADIENT: linear-gradient(180deg, #2f2a25, #2a2621);
+  --FLOAT_SHADOW: 0 14px 34px rgba(0, 0, 0, 0.55);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(58, 52, 46, 0.85), rgba(50, 45, 40, 0.85));
+  --DAY_SOLID: linear-gradient(180deg, #3a342e, #302b26);
+  --DAY_EDGE: rgba(226, 217, 204, 0.1);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(130, 48, 34, 0.85), rgba(110, 40, 30, 0.85));
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #82301f, #5e2418);
+  --NEGATIVE_DAY_EDGE: rgba(232, 120, 90, 0.7);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(232, 120, 90, 0.2), rgba(232, 120, 90, 0.2));
+
+  --GLOW_RGB: 58, 135, 168;
+  --GLOW_LIGHT_RGB: 167, 196, 207;
+  --PICK_RGB: 208, 100, 59;
+  --WELL_RGB: 24, 21, 18;
+  --TINT_RGB: 255, 245, 230;
+  --YELLOW_RGB: 231, 194, 106;
+  --BOX_FILL: rgba(24, 21, 18, 0.7);
+  --PICK_EDGE: #d0643b;
+  --LIST_FILL: #2a2621;
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, #d0643b 15%, #3a87a8 40%, #a7c4cf 60%, #7d8b45 85%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #d0643b, #3a87a8, #a7c4cf, #7d8b45);
+  --TILE_FILL: #2a2621;
+
+  --PANEL_DEEP: rgba(70, 62, 54, 0.85);
+  --PANEL_SOFT: rgba(255, 245, 230, 0.03);
+  --PANEL_DARK: rgba(24, 21, 18, 0.7);
+  --PANEL_LINE: rgba(226, 217, 204, 0.1);
+  --PANEL_BORDER: rgba(226, 217, 204, 0.22);
+  --NEGATIVE_TEXT: #ec8f72;
+  --NEGATIVE_ON_RED: #f7c0ab;
+  --POSITIVE_TEXT: #a8c47a;
+  --ZERO_TEXT: #8a8277;
+  --PLACEHOLDER_TEXT: #e7c26a;
+  --RING_FILL: conic-gradient(from 225deg, #d0643b, #e0a24f, #3a87a8, #a7c4cf, #7d8b45, #d0643b);
+}
+
+html[data-theme="elements"] hr {
+  box-shadow: none;
+}
+
+html[data-theme="elements"] header .brand-icon {
+  filter: saturate(0.6) sepia(0.25);
+}
+
+/* Icons: muted, earthy, and no glow */
+html[data-theme="elements"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) saturate(0.55) sepia(0.3) brightness(1.05) !important;
+}
+
+html[data-theme="elements"] .logoutButton span {
+  color: #e8865c;
+}
+
+/* New Entry is matte too: no glow around it, hovered or not */
+html[data-theme="elements"] .newEntryPrism::before,
+html[data-theme="elements"] .newEntryButton:is(:hover, :focus-visible) .newEntryPrism::before {
+  box-shadow: none;
+}
+
+/* Dark purple glass with a toxic green for what's chosen and for links, purple glows, a green haze rising from the
+   bottom, and green icons with a purple glow */
+html[data-theme="poison"] {
+  background-color: #0d0714;
+
+  --SHADOW: 0 0 20px rgba(80, 255, 60, 1);
+  --PICK_SHADOW: 0 0 16px rgba(80, 255, 60, 0.7);
+  --HOVER_SHADOW: 0 0 12px rgba(150, 60, 230, 0.6);
+
+  --LINK_LIGHT: #7dff5a;
+  --LINK_DARK: #2c5a1e;
+  --BASE_COLOR: #d6cbe4;
+  --TEXT_BRIGHT: #f3ecff;
+  --TEXT_DIM: #9b8cb2;
+
+  --NEON_BLUE: #8f4dff;
+  --NEON_VIOLET: #b04dff;
+  --NEON_CYAN: #7dff5a;
+  --NEON_PINK: #39ff14;
+  --TITLE_GLOW: 0 0 14px rgba(140, 255, 90, 0.35);
+
+  --GLASS: linear-gradient(180deg, rgba(36, 16, 54, 0.86), rgba(17, 8, 28, 0.9));
+  --GLASS_BUTTON: rgba(32, 14, 48, 0.78);
+  --GLASS_LINE: rgba(150, 90, 220, 0.3);
+  --GLASS_LINE_BRIGHT: rgba(170, 120, 240, 0.5);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(160, 70, 240, 0.55) 0%, rgba(120, 40, 200, 0.3) 45%, rgba(60, 20, 110, 0.12) 75%, rgba(30, 10, 60, 0.05) 100%);
+  --GLOW_EDGE: rgba(195, 130, 255, 0.9);
+  --GLOW_SHADOW: 0 0 16px rgba(150, 60, 230, 0.55), inset 0 0 12px rgba(150, 60, 230, 0.25);
+  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(50, 150, 50, 0.65), rgba(130, 50, 200, 0.65));
+  --DARK_BUTTON: rgba(10, 5, 16, 0.88);
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(120, 255, 80, 0.3) 0%, rgba(60, 200, 40, 0.18) 50%, rgba(20, 100, 10, 0.08) 85%, transparent 100%);
+  --EDGE_GRADIENT: linear-gradient(135deg, #39ff14 0%, #7dff5a 55%, #c6ff3d 100%);
+  --HOVER_GRADIENT: linear-gradient(160deg, rgba(46, 18, 72, 0.98) 0%, rgba(28, 12, 48, 0.98) 50%, rgba(16, 8, 30, 0.98) 100%);
+  --FLOAT_SHADOW: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 26px rgba(120, 255, 80, 0.15);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(52, 22, 78, 0.62) 0%, rgba(52, 22, 78, 0) 50%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(42, 18, 62), rgb(15, 7, 24));
+  --DAY_EDGE: rgba(150, 90, 220, 0.25);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(140, 10, 70, 0.7) 0%, rgba(140, 10, 70, 0) 50%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(120, 10, 60), rgb(44, 4, 24));
+  --NEGATIVE_DAY_EDGE: rgba(255, 70, 150, 0.7);
+
+  --GLOW_RGB: 150, 60, 230;
+  --GLOW_LIGHT_RGB: 190, 140, 255;
+  --PICK_RGB: 70, 220, 40;
+  --WELL_RGB: 12, 5, 20;
+  --YELLOW_RGB: 220, 255, 90;
+  --PICK_EDGE: #39ff14;
+  --LIST_FILL: rgb(24, 10, 38);
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(150, 60, 230, 0.7) 25%, rgba(110, 255, 70, 0.6) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #8f4dff, #39ff14);
+  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(120, 255, 80, 0.25), rgba(16, 8, 26, 0.92));
+
+  --PANEL_DEEP: rgba(60, 24, 92, 0.7);
+  --PANEL_SOFT: rgba(36, 14, 56, 0.35);
+  --PANEL_DARK: rgba(10, 4, 18, 0.62);
+  --PANEL_LINE: rgba(150, 90, 220, 0.18);
+  --PANEL_BORDER: rgba(170, 120, 240, 0.38);
+  --NEGATIVE_TEXT: #ff6b9a;
+  --NEGATIVE_ON_RED: #ffa3c2;
+  --POSITIVE_TEXT: #7dff5a;
+  --ZERO_TEXT: #7a6f8c;
+  --PLACEHOLDER_TEXT: #e8ff5a;
+  --RING_FILL: conic-gradient(from 200deg, #8f4dff, #39ff14, #b04dff, #7dff5a, #8f4dff);
+}
+
+html[data-theme="poison"] header .brand-icon {
+  filter: drop-shadow(0 0 10px rgba(110, 255, 70, 0.45));
+}
+
+/* Icons: toxic green, glowing purple */
+html[data-theme="poison"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(4) hue-rotate(55deg) brightness(1.05) drop-shadow(0 0 6px rgba(160, 80, 240, 0.7)) !important;
+}
+
+html[data-theme="poison"] .logoutButton span {
+  color: #c98bff;
+}
+
+html[data-theme="poison"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(150, 60, 230, 0.18)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(90, 255, 60, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* A medium blue: lighter blue glass on blue, white words, pale blue glows, a warm yellow for what's chosen, and white
+   icons */
+html[data-theme="blue"] {
+  background-color: #1f4a85;
+
+  --SHADOW: 0 0 20px rgba(255, 190, 40, 1);
+  --PICK_SHADOW: 0 0 16px rgba(255, 190, 40, 0.75);
+  --HOVER_SHADOW: 0 0 12px rgba(180, 225, 255, 0.6);
+
+  --LINK_LIGHT: #ffd166;
+  --LINK_DARK: #7a5a00;
+  --BASE_COLOR: #e3eeff;
+  --TEXT_BRIGHT: #ffffff;
+  --TEXT_DIM: #e4edfb;
+
+  --NEON_BLUE: #7cc4ff;
+  --NEON_VIOLET: #a5b8ff;
+  --NEON_CYAN: #9be7ff;
+  --NEON_PINK: #ffd166;
+  --TITLE_GLOW: 0 0 14px rgba(170, 215, 255, 0.45);
+
+  --GLASS: linear-gradient(180deg, rgba(36, 82, 150, 0.78), rgba(24, 60, 118, 0.84));
+  --GLASS_BUTTON: rgba(30, 72, 138, 0.82);
+  --GLASS_LINE: rgba(200, 225, 255, 0.3);
+  --GLASS_LINE_BRIGHT: rgba(220, 235, 255, 0.55);
+  --GLASS_SHADOW: 0 10px 26px rgba(6, 22, 52, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(160, 215, 255, 0.3) 0%, rgba(110, 180, 255, 0.2) 45%, rgba(60, 130, 230, 0.1) 75%, rgba(40, 100, 200, 0.04) 100%);
+  --GLOW_EDGE: rgba(215, 238, 255, 0.95);
+  --GLOW_SHADOW: 0 0 16px rgba(150, 210, 255, 0.55), inset 0 0 12px rgba(150, 210, 255, 0.25);
+  /* (A deeper blue than the cards, so a recommended button's white words stand out on it) */
+  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(10, 80, 170, 0.95), rgba(24, 106, 200, 0.95));
+  --DARK_BUTTON: rgba(14, 38, 80, 0.9);
+  --DANGER_TEXT: #ffb3bd;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 210, 90, 0.16) 0%, rgba(255, 170, 30, 0.12) 50%, rgba(160, 100, 0, 0.05) 85%, transparent 100%);
+  --PLACEHOLDER_COLOR: rgba(200, 220, 245, 0.55);
+  --EDGE_GRADIENT: linear-gradient(135deg, #ffb703 0%, #ffd166 55%, #fff3b0 100%);
+  --HOVER_GRADIENT: linear-gradient(160deg, rgba(40, 90, 162, 0.98) 0%, rgba(30, 72, 138, 0.98) 50%, rgba(22, 58, 116, 0.98) 100%);
+  --FLOAT_SHADOW: 0 16px 40px rgba(6, 22, 52, 0.6), 0 0 26px rgba(150, 210, 255, 0.25);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(44, 96, 170, 0.62) 0%, rgba(44, 96, 170, 0) 50%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(40, 90, 160), rgb(24, 60, 116));
+  --DAY_EDGE: rgba(200, 225, 255, 0.25);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(160, 30, 70, 0.72) 0%, rgba(160, 30, 70, 0) 50%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(150, 28, 66), rgb(70, 14, 40));
+  --NEGATIVE_DAY_EDGE: rgba(255, 140, 160, 0.75);
+
+  --GLOW_RGB: 150, 210, 255;
+  --GLOW_LIGHT_RGB: 200, 230, 255;
+  --PICK_RGB: 255, 190, 40;
+  --SHADE_RGB: 6, 22, 52;
+  --HALO_RGB: 8, 28, 64;
+  --WELL_RGB: 14, 40, 84;
+  --INSET_RGB: 8, 28, 64;
+  --YELLOW_RGB: 255, 214, 102;
+  --PICK_EDGE: #ffb703;
+  --LIST_FILL: rgb(26, 62, 120);
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(200, 230, 255, 0.7) 25%, rgba(150, 210, 255, 0.7) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #7cc4ff, #ffd166);
+  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(160, 215, 255, 0.35), rgba(18, 48, 98, 0.92));
+
+  --PANEL_DEEP: rgba(20, 56, 112, 0.75);
+  --PANEL_SOFT: rgba(16, 44, 92, 0.35);
+  --PANEL_DARK: rgba(10, 32, 70, 0.62);
+  --PANEL_LINE: rgba(200, 225, 255, 0.18);
+  --PANEL_BORDER: rgba(215, 235, 255, 0.4);
+  --NEGATIVE_TEXT: #ffbcc8;
+  --NEGATIVE_ON_RED: #ffc4cf;
+  --POSITIVE_TEXT: #8ff0b4;
+  --ZERO_TEXT: #9fb3d1;
+  --PLACEHOLDER_TEXT: #ffe066;
+  --RING_FILL: conic-gradient(from 200deg, #9be7ff, #ffffff, #7cc4ff, #ffd166, #9be7ff);
+}
+
+/* Icons: white, with a pale glow */
+html[data-theme="blue"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(2) drop-shadow(0 0 6px rgba(200, 230, 255, 0.75)) !important;
+}
+
+html[data-theme="blue"] .logoutButton span {
+  color: #ffd166;
+}
+
+/* A chosen card's smaller line (like a theme's few words) is white, so it reads over the warm glow */
+html[data-theme="blue"] .choiceList .budgetButton[aria-checked="true"] .choiceDetail:not(.negative) {
+  color: var(--TEXT_BRIGHT);
+}
+
+html[data-theme="blue"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(160, 215, 255, 0.16)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(255, 214, 102, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* An autumn evening: warm brown glass, cream words, a pumpkin orange glow, maple red for what's chosen, gold, a sunset
+   rising from the bottom over a pumpkin patch, warm orange icons, and falling leaves, acorns, and pumpkins for stars */
+html[data-theme="fall"] {
+  background-color: #1a0f08;
+
+  --SHADOW: 0 0 20px rgba(232, 67, 46, 1);
+  --PICK_SHADOW: 0 0 16px rgba(232, 67, 46, 0.75);
+  --HOVER_SHADOW: 0 0 12px rgba(255, 138, 42, 0.55);
+
+  --LINK_LIGHT: #ffa24c;
+  --LINK_DARK: #7a3a0e;
+  --BASE_COLOR: #ecd9c6;
+  --TEXT_BRIGHT: #fff3e4;
+  --TEXT_DIM: #c9ab90;
+
+  --NEON_BLUE: #ff8a2a;
+  --NEON_VIOLET: #c2410c;
+  --NEON_CYAN: #ffc65c;
+  --NEON_PINK: #e8432e;
+  --TITLE_GLOW: 0 0 14px rgba(255, 138, 42, 0.4);
+
+  --GLASS: linear-gradient(180deg, rgba(58, 32, 16, 0.86), rgba(34, 18, 9, 0.9));
+  --GLASS_BUTTON: rgba(62, 34, 16, 0.8);
+  --GLASS_LINE: rgba(255, 160, 80, 0.24);
+  --GLASS_LINE_BRIGHT: rgba(255, 180, 100, 0.48);
+  --GLASS_SHADOW: 0 10px 28px rgba(10, 4, 0, 0.55), inset 0 1px 0 rgba(255, 220, 170, 0.07);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 150, 50, 0.45) 0%, rgba(230, 100, 20, 0.26) 45%, rgba(140, 50, 10, 0.12) 75%, rgba(70, 25, 5, 0.05) 100%);
+  --GLOW_EDGE: rgba(255, 178, 92, 0.92);
+  --GLOW_SHADOW: 0 0 16px rgba(255, 138, 42, 0.5), inset 0 0 12px rgba(255, 138, 42, 0.22);
+  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(168, 52, 10, 0.92), rgba(206, 86, 16, 0.92));
+  --PRIMARY_TEXT: #fff8ee;
+  --DARK_BUTTON: rgba(22, 11, 5, 0.9);
+  --DANGER_TEXT: #f0a58c;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 110, 70, 0.42) 0%, rgba(220, 50, 30, 0.22) 50%, rgba(120, 20, 10, 0.08) 85%, transparent 100%);
+  --EDGE_GRADIENT: linear-gradient(135deg, #8c1c13 0%, #e8432e 55%, #ff8a3d 100%);
+  --HOVER_GRADIENT: linear-gradient(160deg, rgba(74, 38, 16, 0.98) 0%, rgba(50, 26, 12, 0.98) 50%, rgba(32, 16, 8, 0.98) 100%);
+  --FLOAT_SHADOW: 0 16px 40px rgba(8, 3, 0, 0.75), 0 0 26px rgba(255, 138, 42, 0.22);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(92, 48, 20, 0.6) 0%, rgba(92, 48, 20, 0) 50%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(72, 38, 16), rgb(30, 15, 7));
+  --DAY_EDGE: rgba(255, 160, 80, 0.2);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(150, 20, 24, 0.72) 0%, rgba(150, 20, 24, 0) 50%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(130, 18, 22), rgb(50, 6, 8));
+  --NEGATIVE_DAY_EDGE: rgba(255, 90, 80, 0.75);
+
+  --GLOW_RGB: 255, 138, 42;
+  --GLOW_LIGHT_RGB: 255, 190, 120;
+  --PICK_RGB: 232, 67, 46;
+  --WELL_RGB: 26, 13, 6;
+  --YELLOW_RGB: 255, 200, 60;
+  --PICK_EDGE: #ff6a3d;
+  --LIST_FILL: rgb(44, 23, 11);
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(255, 138, 42, 0.7) 25%, rgba(232, 67, 46, 0.6) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #e8432e, #ff8a2a, #ffc65c);
+  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(255, 138, 42, 0.32), rgba(30, 15, 7, 0.92));
+
+  --PANEL_DEEP: rgba(96, 46, 16, 0.7);
+  --PANEL_SOFT: rgba(64, 32, 14, 0.35);
+  --PANEL_DARK: rgba(24, 12, 5, 0.62);
+  --PANEL_LINE: rgba(255, 160, 80, 0.16);
+  --PANEL_BORDER: rgba(255, 180, 100, 0.36);
+  --NEGATIVE_TEXT: #ff7b6b;
+  --NEGATIVE_ON_RED: #ffb0a5;
+  --POSITIVE_TEXT: #a9dc76;
+  --ZERO_TEXT: #8f7563;
+  --PLACEHOLDER_TEXT: #ffd45c;
+  --RING_FILL: conic-gradient(from 200deg, #e8432e, #ff8a2a, #ffc65c, #b4561c, #e8432e);
+}
+
+html[data-theme="fall"] header .brand-icon {
+  filter: drop-shadow(0 0 10px rgba(255, 138, 42, 0.45));
+}
+
+/* Icons: warm orange, glowing */
+html[data-theme="fall"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(3.5) hue-rotate(-15deg) brightness(1.05) drop-shadow(0 0 5px rgba(255, 138, 42, 0.45)) !important;
+}
+
+html[data-theme="fall"] .logoutButton span {
+  color: #ffa24c;
+}
+
+html[data-theme="fall"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(255, 138, 42, 0.16)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(232, 67, 46, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* A snowy day, light: white frosted cards with icy blue edges on a pale blue sky, navy words, an icy blue glow,
+   sapphire for what's chosen, snow drifts at the bottom, navy icons, and snowflakes for stars */
+html[data-theme="winter"] {
+  color-scheme: light;
+  background-color: #e3effb;
+
+  --SHADOW: 0 0 14px rgba(39, 71, 201, 0.45);
+  --PICK_SHADOW: 0 0 0 2px rgba(39, 71, 201, 0.3), 0 0 12px rgba(39, 71, 201, 0.25);
+  --HOVER_SHADOW: 0 2px 10px rgba(20, 60, 110, 0.14), 0 0 10px rgba(58, 155, 224, 0.35);
+
+  --LINK_LIGHT: #1d5fbf;
+  --LINK_DARK: #0b3270;
+  --BASE_COLOR: #23405f;
+  --TEXT_BRIGHT: #0c2440;
+  --TEXT_DIM: #456582;
+
+  --NEON_BLUE: #2f86d6;
+  --NEON_VIOLET: #5b6fd8;
+  --NEON_CYAN: #0b7fb0;
+  --NEON_PINK: #7aa7e6;
+  --TITLE_GLOW: none;
+
+  --GLASS: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(241, 248, 255, 0.92));
+  --GLASS_BUTTON: rgba(255, 255, 255, 0.86);
+  --GLASS_LINE: rgba(64, 130, 200, 0.24);
+  --GLASS_LINE_BRIGHT: rgba(64, 130, 200, 0.45);
+  --GLASS_SHADOW: 0 1px 2px rgba(20, 60, 110, 0.08), 0 8px 22px rgba(20, 60, 110, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(120, 190, 255, 0.22) 0%, rgba(120, 190, 255, 0.16) 55%, rgba(120, 190, 255, 0.04) 100%);
+  --GLOW_EDGE: #3a9be0;
+  --GLOW_SHADOW: 0 0 0 1px rgba(58, 155, 224, 0.25), 0 0 14px rgba(58, 155, 224, 0.3);
+  --RECOMMENDED_FILL: linear-gradient(90deg, #15579c, #1d6cb8);
+  --PRIMARY_TEXT: #ffffff;
+  --DARK_BUTTON: #e8f1fa;
+  --DANGER_TEXT: #b91c1c;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(39, 71, 201, 0.16) 0%, rgba(39, 71, 201, 0.08) 60%, transparent 100%);
+  --PLACEHOLDER_COLOR: rgba(90, 120, 150, 0.6);
+  --EDGE_GRADIENT: linear-gradient(135deg, #1e3a8a, #2747c9 55%, #5b8def);
+  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 255, 255, 0.98), rgba(236, 245, 255, 0.98));
+  --FLOAT_SHADOW: 0 16px 40px rgba(20, 60, 110, 0.22), 0 0 0 1px rgba(64, 130, 200, 0.12);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(240, 247, 255, 0.85));
+  --DAY_SOLID: linear-gradient(180deg, #ffffff, #eef6ff);
+  --DAY_EDGE: rgba(64, 130, 200, 0.22);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #fde4e4, #fff3f3);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #fde4e4, #fff3f3);
+  --NEGATIVE_DAY_EDGE: rgba(220, 38, 38, 0.5);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(220, 38, 38, 0.1), rgba(220, 38, 38, 0.1));
+
+  --GLOW_RGB: 58, 155, 224;
+  --GLOW_LIGHT_RGB: 140, 200, 245;
+  --PICK_RGB: 39, 71, 201;
+  --SHADE_RGB: 20, 50, 90;
+  --HALO_RGB: 255, 255, 255;
+  --WELL_RGB: 255, 255, 255;
+  --INSET_RGB: 200, 220, 240;
+  --TINT_RGB: 12, 36, 64;
+  --YELLOW_RGB: 202, 138, 4;
+  --BOX_FILL: #ffffff;
+  --PICK_EDGE: #2747c9;
+  --LIST_FILL: #ffffff;
+  --TEXT_HOT: #0c2440;
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(58, 155, 224, 0.5) 25%, rgba(140, 200, 245, 0.6) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #2f86d6, #7cc4f5);
+  --TILE_FILL: linear-gradient(180deg, #f2f8ff, #e2effb);
+
+  --PANEL_DEEP: #e6f0fb;
+  --PANEL_SOFT: rgba(64, 130, 200, 0.05);
+  --PANEL_DARK: #f5f9fe;
+  --PANEL_LINE: rgba(64, 130, 200, 0.14);
+  --PANEL_BORDER: rgba(64, 130, 200, 0.28);
+  --NEGATIVE_TEXT: #b42020;
+  --POSITIVE_TEXT: #0b7350;
+  --ZERO_TEXT: #8aa0b8;
+  --PLACEHOLDER_TEXT: #9a4708;
+  --RING_FILL: conic-gradient(from 200deg, #ffffff, #cfe9ff, #ffffff, #9fd4ff, #ffffff);
+}
+
+/* Icons: navy */
+html[data-theme="winter"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.35) sepia(1) saturate(4) hue-rotate(175deg) brightness(1.1) !important;
+}
+
+html[data-theme="winter"] .logoutButton span {
+  color: #c2185b;
+}
+
+html[data-theme="winter"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(140, 200, 245, 0.22)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(58, 155, 224, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* The holidays: deep pine green glass with gold edges, warm white words, a gold glow, cranberry red buttons and what's
+   chosen, a string of lights along the top and snow along the bottom, gold icons, and ornaments, holly, snowflakes,
+   gold stars, and candy canes for stars */
+html[data-theme="festive"] {
+  background-color: #06190f;
+
+  --SHADOW: 0 0 20px rgba(230, 57, 70, 1);
+  --PICK_SHADOW: 0 0 16px rgba(230, 57, 70, 0.75);
+  --HOVER_SHADOW: 0 0 12px rgba(242, 193, 78, 0.55);
+
+  --LINK_LIGHT: #f2c14e;
+  --LINK_DARK: #7a5a10;
+  --BASE_COLOR: #e8e1cf;
+  --TEXT_BRIGHT: #fffaf0;
+  --TEXT_DIM: #cfc8b0;
+
+  --NEON_BLUE: #f2c14e;
+  --NEON_VIOLET: #c81d25;
+  --NEON_CYAN: #6fd08c;
+  --NEON_PINK: #ff5d6c;
+  --TITLE_GLOW: 0 0 14px rgba(242, 193, 78, 0.4);
+
+  --GLASS: linear-gradient(180deg, rgba(16, 58, 36, 0.86), rgba(8, 34, 20, 0.9));
+  --GLASS_BUTTON: rgba(14, 52, 32, 0.8);
+  --GLASS_LINE: rgba(242, 193, 78, 0.26);
+  --GLASS_LINE_BRIGHT: rgba(242, 205, 110, 0.5);
+  --GLASS_SHADOW: 0 10px 28px rgba(0, 8, 3, 0.55), inset 0 1px 0 rgba(255, 240, 200, 0.07);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 214, 120, 0.38) 0%, rgba(242, 170, 60, 0.2) 45%, rgba(150, 100, 20, 0.1) 75%, rgba(80, 50, 10, 0.04) 100%);
+  --GLOW_EDGE: rgba(246, 206, 110, 0.95);
+  --GLOW_SHADOW: 0 0 16px rgba(242, 193, 78, 0.5), inset 0 0 12px rgba(242, 193, 78, 0.22);
+  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(150, 18, 24, 0.95), rgba(196, 32, 48, 0.95));
+  --PRIMARY_TEXT: #fffaf0;
+  --DARK_BUTTON: rgba(4, 18, 10, 0.9);
+  --DANGER_TEXT: #ff9aa2;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(255, 90, 100, 0.42) 0%, rgba(214, 40, 57, 0.22) 50%, rgba(120, 10, 20, 0.08) 85%, transparent 100%);
+  --EDGE_GRADIENT: linear-gradient(135deg, #8d0b13 0%, #e63946 55%, #f2c14e 100%);
+  --HOVER_GRADIENT: linear-gradient(160deg, rgba(20, 70, 44, 0.98) 0%, rgba(12, 50, 30, 0.98) 50%, rgba(8, 34, 20, 0.98) 100%);
+  --FLOAT_SHADOW: 0 16px 40px rgba(0, 8, 3, 0.75), 0 0 26px rgba(242, 193, 78, 0.2);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(24, 84, 52, 0.6) 0%, rgba(24, 84, 52, 0) 50%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(20, 70, 44), rgb(6, 26, 15));
+  --DAY_EDGE: rgba(242, 193, 78, 0.2);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(150, 14, 26, 0.75) 0%, rgba(150, 14, 26, 0) 50%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(130, 12, 24), rgb(48, 4, 10));
+  --NEGATIVE_DAY_EDGE: rgba(255, 90, 100, 0.8);
+
+  --GLOW_RGB: 242, 193, 78;
+  --GLOW_LIGHT_RGB: 255, 226, 150;
+  --PICK_RGB: 230, 57, 70;
+  --WELL_RGB: 4, 20, 11;
+  --YELLOW_RGB: 255, 214, 92;
+  --PICK_EDGE: #ff4d5a;
+  --LIST_FILL: rgb(10, 40, 24);
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(230, 57, 70, 0.7) 20%, rgba(242, 193, 78, 0.7) 50%, rgba(60, 170, 100, 0.7) 80%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #c81d25, #f2c14e, #2e9e5b);
+  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(242, 193, 78, 0.3), rgba(6, 26, 15, 0.92));
+
+  --PANEL_DEEP: rgba(20, 80, 48, 0.7);
+  --PANEL_SOFT: rgba(14, 56, 34, 0.35);
+  --PANEL_DARK: rgba(4, 20, 11, 0.62);
+  --PANEL_LINE: rgba(242, 193, 78, 0.16);
+  --PANEL_BORDER: rgba(242, 205, 110, 0.36);
+  --NEGATIVE_TEXT: #ff8a92;
+  --NEGATIVE_ON_RED: #ffaab0;
+  --POSITIVE_TEXT: #7ee08f;
+  --ZERO_TEXT: #7f8f80;
+  --PLACEHOLDER_TEXT: #ffd75e;
+  --RING_FILL: conic-gradient(#e63946, #f2c14e, #2e9e5b, #e63946, #f2c14e, #2e9e5b, #e63946);
+}
+
+html[data-theme="festive"] header .brand-icon {
+  filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.45));
+}
+
+/* Icons: gold, glowing */
+html[data-theme="festive"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) sepia(1) saturate(2.6) hue-rotate(2deg) brightness(1.12) drop-shadow(0 0 5px rgba(242, 193, 78, 0.5)) !important;
+}
+
+html[data-theme="festive"] .logoutButton span {
+  color: #ff6b75;
+}
+
+html[data-theme="festive"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(255, 255, 255, 0.09)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(242, 193, 78, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* Pastel and light: blush pink, lavender, and mint, with flowers in the corners, white cards with pink edges and extra
+   round corners, plum words, a pink glow, lavender for what's chosen, a rounded font where the device has one, plum
+   icons, and blossoms, petals, and hearts for stars */
+html[data-theme="floral"] {
+  color-scheme: light;
+  background-color: #fde8f1;
+
+  --FONT: ui-rounded, "SF Pro Rounded", 'Main Font', sans-serif;
+  --GLASS_RADIUS: 22px;
+  --DAY_RADIUS: clamp(6px, 1.4vmin, 14px);
+  --SHADOW: 0 0 16px rgba(155, 109, 255, 0.55);
+  --PICK_SHADOW: 0 0 0 2px rgba(155, 109, 255, 0.3), 0 0 14px rgba(155, 109, 255, 0.35);
+  --HOVER_SHADOW: 0 2px 10px rgba(120, 40, 90, 0.12), 0 0 12px rgba(244, 114, 182, 0.4);
+
+  --LINK_LIGHT: #c2367f;
+  --LINK_DARK: #7a1f52;
+  --BASE_COLOR: #5a3552;
+  --TEXT_BRIGHT: #3d1a35;
+  --TEXT_DIM: #74506a;
+
+  --NEON_BLUE: #ec5c9f;
+  --NEON_VIOLET: #8b5cf6;
+  --NEON_CYAN: #0f8f7a;
+  --NEON_PINK: #db2777;
+  --TITLE_GLOW: none;
+
+  --GLASS: linear-gradient(180deg, rgba(255, 252, 254, 0.9), rgba(255, 243, 249, 0.92));
+  --GLASS_BUTTON: rgba(255, 255, 255, 0.88);
+  --GLASS_LINE: rgba(214, 120, 170, 0.26);
+  --GLASS_LINE_BRIGHT: rgba(214, 120, 170, 0.48);
+  --GLASS_SHADOW: 0 2px 4px rgba(150, 60, 110, 0.06), 0 10px 24px rgba(150, 60, 110, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 160, 200, 0.22) 0%, rgba(255, 160, 200, 0.18) 55%, rgba(255, 160, 200, 0.04) 100%);
+  --GLOW_EDGE: #f472b6;
+  --GLOW_SHADOW: 0 0 0 1px rgba(244, 114, 182, 0.25), 0 0 14px rgba(244, 114, 182, 0.32);
+  --RECOMMENDED_FILL: linear-gradient(90deg, #a0256a, #b0337a);
+  --PRIMARY_TEXT: #ffffff;
+  --DARK_BUTTON: #fbeef5;
+  --DANGER_TEXT: #b91c4a;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(155, 109, 255, 0.2) 0%, rgba(155, 109, 255, 0.1) 60%, transparent 100%);
+  --PLACEHOLDER_COLOR: rgba(150, 110, 140, 0.6);
+  --EDGE_GRADIENT: linear-gradient(135deg, #7c4dff, #a78bfa 55%, #f0abfc);
+  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 252, 254, 0.98), rgba(253, 238, 246, 0.98));
+  --FLOAT_SHADOW: 0 16px 40px rgba(150, 60, 110, 0.2), 0 0 0 1px rgba(214, 120, 170, 0.12);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 245, 250, 0.88));
+  --DAY_SOLID: linear-gradient(180deg, #ffffff, #fff1f7);
+  --DAY_EDGE: rgba(214, 120, 170, 0.24);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #ffe0e6, #fff2f5);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #ffe0e6, #fff2f5);
+  --NEGATIVE_DAY_EDGE: rgba(225, 29, 72, 0.5);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(225, 29, 72, 0.1), rgba(225, 29, 72, 0.1));
+
+  --GLOW_RGB: 244, 114, 182;
+  --GLOW_LIGHT_RGB: 251, 182, 214;
+  --PICK_RGB: 155, 109, 255;
+  --SHADE_RGB: 90, 30, 70;
+  --HALO_RGB: 255, 255, 255;
+  --WELL_RGB: 255, 255, 255;
+  --INSET_RGB: 240, 214, 228;
+  --TINT_RGB: 61, 26, 53;
+  --YELLOW_RGB: 202, 138, 4;
+  --BOX_FILL: #ffffff;
+  --PICK_EDGE: #8b5cf6;
+  --LIST_FILL: #fffafd;
+  --TEXT_HOT: #3d1a35;
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(244, 114, 182, 0.55) 25%, rgba(167, 139, 250, 0.55) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #f472b6, #a78bfa, #6ee7c8);
+  --TILE_FILL: linear-gradient(180deg, #fff5fa, #fde7f2);
+
+  --PANEL_DEEP: #fde7f2;
+  --PANEL_SOFT: rgba(244, 114, 182, 0.05);
+  --PANEL_DARK: #fff7fb;
+  --PANEL_LINE: rgba(214, 120, 170, 0.15);
+  --PANEL_BORDER: rgba(214, 120, 170, 0.3);
+  --NEGATIVE_TEXT: #b5173f;
+  --POSITIVE_TEXT: #0b7356;
+  --ZERO_TEXT: #a58ea0;
+  --PLACEHOLDER_TEXT: #9a4708;
+  --RING_FILL: conic-gradient(from 200deg, #f472b6, #f9a8d4, #a78bfa, #6ee7c8, #fdba74, #f472b6);
+}
+
+/* Icons: plum */
+html[data-theme="floral"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.42) sepia(1) saturate(3) hue-rotate(285deg) brightness(1.1) !important;
+}
+
+html[data-theme="floral"] .logoutButton span {
+  color: #c2367f;
+}
+
+html[data-theme="floral"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(244, 114, 182, 0.12)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(167, 139, 250, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* Blocky: every corner square, a terminal's font, black glass with green pixel edges and hard shadows, pale green
+   words, a neon green glow, amber for what's chosen, a green grid behind the page, a square New Entry, green icons, and
+   pixels and bits for stars */
+html[data-theme="digital"] {
+  background-color: #020805;
+
+  --FONT: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace;
+  --GLASS_RADIUS: 0px;
+  --DAY_RADIUS: 0px;
+  --SHADOW: 0 0 18px rgba(255, 176, 0, 0.9);
+  --PICK_SHADOW: 0 0 14px rgba(255, 176, 0, 0.7);
+  --HOVER_SHADOW: 3px 3px 0 rgba(0, 255, 136, 0.3), 0 0 10px rgba(0, 255, 136, 0.35);
+
+  --LINK_LIGHT: #39ff88;
+  --LINK_DARK: #0b5a2c;
+  --BASE_COLOR: #b9f5cf;
+  --TEXT_BRIGHT: #e4ffee;
+  --TEXT_DIM: #6fae86;
+
+  --NEON_BLUE: #00ff88;
+  --NEON_VIOLET: #00c46a;
+  --NEON_CYAN: #7dffb9;
+  --NEON_PINK: #ffb000;
+  --TITLE_GLOW: 0 0 10px rgba(0, 255, 136, 0.45);
+
+  --GLASS: linear-gradient(180deg, rgba(4, 22, 12, 0.92), rgba(2, 12, 6, 0.94));
+  --GLASS_BUTTON: rgba(6, 26, 14, 0.9);
+  --GLASS_LINE: rgba(0, 255, 136, 0.3);
+  --GLASS_LINE_BRIGHT: rgba(0, 255, 136, 0.6);
+  --GLASS_SHADOW: 6px 6px 0 rgba(0, 255, 136, 0.12);
+
+  --GLOW_FILL: linear-gradient(rgba(0, 255, 136, 0.16), rgba(0, 255, 136, 0.16));
+  --GLOW_EDGE: #00ff88;
+  --GLOW_SHADOW: 3px 3px 0 rgba(0, 255, 136, 0.3), 0 0 12px rgba(0, 255, 136, 0.3);
+  --RECOMMENDED_FILL: linear-gradient(#00c46a, #00c46a);
+  --PRIMARY_TEXT: #00140a;
+  --DARK_BUTTON: rgba(0, 8, 4, 0.92);
+  --DANGER_TEXT: #ff8a7a;
+  --PICK_FILL: linear-gradient(rgba(255, 176, 0, 0.2), rgba(255, 176, 0, 0.2));
+  --EDGE_GRADIENT: linear-gradient(135deg, #ffb000, #ffd166);
+  --HOVER_GRADIENT: linear-gradient(180deg, rgba(4, 26, 14, 0.98), rgba(2, 14, 8, 0.98));
+  --FLOAT_SHADOW: 8px 8px 0 rgba(0, 255, 136, 0.16), 0 0 0 1px rgba(0, 255, 136, 0.35);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(0, 60, 30, 0.5) 0%, rgba(0, 60, 30, 0) 50%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(4, 34, 18), rgb(2, 12, 6));
+  --DAY_EDGE: rgba(0, 255, 136, 0.2);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(120, 10, 20, 0.7) 0%, rgba(120, 10, 20, 0) 50%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(100, 8, 16), rgb(36, 2, 6));
+  --NEGATIVE_DAY_EDGE: rgba(255, 70, 80, 0.75);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(255, 70, 80, 0.22), rgba(255, 70, 80, 0.22));
+
+  --GLOW_RGB: 0, 255, 136;
+  --GLOW_LIGHT_RGB: 125, 255, 185;
+  --PICK_RGB: 255, 176, 0;
+  --WELL_RGB: 0, 10, 5;
+  --YELLOW_RGB: 255, 214, 64;
+  --PICK_EDGE: #ffb000;
+  --LIST_FILL: rgb(3, 18, 10);
+  --LINE_GRADIENT: repeating-linear-gradient(90deg, rgba(0, 255, 136, 0.6) 0 6px, transparent 6px 10px);
+  --BAR_FILL: repeating-linear-gradient(90deg, #00ff88 0 8px, #00b862 8px 10px);
+  --TILE_FILL: linear-gradient(rgba(0, 255, 136, 0.12), rgba(0, 255, 136, 0.12)), rgb(2, 14, 8);
+
+  --PANEL_DEEP: rgba(0, 60, 30, 0.75);
+  --PANEL_SOFT: rgba(0, 40, 20, 0.35);
+  --PANEL_DARK: rgba(0, 10, 5, 0.7);
+  --PANEL_LINE: rgba(0, 255, 136, 0.16);
+  --PANEL_BORDER: rgba(0, 255, 136, 0.4);
+  --NEGATIVE_TEXT: #ff6b6b;
+  --POSITIVE_TEXT: #39ff88;
+  --ZERO_TEXT: #4f7a60;
+  --PLACEHOLDER_TEXT: #ffd23f;
+  --RING_FILL: linear-gradient(#00ff88, #00ff88);
+  /* New Entry's ring is square, with stepped corners like a pixel drawing's, and a recommended button's icon is dark
+     like its words */
+  --RING_SHAPE: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><filter id='b' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='1.4'/></filter><path d='M12 6H52V12H58V52H52V58H12V52H6V12H12Z' fill='none' stroke='white' stroke-width='5' opacity='0.55' filter='url(%23b)'/><path d='M12 6H52V12H58V52H52V58H12V52H6V12H12Z' fill='none' stroke='white' stroke-width='3'/></svg>");
+  --PRIMARY_ICON: brightness(0);
+}
+
+/* Every corner square */
+html[data-theme="digital"] *,
+html[data-theme="digital"] *::before,
+html[data-theme="digital"] *::after {
+  border-radius: 0 !important;
+}
+
+/* New Entry's disk: square, its corners stepped to sit under the ring's */
+html[data-theme="digital"] .newEntryPrism::before {
+  clip-path: polygon(13% 0, 87% 0, 87% 13%, 100% 13%, 100% 87%, 87% 87%, 87% 100%, 13% 100%, 13% 87%, 0 87%, 0 13%, 13% 13%);
+}
+
+/* Icons: green, glowing */
+html[data-theme="digital"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(1.5) sepia(1) saturate(5) hue-rotate(80deg) drop-shadow(0 0 4px rgba(0, 255, 136, 0.6)) !important;
+}
+
+html[data-theme="digital"] .logoutButton span {
+  color: #ffb000;
+}
+
+html[data-theme="digital"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 36 H40 V30 H80 V38 H120 V26 H160 V34 H200 V28 H240 V36 H280 V24 H320 V32 H360 V28 H400 V60 H0 Z' fill='rgba(0, 255, 136, 0.12)'/><path d='M0 48 H50 V42 H100 V50 H150 V40 H200 V46 H250 V38 H300 V48 H350 V42 H400 V60 H0 Z' fill='rgba(0, 196, 106, 0.12)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* Light and tender: blush pink, white cards with rose edges and round corners, deep wine words, a pastel rose glow, red for
+   what's chosen, a rounded font where the device has one, rose icons, and hearts for stars */
+html[data-theme="love"] {
+  color-scheme: light;
+  background-color: #ffe3ea;
+
+  --FONT: ui-rounded, "SF Pro Rounded", 'Main Font', sans-serif;
+  --GLASS_RADIUS: 20px;
+  --DAY_RADIUS: clamp(6px, 1.4vmin, 14px);
+  --SHADOW: 0 0 16px rgba(217, 41, 68, 0.5);
+  --PICK_SHADOW: 0 0 0 2px rgba(217, 41, 68, 0.3), 0 0 14px rgba(217, 41, 68, 0.32);
+  --HOVER_SHADOW: 0 2px 10px rgba(130, 20, 50, 0.12), 0 0 12px rgba(255, 130, 160, 0.42);
+
+  --LINK_LIGHT: #bd1f43;
+  --LINK_DARK: #7f1530;
+  --BASE_COLOR: #5f2a3a;
+  --TEXT_BRIGHT: #44101f;
+  --TEXT_DIM: #754453;
+
+  --NEON_BLUE: #ef5f7e;
+  --NEON_VIOLET: #d92944;
+  --NEON_CYAN: #b5426a;
+  --NEON_PINK: #e11d48;
+  --TITLE_GLOW: none;
+
+  --GLASS: linear-gradient(180deg, rgba(255, 252, 252, 0.92), rgba(255, 243, 246, 0.94));
+  --GLASS_BUTTON: rgba(255, 255, 255, 0.9);
+  --GLASS_LINE: rgba(226, 110, 136, 0.28);
+  --GLASS_LINE_BRIGHT: rgba(226, 110, 136, 0.5);
+  --GLASS_SHADOW: 0 2px 4px rgba(150, 40, 70, 0.06), 0 10px 24px rgba(150, 40, 70, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 150, 172, 0.24) 0%, rgba(255, 150, 172, 0.18) 55%, rgba(255, 150, 172, 0.04) 100%);
+  --GLOW_EDGE: #f27a94;
+  --GLOW_SHADOW: 0 0 0 1px rgba(242, 122, 148, 0.25), 0 0 14px rgba(242, 122, 148, 0.34);
+  --RECOMMENDED_FILL: linear-gradient(90deg, #b3173b, #c92549);
+  --PRIMARY_TEXT: #ffffff;
+  --DARK_BUTTON: #ffeef2;
+  --DANGER_TEXT: #ab1436;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(217, 41, 68, 0.18) 0%, rgba(217, 41, 68, 0.1) 60%, transparent 100%);
+  --PLACEHOLDER_COLOR: rgba(150, 100, 115, 0.6);
+  --EDGE_GRADIENT: linear-gradient(135deg, #b3173b, #e0425f 55%, #ffa3b5);
+  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 252, 252, 0.98), rgba(255, 238, 243, 0.98));
+  --FLOAT_SHADOW: 0 16px 40px rgba(150, 40, 70, 0.2), 0 0 0 1px rgba(226, 110, 136, 0.12);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 244, 247, 0.88));
+  --DAY_SOLID: linear-gradient(180deg, #ffffff, #fff0f3);
+  --DAY_EDGE: rgba(226, 110, 136, 0.26);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #ffd9e0, #ffedf0);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #ffd9e0, #ffedf0);
+  --NEGATIVE_DAY_EDGE: rgba(200, 20, 50, 0.55);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(200, 20, 50, 0.1), rgba(200, 20, 50, 0.1));
+
+  --GLOW_RGB: 242, 122, 148;
+  --GLOW_LIGHT_RGB: 255, 186, 200;
+  --PICK_RGB: 217, 41, 68;
+  --SHADE_RGB: 100, 20, 45;
+  --HALO_RGB: 255, 255, 255;
+  --WELL_RGB: 255, 255, 255;
+  --INSET_RGB: 246, 214, 222;
+  --TINT_RGB: 68, 16, 31;
+  --YELLOW_RGB: 202, 138, 4;
+  --BOX_FILL: #ffffff;
+  --PICK_EDGE: #d92944;
+  --LIST_FILL: #fffafb;
+  --TEXT_HOT: #44101f;
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(242, 122, 148, 0.55) 25%, rgba(217, 41, 68, 0.5) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #d92944, #f27a94, #ffc2cf);
+  --TILE_FILL: linear-gradient(180deg, #fff4f6, #ffe6ec);
+
+  --PANEL_DEEP: #ffe6ec;
+  --PANEL_SOFT: rgba(242, 122, 148, 0.05);
+  --PANEL_DARK: #fff7f9;
+  --PANEL_LINE: rgba(226, 110, 136, 0.16);
+  --PANEL_BORDER: rgba(226, 110, 136, 0.32);
+  --NEGATIVE_TEXT: #b00f33;
+  --POSITIVE_TEXT: #0b7356;
+  --ZERO_TEXT: #a48c93;
+  --PLACEHOLDER_TEXT: #9a4708;
+  --RING_FILL: conic-gradient(from 200deg, #d92944, #f27a94, #ffc2cf, #ff8fa8, #d92944);
+}
+
+/* Icons: rose */
+html[data-theme="love"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.45) sepia(1) saturate(5) hue-rotate(305deg) brightness(1.05) !important;
+}
+
+html[data-theme="love"] .logoutButton span {
+  color: #bd1f43;
+}
+
+html[data-theme="love"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(242, 122, 148, 0.14)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(217, 41, 68, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* A deep green meadow at night: dark green glass, light grey words, a light green glow, pale grey for what's chosen, clovers in
+   two corners, soft green icons, and clovers for stars */
+html[data-theme="clovers"] {
+  background-color: #0a2117;
+
+  --SHADOW: 0 0 20px rgba(214, 224, 218, 0.85);
+  --PICK_SHADOW: 0 0 16px rgba(214, 224, 218, 0.6);
+  --HOVER_SHADOW: 0 0 12px rgba(155, 232, 168, 0.5);
+
+  --LINK_LIGHT: #a8ecb4;
+  --LINK_DARK: #1c5a3a;
+  --BASE_COLOR: #dbe4de;
+  --TEXT_BRIGHT: #f2f6f3;
+  --TEXT_DIM: #bfcdc4;
+
+  --NEON_BLUE: #9be8a8;
+  --NEON_VIOLET: #5fbf80;
+  --NEON_CYAN: #c9f3d2;
+  --NEON_PINK: #d6e0da;
+  --TITLE_GLOW: 0 0 14px rgba(155, 232, 168, 0.35);
+
+  --GLASS: linear-gradient(180deg, rgba(22, 62, 44, 0.88), rgba(12, 40, 28, 0.92));
+  --GLASS_BUTTON: rgba(24, 66, 47, 0.82);
+  --GLASS_LINE: rgba(170, 235, 185, 0.24);
+  --GLASS_LINE_BRIGHT: rgba(190, 240, 202, 0.48);
+  --GLASS_SHADOW: 0 10px 28px rgba(0, 12, 6, 0.55), inset 0 1px 0 rgba(215, 240, 222, 0.07);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(155, 232, 168, 0.26) 0%, rgba(110, 200, 135, 0.18) 45%, rgba(50, 120, 80, 0.1) 75%, rgba(20, 60, 40, 0.04) 100%);
+  --GLOW_EDGE: rgba(185, 240, 198, 0.92);
+  --GLOW_SHADOW: 0 0 16px rgba(155, 232, 168, 0.42), inset 0 0 12px rgba(155, 232, 168, 0.18);
+  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(20, 88, 56, 0.97), rgba(26, 102, 64, 0.97));
+  --PRIMARY_TEXT: #ffffff;
+  --DARK_BUTTON: rgba(6, 22, 14, 0.9);
+  --DANGER_TEXT: #f2b0a4;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(214, 224, 218, 0.17) 0%, rgba(190, 205, 196, 0.11) 50%, rgba(110, 130, 118, 0.06) 85%, transparent 100%);
+  --EDGE_GRADIENT: linear-gradient(135deg, #8fa398 0%, #d6e0da 55%, #f2f6f3 100%);
+  --HOVER_GRADIENT: linear-gradient(160deg, rgba(28, 74, 53, 0.98) 0%, rgba(18, 54, 38, 0.98) 50%, rgba(10, 34, 24, 0.98) 100%);
+  --FLOAT_SHADOW: 0 16px 40px rgba(0, 10, 5, 0.75), 0 0 26px rgba(155, 232, 168, 0.18);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(40, 104, 72, 0.55) 0%, rgba(40, 104, 72, 0) 50%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(28, 76, 54), rgb(11, 34, 24));
+  --DAY_EDGE: rgba(170, 235, 185, 0.2);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(128, 30, 34, 0.7) 0%, rgba(128, 30, 34, 0) 50%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(112, 26, 30), rgb(44, 10, 12));
+  --NEGATIVE_DAY_EDGE: rgba(255, 110, 110, 0.7);
+
+  --GLOW_RGB: 155, 232, 168;
+  --GLOW_LIGHT_RGB: 205, 245, 214;
+  --PICK_RGB: 214, 224, 218;
+  --WELL_RGB: 6, 24, 16;
+  --YELLOW_RGB: 255, 214, 92;
+  --PICK_EDGE: #e3ebe6;
+  --LIST_FILL: rgb(14, 44, 31);
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(155, 232, 168, 0.65) 25%, rgba(214, 224, 218, 0.55) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #5fbf80, #9be8a8, #d6e0da);
+  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(155, 232, 168, 0.26), rgba(11, 34, 24, 0.92));
+
+  --PANEL_DEEP: rgba(30, 86, 60, 0.72);
+  --PANEL_SOFT: rgba(22, 64, 45, 0.36);
+  --PANEL_DARK: rgba(8, 26, 18, 0.62);
+  --PANEL_LINE: rgba(170, 235, 185, 0.16);
+  --PANEL_BORDER: rgba(190, 240, 202, 0.36);
+  --NEGATIVE_TEXT: #ff9d94;
+  --NEGATIVE_ON_RED: #ffc2bb;
+  --POSITIVE_TEXT: #a8ecb4;
+  --ZERO_TEXT: #7f968a;
+  --PLACEHOLDER_TEXT: #ffdc6e;
+  --RING_FILL: conic-gradient(from 200deg, #5fbf80, #9be8a8, #d6e0da, #c9f3d2, #5fbf80);
+}
+
+html[data-theme="clovers"] header .brand-icon {
+  filter: drop-shadow(0 0 10px rgba(155, 232, 168, 0.4));
+}
+
+/* Icons: soft green */
+html[data-theme="clovers"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(2.6) sepia(1) saturate(2.2) hue-rotate(80deg) drop-shadow(0 0 4px rgba(155, 232, 168, 0.4)) !important;
+}
+
+html[data-theme="clovers"] .logoutButton span {
+  color: #a8ecb4;
+}
+
+html[data-theme="clovers"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(155, 232, 168, 0.14)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(214, 224, 218, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* A bright spring morning: a pale sky over a green hill with painted eggs, cream cards with round corners, deep indigo words, a
+   sky blue glow, pink for what's chosen, a rounded font where the device has one, indigo icons, and eggs, chicks, and bunnies
+   for stars */
+html[data-theme="playful"] {
+  color-scheme: light;
+  background-color: #e6f6ff;
+
+  --FONT: ui-rounded, "SF Pro Rounded", 'Main Font', sans-serif;
+  --GLASS_RADIUS: 24px;
+  --DAY_RADIUS: clamp(7px, 1.6vmin, 16px);
+  --SHADOW: 0 0 16px rgba(240, 93, 150, 0.5);
+  --PICK_SHADOW: 0 0 0 2px rgba(240, 93, 150, 0.3), 0 0 14px rgba(240, 93, 150, 0.32);
+  --HOVER_SHADOW: 0 2px 10px rgba(60, 60, 130, 0.12), 0 0 12px rgba(108, 198, 245, 0.45);
+
+  --LINK_LIGHT: #15548e;
+  --LINK_DARK: #1b4d80;
+  --BASE_COLOR: #3f3c70;
+  --TEXT_BRIGHT: #2a275a;
+  --TEXT_DIM: #524f7c;
+
+  --NEON_BLUE: #4aa8e0;
+  --NEON_VIOLET: #8d6ee0;
+  --NEON_CYAN: #1f9e8a;
+  --NEON_PINK: #f05d96;
+  --TITLE_GLOW: none;
+
+  --GLASS: linear-gradient(180deg, rgba(255, 254, 246, 0.93), rgba(255, 251, 236, 0.95));
+  --GLASS_BUTTON: rgba(255, 255, 255, 0.92);
+  --GLASS_LINE: rgba(120, 170, 225, 0.32);
+  --GLASS_LINE_BRIGHT: rgba(120, 170, 225, 0.55);
+  --GLASS_SHADOW: 0 2px 4px rgba(60, 70, 130, 0.06), 0 10px 24px rgba(60, 70, 130, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --GLOW_FILL: radial-gradient(ellipse at center, rgba(120, 205, 250, 0.26) 0%, rgba(120, 205, 250, 0.18) 55%, rgba(120, 205, 250, 0.04) 100%);
+  --GLOW_EDGE: #4aa8e0;
+  --GLOW_SHADOW: 0 0 0 1px rgba(74, 168, 224, 0.28), 0 0 14px rgba(74, 168, 224, 0.32);
+  --RECOMMENDED_FILL: linear-gradient(90deg, #2362a4, #3f53b4);
+  --PRIMARY_TEXT: #ffffff;
+  --DARK_BUTTON: #eef5fc;
+  --DANGER_TEXT: #b91c4a;
+  --PICK_FILL: radial-gradient(ellipse at center, rgba(240, 93, 150, 0.2) 0%, rgba(240, 93, 150, 0.1) 60%, transparent 100%);
+  --PLACEHOLDER_COLOR: rgba(110, 110, 150, 0.6);
+  --EDGE_GRADIENT: linear-gradient(135deg, #e8488a, #f58bb6 55%, #ffd166);
+  --HOVER_GRADIENT: linear-gradient(170deg, rgba(255, 254, 246, 0.98), rgba(238, 247, 255, 0.98));
+  --FLOAT_SHADOW: 0 16px 40px rgba(60, 70, 130, 0.2), 0 0 0 1px rgba(120, 170, 225, 0.14);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 252, 240, 0.88));
+  --DAY_SOLID: linear-gradient(180deg, #ffffff, #fffaea);
+  --DAY_EDGE: rgba(120, 170, 225, 0.28);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, #ffe0e6, #fff2f5);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, #ffe0e6, #fff2f5);
+  --NEGATIVE_DAY_EDGE: rgba(225, 29, 72, 0.5);
+  --NEGATIVE_GLOW_FILL: linear-gradient(rgba(225, 29, 72, 0.1), rgba(225, 29, 72, 0.1));
+
+  --GLOW_RGB: 74, 168, 224;
+  --GLOW_LIGHT_RGB: 170, 220, 250;
+  --PICK_RGB: 240, 93, 150;
+  --SHADE_RGB: 40, 40, 100;
+  --HALO_RGB: 255, 255, 255;
+  --WELL_RGB: 255, 255, 255;
+  --INSET_RGB: 222, 232, 244;
+  --TINT_RGB: 42, 39, 90;
+  --YELLOW_RGB: 202, 138, 4;
+  --BOX_FILL: #ffffff;
+  --PICK_EDGE: #e8488a;
+  --LIST_FILL: #fffdf4;
+  --TEXT_HOT: #2a275a;
+  --LINE_GRADIENT: linear-gradient(90deg, transparent, rgba(74, 168, 224, 0.55) 25%, rgba(240, 93, 150, 0.5) 75%, transparent);
+  --BAR_FILL: linear-gradient(90deg, #f05d96, #ffd166, #7ed48c, #4aa8e0);
+  --TILE_FILL: linear-gradient(180deg, #fffdf2, #eef7ff);
+
+  --PANEL_DEEP: #e9f4fd;
+  --PANEL_SOFT: rgba(74, 168, 224, 0.05);
+  --PANEL_DARK: #fffef8;
+  --PANEL_LINE: rgba(120, 170, 225, 0.2);
+  --PANEL_BORDER: rgba(120, 170, 225, 0.36);
+  --NEGATIVE_TEXT: #b5173f;
+  --POSITIVE_TEXT: #0b7356;
+  --ZERO_TEXT: #9a98b4;
+  --PLACEHOLDER_TEXT: #9a4708;
+  --RING_FILL: conic-gradient(from 200deg, #f05d96, #ffd166, #7ed48c, #4aa8e0, #a78bfa, #f05d96);
+}
+
+/* Icons: indigo */
+html[data-theme="playful"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(0.4) sepia(1) saturate(4) hue-rotate(200deg) brightness(1.1) !important;
+}
+
+html[data-theme="playful"] .logoutButton span {
+  color: #c4265f;
+}
+
+html[data-theme="playful"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(74, 168, 224, 0.12)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(126, 212, 140, 0.16)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* A workshop: brushed dark steel, riveted plates, warm grey words, a brass glow, steel for what's chosen, small corners, a
+   sturdy font where the device has one, copper icons, and gears and nuts for stars */
+html[data-theme="mechanical"] {
+  background-color: #141210;
+
+  --FONT: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  --GLASS_RADIUS: 8px;
+  --DAY_RADIUS: 4px;
+  --PANEL_RADIUS: 8px;
+  --SHADOW: 0 0 18px rgba(170, 178, 186, 0.75);
+  --PICK_SHADOW: 0 0 14px rgba(170, 178, 186, 0.6);
+  --HOVER_SHADOW: 0 0 12px rgba(196, 154, 90, 0.45);
+
+  --LINK_LIGHT: #dcb478;
+  --LINK_DARK: #6b4a1e;
+  --BASE_COLOR: #dcd6cd;
+  --TEXT_BRIGHT: #f1ece4;
+  --TEXT_DIM: #b5aea4;
+
+  --NEON_BLUE: #c49a5a;
+  --NEON_VIOLET: #8a6236;
+  --NEON_CYAN: #aab2ba;
+  --NEON_PINK: #d0a878;
+  --TITLE_GLOW: 0 0 10px rgba(196, 154, 90, 0.3);
+
+  --GLASS: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 4px), linear-gradient(180deg, rgba(52, 48, 45, 0.94), rgba(30, 27, 25, 0.96));
+  --GLASS_BUTTON: rgba(58, 53, 49, 0.9);
+  --GLASS_LINE: rgba(196, 154, 90, 0.28);
+  --GLASS_LINE_BRIGHT: rgba(208, 168, 120, 0.52);
+  --GLASS_SHADOW: 0 8px 22px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 240, 220, 0.08);
+
+  --GLOW_FILL: linear-gradient(180deg, rgba(196, 154, 90, 0.26), rgba(140, 100, 52, 0.18));
+  --GLOW_EDGE: rgba(214, 176, 124, 0.92);
+  --GLOW_SHADOW: 0 0 12px rgba(196, 154, 90, 0.4), inset 0 0 10px rgba(196, 154, 90, 0.16);
+  --RECOMMENDED_FILL: linear-gradient(90deg, #6d4a22, #835a28);
+  --PRIMARY_TEXT: #fff8ee;
+  --DARK_BUTTON: rgba(14, 12, 11, 0.92);
+  --DANGER_TEXT: #eda894;
+  --PICK_FILL: linear-gradient(180deg, rgba(170, 178, 186, 0.3), rgba(120, 128, 136, 0.18));
+  --EDGE_GRADIENT: linear-gradient(135deg, #6f7780 0%, #aab2ba 55%, #d9dee2 100%);
+  --HOVER_GRADIENT: linear-gradient(160deg, rgba(62, 57, 53, 0.98) 0%, rgba(42, 38, 35, 0.98) 50%, rgba(26, 23, 21, 0.98) 100%);
+  --FLOAT_SHADOW: 0 14px 36px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(196, 154, 90, 0.2);
+
+  --DAY_FILL: linear-gradient(180deg, rgba(92, 84, 76, 0.5) 0%, rgba(92, 84, 76, 0) 55%);
+  --DAY_SOLID: linear-gradient(180deg, rgb(62, 57, 52), rgb(26, 23, 21));
+  --DAY_EDGE: rgba(196, 154, 90, 0.22);
+  --NEGATIVE_DAY_FILL: linear-gradient(180deg, rgba(122, 30, 26, 0.72) 0%, rgba(122, 30, 26, 0) 55%);
+  --NEGATIVE_DAY_SOLID: linear-gradient(180deg, rgb(112, 28, 24), rgb(40, 10, 9));
+  --NEGATIVE_DAY_EDGE: rgba(255, 110, 96, 0.7);
+
+  --GLOW_RGB: 196, 154, 90;
+  --GLOW_LIGHT_RGB: 226, 196, 150;
+  --PICK_RGB: 170, 178, 186;
+  --WELL_RGB: 12, 11, 10;
+  --YELLOW_RGB: 255, 206, 84;
+  --PICK_EDGE: #c6ccd2;
+  --LIST_FILL: rgb(34, 31, 28);
+  --LINE_GRADIENT: repeating-linear-gradient(90deg, rgba(196, 154, 90, 0.6) 0 12px, rgba(170, 178, 186, 0.35) 12px 16px);
+  --BAR_FILL: linear-gradient(90deg, #8a6236, #c49a5a, #aab2ba);
+  --TILE_FILL: radial-gradient(circle at 50% 40%, rgba(196, 154, 90, 0.26), rgba(26, 23, 21, 0.94));
+
+  --PANEL_DEEP: rgba(72, 64, 56, 0.76);
+  --PANEL_SOFT: rgba(58, 52, 46, 0.4);
+  --PANEL_DARK: rgba(16, 14, 13, 0.66);
+  --PANEL_LINE: rgba(196, 154, 90, 0.16);
+  --PANEL_BORDER: rgba(208, 168, 120, 0.38);
+  --NEGATIVE_TEXT: #ff9a88;
+  --NEGATIVE_ON_RED: #ffc0b4;
+  --POSITIVE_TEXT: #a9d49b;
+  --ZERO_TEXT: #877f75;
+  --PLACEHOLDER_TEXT: #ffd76a;
+  --RING_FILL: conic-gradient(from 200deg, #8a6236, #c49a5a, #aab2ba, #5f6870, #8a6236);
+}
+
+/* A rivet in each corner of the plates */
+html[data-theme="mechanical"] :is(.budgetCard, .controlsCard) {
+  background:
+    radial-gradient(circle at 9px 9px, rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
+    radial-gradient(circle at calc(100% - 9px) 9px, rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
+    radial-gradient(circle at 9px calc(100% - 9px), rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), rgba(196, 154, 90, 0.75) 0 1.8px, rgba(0, 0, 0, 0.5) 2.3px, transparent 3px),
+    var(--GLASS);
+}
+
+html[data-theme="mechanical"] :is(button, input:not([type="checkbox"]), select, textarea, a.budgetButton) {
+  border-radius: 6px;
+}
+
+html[data-theme="mechanical"] :is(.navButtons a.navButton, .pageTabs a.pageTab, .tabGlow) {
+  border-radius: 7px;
+}
+
+html[data-theme="mechanical"] header .brand-icon {
+  filter: drop-shadow(0 0 8px rgba(196, 154, 90, 0.35));
+}
+
+/* Icons: copper */
+html[data-theme="mechanical"] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) grayscale(1) brightness(2.2) sepia(1) saturate(1.6) hue-rotate(-8deg) drop-shadow(0 0 3px rgba(196, 154, 90, 0.35)) !important;
+}
+
+html[data-theme="mechanical"] .logoutButton span {
+  color: #dcb478;
+}
+
+html[data-theme="mechanical"] .lowestCard {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'><path d='M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z' fill='rgba(196, 154, 90, 0.14)'/><path d='M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z' fill='rgba(170, 178, 186, 0.1)'/></svg>") bottom / 100% 45% no-repeat,
+    var(--GLASS);
+}
+
+/* A cost in a day below $0 keeps its own red (it's dark enough on a light day's pink) */
+html.lightCards {
+  --NEGATIVE_ON_RED: var(--NEGATIVE_TEXT);
+}
+
+/* New Entry: a soft shadow under it, and only a little glow */
+html.lightCards .newEntryPrism::before {
+  box-shadow: 0 2px 8px rgba(var(--SHADE_RGB), 0.18), 0 0 10px 1px rgba(var(--GLOW_RGB), 0.25), inset 0 0 12px rgba(var(--GLOW_RGB), 0.3);
+}
+
+/* A Custom theme (Boot.js customTokens): the theme it starts from (its data-theme), with the tokens its five colors work
+   out to set on html itself. The page behind the cards is its own color, with its glow at the top left and a little
+   darker at the bottom right. */
+html.customTheme {
+  background-color: var(--CUSTOM_BG);
+}
+
+html.customTheme #constellations {
+  background-color: var(--CUSTOM_BG);
+  background-image:
+    radial-gradient(ellipse at 12% 0%, var(--CUSTOM_BG_GLOW), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, var(--CUSTOM_BG_DEEP), transparent 65%),
+    linear-gradient(180deg, var(--CUSTOM_BG), var(--CUSTOM_BG_DEEP));
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+/* Small corners, like Professional's (a theme with sharp ones keeps them) */
+html[data-corners="small"] {
+  --GLASS_RADIUS: 10px;
+  --DAY_RADIUS: 6px;
+  --PANEL_RADIUS: 10px;
+}
+
+html[data-corners="small"] :is(button, input:not([type="checkbox"]), select, textarea, a.budgetButton) {
+  border-radius: 8px;
+}
+
+html[data-corners="small"] :is(.budgetPanel, .datePicker, .timePicker) {
+  border-radius: 12px;
+}
+
+html[data-corners="small"] :is(.navButtons a.navButton, .pageTabs a.pageTab, .tabGlow) {
+  border-radius: 10px;
+}
+
+/* Sharp corners, like Spooky's (the logo stays round) */
+html[data-corners="sharp"] *,
+html[data-corners="sharp"] *::before,
+html[data-corners="sharp"] *::after {
+  border-radius: 2px !important;
+}
+
+html[data-corners="sharp"] header .brand-icon {
+  border-radius: 50% !important;
+}
+
+/* Gray or glowing icons (Boot.js works out the filter for the cards' lightness and the glow) */
+html[data-icons] :is(.navIcon, .tabIcon, .cardIcon img, .buttonIcon) {
+  filter: brightness(var(--ICON_LIFT, 1)) var(--ICON_FILTER) !important;
+}
+
+/* Logout's word: Delete's muted red, in the shade made for the cards (a theme's own Logout color is made for its cards) */
+html.customTheme .logoutButton span {
+  color: var(--DANGER_TEXT);
+}
+
+/* A chosen choice's second line (a Custom theme's "Your own", an account's balance): the words' own color, not one a
+   little toward the cards, since the chosen color under it can be a bright one */
+html.customTheme .choiceList .budgetButton[aria-checked="true"] .choiceDetail:not(.negative) {
+  color: var(--TEXT_BRIGHT);
+}
+
+/* New Entry: its disk is the theme's recommended fill (on its list color, so it's solid), and its ring is the theme's
+   colors in the ring's shape (Prismal's ring picture, or the theme's own --RING_SHAPE), with the chosen color's ring over
+   it while it's hovered */
+html:is([data-theme], .customTheme) .newEntryPrism::before {
+  background: var(--GLOW_FILL), var(--RECOMMENDED_FILL), var(--LIST_FILL);
+}
+
+html:is([data-theme], .customTheme) .newEntryRing {
+  background: var(--RING_FILL);
+  -webkit-mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
+  mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
+}
+
+html:is([data-theme], .customTheme) .newEntryPrism::after {
+  -webkit-mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
+  mask: var(--RING_SHAPE, url("/Resources/Icons/NewEntryRing.webp?v=9c8bd5e752")) center / 100% 100% no-repeat;
+}
+
+/* Sharp corners (Spooky's, or a Custom theme's) leave New Entry round; Digital makes it square on purpose */
+html:is([data-theme="spooky"], [data-corners="sharp"]):not([data-theme="digital"]) :is(.newEntryPrism, .newEntryRing),
+html:is([data-theme="spooky"], [data-corners="sharp"]):not([data-theme="digital"]) .newEntryPrism::before,
+html:is([data-theme="spooky"], [data-corners="sharp"]):not([data-theme="digital"]) .newEntryPrism::after {
+  border-radius: 50% !important;
+}
+
+/* Quick Budget's bolt is the color of its words (white, unless the theme's are dark: --PRIMARY_ICON) */
+html:is([data-theme], .customTheme) .budgetButton.homeQuick .buttonIcon {
+  filter: var(--PRIMARY_ICON, brightness(0) invert(1)) !important;
+}
+
+/* Search's results after today: tinted with the theme's glow */
+html:is([data-theme], .customTheme) .searchTable tr.searchComing td {
+  background: rgba(var(--GLOW_RGB), 0.18);
+}
+
+/* Lowest's wave: the theme's own card wave (Boot.js setCardWaves) where a theme has none drawn for it */
+html:is([data-theme="professional"], [data-theme="dark"], [data-theme="elements"], .customTheme) .lowestCard {
+  background: var(--CARD_WAVE_1, none) bottom / 100% 45% no-repeat, var(--GLASS);
+}

@@ -2,11 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/budgetStyle.css?v=34c8d430b8">
-    <link rel="stylesheet" href="/testing/themes.css?v=e4da25a941">
-    <link rel="stylesheet" href="/testing/tide.css?v=ee1b9a83c4">
+    <link rel="stylesheet" data-style="modern" href="/testing/budgetStyle.css?v=31f6619f75">
+    <link rel="stylesheet" data-style="modern" href="/testing/themes.css?v=feadf3458a">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <title>Prismal Planning - Equity</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -59,7 +59,7 @@
       </header>
       <main>
         <!-- This page's title and buttons (Budget Pages.js); it's in the Menu -->
-        <div class="controlsCard pageControls">
+        <div data-page-info class="controlsCard pageControls">
           <div id="pageToolbar" class="tableToolbar"></div>
         </div>
         <div id="panelSlot"></div>
@@ -95,7 +95,7 @@
           <ul>
             <li>Tap an account to type in what's in it today, like the $3,000 already in your savings. That doesn't add an entry, so your calendar, tracker, and Search stay the same. Money owed, like on a credit card, is a Negative balance: tap Negative before or after typing it.</li>
             <li>From there, its entries add to it, so changing, moving, or deleting one changes the balance too. The panel also shows its latest entries and the ones coming up.</li>
-            <li>Tap an account, and under its name, balance, Max, interest, and escrow, <strong>Entries</strong> lists every entry made on it (on the calendar, in History, and in Upcoming), newest first, with what each put in or took out, in a box that scrolls (one with a note is underlined). Tap one to change it, like an entry on a zoomed day, and the list follows. Its balance follows too, unless you typed a new one (Save only sets the balance when you did).</li>
+            <li>Tap an account, and under its name, balance, Max, interest, and escrow, <strong>Entries</strong> lists every entry made on it (on the calendar, in History, and in Upcoming), newest first, with what each put in or took out, in a box that scrolls (one with a note is underlined). Tap one to change it, like an entry on <span data-style="modern">an open day</span><template data-style="classic">a zoomed day</template>, and the list follows. Its balance follows too, unless you typed a new one (Save only sets the balance when you did).</li>
             <li><strong>Max</strong> (optional, right under the balance in the account's panel): the most it can hold, like a credit card's limit. Its balance then shows over it, like $500.00/$2000.00. A line sets the balance and Max apart from the interest under them, and another line the interest from the escrow.</li>
             <li>If an account ever drifts from the real one, tap it and type in the real balance.</li>
           </ul>
@@ -130,8 +130,8 @@
         </section>
       </main>
     </div>
-    <!-- The dock (Frame.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
-    <nav id="dock" class="dock" aria-label="Pages">
+    <!-- The dock (Dock.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" data-style="modern" aria-label="Pages">
       <div class="dockIn">
         <a class="dockTab" data-page="home" href="/testing/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
         <a class="dockTab" data-page="recipes" href="/testing/menu/recipes.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>

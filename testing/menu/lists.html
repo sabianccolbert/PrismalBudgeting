@@ -2,11 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/budgetStyle.css?v=34c8d430b8">
-    <link rel="stylesheet" href="/testing/themes.css?v=e4da25a941">
-    <link rel="stylesheet" href="/testing/tide.css?v=ee1b9a83c4">
+    <link rel="stylesheet" data-style="modern" href="/testing/budgetStyle.css?v=31f6619f75">
+    <link rel="stylesheet" data-style="modern" href="/testing/themes.css?v=feadf3458a">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <title>Prismal Planning - Lists</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -58,8 +58,22 @@
         </div>
       </header>
       <main>
+        <template data-style="classic">
+          <!-- This page's info card (Classic Page.js), with Undo and Redo (Home's: the same steps, Budget UI.js) and +
+               (New Item, in any group's list: Lists.js) -->
+          <div id="listsTop" data-page-info class="controlsCard pageControls listsTop">
+            <div class="tableToolbar recipesUndo listsToolbar">
+              <button id="undoButton" class="budgetButton homeUndo" type="button" disabled aria-label="Undo"><span class="buttonIcon iconUndo" aria-hidden="true"></span>Undo</button>
+              <button id="redoButton" class="budgetButton homeRedo" type="button" disabled aria-label="Redo"><span class="buttonIcon iconRedo" aria-hidden="true"></span>Redo</button>
+              <button id="newItemButton" class="newEntryButton listsNewItem" type="button" aria-label="New Item" title="New Item" disabled><span class="newEntryPrism" aria-hidden="true"><span class="newEntryRing"></span><span class="newEntryPlus">+</span></span></button>
+              <!-- Quick Lists: a no-login icon of these lists for the home screen (Lists.js openQuickListsSetup), shown once
+                   the budget is in, unless it can only be viewed -->
+              <button id="quickListsButton" class="budgetButton listsQuick" type="button" hidden><span class="buttonIcon iconQuick" aria-hidden="true"></span>Quick Lists</button>
+            </div>
+          </div>
+        </template>
         <!-- New Item (in any group's list: Lists.js) -->
-        <div id="listsTop" class="controlsCard pageControls listsTop">
+        <div id="listsTop" class="controlsCard pageControls listsTop" data-style="modern">
           <div class="tableToolbar listsToolbar">
             <button id="newItemButton" class="budgetButton primary" type="button" disabled>New Item</button>
             <!-- Quick Lists: a no-login icon of these lists for the home screen (Lists.js openQuickListsSetup), shown once
@@ -113,12 +127,12 @@
           </ul>
 
           <h4>Undo And Redo</h4>
-          <p>They're Home's: either page's Undo takes back the newest change from either one, whether it's a list, the Kitchen, one of your budget's entries, or one of your calendar's.</p>
+          <p><span data-style="modern">The arrow with a number, at the top right of every page, has both. Undo takes back the newest change from any page</span><template data-style="classic">They're Home's: either page's Undo takes back the newest change from either one</template>, whether it's a list, the Kitchen, one of your budget's entries, or one of your calendar's.</p>
         </section>
       </main>
     </div>
-    <!-- The dock (Frame.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
-    <nav id="dock" class="dock" aria-label="Pages">
+    <!-- The dock (Dock.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" data-style="modern" aria-label="Pages">
       <div class="dockIn">
         <a class="dockTab" data-page="home" href="/testing/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
         <a class="dockTab" data-page="recipes" href="/testing/menu/recipes.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>

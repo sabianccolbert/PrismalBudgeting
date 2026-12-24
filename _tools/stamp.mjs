@@ -12,7 +12,7 @@
 //     to be made) gets an empty fingerprint until it does.
 //   - FILE_VERSIONS in Javascript/Boot.js (and in testing/'s own Boot.js, with its own scripts): every script in Javascript/, every image in Resources/Sprites/ and
 //     Resources/Icons/, Bob's picture (the tabs and pages' icons Layout.js draws), every sound in Resources/Sounds/, the starfield's Resources/Star.webp, and themes.css (the login page's, when Quick Budget
-//     hands its theme on), which pages load through Boot.js's assetUrl.
+//     hands its theme on; testing/'s has all four of its Classic style's), which pages load through Boot.js's assetUrl.
 // A stylesheet can also carry a small image inside it, so it paints with the page's first frame instead of a
 // moment later: url("data:image/webp;base64,...") /* inline: /Resources/Background.webp */. The data is
 // rewritten from the named file, so the two always match.
@@ -36,7 +36,7 @@ const STAMPED_LINK = /(["'(])(\/[^"'()?#\r\n]+?)\?v=([A-Za-z0-9._-]*)/g;
 const SHARED = "Resources\\/(Sprites|Icons)\\/[^/]+\\.(webp|png|svg)|Resources\\/Bob\\.webp|Resources\\/Sounds\\/[^/]+\\.mp3|Resources\\/Star\\.webp";
 const BOOTS = ["", "testing/"].map(side => ({
   path: `${side}Javascript/Boot.js`,
-  loads: new RegExp(`^(${side}Javascript\\/[^/]+\\.js|${SHARED}|${side}themes\\.css)$`)
+  loads: new RegExp(`^(${side}Javascript\\/[^/]+\\.js|${SHARED}|${side}${side ? "(stylesheet|budgetStyle|themes|classic)" : "themes"}\\.css)$`)
 }));
 
 // The site's files (paths from the root, with /): what's staged when checking, what's on disk otherwise

@@ -1,35 +1,47 @@
 // Sprites: the site's special emoji show as its own marks everywhere, on every page, instead of each device's own emoji
-// (which look different everywhere). The entry types: ❗️ (Regular), ✖️ (Hidden), ⭕️ (Transfer), ✔️ (Recurring), and ➕ (a
-// connected spreadsheet's); Business Mode's 🏷️ (Asset), 📥 (Contribution), and 📤 (Distribution); and the lines the budget
-// writes itself: ✅ and ⛔️ (In Bank), ❇️ (Gains), ✴️ (Costs), and ♦️ (Transfers). Only what's shown changes: the stored
-// budget, the text in boxes, and anything copied or read aloud still have the emoji (each image's alt text is its emoji).
+// (which look different everywhere, and some are black on the dark background). The entry types: ❗️ (Regular), ✖️
+// (Hidden), ⭕️ (Transfer), ✔️ (Recurring), and ➕ (a connected spreadsheet's); Business Mode's 🏷️ (Asset), 📥
+// (Contribution), and 📤 (Distribution); and the lines the budget writes itself: ✅ (In Bank), ⛔️ (In Bank below $0), ❇️
+// (Gains), ✴️ (Costs), and ♦️ (Transfers). Only what's shown changes: the stored budget, the text in boxes, and anything
+// copied or read aloud still have the emoji (each image's alt text is its emoji).
 //
-// Each is an empty image whose shape and color are the page's style's (tide.css MARKS, by its data-mark), so it's in the
-// theme's colors, and an entry's own points down or up for a cost or a gain. Text that can't hold an image (dialogs,
-// suggestion lists, text boxes) shows the device's own emoji, so the site words those spots instead where it can (like
-// "(counts transfers)" in Search's suggestions).
+// In Modern each is an empty image whose shape and color are the sheet's (tide.css MARKS, by its data-mark), so it's in the
+// theme's colors, and an entry's own points down or up for a cost or a gain.
+//
+// In Classic each is a picture (Resources/Sprites/*.webp; Business Mode's stay the device's own). The entry types are
+// round: Regular a red circle with a !, Hidden a purple circle with an X, Transfer a green circle with an =, Recurring a
+// blue ring (just the ring), and Spreadsheet a yellow plus. The budget's own lines are triangles: In Bank a green one with a
+// check, below $0 a red one with a no sign, Gains a blue one with a plus, and Costs an orange one with a minus; and
+// Transfers is a purple diamond (a square turned on its corner) with a white =. To change one, replace its file (any
+// square image with a transparent background works; around 90x90 is plenty), then stamp the site (node
+// _tools/stamp.mjs) so browsers get the new one. If one can't load, its emoji shows instead.
+//
+// Text that can't hold an image (dialogs, suggestion lists, text boxes) shows the device's own emoji in its own colors, so
+// the site words those spots instead where it can (like "(counts transfers)" in Search's suggestions).
 
 (function sprites() {
   "use strict";
 
-  // Each emoji's character (without the U+FE0F that asks for emoji style) and its mark
-  const SPRITES = new Map([
-    ["\u2757", "regular"],         // ❗️
-    ["\u2716", "hidden"],          // ✖️
-    ["\u2B55", "transfer"],        // ⭕️
-    ["\u2714", "repeat"],          // ✔️
-    ["\u2795", "sheet"],           // ➕
-    ["\u2705", "bank"],            // ✅
-    ["\u26D4", "bank"],            // ⛔️
-    ["\u2747", "gains"],           // ❇️
-    ["\u2734", "costs"],           // ✴️
-    ["\u2666", "transfers"],       // ♦️
-    ["\u{1F3F7}", "asset"],        // 🏷️
-    ["\u{1F4E5}", "putin"],        // 📥
-    ["\u{1F4E4}", "tookout"]       // 📤
-  ]);
+  // Each emoji's character (without the U+FE0F that asks for emoji style), its mark in Modern, and its picture in Classic
+  const MARKS = [
+    ["\u2757", "regular", "Regular"],     // ❗️
+    ["\u2716", "hidden", "Hidden"],       // ✖️
+    ["\u2B55", "transfer", "Transfer"],   // ⭕️
+    ["\u2714", "repeat", "Recurring"],    // ✔️
+    ["\u2795", "sheet", "Spreadsheet"],   // ➕
+    ["\u2705", "bank", "InBank"],         // ✅
+    ["\u26D4", "bank", "Negative"],       // ⛔️
+    ["\u2747", "gains", "Gains"],         // ❇️
+    ["\u2734", "costs", "Costs"],         // ✴️
+    ["\u2666", "transfers", "Transfers"], // ♦️
+    ["\u{1F3F7}", "asset", null],         // 🏷️
+    ["\u{1F4E5}", "putin", null],         // 📥
+    ["\u{1F4E4}", "tookout", null]        // 📤
+  ];
+  const CLASSIC = window.STYLE === "classic";
+  const SPRITES = new Map(MARKS.filter(([, , picture]) => picture || !CLASSIC).map(([character, mark, picture]) => [character, CLASSIC ? picture : mark]));
   const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-  const EMOJI = "\u2757\u2716\u2B55\u2714\u2795\u2705\u26D4\u2747\u2734\u2666\u{1F3F7}\u{1F4E5}\u{1F4E4}";
+  const EMOJI = [...SPRITES.keys()].join("");
   const FIND = new RegExp(`([${EMOJI}])\\uFE0F?`, "gu");
   const HAS = new RegExp(`[${EMOJI}]`, "u");
 
@@ -41,8 +53,11 @@
   function spriteImage(character) {
     const img = document.createElement("img");
     img.className = "sprite";
-    img.src = NOTHING;
-    img.dataset.mark = SPRITES.get(character);
+    if (CLASSIC) img.src = window.assetUrl(`/Resources/Sprites/${SPRITES.get(character)}.webp`);
+    else {
+      img.src = NOTHING;
+      img.dataset.mark = SPRITES.get(character);
+    }
     img.alt = character + "\uFE0F";
     img.draggable = false;
     img.decoding = "async";

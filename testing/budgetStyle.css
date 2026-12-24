@@ -2404,21 +2404,6 @@ main > [data-page-info] {
   }
 }
 
-/* Quick Budget (and the Lists page's Quick Lists) glows: a blue-violet radial gradient from its center and a bright edge (a recommended button, .primary,
-   looks the same), and glows a little more under the pointer */
-.budgetButton.homeQuick,
-.budgetButton.listsQuick {
-  color: var(--PRIMARY_TEXT);
-  background: var(--GLOW_FILL), var(--RECOMMENDED_FILL);
-  border-color: var(--GLOW_EDGE);
-  box-shadow: var(--GLOW_SHADOW);
-}
-
-.budgetButton.homeQuick:not(:disabled):hover,
-.budgetButton.listsQuick:not(:disabled):hover {
-  box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
-}
-
 /* New Entry: the prism, with a + on it, and its name under it */
 .newEntryButton {
   grid-area: new;

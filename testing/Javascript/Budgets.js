@@ -78,7 +78,7 @@ window.Budgets = (() => {
   let listing = null;          // That request, while it's on its way
   picking = !!window.TESTING_SIDE && !tabBudget && !!username();
   // (It's picked on Home, where every page's first visit goes)
-  if (picking && window.PAGE && window.PAGE !== "home" && document.getElementById("dock")) window.location.replace("/testing/");
+  if (picking && window.PAGE && window.PAGE !== "home" && pickerPlace()) window.location.replace("/testing/");
 
   // ---------- Which budget ----------
 
@@ -238,9 +238,13 @@ window.Budgets = (() => {
 
   let picker = null;
 
-  // First in the bar at the top (signed-in pages)
+  // Where it goes on a signed-in page: first in Modern's bar, or above Classic's header buttons
+  function pickerPlace() {
+    return document.querySelector(".topBar .topLeft") || document.querySelector("#transitionContainer > header .navButtons");
+  }
+
   function placePicker() {
-    const place = document.querySelector(".topBar .topLeft");
+    const place = pickerPlace();
     if (!place || picker) return;
     picker = document.createElement("button");
     picker.type = "button";
@@ -249,9 +253,14 @@ window.Budgets = (() => {
     picker.setAttribute("aria-haspopup", "dialog");
     picker.setAttribute("aria-expanded", "false");
     picker.innerHTML = '<span class="budgetPickerName" translate="no"></span><span class="budgetPickerDot" hidden></span>';
-    picker.append(window.Icons.icon("down", 14));
+    if (window.STYLE === "classic") picker.append(Object.assign(el("span", "budgetPickerArrow", "▾"), { ariaHidden: "true" }));
+    else picker.append(window.Icons.icon("down", 14));
     picker.addEventListener("click", openList);
-    place.prepend(picker);
+    if (window.STYLE === "classic") {
+      const side = el("div", "headerSide");
+      place.replaceWith(side);
+      side.append(picker, place);
+    } else place.prepend(picker);
     showPicker();
   }
 
@@ -732,6 +741,7 @@ window.Budgets = (() => {
     writeTab(result.data.made, OWN_NAME);
     try {
       if (from) sessionStorage.setItem(COPY_KEY, String(from));
+      localStorage.setItem(WELCOME_KEY, "1"); // (Like a new account's: Calendar Page.js showWelcome)
     } catch {}
     reopenPage();
   }
@@ -754,7 +764,7 @@ window.Budgets = (() => {
         status.setAttribute("role", "status");
         const again = BudgetUI.buttonRow([
           { label: "Try Again", kind: "primary", onClick: () => copy() },
-          { label: "Start Empty", onClick: () => { done(); panel.close(); } }
+          { label: "Start Empty", onClick: () => { done(); panel.close(); if (typeof showWelcome === "function") showWelcome(); } }
         ]);
         form.append(status, again);
         async function copy() {
@@ -784,6 +794,7 @@ window.Budgets = (() => {
           done();
           panel.close();
           toast("Your budget is copied. What you change here stays in Testing.");
+          if (typeof showWelcome === "function") showWelcome();
         }
         copy();
       }
@@ -806,6 +817,12 @@ window.Budgets = (() => {
     query,
     id,
     info: () => opened,
+    // Is one of the Testing side's own windows up (which budget to use, or its copy on the way)?
+    busy() {
+      let copying = null;
+      try { copying = sessionStorage.getItem(COPY_KEY); } catch {}
+      return picking || !!copying;
+    },
     loaded,
     sharedNow,
     gone,

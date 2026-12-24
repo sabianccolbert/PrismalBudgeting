@@ -2,11 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/budgetStyle.css?v=34c8d430b8">
-    <link rel="stylesheet" href="/testing/themes.css?v=e4da25a941">
-    <link rel="stylesheet" href="/testing/tide.css?v=ee1b9a83c4">
+    <link rel="stylesheet" data-style="modern" href="/testing/budgetStyle.css?v=31f6619f75">
+    <link rel="stylesheet" data-style="modern" href="/testing/themes.css?v=feadf3458a">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <title>Prismal Planning - Kitchen</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -58,6 +58,15 @@
         </div>
       </header>
       <main>
+        <template data-style="classic">
+          <!-- This page's info card (Classic Page.js), with Undo and Redo (Home's: the same steps, Budget UI.js) -->
+          <div data-page-info class="controlsCard pageControls">
+            <div class="tableToolbar recipesUndo">
+              <button id="undoButton" class="budgetButton homeUndo" type="button" disabled aria-label="Undo"><span class="buttonIcon iconUndo" aria-hidden="true"></span>Undo</button>
+              <button id="redoButton" class="budgetButton homeRedo" type="button" disabled aria-label="Redo"><span class="buttonIcon iconRedo" aria-hidden="true"></span>Redo</button>
+            </div>
+          </div>
+        </template>
         <div id="panelSlot"></div>
         <p id="dataStatus" class="dataStatus">Loading...</p>
 
@@ -135,7 +144,7 @@
           <ul>
             <li>New Entry on Home (and on a Quick Calendar icon's page) has <strong>Meal</strong> beside Budget Entry and Calendar Entry. A meal has a title, its day, its <strong>Amount</strong> (how many times its foods it makes: 3 for three servings, and the Pantry uses its foods three times), its foods, and a note, and it can repeat. Only the title has to be filled in.</li>
             <li><strong>Recipes</strong>, at the top of a meal's window, opens a window of your recipes over it (a search box is its first line): tap one to fill the meal in. Left as the recipe has it, the meal follows the recipe: change the recipe, and the meal shows the change. Change the meal's title, foods, or notes, and they're its own from then on.</li>
-            <li>Recurring meal entries are on the Recurring Entries page (in the Menu) too. Tap a meal on a zoomed day to change it: for a repeating one, that changes that day alone (Go To Recurring opens it to change every time).</li>
+            <li>Recurring meal entries are on the Recurring Entries page (in the Menu) too. Tap a meal on <span data-style="modern">an open day</span><template data-style="classic">a zoomed day</template> to change it: for a repeating one, that changes that day alone (Go To Recurring opens it to change every time).</li>
           </ul>
 
           <h4>How The Pantry Counts</h4>
@@ -144,7 +153,7 @@
             <li>Units of weight (g, kg, oz, lbs) count together, and so do units of volume (tsp, tbsp, cups, ml, liters, quarts, gallons) and plain counts (blank, each, or a dozen). Any other unit only counts with the same unit, like cans with cans.</li>
             <li>A meal's food without an amount only has to be in the Pantry. A Pantry food without an amount never runs out.</li>
             <li>The meals from today on use the Pantry up in order, the soonest first (and the Pantry's foods from the top). So once something runs out, only the later days that need it come up short.</li>
-            <li>With Settings' switches on: days on Home whose meals the Pantry doesn't have enough for glow orange while Meals shows (a day that's also below $0 is red at the top and orange at the bottom), recipes the Pantry can't make now glow orange, and the Pantry's foods the meals on your calendar's five weeks run short of glow orange (one that's also on the shopping list is red on the left and orange on the right).</li>
+            <li>With Settings' switches on: days on Home whose meals the Pantry doesn't have enough for <span data-style="modern">have an orange corner while Meals shows</span><template data-style="classic">glow orange while Meals shows (a day that's also below $0 is red at the top and orange at the bottom)</template>, recipes the Pantry can't make now glow orange, and the Pantry's foods the meals on your calendar's five weeks run short of glow orange (one that's also on the shopping list is red on the left and orange on the right).</li>
             <li><strong>Use Meals From The Pantry</strong> (Settings, on each device): on a meal's day, its foods come out of the Pantry (never below 0), each meal once, from the day it was turned on. It's in Change Logs, which can undo it.</li>
           </ul>
 
@@ -156,12 +165,12 @@
           </ul>
 
           <h4>Undo And Redo</h4>
-          <p>They're Home's: either page's Undo takes back the newest change from either one, whether it's a recipe, the Pantry, a meal, your foods, one of your budget's entries, or one of your calendar's.</p>
+          <p><span data-style="modern">The arrow with a number, at the top right of every page, has both. Undo takes back the newest change from any page</span><template data-style="classic">They're Home's: either page's Undo takes back the newest change from either one</template>, whether it's a recipe, the Pantry, a meal, your foods, one of your budget's entries, or one of your calendar's.</p>
         </section>
       </main>
     </div>
-    <!-- The dock (Frame.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
-    <nav id="dock" class="dock" aria-label="Pages">
+    <!-- The dock (Dock.js): Home, the account's three pages (Settings' Front Page Tabs), New Entry, Snapshot, and the Menu -->
+    <nav id="dock" class="dock" data-style="modern" aria-label="Pages">
       <div class="dockIn">
         <a class="dockTab" data-page="home" href="/testing/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></a>
         <a class="dockTab" data-page="recipes" href="/testing/menu/recipes.html" aria-current="page"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM2.5 13H5M19 13h2.5M9 8c-1-1.5 1-2.5 0-4M14 8c-1-1.5 1-2.5 0-4"/></svg><span>Kitchen</span></a>

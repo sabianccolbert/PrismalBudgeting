@@ -5,10 +5,11 @@
     <!-- First, before anything loads: no request from this page says its address, which carries the key -->
     <meta name="referrer" content="no-referrer">
     <script src="/testing/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/testing/stylesheet.css?v=38e2003c98">
+    <link rel="stylesheet" data-style="modern" href="/testing/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/budgetStyle.css?v=34c8d430b8">
-    <link rel="stylesheet" href="/testing/themes.css?v=e4da25a941">
+    <link rel="stylesheet" data-style="modern" href="/testing/budgetStyle.css?v=31f6619f75">
+    <link rel="stylesheet" data-style="modern" href="/testing/themes.css?v=feadf3458a">
+    <link rel="stylesheet" data-style="modern" href="/testing/tide.css?v=840b02109e">
     <title>Prismal Planning - Quick Lists</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
     <meta name="robots" content="noindex, nofollow">
@@ -34,7 +35,7 @@
   <body>
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
-      <header>
+      <header class="pageBar">
         <div class="brand">
           <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
           <div class="brandText">
@@ -43,12 +44,12 @@
         </div>
         <nav class="navButtons" aria-label="Pages">
           <a class="navButton" href="/testing/">
-            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
             <span>Home</span>
           </a>
         </nav>
       </header>
-      <main>
+      <main class="quickPage quickListsPage">
         <p id="dataStatus" class="dataStatus">Loading...</p>
         <section id="setupCard" class="budgetCard settingsCard setupCard" aria-labelledby="setupHeading" hidden>
           <h3 id="setupHeading">Add This Page To Your Home Screen</h3>

@@ -345,30 +345,9 @@
     return tidied;
   }
 
-  const nameOf = (theme) => theme.charAt(0).toUpperCase() + theme.slice(1);
-  // Buttons with a swatch over a name, one picked at a time: a theme's colors for the picture, or a theme for the page.
-  // choices: [{ key, name, swatch (a theme's name), custom (a Custom theme's parts, for its swatch) }]
-  function swatchChoices({ label, choices, picked, onPick }) {
-    const list = BudgetUI.element("div", "choiceList themeChoices quickIconColors");
-    list.setAttribute("role", "radiogroup");
-    list.setAttribute("aria-label", label);
-    list.append(...choices.map(({ key, name, swatch: colors, custom }) => {
-      const button = BudgetUI.element("button", "budgetButton choice themeChoice");
-      button.type = "button";
-      button.setAttribute("role", "radio");
-      button.setAttribute("aria-checked", String(key === picked));
-      const swatch = BudgetUI.element("span", "themeSwatch");
-      swatch.dataset.swatch = colors;
-      if (custom) swatch.style.background = `linear-gradient(135deg, ${custom.background} 0%, ${custom.cards} 40%, ${custom.glow} 75%, ${custom.chosen} 100%)`;
-      button.append(swatch, BudgetUI.element("span", "choiceName", name));
-      button.addEventListener("click", () => {
-        list.querySelectorAll(".themeChoice").forEach(other => other.setAttribute("aria-checked", String(other === button)));
-        onPick(key);
-      });
-      return button;
-    }));
-    return list;
-  }
+  // Every theme to pick from by its name, Custom's once there is one (custom: its parts)
+  const themesToPick = (custom) => Themes.list.filter(theme => theme !== "custom" || custom)
+    .map(theme => ({ key: theme, name: theme.charAt(0).toUpperCase() + theme.slice(1), swatch: theme, custom: theme === "custom" ? custom : null }));
 
   // Customize on an icon's own page: the theme that page shows, by itself. Automatic follows its device's, as every icon does
   // until one is picked here. A theme tapped shows behind the window at once, until it closes. onSave gets { theme, custom }
@@ -382,12 +361,13 @@
       size: "large",
       title: "Customize This Icon",
       build(form, panel) {
-        const themes = swatchChoices({
+        const themes = BudgetUI.pictureChoices({
           label: "This icon's theme",
+          className: "quickIconColors",
           picked: own ? own.theme : "",
           choices: [
             { key: "", name: "Automatic", swatch: follows.theme, custom: follows.custom },
-            ...Themes.list.filter(theme => theme !== "custom" || custom).map(theme => ({ key: theme, name: nameOf(theme), swatch: theme, custom: theme === "custom" ? custom : null }))
+            ...themesToPick(custom)
           ],
           onPick(theme) {
             picked = !theme ? null : theme === "custom" ? { theme, custom } : { theme };
@@ -461,10 +441,11 @@
         const custom = window.Themes ? Themes.custom() : null;
         const lostCustom = chosen.colors === "custom" && !custom; // (Drawn in another device's Custom colors)
         if (lostCustom) chosen.colors = "prismal";
-        const colorChoices = swatchChoices({
+        const colorChoices = BudgetUI.pictureChoices({
           label: "The icon's colors",
+          className: "quickIconColors",
           picked: chosen.colors,
-          choices: Themes.list.filter(theme => theme !== "custom" || custom).map(theme => ({ key: theme, name: nameOf(theme), swatch: theme, custom: theme === "custom" ? custom : null })),
+          choices: themesToPick(custom),
           onPick(theme) {
             chosen.colors = theme;
             redraw();
