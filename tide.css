@@ -233,7 +233,7 @@ img.sprite[data-mark] { margin: 0 0.06em; vertical-align: -0.12em; object-positi
 /*========================================*
  *  2) THE FRAME: the page, the bar, the dock, and how pages slide
  *========================================*/
-html { overflow-x: clip; scroll-padding: 84px 0 110px; background-color: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { overflow-x: clip; scroll-padding: 14px 0 110px; background-color: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { font: 400 15px/1.45 var(--font); color: var(--text); text-align: left; overflow-wrap: anywhere; }
 #constellations { background-color: var(--bg); }
 /* A veil of the page's color keeps words easy to read over a theme's picture, and leaves it clear at the sides. Home needs
@@ -257,8 +257,7 @@ html.homeJs body::after { content: none; }
 
 /* The bar at the top: the open budget, the page (or Home's month), Home's figures, and the tools */
 #transitionContainer > header.topBar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 10;
   display: flex;
   flex-wrap: nowrap;
@@ -455,7 +454,6 @@ html.lessMotion #transitionContainer > :is(main, footer) { transform: none !impo
 html.lessMotion :is(.dockIn, .dock button.newEntryButton) { animation: none !important; transition: none !important; }
 
 @media (max-width: 1180px) {
-  html { scroll-padding-top: 14px; }
   #transitionContainer > header.topBar { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 6px; }
   .topBar .topLeft { display: contents; }
   .topBar button.budgetPicker { justify-self: start; max-width: 100%; }
@@ -899,7 +897,7 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 .timeBlock.isUpright .timeBlockTitle { writing-mode: vertical-rl; max-height: 100%; }
 .timeBlock.isUpright .timeBlockTime { display: none; }
 .timeBlock.isWrapped .timeBlockTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); white-space: normal; }
-.timeTravel { padding: 2px 9px; border: 1px dashed var(--eventColor); border-bottom: 0; border-radius: calc(11px * var(--round)) calc(11px * var(--round)) 0 0; background: color-mix(in srgb, var(--eventColor) 9%, var(--panel)); color: var(--text); }
+.timeTravel { padding: 2px 9px; border: 1px dashed var(--eventColor); border-bottom: 0; border-radius: calc(11px * var(--round)) calc(11px * var(--round)) 0 0; background: color-mix(in srgb, var(--eventColor) 9%, var(--panel)); color: var(--text); z-index: 2; pointer-events: none; }
 .timeTravel span { display: block; overflow: hidden; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 .nowLine { margin: 6px 0; border-top: 2px solid var(--waterEdge); line-height: 1; }
 .nowTime { display: inline-block; padding: 2px 7px; border-radius: 0 0 calc(8px * var(--round)) calc(8px * var(--round)); background: var(--act); color: var(--onAct); font-size: 12px; }

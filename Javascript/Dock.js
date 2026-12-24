@@ -84,7 +84,7 @@ window.PageFrame = (() => {
       const ITEM = tabsElement("li", "");
       ITEM.append(LINK);
       const YOURS = LINKS.querySelector("#menuBudget .menuLinks");
-      YOURS.insertBefore(ITEM, YOURS.querySelector("li:not(:has([data-tab-page]))"));
+      YOURS.insertBefore(ITEM, [...YOURS.children].find(OTHER => !OTHER.querySelector("[data-tab-page]")) || null);
     }
   };
 })();

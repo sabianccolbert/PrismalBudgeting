@@ -310,6 +310,7 @@ async function loadWorkspace() {
     return false;
   }
 
+  const leavesBefore = pageLeaves;
   try {
     const requestedAt = performance.now(); // The daily update's change log starts when the budget is asked for
 
@@ -352,6 +353,11 @@ async function loadWorkspace() {
     return await useLoadedBudget(data, requestedAt);
 
   } catch (err) {
+    // (The page was left while its budget loaded, and the browser cut that off: one that comes back by Back opens again)
+    if (pageLeaves !== leavesBefore) {
+      window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
+      return false;
+    }
     console.error("Failed to load workspace:", err);
     return false;
   }

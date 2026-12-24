@@ -957,6 +957,7 @@ function openCustomTheme(origin, editing) {
 
 // Check whether this device already has push on, and make sure the server knows about it (a subscription made with
 // keys the server no longer has can't be used, so it goes: see Notifications.js)
+let pushChecked = false; // Whether they're on here is known
 async function refreshPushState() {
   pushSubscription = null;
   if (PushNotifications.supported() && reminderSettings.push.available) {
@@ -973,6 +974,7 @@ async function refreshPushState() {
       console.warn("Couldn't check push notifications on this device:", err);
     }
   }
+  pushChecked = true;
   renderPush();
 }
 
@@ -984,6 +986,10 @@ function renderPush() {
   const buttons = document.getElementById("pushButtons");
   buttons.replaceChildren();
   renderReminderCard();
+  if (!pushChecked && !pushBlockedReason() && Notification.permission === "granted") {
+    status.textContent = "Checking this device...";
+    return;
+  }
 
   const otherDevices = reminderSettings.push.devices - (pushSubscription ? 1 : 0);
   const others = otherDevices > 0 ? ` They're also on for ${otherDevices} other device${otherDevices > 1 ? "s" : ""}.` : "";
