@@ -342,7 +342,8 @@ window.FloatingWindows = {
       { transformOrigin: "0 0", transform: "none", opacity: 1 }
     ], { duration: 320, easing: "cubic-bezier(0.25, 0.8, 0.25, 1)" });
   },
-  // EL shrinks back into BUTTON, then HIDE() hides it (right away when it can't zoom)
+  // EL shrinks back into BUTTON, then HIDE() hides it (right away when it can't zoom). A tap meanwhile goes to what's
+  // under it, like the button itself.
   zoomClose(EL, BUTTON, HIDE) {
     if (EL.zoomAnimation) EL.zoomAnimation.cancel();
     EL.zoomAnimation = null;
@@ -351,8 +352,8 @@ window.FloatingWindows = {
       return;
     }
     const ANIMATION = EL.animate([
-      { transformOrigin: "0 0", transform: "none", opacity: 1 },
-      { transformOrigin: "0 0", transform: zoomedToButton(EL, BUTTON), opacity: 0 }
+      { transformOrigin: "0 0", transform: "none", opacity: 1, pointerEvents: "none" },
+      { transformOrigin: "0 0", transform: zoomedToButton(EL, BUTTON), opacity: 0, pointerEvents: "none" }
     ], { duration: 200, easing: "ease-in", fill: "forwards" });
     EL.zoomAnimation = ANIMATION;
     ANIMATION.onfinish = () => {

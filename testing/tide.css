@@ -310,7 +310,7 @@ header.topBar .brand-icon { width: 42px; height: 42px; border-radius: calc(12px 
 .calendarNav { display: flex; align-items: center; gap: 2px; min-width: 0; margin: 0; }
 .monthPick { position: relative; display: inline-flex; align-items: center; }
 .monthPick .icon { position: absolute; right: 6px; pointer-events: none; color: var(--soft); }
-:is(.topBar, .calendarHeader) .monthPick select {
+:is(.topBar, .calendarHeader) .calendarNav .monthPick select {
   width: auto;
   min-height: 44px;
   margin: 0;
@@ -324,8 +324,8 @@ header.topBar .brand-icon { width: 42px; height: 42px; border-radius: calc(12px 
   appearance: none;
   cursor: pointer;
 }
-:is(.topBar, .calendarHeader) .monthPick select:hover { background: var(--raised); }
-:is(.topBar, .calendarHeader) .monthPick select option { background: var(--panel); color: var(--bright); font-size: 16px; }
+:is(.topBar, .calendarHeader) .calendarNav .monthPick select:hover { background: var(--raised); }
+:is(.topBar, .calendarHeader) .calendarNav .monthPick select option { background: var(--panel); color: var(--bright); font-size: 16px; }
 .monthSteps { display: inline-flex; align-items: center; gap: 2px; }
 .monthSteps button:disabled { opacity: 0.45; }
 
@@ -493,13 +493,21 @@ html.lessMotion :is(.dockIn, .dock button.newEntryButton) { animation: none !imp
   .dock a.dockTab { flex: 1; width: auto; min-width: 0; font-size: 11px; border-radius: calc(14px * var(--round)); }
   .dock button.newEntryButton { width: 54px; height: 54px; margin: -18px 2px 0; }
 }
-/* The narrowest phones: the month and its steps, and the figures and View, still whole on their rows */
-@media (max-width: 350px) {
-  :is(.topBar, .calendarHeader) .monthPick select { padding: 6px 17px 6px 2px; font-size: 17px; }
-  .monthPick .icon { right: 1px; }
+/* Narrow phones: the month and its steps, and the figures and View, still whole on their rows */
+@media (max-width: 410px) {
+  .calendarHeader .calendarNav .monthPick select { padding: 6px 19px 6px 4px; font-size: 18px; }
+  .calendarHeader :is(.calendarNav, .monthSteps) { gap: 0; }
+}
+@media (max-width: 380px) {
+  :is(.topBar, .calendarHeader) .calendarNav .monthPick select { padding: 6px 19px 6px 4px; font-size: 18px; }
+  .monthPick .icon { right: 2px; }
   .calendarNav, .monthSteps { gap: 0; }
-  .topBar .monthSteps button { padding-inline: 5px; }
-  .topBar .monthSteps button.iconButton { width: 32px; min-width: 32px; padding: 0; }
+}
+@media (max-width: 350px) {
+  :is(.topBar, .calendarHeader) .calendarNav .monthPick select { padding: 6px 17px 6px 2px; font-size: 17px; }
+  .monthPick .icon { right: 1px; }
+  :is(.topBar, .calendarHeader) .monthSteps button { padding-inline: 5px; }
+  :is(.topBar, .calendarHeader) .monthSteps button.iconButton { width: 32px; min-width: 32px; padding: 0; }
   .figures { gap: 4px; }
   .topBar button.figure { flex: 1 1 0; min-width: 0; padding: 5px 7px; }
   .figure span { overflow: hidden; font-size: 11px; text-overflow: ellipsis; }
@@ -945,6 +953,11 @@ button.listDayAdd:hover { background: var(--raised); }
   .markTotal { display: none; }
   .elastic-table:not(.guestDays) { --row: 122px; }
 }
+/* A small tablet's days: In Bank in whole dollars, like a phone's */
+@media (max-width: 900px) {
+  .dayTop .exact { display: none; }
+  .dayTop .about { display: inline; }
+}
 @media (max-width: 760px) {
   .elastic-table:not(.guestDays) { --row: 104px; }
   .calendarCard.hasOpenDay .elastic-table { --row: 74px; }
@@ -960,8 +973,6 @@ button.listDayAdd:hover { background: var(--raised); }
   .dayNumber.isFirst { font-size: 12.5px; }
   .isToday .dayNumber { margin: -1px 0 -1px -2px; padding: 1px 6px; }
   .dayBank { grid-column: 1 / -1; margin: 0; font-size: 12px; }
-  .dayTop .exact { display: none; }
-  .dayTop .about { display: inline; }
   .dayMarks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; align-items: center; }
   .markNames { display: none; }
   .dayMark { gap: 4px; line-height: 1.15; }
