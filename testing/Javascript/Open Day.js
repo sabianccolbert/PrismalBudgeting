@@ -309,6 +309,8 @@ function zoomTappedDay(e) {
 function openDayTap(event) {
   const td = activeEditCell;
   if (!td) return;
+  // (With Tap To Add on, a tap anywhere on a day is that day's)
+  if (BudgetUI.tapAddActive()) return BudgetUI.pickDate(new Date(openedDay.time), td);
   const step = event.target.closest('.dayStep');
   if (step) return slideToDay(Number(step.dataset.step));
   const action = event.target.closest('.cell-action-btn');

@@ -10883,7 +10883,7 @@ function dayHelpItems(cell) {
     ['+', ` adds an entry on this day, and × closes it (so does a tap outside it${touch ? '' : ', or Escape'}).`]
   ] : [
     ['‹ and ›', ` go to the day before and the next day${touch ? ', and so does swiping across the day' : ', and so do the ← and → keys'}.`],
-    ['+', ' adds an entry on this day, and × closes it (so does tapping it again in the weeks above, or Escape).']
+    ['+', ` adds an entry on this day, and × closes it (so does tapping it again in the weeks above${touch ? '' : ', or Escape'}).`]
   ];
   if (cell.querySelector('.cellView')) {
     items.push(['The checks', ` ${CLASSIC_STYLE ? 'beside the date ' : ''}turn the whole calendar's budget entries ($), calendar entries (the small calendar)${window.Kitchen ? ', and meals' : ''} on or off.`]);

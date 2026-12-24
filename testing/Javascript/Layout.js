@@ -1903,6 +1903,8 @@ function injectGlobalFooter() {
     FOOTER.querySelector("hr").after(HELP_BUTTON);
     FOOTER.classList.add("hasHelp");
   }
+  // (Modern has the release's name here: its dock is over the screen's bottom corner)
+  if (VERSION_BADGE && window.STYLE !== "classic") FOOTER.append(VERSION_BADGE);
   CONTAINER.appendChild(FOOTER);
 }
 

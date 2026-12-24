@@ -656,7 +656,7 @@ html:is([data-theme], .customTheme) main .budgetCard:not(.calendarCard):not(.pag
 .budgetToast { padding: 10px 16px; border: 1px solid var(--waterEdge); border-radius: calc(16px * var(--round)); background: var(--panel); color: var(--bright); box-shadow: var(--lift); font-size: 15px; }
 .budgetToast.warning { border-color: var(--low); }
 body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); }
-#versionBadge { display: none; }
+#versionBadge { position: static; padding-top: 6px; color: var(--text); font: 12px monospace; opacity: 1; }
 
 .historyButtons { display: flex; flex-wrap: wrap; gap: 8px; }
 .changesList { margin: 0; padding: 0; list-style: none; }
@@ -972,7 +972,14 @@ button.listDayAdd:hover { background: var(--raised); }
   .openDate { font-size: 16px; }
   .openBody { grid-template-columns: minmax(0, 1fr); }
 }
-@media (prefers-reduced-motion: reduce) {  .openDay.isOpening { animation: none; } }
+/* A very narrow phone, or a page zoomed a long way in: the open day's buttons all stay on it */
+@media (max-width: 350px) {
+  .openTools { flex-wrap: wrap; gap: 2px; }
+  .openTools .helpButton { margin: 0; }
+  .openTools .cellView { gap: 3px; }
+  .openTools .cellViewButton { gap: 2px; min-width: 42px; padding-inline: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .openDay.isOpening { animation: none; } }
 @media (forced-colors: active) { .elastic-table td.isPicked, .cellViewButton[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; } }
 
 /*========================================*

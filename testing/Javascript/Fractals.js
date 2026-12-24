@@ -2173,7 +2173,14 @@ window.Fractals = (() => {
     const invitations = data ? data.invitations.length + data.fractalInvitations.length : 0;
     picker.querySelector(".budgetPickerName").textContent = "Calendar Fractals";
     picker.querySelector(".budgetPickerDot").hidden = invitations === 0;
-    picker.setAttribute("aria-label", `Calendar Fractals: ${shown} of ${all} showing.${invitations > 0 ? ` ${invitations} invitation${invitations === 1 ? "" : "s"}.` : ""} Pick which show`);
+    const waiting = invitations > 0 ? ` ${invitations} invitation${invitations === 1 ? "" : "s"}.` : "";
+    picker.setAttribute("aria-label", `Calendar Fractals: ${shown} of ${all} showing.${waiting} Pick which show`);
+    // (Modern's Home has the picker in a window, View: the button that opens it has the dot too)
+    const opener = document.querySelector(`[data-toggle="${picker.closest(".toolBox")?.id}"]`);
+    if (!opener) return;
+    opener.querySelector(".budgetPickerDot").hidden = invitations === 0;
+    if (waiting) opener.setAttribute("aria-label", `${opener.textContent.trim()}:${waiting}`);
+    else opener.removeAttribute("aria-label");
   }
 
   // Wire the dropdown button beside the calendar's buttons
