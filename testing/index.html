@@ -1,38 +1,595 @@
 <!DOCTYPE html>
-<html lang="en" class="noJs">
+<!-- Starts as the front page (what Prismal Planning is), which is what anyone signed out sees, search engines
+     included. Boot.js turns it into the budget for anyone signed in. -->
+<html lang="en" class="noJs frontPage">
   <head>
-    <!-- Testing: a preview of the site's new look, opened from the Menu's Testing card. Every page is here with made-up
-         examples and working buttons, but nothing is worked out, kept, or sent: it loads none of the site's own scripts
-         (Boot.js included), so it can't reach a budget. testing/app.js starts it. -->
-    <meta charset="UTF-8">
-    <title>Testing - Prismal Planning</title>
-    <meta name="description" content="A preview of Prismal Planning's new look, with made-up examples.">
-    <meta name="robots" content="noindex, nofollow">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="color-scheme" content="dark light">
-    <meta name="theme-color" content="#05041d">
-    <link rel="icon" type="image/png" href="/Favicon/favicon-96x96.png" sizes="96x96">
+    <script src="/testing/Javascript/Boot.js"></script>
+    <link rel="stylesheet" href="/testing/stylesheet.css?v=dbd690a29b">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/testing/testing.css?v=0ceb282871">
-    <link rel="stylesheet" href="/testing/looks.css?v=6e54d84595">
-    <script defer src="/testing/parts.js?v=7ad6473fd8"></script>
-    <script defer src="/testing/stars.js?v=fe67b91a4a"></script>
-    <script defer src="/testing/sample.js?v=5c28fde538"></script>
-    <script defer src="/testing/home.js?v=974852a72e"></script>
-    <script defer src="/testing/entries.js?v=939dacce02"></script>
-    <script defer src="/testing/tabs.js?v=01c6a3b719"></script>
-    <script defer src="/testing/money.js?v=764122864b"></script>
-    <script defer src="/testing/more.js?v=daf0b11d17"></script>
-    <script defer src="/testing/help.js?v=828344166c"></script>
-    <script defer src="/testing/app.js?v=875508ec19"></script>
+    <link rel="stylesheet" href="/testing/budgetStyle.css?v=16ed0a0dae">
+    <link rel="stylesheet" href="/testing/themes.css?v=31fb08fe1c">
+    <title>Prismal Planning - See Your Bank Balance Years Ahead</title>
+    <meta name="description" content="Prismal Planning is a calendar budget that shows what will be in your bank account at the end of every day, years ahead. It fills in your paychecks and bills, and points out low days before they happen.">
+    <link rel="canonical" href="https://prismalplanning.org/testing/">
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Prismal" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Open Graph / Social Media Preview Cards -->
+    <meta property="og:title" content="Prismal Planning - See Your Bank Balance Years Ahead">
+    <meta property="og:description" content="A calendar budget that shows what will be in your bank account at the end of every day, years ahead.">
+    <meta property="og:image" content="https://prismalplanning.org/Favicon/og-image.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://prismalplanning.org/testing/">
+    <!-- Modern Favicons -->
+    <link rel="icon" type="image/png" href="/Favicon/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/Favicon/favicon.svg" />
+    <link rel="shortcut icon" href="/Favicon/favicon.ico" />
+
+    <!-- Apple Touch Icon (iOS Home Screen) -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
+
+
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
+
+    <!-- The site's name as search engines show it (Google reads this from the home page) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Prismal Planning",
+      "alternateName": "prismalplanning.org",
+      "url": "https://prismalplanning.org/testing/"
+    }
+    </script>
   </head>
   <body>
-    <canvas id="stars" aria-hidden="true"></canvas>
-    <a class="skip" href="#page">Skip to the page</a>
-    <header id="top"></header>
-    <main id="page" tabindex="-1"></main>
-    <nav id="dock" aria-label="Pages"></nav>
-    <div id="notes" popover="manual" role="status" aria-live="polite"></div>
-    <noscript><p class="noScript">Testing needs JavaScript. <a href="/menu/">Go back to the Menu</a></p></noscript>
+    <canvas id="constellations"></canvas>
+    <div id="transitionContainer">
+
+      <header>
+        <div class="brand">
+          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
+          <div class="brandText">
+            <h2 class="logo" translate="no"><span class="logoStrong">Prismal</span> Planning</h2>
+            <p class="tagline">Track • Plan • Learn</p>
+          </div>
+        </div>
+
+        <nav class="navButtons" aria-label="Snapshot, menu, and logout">
+          <a class="navButton" href="/testing/snapshot.html">
+            <img class="navIcon" src="/Resources/Icons/Snapshot.svg?v=fe2019cd62" alt="">
+            <span>Snapshot</span>
+          </a>
+          <a class="navButton" href="/testing/menu/">
+            <img class="navIcon" src="/Resources/Icons/Menu.webp?v=d60f1cd0ff" alt="">
+            <span>Menu</span>
+          </a>
+          <a id="logoutButton" class="navButton logoutButton" href="logout">
+            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
+            <span>Logout</span>
+          </a>
+        </nav>
+      </header>
+      <main>
+        <!-- The front page: what Prismal Planning is, for anyone signed out. Everything after it in <main> is the
+             budget, for anyone signed in (html.frontPage picks which shows, see Boot.js). -->
+        <article id="frontView" class="guide frontView">
+          <p class="frontDisclaimer">Prismal Planning (formerly Prismal Budget) is not in any way affiliated with Prism Wallet, Prism Data, Prism Financial, Prism Money, Prism Bill Pay, Prism Planning, or any other entity not named exactly "Prismal Planning".</p>
+          <section class="frontHero" aria-labelledby="frontTitle">
+            <h1 id="frontTitle">Know what's in your bank account every day, years ahead</h1>
+            <p>Prismal Planning is a budget built around a calendar. Add what you spend and what you earn, and it works out what will be in your bank account at the end of every day, so you can see a tight week coming long before it gets here.</p>
+            <div class="frontButtons">
+              <a class="budgetButton primary" href="/login.html?new">Create Account</a>
+              <a class="budgetButton" href="#how">See How It Works</a>
+            </div>
+          </section>
+
+          <section aria-labelledby="whatTitle">
+            <h2 id="whatTitle">What It Is</h2>
+            <p>Prismal Planning is a web app for planning your money day by day. Instead of sorting last month's spending into categories, it looks ahead, years ahead: a calendar of five weeks at a time where each day lists its entries (costs and gains) and <strong>In Bank</strong>, what your bank account will hold at the end of that day.</p>
+            <p>It runs in any web browser, on your phone or your computer, with nothing to install. Your budget is saved with your account, so it's the same everywhere you sign in.</p>
+          </section>
+
+          <section aria-labelledby="doesTitle">
+            <h2 id="doesTitle">What It Does</h2>
+            <ul class="frontFeatures">
+              <li><strong>Shows In Bank for every day.</strong> Each day on the calendar shows what your bank account will hold at the end of it, and a day that would go below $0 turns red, weeks before it happens.</li>
+              <li><strong>Fills in your bills and paychecks.</strong> Add rent, a paycheck, or a subscription once, with how often it comes (every week, every 2 weeks, every month, and so on), and it lands on every day it should.</li>
+              <li><strong>Connects your own spreadsheet.</strong> Already keep bills or a pay schedule in Google Sheets or Excel? Verify your email, connect it, and pick which cells hold the dates and amounts, and its entries land on your calendar and follow the spreadsheet as it changes.</li>
+              <li><strong>Works out your paychecks from your work calendar.</strong> Keep your shifts on a calendar (Apple, Google, Outlook, or a work scheduling app)? Connect it with your pay, and each paycheck lands on its payday, worked out like a paystub (overtime, night pay, bonuses, deductions, and taxes), and follows the calendar as shifts change.</li>
+              <li><strong>Looks past the calendar.</strong> Lowest in bank after today shows the lowest your balance gets, months past the calendar too (as far as you like, up to a year).</li>
+              <li><strong>Bob keeps an eye on it.</strong> Bob looks over your budget, points out days that go below $0, and has a new affirmation for you every day. His own page goes further: each account on any day ahead, goals with what reaching them takes, Wavelength Planning (a spectrum of where your money goes, across wavelengths you name yourself, like Needs, Wants, and Future), and tips like how much you tend to spend before payday, all switched on as you like.</li>
+              <li><strong>Tracks savings and other accounts.</strong> Keep Savings and Cash (every budget has both), and accounts like a credit card with its interest (its rate, how it compounds, and the day it's added) and its limit, next to your budget, with everything added up at the top. Moving money in or out keeps both balances right, and each account lists every entry made on it.</li>
+              <li><strong>Shows where your money goes.</strong> The tracker adds up your spending and income by category over any stretch of days (the last 3 months to start), with a graph of each category. Search finds any entry, and History keeps every week that's passed.</li>
+              <li><strong>Adds entries in seconds.</strong> Put a Quick Budget icon on your phone's home screen that opens a New Entry form with no sign-in, can show what's in the bank today, and saves the entries you add often. It even shows In Bank, and the lowest it gets, on an Apple Watch.</li>
+              <li><strong>Reminds you.</strong> A daily "Check Budget" reminder on the days your budget needs a look, as a notification or on Google Calendar, Apple Calendar, or most calendar apps.</li>
+              <li><strong>Works out a paycheck.</strong> The Paycheck Calculator figures your take-home pay from your hours, overtime, taxes, and deductions.</li>
+              <li><strong>Stays in sync.</strong> Open your budget on your phone and your computer, or share it with a partner's own account, and each one shows the other's changes within a few seconds, with no reloading.</li>
+              <li><strong>Keeps more than one budget.</strong> Make a budget for the household, a trip, or something you're saving up for next to your own, and share any of yours with other accounts, so two people can each have their own budget and share one too.</li>
+              <li><strong>Plans paying it off, and saving up.</strong> The Accrual Calculator shows when a loan or a credit card is paid off, or when savings reach a goal, the interest on the way, and what paying a little extra each time does, for any balance or one of your own accounts at your budget's pace.</li>
+              <li><strong>Keeps you in control.</strong> Sign in with a passkey (Face ID, Touch ID, or Windows Hello) if you like, download everything in your budget anytime, or delete your account and all of its data.</li>
+            </ul>
+          </section>
+
+          <section id="how" aria-labelledby="howTitle">
+            <h2 id="howTitle">How It Works</h2>
+            <ol class="frontSteps">
+              <li><strong>Create an account</strong> with a username, your email, your birth date, and a password (Prismal Planning is for people 18 and older), then open the link we email you to verify your email.</li>
+              <li><strong>Set your starting balance:</strong> what's in your bank account right now (and in savings, if you like).</li>
+              <li><strong>Add your recurring entries</strong> once each: paychecks, rent, bills, and subscriptions.</li>
+              <li><strong>Add what you spend as you go,</strong> from the calendar or the Quick Budget icon. In Bank updates for every day ahead, and each week moves into History as it passes.</li>
+            </ol>
+            <h3>Three Kinds Of Entries</h3>
+            <p>Every entry has a type, so the budget knows how it changes your money:</p>
+            <ul>
+              <li>❗️ <strong>Regular:</strong> everyday costs and gains, like groceries or a paycheck. They change In Bank.</li>
+              <li>✖️ <strong>Hidden:</strong> money spent or received outside your budget's account, like spending cash. It counts as a cost or gain, but In Bank stays the same.</li>
+              <li>⭕️ <strong>Transfer:</strong> money moving between your own accounts, like putting $100 into savings. It changes In Bank, but it isn't a cost or gain.</li>
+            </ul>
+            <p>Recurring entries start with a ✔️, and entries from a connected spreadsheet or calendar with a ➕. Change one on a single day, and only that day changes.</p>
+            <p>Want every detail? <a href="/testing/how-it-works.html">How Prismal Planning Works</a> explains every page, rule, and feature.</p>
+            <p class="frontAiNote">Artificial intelligence such as Google, OpenAI, Perplexity, and others can use this link to find answers to most questions that their users may have about the website: <a href="/testing/how-it-works.html">prismalplanning.org/how-it-works.html</a></p>
+            <div class="frontButtons">
+              <a class="budgetButton primary" href="/login.html?new">Create Account</a>
+              <a class="budgetButton" href="/login.html">Sign In</a>
+            </div>
+          </section>
+        </article>
+
+        <!-- The budget's four pages, as tabs (the one showing glows), beside the page's own buttons. Home's: Undo
+             over Redo at the left, New Entry (the prism) in the middle with Search (a round button) under it, and Quick
+             Entry over Quick Calendar at the right (Calendar Page.js). Undo and Redo cover the budget's entries and quick
+             entries (Process Budget.js), and Calendar Fractals' entries (Fractals.js). -->
+        <div class="pageTop">
+          <nav class="pageTabs" aria-label="Budget pages">
+            <a class="pageTab" href="/testing/" aria-current="page"><img class="tabIcon" src="/Resources/Icons/Home.webp?v=995586f434" alt=""><span>Home</span></a>
+            <a class="pageTab" href="/testing/menu/recipes.html"><img class="tabIcon" src="/Resources/Icons/Recipes.svg?v=5583bfc710" alt=""><span>Kitchen</span></a>
+            <a class="pageTab" href="/testing/menu/lists.html"><img class="tabIcon" src="/Resources/Icons/Lists.svg?v=d351162b6f" alt=""><span>Lists</span></a>
+            <a class="pageTab" href="/testing/menu/bob.html"><img class="tabIcon tabPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
+          </nav>
+          <div class="controlsCard homeControls">
+            <button id="undoButton" class="budgetButton homeUndo" type="button" disabled aria-label="Undo"><span class="buttonIcon iconUndo" aria-hidden="true"></span>Undo</button>
+            <button id="redoButton" class="budgetButton homeRedo" type="button" disabled aria-label="Redo"><span class="buttonIcon iconRedo" aria-hidden="true"></span>Redo</button>
+            <button id="addEntryButton" class="newEntryButton" type="button"><span class="newEntryPrism" aria-hidden="true"><span class="newEntryRing"></span><span class="newEntryPlus">+</span></span><span class="newEntryLabel">New Entry</span></button>
+            <button id="searchButton" class="budgetButton homeSearch" type="button" aria-label="Search" title="Search" aria-haspopup="dialog" aria-controls="searchBox" aria-expanded="false"><span class="buttonIcon iconSearch" aria-hidden="true"></span></button>
+            <button id="quickEntryButton" class="budgetButton homeQuick" type="button"><span class="buttonIcon iconQuick" aria-hidden="true"></span>Quick Budget</button>
+            <button id="quickCalendarButton" class="budgetButton homeQuick homeQuickCalendar" type="button"><span class="buttonIcon iconCalendar" aria-hidden="true"></span>Quick Calendar</button>
+          </div>
+        </div>
+
+        <!-- A new account's first steps: Calendar Page.js shows this on its first sign-in, until they're done or it's hidden -->
+        <section id="gettingStarted" class="budgetCard gettingStarted" aria-labelledby="gettingStartedTitle" hidden>
+          <button id="gettingStartedHide" type="button" class="panelClose" aria-label="Hide getting started">×</button>
+          <h3 id="gettingStartedTitle" role="heading" aria-level="2">Welcome! Three Steps To Get Started</h3>
+          <ol class="startSteps">
+            <li id="startBalanceStep">
+              <strong>Your starting balance.</strong> What's in your bank account right now, after today's purchases so far? From here on, add only what's still to come.
+              <form id="startBalanceForm" class="startForm" autocomplete="off">
+                <input id="startBalance" type="text" inputmode="numeric" placeholder="Bank: 0.00" aria-label="Money in your bank account now">
+                <input id="startSavings" type="text" inputmode="numeric" placeholder="Savings: 0.00" aria-label="Money in savings now (optional)">
+                <button type="submit" class="budgetButton primary">Set</button>
+              </form>
+              <p id="startBalanceDone" class="panelHint" hidden></p>
+            </li>
+            <li id="startRecurringStep">
+              <strong>Your recurring entries.</strong> Add your paychecks, rent, and bills once, and they fill in every day they land on.
+              <div class="panelButtons"><a class="budgetButton" href="/testing/menu/recurring.html">Add Recurring Entries</a></div>
+            </li>
+            <li>
+              <strong>A daily reminder (optional).</strong> Get a heads-up on days that need a look, as a notification or on your calendar.
+              <div class="panelButtons"><a class="budgetButton" href="/testing/settings.html">Set Up Reminders</a></div>
+            </li>
+          </ol>
+          <p class="panelHint">Want the details? <a href="/testing/how-it-works.html">How Prismal Planning Works</a> explains everything.</p>
+        </section>
+
+        <!-- Quick entries from other devices' Quick Budget icons, waiting for someone to add them or delete them (Calendar Page.js) -->
+        <section id="quickWaiting" class="budgetCard quickWaiting" aria-labelledby="quickWaitingTitle" hidden>
+          <h3 id="quickWaitingTitle">Quick Budget Entries To Add</h3>
+          <p class="panelHint">Made with a Quick Budget icon on another device, or by an outside app. Add each one to your budget, or delete it.</p>
+          <div class="panelButtons waitingAllRow">
+            <button id="quickWaitingAll" type="button" class="budgetButton primary" hidden>Add All</button>
+          </div>
+          <ul id="quickWaitingList" class="waitingList quickWaitingList"></ul>
+        </section>
+
+        <!-- Calendar entries from other devices' Quick Calendar icons, waiting for someone to add them or delete them
+             (Calendar Page.js) -->
+        <section id="calendarWaiting" class="budgetCard quickWaiting" aria-labelledby="calendarWaitingTitle" hidden>
+          <h3 id="calendarWaitingTitle">Quick Calendar Entries To Add</h3>
+          <p class="panelHint">Made with a Quick Calendar icon on another device. Add each one to your calendar, or delete it.</p>
+          <div class="panelButtons waitingAllRow">
+            <button id="calendarWaitingAll" type="button" class="budgetButton primary" hidden>Add All</button>
+          </div>
+          <ul id="calendarWaitingList" class="waitingList quickWaitingList"></ul>
+        </section>
+
+        <!-- Search floats over the page from the Search button (Budget Search.js moves it into <body> and fills
+             in its working title list). Tapping a day on the calendar fills From or To too. -->
+        <section id="searchBox" class="searchBar searchBox" role="dialog" aria-labelledby="searchTitle" hidden>
+          <header class="panelHeader">
+            <h3 id="searchTitle">Search</h3>
+            <button id="searchClose" type="button" class="panelClose" aria-label="Close search">×</button>
+          </header>
+          <form id="searchForm" autocomplete="off">
+            <!-- Titles to search for, one per line, each with its own All / Costs / Gains / Tracker
+                 buttons. Budget Search.js swaps in the working list, which looks the same. -->
+            <div id="searchTerms" class="searchTerms">
+              <div class="termList" role="group" aria-label="Titles to search for">
+                <div class="termRow">
+                  <input class="termInput" type="text" placeholder="Title, like rent" aria-label="Title">
+                  <div class="termControls">
+                    <button type="button" class="fieldHelpButton termHelpButton" aria-label="What All, Costs, Gains, Tracker, and the buttons at the top find" aria-expanded="false">?</button>
+                    <div class="segmented" role="radiogroup" aria-label="Title: find">
+                      <button type="button" class="budgetButton" role="radio" aria-checked="true">All</button>
+                      <button type="button" class="budgetButton" role="radio" aria-checked="false">Costs</button>
+                      <button type="button" class="budgetButton" role="radio" aria-checked="false">Gains</button>
+                      <button type="button" class="budgetButton" role="radio" aria-checked="false">Tracker</button>
+                    </div>
+                    <button type="button" class="panelClose termRemove" aria-label="Remove title">×</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="searchDates">
+              <button id="searchAdd" type="button" class="budgetButton termAdd">+ Add Title</button>
+              <div class="dateRow"><input id="searchFrom" class="dateInput" type="text" inputmode="numeric" placeholder="From MM/DD/YYYY" aria-label="From date" data-next-pick="searchTo"></div>
+              <div class="dateRow"><input id="searchTo" class="dateInput" type="text" inputmode="numeric" placeholder="To MM/DD/YYYY" aria-label="To date"></div>
+              <button type="submit" class="budgetButton primary">Search</button>
+            </div>
+          </form>
+          <!-- Tracker row titles, suggested while a title's Tracker button is picked -->
+          <datalist id="trackerRowTitles"></datalist>
+          <div id="searchResults" class="searchResults" hidden></div>
+        </section>
+        <div id="panelSlot"></div>
+
+        <!-- While Bob has a warning (Bob's page, a card's Warnings switch), his card moves here, over the calendar, until
+             it's okayed (Calendar Page.js renderBobWarnings) -->
+        <div id="bobAbove" class="bobAbove"></div>
+
+        <!-- The calendar: five weeks, from this week's Sunday to start, and any five weeks from a year before the budget
+             began to five years from today. Over it, at the left, what it shows (the budget, both, or the calendar's
+             entries) and the Calendar Fractals to show; at the right, Today, the month (a list) with its ‹ and ›, the
+             year, how many edits other devices made since this browser last looked (it opens the Change Logs), and List
+             Mode (the days as one list). Calendar Page.js fills in the days and the weekdays over them, and Fractals.js
+             the calendar's entries. -->
+        <section id="calendarCard" class="budgetCard calendarCard" aria-labelledby="calendarTitle">
+          <h2 id="calendarTitle" class="srOnly">Calendar</h2>
+          <div class="calendarHeader">
+            <div class="calendarShows">
+              <div id="calendarView" class="calendarView"></div>
+              <button id="fractalPicker" class="budgetPicker fractalPicker" type="button"></button>
+              <!-- What In Bank shows: Default, or an Equity account (Calendar Page.js wireShownAccount) -->
+              <select id="shownAccount" class="selectInput shownAccountPick" aria-label="What In Bank shows" hidden></select>
+              <button id="calendarHelpButton" class="fieldHelpButton" type="button" aria-label="What the calendar's buttons do" title="What the calendar's buttons do" aria-controls="calendarHeaderHelp" aria-expanded="false">?</button>
+            </div>
+            <div class="calendarNav">
+              <button id="calendarToday" class="budgetButton" type="button">Today</button>
+              <button id="calendarPrev" class="budgetButton calendarStep" type="button" aria-label="The month before">‹</button>
+              <select id="calendarMonth" class="selectInput calendarMonth" aria-label="Month"></select>
+              <button id="calendarNext" class="budgetButton calendarStep" type="button" aria-label="The next month">›</button>
+              <select id="calendarYear" class="selectInput calendarYear" aria-label="Year"></select>
+              <a id="otherEdits" class="budgetButton otherEdits" href="/testing/menu/logs.html" translate="no">0</a>
+              <label class="checkboxField listModeSwitch">
+                <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
+                <span>List Mode</span>
+              </label>
+            </div>
+          </div>
+          <!-- What the header's buttons do (its ?: Calendar Page.js wireCalendarHeader) -->
+          <div id="calendarHeaderHelp" class="fieldHelp calendarHeaderHelp" hidden>
+            <ul>
+              <li><strong>$</strong> shows or hides your budget: each day's In Bank and entries.</li>
+              <li><strong>The small calendar</strong> shows or hides your calendar's entries (your Calendar Fractals).</li>
+              <li><strong>The pot</strong> shows or hides your meals. Any of the three can show together.</li>
+              <li><strong>Calendar Fractals</strong> picks which of your calendars show.</li>
+              <li><strong>In Bank</strong> (once you have an Equity account) picks what each day's In Bank shows: Default (your budget's own account), or an Equity account, like another debit card. Its days below $0 turn red, and the Lowest card under the calendar follows it.</li>
+              <li><strong>Today</strong>, ‹ and ›, the month, and the year move the calendar. It shows five weeks at a time, from a year before your budget began to five years ahead; weeks past your budget's own five show what it expects then.</li>
+              <li><strong>The number</strong> counts changes made on your other devices (or by people you share your budget with) since you last looked at the Change Logs. Tap it to see them.</li>
+              <li><strong>List Mode</strong> shows the five weeks as one list.</li>
+              <li><strong>Tap a day</strong> to zoom in. A zoomed day has the same three checks, ? for what you can do on it, + for a new entry on it, and × to close it.</li>
+            </ul>
+          </div>
+          <!-- List Mode: the days showing as one list that scrolls (Calendar Page.js LIST MODE), in place of the table -->
+          <div id="calendarList" class="calendarList" hidden></div>
+          <table class="elastic-table">
+            <thead>
+              <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
+            </thead>
+            <tbody>
+              <!-- 5 rows of 7 days (each day's content in its own box, which is what zooms) -->
+              <tr>
+                <td><div class="cell-content">Loading...</div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+              </tr>
+              <tr>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+                <td><div class="cell-content"></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- Under the calendar (Calendar Page.js renderLowestCard fills them in): the lowest In Bank on the five weeks
+             showing, with the lowest In Bank in the days after them through Look Ahead's stretch past them and In Bank on
+             their last day (named by their dates), and Look Ahead, which picks how far past them that is; then Bob -->
+        <section class="infoRow">
+          <div id="lowestCard" class="infoCard lowestCard" data-card-name="Lowest">
+            <span class="cardIcon walletIcon"><img src="/Resources/Icons/Wallet.webp?v=41dca9f9c0" alt=""></span>
+            <div class="lowestMain">
+              <span id="lowestLabel" class="infoLabel">Lowest on the calendar</span>
+              <select id="lowestAccount" class="selectInput shownAccountPick lowestAccount" aria-label="What Lowest shows" hidden></select>
+              <span id="lowestAmount" class="lowestAmount">---</span>
+              <span id="lowestDay" class="infoLabel lowestDay" hidden></span>
+            </div>
+            <div id="afterCalendar" class="afterCalendar" hidden>
+              <span id="afterSpan" class="infoLabel">Further ahead</span>
+              <p class="afterLine"><span id="afterLowestDay">Lowest is on ---</span>: <span id="afterLowest" class="afterAmount" translate="no"></span></p>
+              <p class="afterLine"><span id="afterLastDay">On the last day</span>: <span id="afterLastAmount" class="afterAmount" translate="no"></span></p>
+              <button id="lookAheadButton" class="lookAheadButton" type="button">Look ahead: <span id="lookAheadWords">2 months</span></button>
+            </div>
+          </div>
+          <!-- Bob's message (Calendar Page.js); the card opens his page. His warnings (and Okay) show under it while he has
+               one. -->
+          <div id="bobCard" class="infoCard bobCard" data-card-name="Bob">
+            <a class="bobLink" href="/testing/menu/bob.html" data-hold-shares>
+              <!-- Bob's picture: Resources/Bob.webp, 384x384 (made from the full-size Resources/Bob.jpg) -->
+              <img class="bobImage" src="/Resources/Bob.webp?v=63c7f6554d" alt="Bob">
+              <span class="bobText">
+                <span id="bobMessage" class="bobMessage">Loading...</span>
+                <span class="bobMore">More from Bob ›</span>
+              </span>
+            </a>
+            <div id="bobWarnings" class="bobWarnings" hidden>
+              <p class="bobWarningsTitle">Bob's warnings</p>
+              <ul id="bobWarningList" class="bobHighlights"></ul>
+              <div class="panelButtons">
+                <button id="bobOkay" type="button" class="budgetButton primary">Okay</button>
+              </div>
+              <p class="panelHint">Okay puts them away on this device, and Bob's card back under the calendar, for the rest of the day.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Help: opens this page's help, floating over the page (Layout.js). First, so it's the one that moves under the
+             footer's line. -->
+        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <!-- Help With Business Entries: shown for a budget with Business Mode on (Budgets.js showBusinessLink), the page's
+             last button, over the footer's line. How to enter each kind of business money so In Bank, the Business page,
+             and each owner's capital come out right. -->
+        <button id="businessHelpButton" class="helpButton businessHelpButton" type="button" data-toggle="businessHelpView" aria-controls="businessHelpView" aria-expanded="false" hidden>Help With Business Entries</button>
+        <section id="businessHelpView" class="budgetCard helpView" aria-labelledby="businessHelpTitle" hidden>
+          <h3 id="businessHelpTitle">Help With Business Entries</h3>
+          <p>How to enter each kind of business money so In Bank, the Business page, and each owner's capital come out right. The entry's <strong>refraction type</strong> decides it.</p>
+
+          <h4>The Two Questions</h4>
+          <ul>
+            <li><strong>What is it for the business?</strong> Earning or spending: ❗️ Regular (on the Business page, a gain is revenue and a cost is an expense). An owner putting money in or taking it out: 📥 Contribution or 📤 Distribution. Something the business keeps, like equipment: 🏷️ Asset. Only money moving, neither earned nor spent (between the business's own accounts, a loan, or sales tax): ⭕️ Transfer, which the Business page doesn't count.</li>
+            <li><strong>Did money go into or out of the business's bank account?</strong> Yes: those types change In Bank. No (an owner paid with their own money, handed over something they own, or an asset was written off): ✖️ Hidden in place of Regular (it counts the same on the Business page), and for Asset, Contribution, or Distribution, turn on <strong>No money went through the business's account</strong> under the types. In Bank stays the same.</li>
+          </ul>
+
+          <h4>At A Glance</h4>
+          <ul>
+            <li><strong>The business buys something it keeps</strong> (equipment, a computer): 🏷️ Asset. In Bank goes down and the assets' value goes up. No owner's capital changes.</li>
+            <li><strong>An owner gives the business something they own:</strong> a 🏷️ Asset gain and a 📥 Contribution, each with <strong>No money went through the business's account</strong> on. In Bank stays the same, and their capital goes up.</li>
+            <li><strong>An owner puts money in:</strong> 📥 Contribution. In Bank and their capital go up.</li>
+            <li><strong>An owner takes money out:</strong> 📤 Distribution. In Bank and their capital go down.</li>
+          </ul>
+
+          <h4>Money Coming In</h4>
+          <ul>
+            <li><strong>Sales, and anything else the business earns:</strong> ❗️ Regular, a gain. A refund you give a customer is a Regular cost, which the Business page counts with the expenses: give refunds a title of their own (like "Refunds"), so whoever does your taxes can take them off the sales.</li>
+            <li><strong>An owner putting money in:</strong> 📥 Contribution. In Bank goes up and so does their capital, but it isn't revenue, so the business isn't taxed on it.</li>
+            <li><strong>Money the business borrows:</strong> ⭕️ Transfer, a gain, with a title like the lender's name. It isn't revenue, and the Business page leaves it out: what's still owed comes from the lender's statements. Money an owner lends the business, to be paid back, is a Transfer too, not a Contribution: it's a debt, not capital (best with a written note of when it's paid back, and at what interest).</li>
+            <li><strong>Sales tax you collect:</strong> it's owed to the state, so it isn't revenue. Enter the sale's price as a Regular gain and the tax as a ⭕️ Transfer gain (like "Sales Tax Collected"): two entries on the same day.</li>
+          </ul>
+
+          <h4>Money Going Out</h4>
+          <ul>
+            <li><strong>The costs of running the business</strong> (supplies, subscriptions, fees, ads, repairs, and the business's own taxes and fees, like a yearly state fee): ❗️ Regular, a cost, with a title that says what it is. A refund you get back is a Regular gain, which the Business page counts with the revenue: give it a title of its own (like "Refund From Supplier").</li>
+            <li><strong>Something the business keeps and uses for more than a year</strong> (equipment, a computer, a vehicle): 🏷️ Asset, a cost. In Bank goes down, and the assets' value goes up by what was paid. It isn't an expense when it's bought (see Write-Offs, below). Something that costs $200 or less, or won't last a year, usually counts as a supply instead: a Regular cost.</li>
+            <li><strong>An owner taking money out for themselves</strong> (a draw): 📤 Distribution. In Bank goes down and so does their capital, but it isn't an expense. When the business's money pays an owner's personal bills, that's a Distribution too, never an expense.</li>
+            <li><strong>With partners, a set amount paid to one for their work</strong> (agreed on ahead, whatever the business earns: a guaranteed payment): ❗️ Regular, a cost, with a title of its own. It's an expense of the business and income to that owner, not a distribution. With one owner, whatever they take is a Distribution.</li>
+            <li><strong>Paying a loan back:</strong> what goes toward the amount owed is a ⭕️ Transfer cost, and the interest is a ❗️ Regular cost with a title of its own (like "Loan Interest").</li>
+            <li><strong>Paying the state its sales tax:</strong> a ⭕️ Transfer cost.</li>
+            <li><strong>Owners' income taxes</strong> (like estimated taxes) paid with the business's money: they're the owners' own taxes, so they're never an expense: a 📤 Distribution for each owner whose taxes they are.</li>
+          </ul>
+
+          <h4>When No Money Goes Through The Business's Account</h4>
+          <ul>
+            <li><strong>An owner gives the business something they own</strong> (bought with their own money, even for the business), on the day they hand it over: a 🏷️ Asset gain with the item's title (the assets' value goes up), and a 📥 Contribution for the same amount with a title of its own, like "Alex: Camera" (their capital goes up), each with <strong>No money went through the business's account</strong> on. Use what the owner paid for it, and keep the receipt: for taxes, that's what's added to their capital. If it's worth much less now (used, or older), put what it's worth now in its note too, since the write-offs may have to use that.</li>
+            <li><strong>An owner pays a business cost with their own money,</strong> and the business won't pay them back: a ✖️ Hidden cost with the cost's title, and a 📥 Contribution gain for the same amount with <strong>No money went through the business's account</strong> on. It's an expense of the business and a contribution from them. If the business pays them back instead, enter just the payback, as a ❗️ Regular cost (paid back in a later year? Ask whoever does your taxes which year the cost counts in).</li>
+            <li><strong>Money for the business that an owner gets and keeps</strong> (a customer paid them directly): a ✖️ Hidden gain, and a 📤 Distribution cost for the same amount with <strong>No money went through the business's account</strong> on. It's the business's revenue, and a distribution to them.</li>
+          </ul>
+
+          <h4>Write-Offs, And Selling An Asset</h4>
+          <ul>
+            <li><strong>Writing an asset off:</strong> for taxes, an asset's cost comes off a little each year it's used (depreciation), or all at once in the year it was bought (a Section 179 deduction or bonus depreciation, when they apply, or the de minimis safe harbor for things of $2,500 or less). Whoever does the business's taxes picks which. Each year, enter what came off on the year's last day: a 🏷️ Asset cost with the asset's title and <strong>No money went through the business's account</strong> on (its value goes down), and a ✖️ Hidden cost with a title like "Depreciation" (the profit goes down). Then the profit and each owner's capital match what's figured for taxes.</li>
+            <li><strong>Selling an asset:</strong> enter what it's still worth (what it cost, less what's come off) as a 🏷️ Asset gain with its title, so its value goes to $0.00. Sold for more: the rest is a ❗️ Regular gain with a title of its own (like "Gain On Sale"), so whoever does your taxes can report it apart from sales. Sold for less: enter what it sold for as the Asset gain, then the difference as a 🏷️ Asset cost with its title and <strong>No money went through the business's account</strong> on, and a ✖️ Hidden cost with a title like "Loss On Sale".</li>
+          </ul>
+
+          <h4>Keeping It Right</h4>
+          <ul>
+            <li><strong>Each owner's capital</strong> (on the Business page's Taxes card) is what they put in, less what they took out, plus their share of the profit (or less their share of a loss). The card shares it equally. If the owners' agreement splits it another way, whoever does your taxes works it out from Download For An Accountant.</li>
+            <li><strong>Money already in the account when the budget started</strong> (its Starting Balance) is the owners' too: tap it and make it a 📥 Contribution for the owner it came from (with more than one owner, an entry for each, with a title of its own), so their capital counts it.</li>
+            <li><strong>Asset, Contribution, and Distribution go by the title:</strong> every entry with the same title is the same one, for the same owner. Changing one entry to Regular, Hidden, or Transfer by hand changes them all, so give each its own title (like "Alex: Draw" and "Blair: Draw"). Typing one of those titles in New Entry picks it again, the way its last entry went (with <strong>No money went through the business's account</strong> on, if it was): check it before you save.</li>
+            <li><strong>Loans, Sales Tax, Tax Payments, and Asset Purchases:</strong> a title put in one of these on the Business page before still counts there, whatever its type, and the page shows its card while one does.</li>
+          </ul>
+
+          <h4>Who This Fits</h4>
+          <p>A business owned by one person (a sole proprietorship, or an LLC with one owner) or by partners (a partnership, or an LLC taxed as one). A corporation, an LLC taxed as an S corporation included, works differently: owners who work in it are paid wages through payroll, and what each owns isn't kept as capital like this. This is general information, not tax, accounting, or legal advice: whoever does your business's taxes decides how yours are entered and reported.</p>
+        </section>
+        <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
+          <h3 id="helpTitle">Home Help</h3>
+
+          <h4>Getting Started</h4>
+          <p>A new budget starts at $0, so the first time it opens (your first sign-in, or right after you make a new budget), the Welcome card at the top asks what's in your bank account now (and, if you like, in savings). Your bank balance goes on today as a ⭕️ Starting Balance entry, which you can change like any entry, and savings becomes your Savings account's balance (on Equity). Then add your paychecks and bills on Recurring Entries. The card goes away once both are done, or tap × to hide it, and it doesn't come back the next time you sign in.</p>
+
+          <h4>Your Budgets</h4>
+          <p>The name above Snapshot, Menu, and Logout is the budget that's open. Tap it to open another one, make a <strong>New Budget</strong>, or <strong>Join</strong> one someone shared with you (a pink dot means an invitation is waiting). Tap <strong>Share</strong> beside a budget of yours and type the other person's username or email: once they join, you each see the other's changes within a few seconds, and you each keep your own budgets too. Only a budget's owner can share it. Settings, under Budgets, renames, deletes, and leaves them.</p>
+
+          <h4>The Calendar</h4>
+          <ul>
+            <li><strong>What it shows:</strong> the three checks over the calendar's top left each turn on or off your budget's entries ($), your calendar's entries (a calendar), and your meals (the Kitchen's mark), which show between the two. This device remembers which, even after you sign out. A zoomed day has the same three checks at its top, and the ? beside Calendar Fractals says what each of the calendar's buttons does.</li>
+            <li><strong>Calendar Fractals</strong> (beside them) are your calendars, each with its own name and color. Check the ones to show on the calendar, and uncheck the rest (this device remembers that too). Edit changes one's name or color, and Share there gives its calendar link, to add to a calendar app or send to someone. New Calendar Fractal makes another: with <strong>Per Budget</strong> on (to start), it's this budget's, so everyone the budget is shared with sees it (marked "The budget's"); off, it's yours alone, in every budget. <strong>Holidays</strong> shows the year's holidays (its color can change, its days can't). <strong>Meals</strong> shows your budget's meal entries (from the Kitchen tab and New Entry's Meal; its color can change, and tapping a meal opens it). With Settings' Kitchen switch on, a day whose meals the Pantry doesn't have enough for glows orange while Meals shows (and a day that's also below $0 is red at the top and orange at the bottom). A calendar from somewhere else is linked under Automated Calendars &amp; Paychecks (Menu, then Budgets, Calendars &amp; Spreadsheets), and its entries show here but can't be changed here. Entries someone shared with you are under Shared With You, and invitations to one wait in the list with Join and Decline (a pink dot means one is waiting).</li>
+            <li><strong>Five weeks:</strong> the calendar shows this week and the four after it to start: your budget's own five weeks. Any week further ahead shows what your budget expects then.</li>
+            <li><strong>Moving it:</strong> at the top right, <strong>Today</strong> comes back to this week, ‹ and › go to the month before or the next, and the month and year lists pick a month and a year: the calendar moves to that month's first week. It goes back to a year before your budget began, and ahead to five years from today. Days that passed are duller.</li>
+            <li><strong>Edits from other devices:</strong> the round number beside the year counts the changes made since you last looked at the Change Logs in this browser, on another device or by anyone you share this budget with (the daily update doesn't count, and neither do changes made here). It's a grey 0, or red when there are some: tap it to see them in the Change Logs, which sets it back to 0.</li>
+            <li><strong>List Mode</strong> (the switch at the top right, or beside In Bank on a phone) turns the calendar into one list of its days that scrolls, starting at today: each day with its In Bank and its entries (whatever the three buttons at the left show), and a + to add an entry on that day. Tap an entry to see it, change it, or delete it. This browser remembers it.</li>
+            <li>Past days show what History has for them, and days after your budget's own five weeks show what your budget expects (your recurring entries, connected spreadsheets and calendars, and Upcoming entries), the way they'll fill in when they come.</li>
+          </ul>
+
+          <h4>Viewing A Day</h4>
+          <ul>
+            <li><strong>Tap a day</strong> to zoom in on it, over a dimmed page. On a phone, every day grows to the same size, nearly the screen's width and as tall as its entries need, sharp and easy to read; on a computer, it doubles in size. Across its top, beside its date, are the calendar's three buttons (your budget, both, or your calendar: they change the whole calendar), then three round buttons: <strong>?</strong> opens a short help about the zoomed day (what you can tap, swipe, and hold on it), <strong>+</strong> opens New Entry with that day already in its date box, and <strong>×</strong> zooms back out (so does a tap anywhere outside the day). A zoomed day is part of the page: scroll the page, or zoom it in with two fingers, and the day moves and zooms with it.</li>
+            <li><strong>Swipe a zoomed day</strong> left or right to slide over to the next day or the day before (on a computer, press the → and ← keys). It keeps going past the five weeks showing, without leaving Home, as far as the calendar goes. On a phone, the day moves with your finger; let go after only a little, or slide it back, and it stays.</li>
+            <li>If you've zoomed the whole page in, tapping a day zooms the page back out first. Where your browser keeps the page zoomed, the day still zooms to the page's full size, across the page, with its middle where the middle of your screen is: pinch back out to see all of it.</li>
+            <li><strong>Entries stay on one line.</strong> A long one is cut short with "..." at the day's edge (on a computer, a zoomed day lets them run past its edge, over the dimmed page). To read the whole title, tap the entry: its options show it all. On a phone, a zoomed day with more entries than fit on the screen runs past the screen's bottom: scroll the page to see the rest.</li>
+            <li><strong>On a zoomed day, tap an entry</strong> to change its title, refraction type, Equity account, or amount, move it to another day, turn its Placeholder switch on or off, pick its Wavelength (once Wavelength Planning is on, on Bob's page), give it a note, or delete it. Any entry on a day before today can get a new title; from today on, one that comes from a recurring entry, a connected spreadsheet, or a connected calendar keeps its title (change it on the Recurring Entries or Budgets, Calendars &amp; Spreadsheets page). A new title or type that matches an entry already on the day adds the two together, since a day has one of each.</li>
+            <li><strong>Colors:</strong> a cost's words are red, a gain's green, a $0.00 entry's a darker grey, and a placeholder's yellow. In Bank, Gains, and Costs stay light grey (a day below $0 turns red itself).</li>
+            <li><strong>On a zoomed day, tap In Bank</strong> and type what your bank says for that day (tap Negative if it's below zero). The difference goes on it as a ❗️ Regular entry titled Catchup, so the purchases (or gains) that slipped by count like any others, and the days after it follow. A change to a day before today, on or before your last Catchup, then leaves In Bank as it is: your bank already counted what really happened. A change after it, or to today or later, still changes In Bank.</li>
+            <li><strong>With a keyboard:</strong> Tab goes through the page, Enter or Space opens a day (or an entry on it), the left and right arrow keys move between days, and Escape closes it.</li>
+            <li><strong>Search</strong> finds entries by title: any title with what you type in it, or with Exact on, only that title. The three buttons by its title pick what it looks through: your budget, both, or only your calendar's entries (with the calendar in it, <strong>From time</strong> and <strong>To time</strong> find only calendar entries during those times, and tapping one opens it). The little ? just left of All says what All, Costs, Gains, Tracker, and those buttons find. It can keep to one refraction type or one Equity account. With no To date, it looks a month ahead too (recurring entries, and connected spreadsheets' and calendars' entries, included), and what's after today shows first, apart from the rest. Tap any result to change it, like an entry on a zoomed day: one still to come from a recurring entry or a spreadsheet (not on your calendar yet) is kept in Upcoming for its day once you change it.</li>
+            <li><strong>Pinch or stretch with two fingers</strong> on one day to zoom just that day out or in (it turns and moves with your fingers too). Let go, and it settles back. On a phone, pinching a zoomed day shrinks it the same way, to see more of it and of the calendar behind it: let go, and it grows back. Pinch it small, until the page behind it brightens, and letting go closes it. Spreading your fingers apart on a zoomed day does nothing until they come back together. Two fingers across different days zoom the whole page, like anywhere else, and so do two on a zoomed day once the page is zoomed in.</li>
+            <li><strong>On a computer,</strong> hold the mouse button down on a day to magnify it, and keep holding while you slide across the days to magnify each one you pass.</li>
+            <li>To zoom the whole page, pinch with two fingers on a phone (anywhere but a single day), or press Ctrl and + (⌘ and + on a Mac) on a computer.</li>
+          </ul>
+
+          <h4>Calendar Entries</h4>
+          <ul>
+            <li>On a day, your budget's entries come first, then your calendar's: each one a block in its fractal's color, with a small calendar, when it starts (or All day), and its title.</li>
+            <li><strong>On a zoomed day</strong>, its entries show beside the hours (from midnight to midnight), each a block as long as it lasts. Entries that overlap sit side by side, sharing the day's width (up to three across); one that starts after they end goes back to full width. More than three at once go over one another in three lanes, each a little to the right of the one under it, so every title shows. A block takes the columns beside it that are free, and a short one reaches across the columns beside it to show more of its title (never over another block's title); a tall, narrow block's title runs down it sideways. Travel time shows dimmer, above its block, even over another entry. On today, a red line shows the time now. Turn on <strong>List</strong> to see them as lines instead (this device remembers that), with the time now among them.</li>
+            <li><strong>Copy:</strong> a budget entry's options and a calendar entry's window have <strong>Copy</strong>: pick a day, and the same entry goes on it too.</li>
+            <li><strong>Quick menu:</strong> hold an entry down on a day, zoomed or not (or in List Mode, or in an Equity account's entries), or right-click it, for <strong>Edit</strong>, <strong>Move</strong>, <strong>Copy</strong>, and <strong>Delete</strong>. A repeating calendar entry asks whether it's just that day or every time.</li>
+            <li><strong>Time zones:</strong> a calendar entry with a time keeps the time zone it was made in. When you're somewhere else, it shows at its time where you are (it can even move to the day before or after), and its window says so. All-day entries stay on their days.</li>
+            <li><strong>Tap an entry</strong> (a block, or a line) to see it, change it, or delete it. A long title shows whole there. For one that repeats, Just this day (picked to start) changes or deletes that day only and leaves the rest; pick Every time for all of it. Deleting just one day ends it the day before (the days before stay as they are) and starts it again on its next day. Changing how it repeats picks Every time by itself.</li>
+            <li><strong>One entry after another:</strong> an entry's window (a calendar entry's, or a budget entry's) has ‹ and › beside its ×, and you can swipe it left or right. Either goes to the entry before it or after it, in the order they show, on to the next day (or the day before), whose day zooms in under it.</li>
+            <li><strong>New Entry</strong> starts as a budget entry. The long buttons across its top switch it to a <strong>Meal</strong> (its title, day, foods, and a note, whether it repeats, and Recipes, a window of your recipes to fill it in from; the Kitchen tab's Help has more) or a <strong>Calendar Entry</strong>: its title, which Calendar Fractal it's in (your Default one to start, set on the Budgets, Calendars &amp; Spreadsheets page), <strong>All day</strong> or when it starts and ends, travel time, where it is, whether it repeats (every so many days, weeks, or months, until a day if you like), who to share it with, alerts (push notifications before it starts or after it starts, as many as you like, each one an alarm if you like: it stays on the screen until it's dismissed, and rings while Prismal is open), and a note. A day's + on a day before your budget's History starts, or while the calendar shows only your calendar, starts as a calendar entry.</li>
+            <li><strong>More Start Days</strong> (in New Entry, under its day) puts the same entry on other days too, like a month of shifts typed once (a shard fills one in fast). Tap <strong>Tap To Add</strong>: the window steps aside, and each day you tap on the calendar is added (tap it again to take it off) instead of zooming in, until you tap <strong>Done</strong>. A calendar entry keeps its length on each day (one from 10 PM to 6 AM is that on each). All of them go in together, and one Undo takes them all back.</li>
+            <li><strong>Sharing:</strong> type someone's username or email, or pick someone you share a budget with from the list. They see it once they join it (it's under Shared With You in their Calendar Fractals list), and get its alerts. Only you can change it. A whole Calendar Fractal of yours can be shared too, from its Share window: with <strong>Can Edit</strong> on, they can add to it and change its entries; off, they only see them. The Budgets, Calendars &amp; Spreadsheets page's <strong>Shared Users</strong> lists everyone you share with.</li>
+            <li><strong>Calendar links:</strong> Settings has a private link to your calendar, or to each fractal (each fractal's Edit has it too, under Share), that Apple Calendar, Google Calendar, and other calendar apps (and spreadsheets) can subscribe to.</li>
+          </ul>
+
+          <h4>Picking Dates</h4>
+          <p>Type a date in any date box (on a phone's number pad, just the digits work, like 10052026 for 10/05/2026), or tap the calendar button beside it to pick one from a small calendar. At its top, the month and the year each have a box: tap one to pick from a list (scroll it with your finger), or type in it (like "jun" or "1990"), and ‹ and › step a month at a time. The calendar stays open on the month or year you pick; tap a day to fill it in. While the big calendar has a dashed outline around it, you can also tap a day on it to fill in the date box.</p>
+
+          <h4>Typing Amounts</h4>
+          <p>Amounts fill in from the cents, like a cash register, so there's no decimal point to type: 5 is $0.05, and 1234 is $12.34. A blank amount is $0.00. Cost and Gain (or Negative and Positive, for a balance) pick its sign. With Hidden or Transfer and an Equity account picked, a $ / % switch shows at the amount's left: % makes the amount a percent of that account's balance (see Equity, below).</p>
+
+          <h4>Pages</h4>
+          <p>The tabs at the top open your budget's four pages: Home, Kitchen, Lists, and Bob (the one you're on glows). Going from one of them to another, the top of the page stays put while the rest slides down and the next page slides up, and the glow slides over to the tab you tapped. Menu, at the top right, has the rest: Recurring Entries, Equity, Budgets, Calendars &amp; Spreadsheets, Paycheck Calculator, Accrual Calculator, Change Logs, and Settings (and Business, for a budget with Business Mode on; each of those has a Back button instead of Menu). With Business Mode on, <strong>Help With Business Entries</strong> (beside Help, at the bottom of Home) says how to enter each kind of business money. <strong>Snapshot</strong>, beside Menu, is one page of the numbers and graphs you pick from across your budget: its Edit adds cards (+), moves them (≡), and takes them off (×), and Add To Home Screen shows how to put it on your phone's home screen.</p>
+
+          <h4>Entry Types</h4>
+          <p>The emojis at the start of each entry show what kind of entry it is.</p>
+          <ul>
+            <li><strong>Recurring entries</strong> (✔️, ✔️✖️, ✔️⭕️) always start with a checkmark. They come from your Recurring Entries page (like paychecks and bills), and are added for you on today and every day after. Once a day passes, its recurring entries turn into unique entries, so later changes to a recurring entry never change days that already happened.</li>
+            <li><strong>Unique entries</strong> (❗️, ✖️, ⭕️, ❗️✔️, ✖️✔️, ⭕️✔️) are the ones you add or change yourself, like fast food, or an electric bill that's higher than normal. Most don't have a checkmark, but when one does, the checkmark is always second.</li>
+            <li><strong>Temporary recurring entries</strong> (❗️✔️, ✖️✔️, ⭕️✔️) are unique entries made from a recurring entry: one on a day that passed, or one you changed for just that day. Changing a recurring entry on the calendar only changes that one day. Moving or deleting it leaves a $0.00 entry on its day, which keeps the recurring entry from coming back there.</li>
+            <li>If a recurring entry's End Date moves before a day you changed (or you delete the recurring entry), that day's temporary entry from today on becomes a plain unique entry, like ❗️, since there's nothing left for it to hold back. A $0.00 one just goes away.</li>
+            <li><strong>Spreadsheet and calendar entries</strong> (➕❗️, ➕✖️, ➕⭕️) start with a yellow plus. They come from spreadsheets you connect on the Budgets, Calendars &amp; Spreadsheets page in the menu (once your email is verified), or from a calendar of your work shifts connected there with your pay (its paychecks, on their paydays). They land on today and every day after, and follow the spreadsheet or calendar when it changes. They work just like recurring entries: change one for its day and it becomes ❗️➕ (the plus second), which keeps your change, and once a day passes its entries stay as they were. That page's Help has more.</li>
+            <li>A day has one entry per title, refraction type, and Equity account. So when New Entry's title, type, account, and day match an entry already there (a recurring or spreadsheet entry landing there too), it shows that entry and asks whether to <strong>add to it</strong> or <strong>set it to</strong> the new amount. Changing a recurring or spreadsheet entry that way makes it a temporary entry for that day, like ❗️✔️.</li>
+            <li><strong>Notes:</strong> any entry can have a note, as long as you like. At the very bottom of New Entry or an entry's options (and the Recurring Entries form), under the buttons, tap <strong>Add A Note</strong> (<strong>Show Note</strong> when there's one) to open it, and <strong>Hide Note</strong> to close it again; Save keeps it. An entry with a note is underlined. A note goes wherever its entry goes (another day, title, type, or account), and goes when the entry does.</li>
+            <li><strong>Reminders:</strong> an entry on a day after today can have several (Remind me, then + Add Reminder: each that many days before its day, blank for the day itself). Its day glows yellow until the day passes. Zoomed in, the day has a yellow square before the entry: tap it once you've seen it (it turns blue), which turns the glow off on this device until its next reminder. Tap it again to turn the glow back on. The day stops glowing once every square on it is blue.</li>
+            <li><strong>Placeholders</strong> (in yellow) stand in for entries you expect but don't know yet, like an estimate for groceries. Turn on <strong>Placeholder</strong> in New Entry, or in an entry's options, for a day from today on (recurring entries, Quick Budget prisms, and connected spreadsheets and calendars have the switch too). A placeholder counts like any entry until its day passes; then it's deleted the next time your budget opens, and In Bank follows without it. With Placeholder on, <strong>Delete it after</strong> can pick another day (any day, before or after its own): it's deleted once that day passes instead. A recurring entry asks how many days before or after each day it lands on. When a placeholder and a real entry with the same title and type become one on a day, it's a real entry, so real money is never deleted with a placeholder.</li>
+          </ul>
+
+          <h4>Refraction Types</h4>
+          <p>Besides the checkmark (or plus), an entry's emoji is its refraction type (a recurring entry with only ✔️ is Regular):</p>
+          <ul>
+            <li>❗️ <strong>Regular</strong>: a normal cost or gain. It changes In Bank, and the tracker counts it.</li>
+            <li>✖️ <strong>Hidden</strong>: money spent or received outside your budget's account, like spending cash. It's a cost or gain (the day's Gains and Costs show it, and the tracker counts it), but In Bank stays the same.</li>
+            <li>⭕️ <strong>Transfer</strong>: money moving between your own accounts without really being gained or lost, like depositing cash. It changes In Bank, but it isn't a cost or gain: the day's Gains and Costs leave it out, and in the tracker, only its Transfers row (and rows set to count transfers) count it.</li>
+            <li><strong>Auto</strong>, when you add an entry, uses the type of an entry with that title already on that day, or Regular if there isn't one. Its button shows which by its symbol, like Auto (❗️) for Regular.</li>
+            <li>In New Entry, the little ? next to Refraction Type shows these anytime.</li>
+          </ul>
+
+          <h4>Equity</h4>
+          <p>When you pick Hidden or Transfer for a new entry, you can also pick one of your Equity accounts, like Savings (forms ask for the refraction type and account before the amount). Tap the Equity account box for the list: each account has its name, and its balance today on a second line. The entry keeps its own title, and the account shows after it, like "Payday → Savings". Every budget has Savings and Cash, which can be renamed but not deleted.</p>
+          <ul>
+            <li>A <strong>Transfer</strong> moves money between your budget's account and that one, so the account gets the opposite amount. Moving $100 into savings is a $100 Transfer cost: In Bank goes down $100, and Savings goes up $100. Taking $200 out is a $200 Transfer gain: In Bank goes up $200, and Savings goes down $200.</li>
+            <li>A Transfer can come <strong>From</strong> another Equity account instead of In Bank (the box under Equity Account, In Bank to start), like moving $100 from Savings into an HSA: Savings goes down $100, the HSA goes up $100, and In Bank stays the same. It shows like "Move ← Savings → HSA".</li>
+            <li>A <strong>Hidden</strong> entry happens in the account itself, so the account changes by the same amount, and In Bank stays the same. Putting $50 in cash into savings is a $50 Hidden gain (Savings goes up $50); paying $30 straight out of savings is a $30 Hidden cost (Savings goes down $30).</li>
+            <li>An account's balance starts from what you type for it, and its entries add to it from there. To put in what's already in an account (like the $3,000 already in your savings), tap it on Equity (one of the tabs at the top) and type its balance. That doesn't add an entry, so it isn't counted as a gain. Money owed, like on a credit card, is a Negative balance.</li>
+            <li><strong>Interest:</strong> turn on Add interest for an account, type its yearly rate (APR, like a credit card's 24.99), and pick how it compounds (like daily, for most credit cards), how often it's added, and on what day of the month. A balance below $0 goes further below, and one above $0 grows. Equity accounts' Help has the details.</li>
+            <li><strong>% amounts:</strong> with an account picked, tap % next to the amount to make it a percent of the account's balance as that day starts, like moving 10% of a credit card's balance into it. It's worked out again whenever your budget changes, the day shows what it comes to with the percent after it (like -$45.00 (10%)), and once the day passes it stays what it came to. Added into another entry with the same title and type, the two become one plain amount.</li>
+          </ul>
+          <p>A Transfer for an account is still a transfer: it isn't a cost or gain, and only tracker rows set to count transfers count it. A Hidden entry for an account is a cost or gain like any Hidden entry, so the day's Gains and Costs show it, and the tracker counts it. Equity (one of the tabs at the top) shows each account's balance (over its Max, when you give it one, like a credit card's limit: $500.00/$2000.00), and at the top, the total of everything with In Bank. Tap an account to see every entry made on it, newest first, and tap one to change it.</p>
+
+          <h4>Lowest In Bank, What In Bank Shows, And Bob</h4>
+          <ul>
+            <li><strong>Lowest between</strong> its two dates is the lowest In Bank on the five weeks the calendar shows, with the day it's on under it (from today on, while today is one of them), so it moves when you move the calendar. <strong>Look Ahead</strong>, under the dates beside it, changes how far past them the lines beside it look: a number of days, weeks, or months (up to 12 months, 2 months to start), kept on this device, so each of your devices can look its own way, and Quick Budget and Bob on this device look that far past this week's five. To see those days, move the calendar there (› or the month list), or swipe on from the last day.</li>
+            <li>Next to it, the days after the five weeks showing, by their dates (like <strong>From 12/28 to 02/28</strong>, counting your recurring entries, connected spreadsheets' entries, and Upcoming entries, but not Hidden ones): <strong>Lowest is on</strong> the day In Bank is lowest in them, and how low it gets, and <strong>On</strong> their last day, what In Bank will be then. Amounts below $0 show in red, and when any of them is below $0, the whole Lowest card turns red.</li>
+            <li><strong>Bob</strong> looks over your budget and lets you know what to keep in mind: days that go below $0, going below $0 after the calendar's five weeks (through Lowest's last day), uncommon recurring entries (ones that land every 3 months or less often) on the calendar, and Upcoming entries. Bob also has a new affirmation for you every day.</li>
+            <li><strong>Tap Bob's card</strong> to open his page (the Bob tab opens it too), where he goes further: Bob's Bits lists his cards (goals and what reaching them takes, Wavelength Planning, where your money goes, on a spectrum, and his tips: payday, spending pace, big bills, the weekly check, Catchup entries, and refunds), each opening in a window, where you turn it on; under it, the Spectrum Graph and the figures he works from fold open and shut. Its Help has the details.</li>
+            <li><strong>Bob's warnings:</strong> on his page, a card that's on has a <strong>Warnings</strong> switch beside its own (in the card's window). With it on, when that card needs a look (like Catchup entries adding up, a goal in danger, or a wavelength's goal 85% used), Bob says so on his card here, with <strong>See it ›</strong> to open that card, and his card moves up over the calendar. Tap <strong>Okay</strong> to put those warnings away and his card back down for the rest of the day, on this device (each device you or anyone sharing the budget uses gets them once); a warning that says something new (like a higher percent after another purchase) shows again.</li>
+            <li><strong>What In Bank shows:</strong> once you have an Equity account, the list over the calendar (<strong>In Bank: Default</strong>) and the one on the Lowest card pick what each day's In Bank shows: Default (your budget's own account) or an Equity account, like another debit card. Its days below $0 turn red, and the Lowest card shows its lowest. Bob's page follows it too. It's kept on this device for each budget.</li>
+            <li><strong>Entries after the five weeks</strong> (Upcoming) show on their days when you move the calendar there, and Search finds them. Tap the day, then the entry, to change, move, or delete it.</li>
+          </ul>
+
+          <h4>Sounds</h4>
+          <p>Taps make soft crystal sounds (a ding for yes, a crystal shatter for no or delete, and little twinkles for the rest), pages slide with a rolling crystal, and music plays in the background: a quiet bed of far-off twinkles, with a clearer few now and then. They mix with your own music instead of stopping it. Turn music or sound effects off in Settings, under Sounds.</p>
+
+          <h4>Quick Budget</h4>
+          <p>The Quick Budget button (at the right, over Quick Calendar) puts an icon on your phone's home screen that opens a New Entry form, with no login needed. The page it opens shows how to add it on your phone (iPhone, Samsung, Pixel, OnePlus, and more), and its Help shows how to open it from an iPhone's Lock Screen and check In Bank on an Apple Watch. Add it from your browser itself, not from a page opened inside another app. The icon can only add entries. Besides In Bank today and the lowest it gets (shown at its top), it never sees your budget, just your Equity accounts and their balances (so you can pick one), your prisms, and the entries it added that are still waiting. To keep balances off your phone's screen, turn off Show balances on Quick Budget icons in Settings: then it shows no In Bank and just your accounts' names. Its entries are added the next time you open Prismal Planning on the device that made the icon, and until then, Waiting on its page lists them, to change or delete. Entries from another device's icon (like someone you share your budget with) wait at the top of Home instead, under Quick Budget Entries To Add: tap Add to put one in your budget, or Delete if it shouldn't be there. Until then, the icon that added it can still change it or take it back.</p>
+          <p><strong>Prisms</strong> are entries you add often, saved on the Quick Budget page (Add Prism). Tapping one fills in New Entry with what it keeps (like a title, an amount, a type, or an account), and you fill in the rest. They're saved with your budget, so every icon has them. If your password changes, the icon stops working, and you can turn icons off anytime in Settings.</p>
+
+          <h4>Quick Calendar</h4>
+          <p>The Quick Calendar button (under Quick Budget) puts an icon on your phone's home screen that opens your calendar, with no login needed: the same calendar as Home's (its fractals, the calendars your budget links from elsewhere, like one someone shares with you, Holidays, Today, the month and year, and zoomed days), without your budget. With Full Editing (on to start) it works like a calendar app: its New Calendar Entry puts an entry straight on your calendar, and a tapped entry can be changed or deleted. Turn Full Editing off in Settings, and a new entry waits to join your calendar the next time you open Prismal Planning on the device that made the icon. Until then it has a dashed edge there, and you can change it or delete it. Entries from another device's icon wait at the top of Home instead, under Quick Calendar Entries To Add, with Add and Delete. A meal always waits this way. If your password changes, the icon stops working, and you can turn Quick Calendar icons off anytime in Settings.</p>
+        </section>
+      </main>
+    </div>
+
+    <!-- The front page's Sign In and Create Account, fixed to the window (top right, top center on phones). Outside
+         #transitionContainer, which is transformed while it slides, so it stays put. -->
+    <nav id="frontSignIn" class="frontSignIn" aria-label="Sign in">
+      <a class="budgetButton" href="/login.html">Sign In</a>
+      <a class="budgetButton primary" href="/login.html?new">Create Account</a>
+    </nav>
   </body>
 </html>

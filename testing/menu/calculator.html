@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" class="noJs">
+  <head>
+    <script src="/testing/Javascript/Boot.js"></script>
+    <link rel="stylesheet" href="/testing/stylesheet.css?v=dbd690a29b">
+    <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/testing/budgetStyle.css?v=16ed0a0dae">
+    <link rel="stylesheet" href="/testing/themes.css?v=31fb08fe1c">
+    <title>Prismal Planning - Paycheck Calculator</title>
+    <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Prismal Calculator" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Open Graph / Social Media Preview Cards -->
+    <meta property="og:title" content="Prismal Planning - Paycheck Calculator">
+    <meta property="og:description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta property="og:image" content="https://prismalplanning.org/Favicon/og-image.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://prismalplanning.org">
+    <!-- Modern Favicons -->
+    <link rel="icon" type="image/png" href="/Favicon/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/Favicon/favicon.svg" />
+    <link rel="shortcut icon" href="/Favicon/favicon.ico" />
+
+    <!-- Apple Touch Icon (iOS Home Screen) -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
+
+
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
+  </head>
+  <body>
+    <canvas id="constellations"></canvas>
+    <div id="transitionContainer">
+      <header>
+        <div class="brand">
+          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
+          <div class="brandText stacked">
+            <h1>Paycheck Calculator</h1>
+            <h2 translate="no">Prismal Planning</h2>
+          </div>
+        </div>
+        <nav class="navButtons" aria-label="Pages">
+          <a id="menuBack" class="navButton" href="/testing/menu/">
+            <img class="navIcon" src="/Resources/Icons/BackNav.webp?v=5fc649006a" alt="">
+            <span>Back</span>
+          </a>
+          <a class="navButton" href="/testing/">
+            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <span>Home</span>
+          </a>
+          <a id="logoutButton" class="navButton logoutButton" href="logout">
+            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
+            <span>Logout</span>
+          </a>
+        </nav>
+      </header>
+      <main>
+        <div id="pageToolbar" class="tableToolbar"></div>
+        <div id="panelSlot"></div>
+        <p id="dataStatus" class="dataStatus">Loading...</p>
+        <div id="dataView"></div>
+
+        <!-- Help: opens this page's help, floating over the page (Layout.js) -->
+        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
+          <h3 id="helpTitle">Paycheck Calculator Help</h3>
+          <p>The Paycheck Calculator figures out a paycheck's take home pay. Setting it up takes some work the first time, but after that it's fast: the boxes keep your last numbers, so next time you only change your hours and tap Calculate.</p>
+
+          <h4>Setting It Up</h4>
+          <ul>
+            <li>Get your last two or three paychecks.</li>
+            <li>Anything that's the same on every paycheck is a fixed amount: put it in a box marked $.</li>
+            <li>Anything that changes along with your pay is a percentage: put it in a box marked %. To find it, divide the amount by the pay it comes out of (see How The Math Works below), then multiply by 100.</li>
+            <li>Tap Calculate, then compare the results with a real paycheck. How It Adds Up shows each step, so you can see which number is off.</li>
+            <li>A blank box counts as 0.</li>
+            <li>Boxes marked $ fill in from the cents as you type, like a cash register, so there's no decimal point to type: 2550 is $25.50. Hours, multipliers, and percentages are typed as they are, like 40 or 7.65.</li>
+            <li>Tip: you can send an AI assistant a few of your paychecks and a screenshot of this page, and ask it what to put in each box. Cover up personal details, like your Social Security number, first.</li>
+          </ul>
+
+          <h4>Crystals</h4>
+          <ul>
+            <li><strong>Crystals</strong> are paychecks you calculate often, like a regular week and one with overtime, saved over the calculator so you don't have to type them each time. A crystal keeps the boxes that are filled in when it's saved.</li>
+            <li><strong>Add Crystal</strong> makes the calculator glow: fill in only what it should keep (what's already filled in counts), give it a name if you like, then tap <strong>Save Crystal</strong>. Tap a crystal to put what it keeps back in, then change the rest, or just tap Calculate. Change any box and tap <strong>Save Changes To</strong> it to keep the new boxes in that crystal.</li>
+            <li><strong>Edit Crystals</strong> drags crystals into order by their ≡, or deletes them with ×. They're saved with your budget, so every device has the same ones.</li>
+          </ul>
+
+          <h4>In Bank With This Paycheck</h4>
+          <ul>
+            <li>Once a paycheck is calculated, a graph under the results shows In Bank from today on, as it is and with this paycheck on the <strong>Payday</strong> you pick.</li>
+            <li>If the paycheck is already in your budget (like a recurring paycheck), pick it under <strong>In place of</strong> (search the list by its title), so it isn't counted twice: its amount comes off on its day, and its day becomes the payday. None takes off nothing.</li>
+            <li><strong>How often</strong> is how often you're paid (Just this one, every week, every 2 weeks, twice a month on the 1st and 15th, or every month): the graph lands this paycheck on each payday from the one picked, taking off every paycheck with the picked one's title, and <strong>Over A Year</strong> adds up a year of paychecks like it, and about a month's.</li>
+          </ul>
+
+          <h4>How The Math Works</h4>
+          <ul>
+            <li><strong>Gross</strong>: regular hours × base pay, plus overtime and premium hours (paid at base pay × their multipliers), plus taxable allowances.</li>
+            <li>Pre-tax medical, pre-tax retirement, and post-tax deduction percentages come out of gross.</li>
+            <li><strong>FICA</strong> comes out of gross minus pre-tax medical.</li>
+            <li><strong>Federal</strong> and <strong>state</strong> taxes come out of gross minus pre-tax medical and pre-tax retirement.</li>
+            <li><strong>Take Home</strong>: gross, minus pre-tax deductions, taxes, and post-tax deductions, plus non-taxable reimbursements.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

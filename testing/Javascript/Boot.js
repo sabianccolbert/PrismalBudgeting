@@ -1,0 +1,1151 @@
+// Boot: the first script on every page (in its <head>). It names the release and the files' fingerprints, works out
+// which page this is and whether the browser is signed in (sending it to the login page, or on to Home, when it
+// needs to), gives the starfield a head start, and then adds the scripts the page needs, in order.
+// This is Testing's copy: the site in its new look, behind the Menu's Testing card (TESTING_SIDE, below). It has its own
+// pages, scripts, and styles under /testing/, its own settings in this browser (prismal_testing_...), and a budget of its
+// own (Budgets.js). The sign-in, and what belongs to the account, are the site's.
+
+(function boot(){
+  "use strict";
+
+  // JavaScript is on: drop the "turn on JavaScript" fallback first, so redirects below never show it
+  document.documentElement.classList.remove("noJs");
+
+  /* ===============================
+   * 0) VERSIONS
+   * =============================== */
+  // The release's name, shown in the corner (and in How It Works). Change it with each release.
+  const SITE_VERSION = "12.24.2026.A";
+  window.SITE_VERSION = SITE_VERSION;
+
+  // This copy is the one behind the Testing card, beside the site itself
+  const TESTING_SIDE = true;
+  window.TESTING_SIDE = TESTING_SIDE;
+
+  // How updates reach browsers without making them download everything again:
+  //   - Pages and this file are always checked for a newer copy (Cloudflare sends them with
+  //     Cache-Control: no-cache), which costs a quick "nothing changed" answer when there's nothing new.
+  //   - Every other file's address carries its fingerprint (?v=, a short hash of its contents), so browsers
+  //     keep their saved copy until the file really changes, and the new address gets the new copy right away.
+  // The fingerprints are written by `node _tools/stamp.mjs` (pages' and stylesheets' links, and this list of
+  // the files loaded from here); the pre-commit hook refuses a commit whose fingerprints are out of date.
+  // <stamp:files> (written by _tools/stamp.mjs)
+  const FILE_VERSIONS = {
+    "/Resources/Bob.webp": "63c7f6554d",
+    "/Resources/Icons/Accounts.webp": "ced77c103a",
+    "/Resources/Icons/BackNav.webp": "5fc649006a",
+    "/Resources/Icons/Calendar.webp": "d6ac912434",
+    "/Resources/Icons/Home.webp": "995586f434",
+    "/Resources/Icons/HomeNav.webp": "8adf7194df",
+    "/Resources/Icons/Lists.svg": "d351162b6f",
+    "/Resources/Icons/Logout.webp": "38a63f5bfb",
+    "/Resources/Icons/Menu.webp": "d60f1cd0ff",
+    "/Resources/Icons/NewEntryRing.webp": "9c8bd5e752",
+    "/Resources/Icons/QuickEntry.webp": "a219571ba6",
+    "/Resources/Icons/Recipes.svg": "5583bfc710",
+    "/Resources/Icons/Recurring.webp": "6724e4afad",
+    "/Resources/Icons/Redo.webp": "7f58fc6f43",
+    "/Resources/Icons/Search.webp": "46152f5765",
+    "/Resources/Icons/Settings.webp": "edc4359acb",
+    "/Resources/Icons/Snapshot.svg": "fe2019cd62",
+    "/Resources/Icons/Undo.webp": "e50d463c17",
+    "/Resources/Icons/Wallet.webp": "41dca9f9c0",
+    "/Resources/Sounds/Ambient1.mp3": "06aafa32d7",
+    "/Resources/Sounds/Ambient2.mp3": "aab38039a1",
+    "/Resources/Sounds/Ambient3.mp3": "4b81f3efe0",
+    "/Resources/Sounds/Ambient4.mp3": "d45ab25404",
+    "/Resources/Sounds/Ambient5.mp3": "6c45b4defc",
+    "/Resources/Sounds/Ding.mp3": "8784ee2a6b",
+    "/Resources/Sounds/Shatter.mp3": "27051e78fe",
+    "/Resources/Sounds/Soft1.mp3": "6e0c25ed91",
+    "/Resources/Sounds/Soft2.mp3": "8d8289f61e",
+    "/Resources/Sounds/Transition.mp3": "4b7e0e51c3",
+    "/Resources/Sounds/Twinkle1.mp3": "5f9b9a22de",
+    "/Resources/Sounds/Twinkle2.mp3": "23912ae518",
+    "/Resources/Sounds/Twinkle3.mp3": "053548a0e8",
+    "/Resources/Sprites/Costs.webp": "d2a34fae6e",
+    "/Resources/Sprites/Gains.webp": "a5e3b75e17",
+    "/Resources/Sprites/Hidden.webp": "cb92741fc5",
+    "/Resources/Sprites/InBank.webp": "40a6bd5f60",
+    "/Resources/Sprites/Negative.webp": "4f6dda7720",
+    "/Resources/Sprites/Recurring.webp": "6cb875e72a",
+    "/Resources/Sprites/Regular.webp": "660dede305",
+    "/Resources/Sprites/ReminderOff.webp": "d9a869bf12",
+    "/Resources/Sprites/ReminderOn.webp": "3cb5a21cb4",
+    "/Resources/Sprites/Spreadsheet.webp": "dc1ebacc81",
+    "/Resources/Sprites/Transfer.webp": "e62e14338d",
+    "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
+    "/Resources/Star.webp": "f2d3021d0b",
+    "/testing/Javascript/Active Starfield.js": "fdc9d1ebc6",
+    "/testing/Javascript/Analytics.js": "2e26ee1f3d",
+    "/testing/Javascript/Bob Page.js": "594beb511c",
+    "/testing/Javascript/Budget Pages.js": "88276d8ef9",
+    "/testing/Javascript/Budget Search.js": "72d7782042",
+    "/testing/Javascript/Budget UI.js": "ebff73dd57",
+    "/testing/Javascript/Budgets.js": "c10aec49c9",
+    "/testing/Javascript/Calendar Page.js": "230da362cf",
+    "/testing/Javascript/Calendars Page.js": "9fca52a3d5",
+    "/testing/Javascript/Calendars.js": "97d1c8e198",
+    "/testing/Javascript/Dates.js": "b77895e886",
+    "/testing/Javascript/Debug.js": "8ebdd719db",
+    "/testing/Javascript/Fractals.js": "94d4ef8dc4",
+    "/testing/Javascript/Holidays.js": "eba1fab331",
+    "/testing/Javascript/Keyboard Starfield.js": "7dea1b413a",
+    "/testing/Javascript/Kitchen UI.js": "f69756b172",
+    "/testing/Javascript/Kitchen.js": "6172992a17",
+    "/testing/Javascript/Layout.js": "892c96576a",
+    "/testing/Javascript/Limits.js": "fd71eb7b4f",
+    "/testing/Javascript/Line Graph.js": "6d82de57dd",
+    "/testing/Javascript/Lists.js": "d145c20adc",
+    "/testing/Javascript/Notifications.js": "0cad206366",
+    "/testing/Javascript/Passkeys.js": "5bb712fb48",
+    "/testing/Javascript/Process Budget.js": "c551c39fee",
+    "/testing/Javascript/Quick Calendar.js": "4920dcd23d",
+    "/testing/Javascript/Quick Entry.js": "9dac643413",
+    "/testing/Javascript/Quick Icon.js": "f48f8a3538",
+    "/testing/Javascript/Quick Lists.js": "45964cc6f3",
+    "/testing/Javascript/Recipes Page.js": "da4520b238",
+    "/testing/Javascript/Session.js": "1df6d2a262",
+    "/testing/Javascript/Settings Page.js": "ca236cbf75",
+    "/testing/Javascript/Snapshot Page.js": "c723c2dbdb",
+    "/testing/Javascript/Sounds.js": "2a0fc6dcfc",
+    "/testing/Javascript/Spreadsheets Page.js": "246f0c1a7a",
+    "/testing/Javascript/Spreadsheets.js": "ba77abb612",
+    "/testing/Javascript/Sprites.js": "2ed59ae624",
+    "/testing/Javascript/Starfield Setup.js": "59ff00f371",
+    "/testing/Javascript/Taxes.js": "7b4f3ae55b",
+    "/testing/themes.css": "31fb08fe1c"
+  };
+  // </stamp:files>
+
+  // A file's address with its fingerprint ("/testing/Javascript/Layout.js?v=1a2b3c4d5e"), for scripts and images
+  window.assetUrl = function assetUrl(path) {
+    return FILE_VERSIONS[path] ? `${path}?v=${FILE_VERSIONS[path]}` : path;
+  };
+
+  /* ===============================
+   *  1) PAGE DETECTION
+   * =============================== */
+  // Which page an address is (Layout.js asks too, for the page a link goes to)
+  function pageKeyOf(pathname){
+    let p = pathname.toLowerCase();
+
+    if (p.endsWith("/")) p = p.slice(0, -1);
+    if (p.endsWith(".html")) p = p.slice(0, -5);
+    if (p === "") p = "/";
+
+    if (p === "/testing" || p === "/testing/index") return "home";
+    if (p === "/testing/404") return "notfound";
+    if (p === "/login") return "login";
+    if (p === "/testing/privacy%20and%20terms") return "privacy";
+    if (p === "/testing/settings") return "settings";
+    if (p === "/testing/snapshot") return "snapshot";
+    if (p === "/testing/quick") return "quick";
+    if (p === "/testing/quickcal") return "quickcal";
+    if (p === "/testing/quicklists") return "quicklists";
+    if (p === "/testing/how-it-works") return "guide";
+
+    // Menu pages (folder: /menu/)
+    if (p === "/testing/menu" || p === "/testing/menu/index") return "menu";
+    if (p === "/testing/menu/recurring") return "recurring";
+    if (p === "/testing/menu/recipes") return "recipes";
+    if (p === "/testing/menu/accounts") return "accounts";
+    if (p === "/testing/menu/lists") return "lists";
+    if (p === "/testing/menu/spreadsheets") return "spreadsheets";
+    if (p === "/testing/menu/calculator") return "calculator";
+    if (p === "/testing/menu/payments") return "payments";
+    if (p === "/testing/menu/logs") return "logs";
+    if (p === "/testing/menu/business") return "business";
+    if (p === "/testing/menu/taxes") return "taxes";
+    if (p === "/testing/menu/bob") return "bob";
+
+    return "generic";
+  }
+  window.pageKeyOf = pageKeyOf;
+
+  // GitHub Pages shows 404.html at whatever address was asked for, so that page says what it is
+  window.PAGE = document.documentElement.dataset.page === "notfound" ? "notfound" : pageKeyOf(location.pathname);
+
+  // A page that's gone sends an old bookmark on to where it is now (search engines still get the 404, so they drop the old
+  // address): the Tracker and History pages (on Bob's page and Home now)
+  const MOVED = { "/testing/menu/tracker": "/testing/menu/bob.html", "/testing/menu/history": "/testing/" };
+  let forwarded = false; // (Then the rest of this page's start is skipped: the browser stops reading it to go on)
+  if (window.PAGE === "notfound") {
+    const path = location.pathname;
+    const bare = path.replace(/\.html$/, "").replace(/\/$/, "");
+    const moved = MOVED[bare.toLowerCase()] || null;
+    if (moved && moved !== path) {
+      forwarded = true;
+      location.replace(`${moved}${location.search}${location.hash}`);
+    }
+  }
+
+  // A Snapshot icon (snapshot.html?key=): its key, not a login, reads the budget it was made in, to look at only (the API's
+  // snapshot.js). Its page works signed out, and never loads analytics (its link carries the key).
+  const SNAPSHOT_KEY = (() => {
+    if (window.PAGE !== "snapshot") return null;
+    const key = new URLSearchParams(location.search).get("key");
+    return key && /^[A-Za-z0-9_-]{43}$/.test(key) ? key : null;
+  })();
+  window.SNAPSHOT_KEY = SNAPSHOT_KEY;
+  if (SNAPSHOT_KEY) document.documentElement.classList.add("snapshotKey");
+
+  // Pages that work without logging in (Quick Budget, Quick Calendar, and Quick Lists use the key in their links instead,
+  // and so does a Snapshot icon's; How It Works and the Not Found page are for anyone, search engines included)
+  const PUBLIC_PAGES = ["login", "privacy", "quick", "quickcal", "quicklists", "guide", "notfound"];
+
+  /* ===============================
+   *  2) SITE DATA
+   * =============================== */
+  // Signing in lives in this browser's storage. A browser that blocks site data throws on any use of it,
+  // so the pages that need it say how to fix that (stylesheet.css .noStorage) instead of breaking quietly.
+  let storage = null;
+  try {
+    storage = window.localStorage;
+    storage.getItem("prismal_jwt");
+  } catch (e) {
+    storage = null;
+  }
+  // The first time Testing opens in this browser (or after a sign-out), it starts with the settings the site has here: its
+  // theme, date format, what the calendar shows, and the rest. From then on, each side keeps its own.
+  const STARTED_KEY = "prismal_testing_started";
+  if (TESTING_SIDE && storage) {
+    try {
+      if (!storage.getItem(STARTED_KEY)) {
+        const SITE_SETTINGS = ["theme", "custom_theme", "still_stars", "less_motion", "tabs", "date_format", "time_format", "look_ahead", "music", "sound_effects", "calendar_view", "fractals_off", "kitchen", "taxes"];
+        for (const name of SITE_SETTINGS) {
+          const kept = storage.getItem(`prismal_${name}`);
+          if (kept !== null && storage.getItem(`prismal_testing_${name}`) === null) storage.setItem(`prismal_testing_${name}`, kept);
+        }
+        storage.setItem(STARTED_KEY, "1");
+      }
+    } catch (e) {}
+  }
+  // Settings' Reduced Motion, kept on this device whoever signs in on it: the starfield holding still (STILL_STARS_KEY),
+  // and the other animations off (LESS_MOTION_KEY: pages sliding, windows zooming open, days zooming). A
+  // device that asks for less motion on its own gets both, and no starfield at all (stylesheet.css section 11).
+  // html.lessMotion turns the animations off in the CSS, and the scripts ask lessMotion() and stillStars().
+  const STILL_STARS_KEY = "prismal_testing_still_stars";
+  const LESS_MOTION_KEY = "prismal_testing_less_motion";
+  const deviceAsksLessMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const motionSwitch = (key) => {
+    try { return !!storage && storage.getItem(key) === "1"; } catch (e) { return false; }
+  };
+  window.lessMotion = () => deviceAsksLessMotion() || motionSwitch(LESS_MOTION_KEY);
+  window.stillStars = () => deviceAsksLessMotion() || motionSwitch(STILL_STARS_KEY);
+  // The page as Reduced Motion has it: html.lessMotion, and the starfield moving or held still
+  function applyMotion() {
+    document.documentElement.classList.toggle("lessMotion", window.lessMotion());
+    if (window.STARFIELD && typeof window.STARFIELD.setStill === "function") window.STARFIELD.setStill(window.stillStars());
+  }
+  applyMotion();
+  window.Motion = {
+    deviceAsks: deviceAsksLessMotion,
+    // Whether a switch is on: the starfield's ("stars") or the other animations' ("animations")
+    isOn: (which) => motionSwitch(which === "stars" ? STILL_STARS_KEY : LESS_MOTION_KEY),
+    // Turns a switch on or off (false when this browser won't keep it)
+    set(which, on) {
+      try {
+        const key = which === "stars" ? STILL_STARS_KEY : LESS_MOTION_KEY;
+        if (on) storage.setItem(key, "1");
+        else storage.removeItem(key);
+      } catch (e) {
+        return false;
+      }
+      applyMotion();
+      return true;
+    }
+  };
+
+  const isLoggedIn = !!(storage && storage.getItem("prismal_jwt"));
+  // A sign-in that's over but not signed out yet: left 15 minutes without activity (idleOver: Session.js signs it out once
+  // a signed-in page opens), or past the end its token gives. The login page shows for it instead of sending it Home.
+  // (The token's end is read by this device's clock, which can be off by a day: a signed-in page leaves that one to the
+  // server, whose answer signs the page out, Process Budget.js signedOutElsewhere.)
+  const idleOver = (() => {
+    if (!isLoggedIn) return false;
+    const lastActivity = Number(storage.getItem("prismal_last_activity") || 0);
+    return !!lastActivity && Date.now() - lastActivity >= 15 * 60 * 1000;
+  })();
+  const signInOver = (() => {
+    if (!isLoggedIn) return false;
+    if (idleOver) return true;
+    try {
+      const claims = JSON.parse(atob(storage.getItem("prismal_jwt").split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      return typeof claims.exp === "number" && claims.exp * 1000 <= Date.now();
+    } catch (e) {
+      return false;
+    }
+  })();
+
+  // Home is the budget for anyone signed in, and the front page (what Prismal Planning is, with Sign In and
+  // Create Account) for anyone else, search engines included. index.html starts as the front page, so it
+  // reads the same without JavaScript.
+  const FRONT_PAGE = PAGE === "home" && !isLoggedIn;
+  // (Signing in from Testing's comes back to Testing)
+  if (FRONT_PAGE && TESTING_SIDE) {
+    try { sessionStorage.setItem("prismal_return_to", "/testing/"); } catch (e) {}
+  }
+  window.FRONT_PAGE = FRONT_PAGE;
+  document.documentElement.classList.toggle("frontPage", FRONT_PAGE);
+  if (PAGE === "home" && !FRONT_PAGE) document.title = "Prismal Planning - Home";
+  const IS_PUBLIC = FRONT_PAGE || PUBLIC_PAGES.includes(PAGE) || !!SNAPSHOT_KEY;
+  window.PUBLIC_PAGE = IS_PUBLIC;
+
+  if (!storage && (PAGE === "login" || !IS_PUBLIC)) {
+    document.documentElement.classList.add("noStorage");
+    return;
+  }
+
+  /* ===============================
+   *  3) AUTHENTICATION REDIRECT
+   * =============================== */
+  // The local API while testing on this computer; the real one everywhere else (a Cloudflare tunnel too).
+  // (The test harnesses swap the local address by its exact text, quotes included.)
+  window.API_BASE_URL = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+    ? 'http://127.0.0.1:8787'
+    : "https://prismal-budget-api.prismalbudget.workers.dev";
+
+  // The links in a password reset email (/login.html?reset=...), an email verification email
+  // (/login.html?verify=...), and the email that confirms another email of the account's (Other Emails,
+  // /login.html?sheet-email=...) open the login page even when signed in. Login.js moves a reset code into this
+  // tab's session storage, so a reload of that page still counts.
+  let hasResetCode = false;
+  try { hasResetCode = !!sessionStorage.getItem("prismal_reset_token"); } catch (e) {}
+  const pageParams = new URLSearchParams(location.search);
+  const isEmailLink = PAGE === "login" && (pageParams.has("reset") || pageParams.has("verify") || pageParams.has("sheet-email") || hasResetCode);
+
+  // Where a page goes when it can't stay signed in (signed out, or its sign-in over): the login page, or in a home screen
+  // icon's app (Quick Budget's, Quick Calendar's, Quick Lists', or a Snapshot icon's: Layout.js), straight back to the
+  // icon's page the app opened on. There the app goes to the login page only after a sign-out chosen on the page (Logout,
+  // Sign Out Everywhere), and on the way from the icon's page to signing in (ICON_SIGN_IN_KEY: set as the icon's page is
+  // left, and taken off by the next page that opens signed in, below, or the icon's page showing again). Worked out when
+  // it's asked: Layout.js asks too, for a page signed out while it's open.
+  const ICON_SIGN_IN_KEY = "prismal_testing_icon_signin";
+  const RUNNING_AS_APP = !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  // (An icon's page's own address, with its key and nothing else: Layout.js ICON_PAGE)
+  const isIconPage = (path) => typeof path === "string" && /^\/testing\/(quick|quickcal|quicklists|snapshot)\.html\?key=[A-Za-z0-9%_.!~*'()-]+$/.test(path);
+  function iconAppHome() {
+    if (!RUNNING_AS_APP) return null;
+    let home = null;
+    try { home = sessionStorage.getItem("prismal_testing_quick_app"); } catch (e) {}
+    // (A phone that closed the app took the app's session along: the icon's page is kept with where it was left too)
+    if (!home && storage) {
+      try { home = (JSON.parse(storage.getItem("prismal_testing_app_place")) || {}).home; } catch (e) {}
+    }
+    return isIconPage(home) ? home : null;
+  }
+  function signedOutPlace() {
+    const home = iconAppHome();
+    let why = null;
+    let toSignIn = false;
+    try {
+      why = sessionStorage.getItem("prismal_signed_out");
+      toSignIn = !!sessionStorage.getItem(ICON_SIGN_IN_KEY);
+    } catch (e) {}
+    return home && !toSignIn && why !== "logout" && why !== "everywhere" ? home : "/login.html";
+  }
+  window.signedOutPlace = signedOutPlace;
+
+  // A page that can't stay signed in, and doesn't work without it, goes there before anything on it runs. Signing in
+  // comes back to it (kept for this tab: Login.js goToBudget), like the Snapshot page opened from a home screen icon, and
+  // so does Quick Budget's Back. A sign-in left idle is signed out where it lands (Layout.js: the server's session too).
+  if ((!isLoggedIn || idleOver) && !IS_PUBLIC) {
+    const here = location.pathname + location.search + location.hash;
+    const place = signedOutPlace();
+    try {
+      sessionStorage.setItem("prismal_return_to", here);
+      if (place !== "/login.html") {
+        // (The icon's page then knows its app, even one the phone opened again without its session, so it doesn't take
+        // the app back here)
+        sessionStorage.setItem("prismal_testing_quick_app", place);
+        sessionStorage.setItem("prismal_testing_quick_return", here);
+        sessionStorage.removeItem("prismal_testing_app_left");
+      }
+    } catch (e) {}
+    window.location.replace(place);
+    return;
+  }
+  // (Opened signed in, it isn't on the way to signing in: from here, a sign-in that ends goes back to the icon's page)
+  if (isLoggedIn && !signInOver) {
+    try { sessionStorage.removeItem(ICON_SIGN_IN_KEY); } catch (e) {}
+  }
+  if (isLoggedIn && PAGE === "login" && !isEmailLink && !signInOver) {
+    window.location.replace("/testing/index.html");
+    return;
+  }
+
+  /* ===============================
+   *  3b) THEME (this device)
+   * =============================== */
+  // The theme picked in Settings, kept on this device (so two devices on the same budget can each have their own):
+  // html[data-theme] sets the colors, edges, background, icons, and font (themes.css), and the starfield's look (Active
+  // Starfield.js). Only the pages behind a sign-in, Quick Budget, and Quick Calendar have one: the login page, the front page, and the
+  // pages for anyone (How It Works, the Privacy Policy) always look like Prismal, which has no data-theme.
+  // Custom is a theme of the person's own (Settings' Custom window): one of the others to start from (its data-theme),
+  // with five colors of their own (the page behind the cards, the cards, the words, the glow, and what's chosen) worked
+  // out into the tokens on html itself (customTokens), and if they like, small or sharp corners, another font, other
+  // stars, and gray or glowing icons (html's data-corners and data-icons, themes.css). (themes.css's header lists
+  // everything a new theme needs.)
+  const THEMES = ["prismal", "professional", "dark", "spooky", "elements", "poison", "blue", "fall", "winter", "festive", "floral", "digital", "love", "clovers", "playful", "mechanical", "custom"];
+  const BASE_THEMES = THEMES.filter(theme => theme !== "custom");
+  // The themes with dark words on light cards (html gets lightCards, as it does for a Custom theme with light cards)
+  const LIGHT_THEMES = ["professional", "winter", "floral", "love", "playful"];
+  const THEME_KEY = "prismal_testing_theme";
+  const CUSTOM_KEY = "prismal_testing_custom_theme";
+  // Each theme's five colors (Custom starts from them; the first is also what the browser paints around the page, like a
+  // phone's status bar, except Prismal's black)
+  const THEME_PALETTES = {
+    prismal:      { background: "#05041d", cards: "#181a46", words: "#f2f3ff", glow: "#6070ff", chosen: "#e8230a" },
+    professional: { background: "#eef2f7", cards: "#ffffff", words: "#0f172a", glow: "#2563eb", chosen: "#2563eb" },
+    dark:         { background: "#0f1115", cards: "#1b1f26", words: "#f0f3f6", glow: "#388bfd", chosen: "#388bfd" },
+    spooky:       { background: "#070405", cards: "#150708", words: "#f5ebe6", glow: "#dc141e", chosen: "#ff5a14" },
+    elements:     { background: "#1e1b18", cards: "#2e2924", words: "#f6f0e7", glow: "#3a87a8", chosen: "#d0643b" },
+    poison:       { background: "#0d0714", cards: "#241036", words: "#f3ecff", glow: "#963ce6", chosen: "#46dc28" },
+    blue:         { background: "#2457a0", cards: "#24528f", words: "#ffffff", glow: "#96d2ff", chosen: "#ffbe28" },
+    fall:         { background: "#1a0f08", cards: "#3a2010", words: "#fff3e4", glow: "#ff8a2a", chosen: "#e8432e" },
+    winter:       { background: "#e3effb", cards: "#ffffff", words: "#0c2440", glow: "#3a9be0", chosen: "#2747c9" },
+    festive:      { background: "#06190f", cards: "#103a24", words: "#fffaf0", glow: "#f2c14e", chosen: "#e63946" },
+    floral:       { background: "#fde8f1", cards: "#fffcfe", words: "#3d1a35", glow: "#f472b6", chosen: "#9b6dff" },
+    digital:      { background: "#020805", cards: "#04160c", words: "#e4ffee", glow: "#00ff88", chosen: "#ffb000" },
+    love:         { background: "#ffe3ea", cards: "#fffbfc", words: "#44101f", glow: "#f27a94", chosen: "#d92944" },
+    clovers:      { background: "#0a2117", cards: "#163e2c", words: "#f2f6f3", glow: "#9be8a8", chosen: "#d6e0da" },
+    playful:      { background: "#e6f6ff", cards: "#fffef6", words: "#2a275a", glow: "#4aa8e0", chosen: "#f05d96" },
+    mechanical:   { background: "#141210", cards: "#34302d", words: "#f1ece4", glow: "#c49a5a", chosen: "#aab2ba" }
+  };
+  // A Custom theme's other choices ("theme": the one it starts from keeps its own)
+  const CUSTOM_CHOICES = {
+    corners: ["theme", "small", "sharp"],
+    font: ["theme", "prismal", "plain", "sharp", "rounded", "digital"],
+    stars: ["theme", "stars", "dots", "embers", "elements", "bubbles", "leaves", "snow", "ornaments", "flowers", "pixels", "hearts", "clovers", "eggs", "gears"],
+    icons: ["theme", "gray", "glowing"]
+  };
+  const CUSTOM_FONTS = {
+    prismal: "'Main Font', sans-serif",
+    plain: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    sharp: '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif',
+    rounded: "ui-rounded, 'SF Pro Rounded', 'Main Font', sans-serif",
+    digital: 'ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace'
+  };
+  // Which theme's stars each Stars choice borrows (dots: Professional's on light cards, Dark's on dark ones)
+  const CUSTOM_STARS = { stars: "prismal", embers: "spooky", elements: "elements", bubbles: "poison", leaves: "fall", snow: "winter", ornaments: "festive", flowers: "floral", pixels: "digital", hearts: "love", clovers: "clovers", eggs: "playful", gears: "mechanical" };
+  const ICON_PAGE_KIND = PAGE === "quick" || PAGE === "quickcal" || PAGE === "quicklists" || !!SNAPSHOT_KEY;
+  const THEMED = !IS_PUBLIC || ICON_PAGE_KIND;
+  const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+  const THEME_ID = /^[a-z0-9]{8,16}$/;
+  // A browser's storage that a signed-in page has used (an icon's page sharing it follows that browser's theme), and the
+  // theme the browser last sent an icon whose home screen app keeps its own storage (see iconPageLook)
+  const BROWSER_KEY = "prismal_testing_browser";
+  const ICON_THEME_KEY = "prismal_testing_icon_theme";
+  // The icons with a theme of their own (picked in their page's Customize: Quick Icon.js), as this browser last knew them,
+  // so a page opens in it: { an icon's name here (iconName): { theme, custom } }. The server keeps it with the icon's look.
+  const OWN_THEMES_KEY = "prismal_testing_icon_own_themes";
+  if (isLoggedIn && !IS_PUBLIC) {
+    try { storage.setItem(BROWSER_KEY, "1"); } catch (e) {}
+  }
+
+  // The theme this device keeps (Prismal when it has none, or one it doesn't know)
+  function savedTheme() {
+    try {
+      const theme = storage.getItem(THEME_KEY);
+      return THEMES.includes(theme) ? theme : "prismal";
+    } catch (e) {
+      return "prismal";
+    }
+  }
+
+  // The look a link hands on (an icon page's Home, to the login page, and a Quick Budget, Quick Calendar, Quick Lists, or
+  // Snapshot icon's own address, for a phone whose home screen app keeps its own storage): { theme, custom (a Custom
+  // theme's parts) }, or null
+  let lookGiven = null;
+  function readLookGiven() {
+    if (PAGE !== "login" && PAGE !== "quick" && PAGE !== "quickcal" && PAGE !== "quicklists" && !SNAPSHOT_KEY) return null;
+    const params = new URLSearchParams(location.search);
+    const theme = params.get("look");
+    if (!THEMES.includes(theme) || theme === "prismal") return null;
+    if (theme !== "custom") return { theme };
+    try {
+      return { theme, custom: tidyCustom(JSON.parse(params.get("custom") || "")) };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Does this device keep a theme of its own?
+  function keepsTheme() {
+    try {
+      return storage.getItem(THEME_KEY) !== null;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // An icon's page follows the theme of the browser on this device whenever it can: when it shares that browser's storage
+  // (a phone's shortcut, or an app that opens in the browser) or keeps a theme of its own. A home screen app with storage
+  // of its own (an iPhone's) can't read the browser's, so it shows the theme the browser last sent its icon (its check or
+  // load brings it: Themes.fromIcon), or else the look its address was made with. null: follow this storage's own.
+  function sharesBrowser() {
+    try {
+      return storage.getItem(BROWSER_KEY) !== null;
+    } catch (e) {
+      return false;
+    }
+  }
+  // The theme this icon's app was last sent (ICON_THEME_KEY), or null
+  function storedIconLook() {
+    try {
+      return readLook(JSON.parse(storage.getItem(ICON_THEME_KEY) || "null"));
+    } catch (e) {
+      return null;
+    }
+  }
+  // This page's icon, by a short hash of its key (the key itself is never kept). Icons on one device share its storage.
+  const iconName = (() => {
+    const key = ICON_PAGE_KIND ? new URLSearchParams(location.search).get("key") || "" : "";
+    let hash = 0x811c9dc5;
+    for (const letter of key) hash = Math.imul(hash ^ letter.charCodeAt(0), 0x01000193);
+    return key ? `${PAGE}-${(hash >>> 0).toString(36)}` : "";
+  })();
+  // Every icon's own theme this browser knows, and this page's icon's (null when it follows the device's)
+  function ownThemes() {
+    try {
+      const kept = JSON.parse(storage.getItem(OWN_THEMES_KEY) || "{}");
+      return kept && typeof kept === "object" && !Array.isArray(kept) ? kept : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  const ownIconLook = () => (iconName ? readLook(ownThemes()[iconName]) : null);
+  // The look an icon's page shows instead of this storage's own theme (see above), or null: the icon's own comes first
+  function iconPageLook() {
+    return ownIconLook() || followedLook();
+  }
+  // The same for an icon with no theme of its own: null follows this storage's theme
+  function followedLook() {
+    if (!ICON_PAGE_KIND || keepsTheme() || sharesBrowser()) return null;
+    return storedIconLook() || lookGiven;
+  }
+  // { theme, custom } from what an icon's check sent or this device kept, tidied (null when it isn't a theme)
+  function readLook(given) {
+    if (!given || typeof given !== "object" || !THEMES.includes(given.theme)) return null;
+    return given.theme === "custom" ? { theme: "custom", custom: tidyCustom(given.custom) } : { theme: given.theme };
+  }
+  // The look this page was handed (the login page's, or an icon page's: see above), or null
+  function handedLook() {
+    if (PAGE === "login") return lookGiven;
+    return iconPageLook();
+  }
+
+  // The theme this page shows
+  function shownTheme() {
+    if (PAGE === "login") return lookGiven ? lookGiven.theme : "prismal";
+    const handed = iconPageLook();
+    if (handed) return handed.theme;
+    return THEMED ? savedTheme() : "prismal";
+  }
+
+  // A Custom theme with every part as it should be (what's missing or odd comes from the theme it starts from)
+  function tidyCustom(custom) {
+    const given = custom && typeof custom === "object" ? custom : {};
+    const base = BASE_THEMES.includes(given.base) ? given.base : "prismal";
+    const tidy = { base };
+    // (One kept with the account has its id and name: Settings Page.js)
+    if (typeof given.id === "string" && THEME_ID.test(given.id)) tidy.id = given.id;
+    if (typeof given.name === "string" && given.name.trim()) tidy.name = given.name.trim().slice(0, 40);
+    for (const part of Object.keys(THEME_PALETTES.prismal)) {
+      tidy[part] = HEX_COLOR.test(given[part]) ? given[part].toLowerCase() : THEME_PALETTES[base][part];
+    }
+    for (const [part, choices] of Object.entries(CUSTOM_CHOICES)) tidy[part] = choices.includes(given[part]) ? given[part] : "theme";
+    return tidy;
+  }
+
+  // The Custom theme this device keeps (null when it has none yet)
+  function savedCustom() {
+    try {
+      const text = storage.getItem(CUSTOM_KEY);
+      return text ? tidyCustom(JSON.parse(text)) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Colors as numbers: "#rrggbb" as [r, g, b], how light one is (0 to 1), SHARE of the way from one to another, and
+  // back to "r, g, b" for rgba(var(--NAME), alpha)
+  const rgbOf = (hex) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+  const lightness = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const mix = (from, to, share) => from.map((value, at) => value + (to[at] - value) * share);
+  const rgbText = (rgb) => rgb.map(Math.round).join(", ");
+  const rgba = (rgb, alpha) => `rgba(${rgbText(rgb)}, ${alpha})`;
+  const rgbColor = (rgb) => `rgb(${rgbText(rgb)})`;
+  const WHITE = [255, 255, 255];
+  const BLACK = [0, 0, 0];
+  const SLATE = [15, 23, 42];
+  // How easy one color is to read on another (the contrast ratio of the accessibility guidelines: 1 to 21)
+  const luminance = (rgb) => rgb.map(value => value / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, at) => sum + c * [0.2126, 0.7152, 0.0722][at], 0);
+  const contrast = (a, b) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  // Are a Custom theme's cards light (so shadows stay dark, but halos, boxes, and wells go light)? And are they the other
+  // lightness from the theme it starts from's (light cards on a dark theme, or dark ones on a light theme)?
+  const lightCards = (custom) => lightness(rgbOf(custom.cards)) > 0.6;
+  const flipped = (custom) => lightCards(custom) !== LIGHT_THEMES.includes(custom.base);
+  // A Custom theme's icons: its choice, or gray when it keeps the theme's but its cards are the other lightness (the
+  // theme's icons are made for its own cards)
+  const iconsFor = (custom) => (custom.icons === "theme" && flipped(custom) ? "gray" : custom.icons);
+  // Costs, gains, placeholders, and Delete's words for light cards (Professional's) and for dark ones (Prismal's)
+  const LIGHT_CARD_SHADES = {
+    "--NEGATIVE_TEXT": "#b91c1c", "--POSITIVE_TEXT": "#047857", "--ZERO_TEXT": "#94a3b8", "--PLACEHOLDER_TEXT": "#9a4708", "--DANGER_TEXT": "#b91c1c",
+    "--YELLOW_RGB": "202, 138, 4", "--PLACEHOLDER_COLOR": "rgba(100, 116, 139, 0.7)",
+    "--NEGATIVE_DAY_FILL": "linear-gradient(180deg, #fee2e2, #fff1f2)", "--NEGATIVE_DAY_SOLID": "linear-gradient(180deg, #fee2e2, #fff1f2)",
+    "--NEGATIVE_DAY_EDGE": "rgba(220, 38, 38, 0.55)", "--NEGATIVE_GLOW_FILL": "linear-gradient(rgba(220, 38, 38, 0.1), rgba(220, 38, 38, 0.1))"
+  };
+  const DARK_CARD_SHADES = {
+    "--NEGATIVE_TEXT": "#ff8a95", "--NEGATIVE_ON_RED": "#ffb0b9", "--POSITIVE_TEXT": "#5ee39a", "--ZERO_TEXT": "#6f7396", "--PLACEHOLDER_TEXT": "#ffd447", "--DANGER_TEXT": "#d98a94",
+    "--YELLOW_RGB": "255, 205, 40", "--PLACEHOLDER_COLOR": "rgba(90, 90, 90, 0.5)",
+    "--NEGATIVE_DAY_FILL": "linear-gradient(180deg, rgba(122, 14, 48, 0.68) 0%, rgba(122, 14, 48, 0) 50%)",
+    "--NEGATIVE_DAY_SOLID": "linear-gradient(180deg, rgb(112, 12, 44), rgb(42, 6, 24))", "--NEGATIVE_DAY_EDGE": "rgba(255, 80, 100, 0.6)",
+    "--NEGATIVE_GLOW_FILL": "radial-gradient(ellipse at center, rgba(255, 70, 90, 0.5) 0%, rgba(200, 20, 50, 0.28) 50%, rgba(90, 0, 30, 0.1) 85%, transparent 100%)"
+  };
+
+  // A Custom theme's tokens (stylesheet.css section 1, and budgetStyle.css's), worked out from its five colors
+  function customTokens(custom) {
+    const page = rgbOf(custom.background);
+    const card = rgbOf(custom.cards);
+    const text = rgbOf(custom.words);
+    const glow = rgbOf(custom.glow);
+    const pick = rgbOf(custom.chosen);
+    const light = lightCards(custom);
+    const glowLight = mix(glow, WHITE, 0.4);
+    const pickLight = mix(pick, WHITE, 0.45);
+    const pickDark = mix(pick, BLACK, 0.35);
+    const cardDeep = mix(card, BLACK, light ? 0.04 : 0.35);
+    const button = mix(card, light ? WHITE : BLACK, 0.1);
+    // (A recommended button is its glow over the card, --GLOW_FILL over --RECOMMENDED_FILL: brightest in its middle, under
+    // the glow's halo, and darkest at its ends, where only the fill's 65% is, the right one a little the chosen color.
+    // Its words are black or white, whichever reads better where each is hardest to read: black at the darkest spot,
+    // white at the lightest.)
+    const over = (color, alpha, under) => mix(under, color, alpha);
+    const recommendedSpots = [
+      over(glow, 0.5, over(mix(glow, pick, 0.15), 0.65, card)),
+      over(glow, 0.04, over(glow, 0.65, card)),
+      over(glow, 0.04, over(mix(glow, pick, 0.3), 0.65, card))
+    ].sort((a, b) => luminance(a) - luminance(b));
+    const darkWords = contrast(BLACK, recommendedSpots[0]) > contrast(WHITE, recommendedSpots[recommendedSpots.length - 1]);
+    const tokens = {
+      "--BASE_COLOR": rgbColor(mix(text, card, 0.12)),
+      "--TEXT_BRIGHT": rgbColor(text),
+      // (Dim, but still easy to read: a little closer to the words on light cards)
+      "--TEXT_DIM": rgbColor(mix(text, card, light ? 0.25 : 0.35)),
+      "--TEXT_HOT": rgbColor(light ? mix(text, BLACK, 0.3) : mix(text, WHITE, 0.5)),
+      "--PRIMARY_TEXT": darkWords ? "#000000" : "#ffffff",
+      "--LINK_LIGHT": rgbColor(pick),
+      "--LINK_DARK": rgbColor(pickDark),
+      "--GLASS": `linear-gradient(180deg, ${rgba(card, light ? 1 : 0.86)}, ${rgba(cardDeep, light ? 1 : 0.9)})`,
+      "--GLASS_BUTTON": rgba(button, light ? 1 : 0.8),
+      "--GLASS_LINE": rgba(light ? SLATE : glowLight, light ? 0.14 : 0.26),
+      "--GLASS_LINE_BRIGHT": rgba(light ? SLATE : glowLight, light ? 0.26 : 0.48),
+      "--GLASS_SHADOW": light ? "0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.08)" : "0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+      "--HOVER_GRADIENT": `linear-gradient(160deg, ${rgba(mix(card, glow, light ? 0.04 : 0.14), 0.98)}, ${rgba(cardDeep, 0.98)})`,
+      "--FLOAT_SHADOW": `0 16px 40px rgba(0, 0, 0, ${light ? 0.2 : 0.7}), 0 0 26px ${rgba(glow, 0.28)}`,
+      "--GLOW_RGB": rgbText(glow),
+      "--GLOW_LIGHT_RGB": rgbText(glowLight),
+      "--GLOW_FILL": `radial-gradient(ellipse at center, ${rgba(glow, 0.5)} 0%, ${rgba(glow, 0.26)} 45%, ${rgba(glow, 0.1)} 75%, ${rgba(glow, 0.04)} 100%)`,
+      "--GLOW_EDGE": rgba(light ? glow : glowLight, 0.92),
+      "--GLOW_SHADOW": `0 0 16px ${rgba(glow, 0.55)}, inset 0 0 12px ${rgba(glow, 0.25)}`,
+      "--HOVER_SHADOW": `0 0 12px ${rgba(glow, 0.55)}`,
+      "--TITLE_GLOW": light ? "none" : `0 0 14px ${rgba(glow, 0.45)}`,
+      "--RECOMMENDED_FILL": `linear-gradient(90deg, ${rgba(glow, 0.65)}, ${rgba(mix(glow, pick, 0.3), 0.65)})`,
+      "--PICK_RGB": rgbText(pick),
+      "--PICK_EDGE": rgbColor(mix(pick, WHITE, 0.15)),
+      "--PICK_FILL": `radial-gradient(ellipse at center, ${rgba(pickLight, 0.42)} 0%, ${rgba(pick, 0.22)} 50%, ${rgba(pickDark, 0.08)} 85%, transparent 100%)`,
+      "--EDGE_GRADIENT": `linear-gradient(135deg, ${rgbColor(pickDark)} 0%, ${rgbColor(pick)} 55%, ${rgbColor(pickLight)} 100%)`,
+      "--SHADOW": `0 0 20px ${rgba(pick, 1)}`,
+      "--PICK_SHADOW": `0 0 16px ${rgba(pick, 0.75)}`,
+      "--DARK_BUTTON": rgba(mix(card, light ? SLATE : BLACK, light ? 0.06 : 0.6), 0.9),
+      "--DAY_FILL": light ? `linear-gradient(180deg, ${rgbColor(card)}, ${rgbColor(cardDeep)})` : `linear-gradient(180deg, ${rgba(mix(card, glow, 0.12), 0.62)} 0%, ${rgba(mix(card, glow, 0.12), 0)} 50%)`,
+      "--DAY_SOLID": `linear-gradient(180deg, ${rgbColor(mix(card, glow, light ? 0.03 : 0.1))}, ${rgbColor(cardDeep)})`,
+      "--DAY_EDGE": rgba(light ? SLATE : glowLight, light ? 0.14 : 0.24),
+      "--LIST_FILL": rgbColor(light ? card : mix(card, BLACK, 0.2)),
+      "--BOX_FILL": light ? "#ffffff" : rgba(mix(card, BLACK, 0.6), 0.6),
+      "--WELL_RGB": light ? "255, 255, 255" : rgbText(mix(card, BLACK, 0.6)),
+      "--INSET_RGB": light ? rgbText(mix(card, SLATE, 0.14)) : "0, 0, 0",
+      "--SHADE_RGB": light ? "15, 23, 42" : "0, 0, 0",
+      "--HALO_RGB": light ? "255, 255, 255" : "0, 0, 0",
+      "--TINT_RGB": light ? "15, 23, 42" : "255, 255, 255",
+      "--PANEL_DEEP": rgba(mix(card, glow, light ? 0.08 : 0.25), light ? 1 : 0.7),
+      "--PANEL_SOFT": rgba(mix(card, glow, 0.1), light ? 0.4 : 0.35),
+      "--PANEL_DARK": rgba(cardDeep, light ? 1 : 0.62),
+      "--PANEL_LINE": rgba(light ? SLATE : glowLight, light ? 0.08 : 0.16),
+      "--PANEL_BORDER": rgba(light ? SLATE : glowLight, light ? 0.16 : 0.36),
+      "--TILE_FILL": `radial-gradient(circle at 50% 40%, ${rgba(glow, 0.35)}, ${rgba(cardDeep, 0.92)})`,
+      "--LINE_GRADIENT": `linear-gradient(90deg, transparent, ${rgba(glow, 0.65)} 25%, ${rgba(mix(glow, pick, 0.4), 0.65)} 75%, transparent)`,
+      "--BAR_FILL": `linear-gradient(90deg, ${rgbColor(glow)}, ${rgbColor(glowLight)})`,
+      // New Entry's ring in the glow's colors (the theme it starts from may have its own), and Quick Budget's bolt the
+      // color of its words
+      "--RING_FILL": `conic-gradient(from 200deg, ${rgbColor(glow)}, ${rgbColor(glowLight)}, ${rgbColor(mix(glow, pick, 0.35))}, ${rgbColor(glow)})`,
+      "--PRIMARY_ICON": darkWords ? "brightness(0) invert(0.08)" : "brightness(0) invert(1)",
+      // The page behind the cards (themes.css CUSTOM: a glow at the top left, darker at the bottom right)
+      "--CUSTOM_BG": rgbColor(page),
+      "--CUSTOM_BG_GLOW": rgba(glow, light ? 0.1 : 0.22),
+      "--CUSTOM_BG_DEEP": rgbColor(mix(page, BLACK, light ? 0.06 : 0.35))
+    };
+    // Cards lighter or darker than the theme it starts from take costs, gains, placeholders, and Delete's words in shades
+    // made for them (a dark theme's are too pale on light cards, and a light theme's too dark on dark ones)
+    if (flipped(custom)) Object.assign(tokens, light ? LIGHT_CARD_SHADES : DARK_CARD_SHADES);
+    if (custom.font !== "theme") tokens["--FONT"] = CUSTOM_FONTS[custom.font];
+    // Gray icons: dark on light cards, light on dark ones; glowing: the same, with the glow around them
+    const iconGray = light ? "grayscale(1) brightness(0.32)" : "grayscale(1) brightness(1.7)";
+    const icons = iconsFor(custom);
+    if (icons === "gray") tokens["--ICON_FILTER"] = iconGray;
+    if (icons === "glowing") tokens["--ICON_FILTER"] = `${iconGray} drop-shadow(0 0 6px ${rgba(glow, 0.8)})`;
+    return tokens;
+  }
+
+  // The starfield's look on this page: { name: the theme whose stars it has, colors: lines, ring, and paddles, or null
+  // for that theme's own }
+  function starLook(custom, base) {
+    if (!custom) return { name: base, colors: null };
+    const glow = rgbOf(custom.glow);
+    const name = custom.stars === "theme" ? custom.base
+      : custom.stars === "dots" ? (lightCards(custom) ? "professional" : "dark")
+      : CUSTOM_STARS[custom.stars];
+    return { name, colors: { link: rgbText(mix(glow, [110, 110, 110], 0.55)), ring: rgbText(mix(glow, WHITE, 0.35)), paddle: rgbText(rgbOf(custom.words)) } };
+  }
+
+  // What Settings is showing before it's kept (a theme's name, or a Custom theme), or null
+  let previewing = null;
+  const CUSTOM_SET = new Set(); // The tokens a Custom theme set on html, taken off when it isn't shown
+  let shownLook = { name: "prismal", colors: null };
+
+  // Show this page's theme: its data-theme, a Custom theme's tokens and choices, the browser's color around the page,
+  // and the starfield's look
+  // The cards' waves (budgetStyle.css CARD WAVES): soft waves like the Lowest card's, in four shapes, each in the theme's
+  // glow over its chosen color, made here so every theme (a Custom one too) colors them itself. On html, as
+  // --CARD_WAVE_1 to --CARD_WAVE_4.
+  const CARD_WAVES = [
+    { box: "0 0 400 60", paths: ["M0 38 C 70 18, 130 56, 210 34 S 340 12, 400 30 L 400 60 L 0 60 Z", "M0 48 C 90 30, 160 62, 240 44 S 350 30, 400 42 L 400 60 L 0 60 Z"] },
+    { box: "0 0 400 60", paths: ["M0 46 C 120 40, 230 20, 400 6 L 400 60 L 0 60 Z", "M0 54 C 150 50, 270 36, 400 26 L 400 60 L 0 60 Z"] },
+    { box: "0 0 400 60", paths: ["M0 40 C 40 26, 90 54, 133 40 S 226 26, 266 40 S 360 54, 400 40 L 400 60 L 0 60 Z", "M0 50 C 50 40, 100 62, 150 50 S 250 38, 300 50 S 370 60, 400 52 L 400 60 L 0 60 Z"] },
+    { box: "0 0 200 120", paths: ["M200 0 C 172 58, 112 100, 0 120 L 200 120 Z", "M200 42 C 180 82, 138 110, 56 120 L 200 120 Z"] }
+  ];
+  // The four waves on html, in GLOW over CHOSEN (fainter on light cards), faint enough that words over them stay
+  // readable (theme-sweep)
+  function setCardWaves(root, glow, chosen, light) {
+    const fill = (hex, alpha) => `rgba(${rgbText(rgbOf(hex))}, ${alpha})`;
+    const colors = [fill(glow, light ? 0.09 : 0.11), fill(chosen, light ? 0.06 : 0.08)];
+    CARD_WAVES.forEach((wave, at) => {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${wave.box}' preserveAspectRatio='none'>${wave.paths.map((path, layer) => `<path d='${path}' fill='${colors[layer]}'/>`).join("")}</svg>`;
+      root.style.setProperty(`--CARD_WAVE_${at + 1}`, `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`);
+    });
+  }
+
+  function applyTheme() {
+    const shown = previewing || shownTheme();
+    const custom = typeof shown === "object" ? shown : shown === "custom" ? handedLook()?.custom || savedCustom() || tidyCustom(null) : null;
+    const base = custom ? custom.base : shown;
+    const root = document.documentElement;
+    if (base === "prismal") delete root.dataset.theme;
+    else root.dataset.theme = base;
+    root.classList.toggle("customTheme", !!custom);
+    root.classList.toggle("lightCards", custom ? lightCards(custom) : LIGHT_THEMES.includes(base));
+    const tokens = custom ? customTokens(custom) : {};
+    CUSTOM_SET.forEach(name => { if (!(name in tokens)) root.style.removeProperty(name); });
+    CUSTOM_SET.clear();
+    Object.entries(tokens).forEach(([name, value]) => {
+      root.style.setProperty(name, value);
+      CUSTOM_SET.add(name);
+    });
+    const palette = custom || THEME_PALETTES[base] || THEME_PALETTES.prismal;
+    setCardWaves(root, palette.glow, palette.chosen, custom ? lightCards(custom) : LIGHT_THEMES.includes(base));
+    const choices = { corners: custom ? custom.corners : "theme", icons: custom ? iconsFor(custom) : "theme" };
+    for (const [part, choice] of Object.entries(choices)) {
+      if (choice !== "theme") root.dataset[part] = choice;
+      else delete root.dataset[part];
+    }
+    root.style.colorScheme = custom ? (lightCards(custom) ? "light" : "dark") : "";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = custom ? custom.background : base === "prismal" ? "#000000" : THEME_PALETTES[base].background;
+    shownLook = starLook(custom, base);
+    if (window.STARFIELD && typeof window.STARFIELD.setTheme === "function") window.STARFIELD.setTheme(shownLook.name, shownLook.colors);
+  }
+  lookGiven = readLookGiven();
+  // (The login page has no theme of its own: its stylesheet comes only when a look is handed to it)
+  if (PAGE === "login" && lookGiven) {
+    const sheet = document.createElement("link");
+    sheet.rel = "stylesheet";
+    sheet.href = window.assetUrl("/testing/themes.css");
+    document.head.appendChild(sheet);
+  }
+  applyTheme();
+
+  window.Themes = {
+    list: THEMES,
+    palettes: THEME_PALETTES,
+    choices: CUSTOM_CHOICES,
+    // The one this device keeps, and the one this page shows (Prismal on a page that isn't themed)
+    saved: savedTheme,
+    shown: shownTheme,
+    // The Custom theme this device keeps (null when it has none yet), and one with every part as it should be
+    custom: savedCustom,
+    tidyCustom,
+    // What a link from this page adds to hand on its look ("look=fall", and a Custom theme's parts; "" for Prismal's)
+    lookQuery() {
+      const shown = shownTheme();
+      if (shown === "prismal") return "";
+      if (shown !== "custom") return `look=${shown}`;
+      const custom = handedLook()?.custom || savedCustom();
+      return custom ? `look=custom&custom=${encodeURIComponent(JSON.stringify(custom))}` : "";
+    },
+    // The starfield's look on this page (Starfield Setup.js): { name, colors }
+    starLook: () => shownLook,
+    // An icon's page, once its check or load answers: the theme its browser last sent the icon (null for none), which it
+    // shows when it can't follow that browser's own (see iconPageLook), and keeps for the next time it opens; and the
+    // icon's look, whose own theme (if it has one) comes before both
+    fromIcon(given, iconLook) {
+      this.keepIconOwn(iconLook?.theme);
+      if (!ICON_PAGE_KIND || keepsTheme() || sharesBrowser()) return;
+      const look = readLook(given);
+      try {
+        if (look) storage.setItem(ICON_THEME_KEY, JSON.stringify(look));
+        else storage.removeItem(ICON_THEME_KEY);
+      } catch (e) {}
+      applyTheme();
+    },
+    // An icon's own theme (Quick Icon.js): one tidied ({ theme, custom }, or null when it isn't one), what its page shows
+    // without one, and this page's icon's kept here (null: none, so it follows the device's) once the server has it
+    readLook,
+    iconFollows() {
+      const followed = followedLook() || { theme: savedTheme() };
+      return followed.theme === "custom" ? { theme: "custom", custom: followed.custom || savedCustom() || tidyCustom(null) } : followed;
+    },
+    keepIconOwn(given) {
+      if (!iconName) return;
+      const own = readLook(given);
+      const kept = ownThemes();
+      if (JSON.stringify(kept[iconName] ?? null) === JSON.stringify(own)) return;
+      if (own) kept[iconName] = own;
+      else delete kept[iconName];
+      try {
+        if (Object.keys(kept).length > 0) storage.setItem(OWN_THEMES_KEY, JSON.stringify(kept));
+        else storage.removeItem(OWN_THEMES_KEY);
+      } catch (e) {}
+      applyTheme();
+    },
+    // Keeps THEME on this device and shows it (false when this browser won't keep it)
+    set(theme) {
+      if (!THEMES.includes(theme)) return false;
+      try {
+        if (theme === "prismal") storage.removeItem(THEME_KEY);
+        else storage.setItem(THEME_KEY, theme);
+      } catch (e) {
+        return false;
+      }
+      previewing = null;
+      applyTheme();
+      return true;
+    },
+    // Keeps a Custom theme as this device's without showing it (one changed on another device: Settings Page.js), and
+    // forgets this device's (one deleted on another)
+    keepCustom(custom) {
+      try {
+        storage.setItem(CUSTOM_KEY, JSON.stringify(tidyCustom(custom)));
+      } catch (e) {}
+    },
+    forgetCustom() {
+      try {
+        storage.removeItem(CUSTOM_KEY);
+      } catch (e) {}
+    },
+    // Keeps a Custom theme on this device, and shows it
+    saveCustom(custom) {
+      try {
+        storage.setItem(CUSTOM_KEY, JSON.stringify(tidyCustom(custom)));
+        storage.setItem(THEME_KEY, "custom");
+      } catch (e) {
+        return false;
+      }
+      previewing = null;
+      applyTheme();
+      return true;
+    },
+    // Shows a theme (a name, or a Custom theme) without keeping it, until endPreview
+    preview(theme) {
+      previewing = theme && typeof theme === "object" ? tidyCustom(theme) : THEMES.includes(theme) ? theme : null;
+      applyTheme();
+    },
+    endPreview() {
+      previewing = null;
+      applyTheme();
+    }
+  };
+
+  // Another tab on this device changed the theme or Reduced Motion: this one follows
+  window.addEventListener("storage", (event) => {
+    if (event.key === THEME_KEY || event.key === CUSTOM_KEY || event.key === OWN_THEMES_KEY) applyTheme();
+    if (event.key === STILL_STARS_KEY || event.key === LESS_MOTION_KEY) applyMotion();
+  });
+
+  /* ===============================
+   *  4) STARFIELD HEAD START
+   * =============================== */
+  // The starfield's engine (a worker running Active Starfield.js) and its star image start loading now, while
+  // the page itself is still loading, instead of after it: Starfield Setup.js picks them both up, so the stars
+  // are drawn as soon as the page shows instead of a moment later. Not when the device asks for reduced motion
+  // (there's no starfield then), or in a browser that can't hand the canvas to a worker (Setup draws on the page).
+  // (Settings' Reduced Motion switch for the starfield doesn't stop it from starting: it draws the stars once, and they
+  // hold still.)
+  if (!deviceAsksLessMotion() && typeof Worker === "function" && window.HTMLCanvasElement && "transferControlToOffscreen" in HTMLCanvasElement.prototype) {
+    try {
+      window.STARFIELD_HEAD_START = {
+        worker: new Worker(window.assetUrl("/testing/Javascript/Active Starfield.js")),
+        // The star image, decoded and ready to hand over (null if it couldn't be: the engine fetches it then)
+        starImage: typeof createImageBitmap === "function"
+          ? fetch(window.assetUrl("/Resources/Star.webp"))
+              .then(response => (response.ok ? response.blob() : null))
+              .then(blob => (blob ? createImageBitmap(blob) : null))
+              .catch(() => null)
+          : Promise.resolve(null)
+      };
+    } catch (e) {
+      window.STARFIELD_HEAD_START = null;
+    }
+  }
+
+  /* ===============================
+   *  5) CSS mode flip
+   * =============================== */
+  document.documentElement.classList.add(PAGE === "home" ? "homeJs" : "otherJs");
+
+  // Which way this page slides in. A link or button of the site's that opened it left a note for this tab (Layout.js
+  // slideWay): the page slides in the way the last one slid out, from the right, the left, or the top, or (between the
+  // budget's four pages, by a tab) the header and the tabs are already in place and only the rest of the page slides
+  // in. Layout.js takes the class off once it's in. Anything else (Back, Forward, a reload, or a link from somewhere
+  // else) slides it up into view.
+  const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop", tab: "tabSlide" };
+  // The tabs: Home, then the three pages the account picked in Settings (Layout.js TABS keeps this device's copy of them
+  // in TABS_KEY, so a page knows them before it shows), or Kitchen, Lists, and Bob. TAB_CHOICES: the pages that can be
+  // one (the Menu's pages; the API's themes.js has the same list).
+  const TAB_CHOICES = ["recipes", "lists", "bob", "recurring", "accounts", "calculator", "payments", "logs", "spreadsheets", "business", "taxes", "settings"];
+  const DEFAULT_TABS = ["recipes", "lists", "bob"];
+  const TABS_KEY = "prismal_testing_tabs";
+  const keptTabs = (() => {
+    try {
+      const kept = JSON.parse(storage.getItem(TABS_KEY) || "null");
+      return Array.isArray(kept) && kept.length === 3 && kept.every(page => TAB_CHOICES.includes(page)) && new Set(kept).size === 3 ? kept : DEFAULT_TABS;
+    } catch (e) {
+      return DEFAULT_TABS;
+    }
+  })();
+  const TAB_PAGES = ["home", ...keptTabs];
+  Object.assign(window, { TAB_PAGES, TAB_CHOICES, DEFAULT_TABS, TABS_KEY });
+  let slide = null;
+  try {
+    slide = JSON.parse(sessionStorage.getItem("prismal_testing_slide") || "null");
+    sessionStorage.removeItem("prismal_testing_slide");
+  } catch (e) {}
+  let navigationType = "navigate";
+  try { navigationType = performance.getEntriesByType("navigation")[0].type; } catch (e) {}
+  const slideClass = slide && slide.page === PAGE && navigationType === "navigate" && Math.abs(Date.now() - slide.at) < 30000 && SLIDE_CLASSES[slide.way];
+  if (slideClass && (slideClass !== "tabSlide" || (TAB_PAGES.includes(PAGE) && !FRONT_PAGE))) document.documentElement.classList.add(slideClass);
+  // On the budget's four pages, the top card slides in first and the cards under it follow (stylesheet.css section 10)
+  if (TAB_PAGES.includes(PAGE) && !FRONT_PAGE && !window.lessMotion()) document.documentElement.classList.add("cardsFollow");
+
+  /* ===============================
+   *  6) Append page scripts at END
+   * =============================== */
+  // Starfield Setup goes first, so the stars start right away (Boot.js has already started its worker, see
+  // above), and it has to come before Keyboard and Layout, which use window.STARFIELD. Limits next: every limit,
+  // which the scripts after it name theirs from. Then Sprites, so the emoji's images (the entry types, and In Bank,
+  // Gains, Costs, and Transfers) are in before the page slides in. Sounds plays the site's sound effects and music.
+  const GLOBAL_SCRIPTS = [
+    "/testing/Javascript/Starfield Setup.js",
+    "/testing/Javascript/Limits.js",
+    "/testing/Javascript/Sprites.js",
+    "/testing/Javascript/Layout.js",
+    "/testing/Javascript/Sounds.js",
+    "/testing/Javascript/Keyboard Starfield.js",
+    "/testing/Javascript/Analytics.js"
+  ];
+
+  // Quick Budget, Quick Calendar, and Quick Lists borrow the budget helpers and forms without loading a budget (see Quick
+  // Entry.js, Quick Calendar.js, and Quick Lists.js)
+  const BUDGET_PAGES = ["home", "recurring", "recipes", "lists", "accounts", "spreadsheets", "calculator", "payments", "logs", "business", "taxes", "bob", "settings", "snapshot", "quick", "quickcal", "quicklists"];
+
+  // The script that draws each budget page (the menu data pages share Budget Pages.js)
+  const PAGE_SCRIPTS = {
+    home: "/testing/Javascript/Calendar Page.js",
+    settings: "/testing/Javascript/Settings Page.js",
+    snapshot: "/testing/Javascript/Snapshot Page.js",
+    spreadsheets: "/testing/Javascript/Spreadsheets Page.js",
+    bob: "/testing/Javascript/Bob Page.js",
+    quick: "/testing/Javascript/Quick Entry.js",
+    quickcal: "/testing/Javascript/Quick Calendar.js",
+    quicklists: "/testing/Javascript/Quick Lists.js",
+    recipes: "/testing/Javascript/Recipes Page.js",
+    lists: "/testing/Javascript/Lists.js",
+    taxes: "/testing/Javascript/Taxes.js"
+  };
+
+  // Add a script at the end of the page, at its fingerprinted address (they run in the order they're added)
+  function appendScript(src){
+    const s = document.createElement("script");
+    s.src = window.assetUrl(src);
+    s.async = false;
+    document.body.appendChild(s);
+  }
+
+  // The scripts a page needs, in order: the shared ones, sign-in, then the budget and the page's own
+  function scriptsFor(page, signedIn){
+    const frontPage = page === "home" && !signedIn;
+    // (A Snapshot icon's page: this page, opened with its key)
+    const keyed = page === "snapshot" && page === PAGE && !!SNAPSHOT_KEY;
+    const isPublic = frontPage || PUBLIC_PAGES.includes(page) || keyed;
+    // Quick Budget's, Quick Calendar's, Quick Lists', and Snapshot icons' links carry their keys, so those pages never load
+    // analytics
+    const keyPage = page === "quick" || page === "quickcal" || page === "quicklists" || keyed;
+    // (Nor does the Taxes page, so nothing about anyone's taxes is ever in an analytics event)
+    const scripts = GLOBAL_SCRIPTS.filter(src => !(keyPage || page === "taxes") || !src.endsWith("/Analytics.js"));
+
+    // Passkeys (Face ID, Touch ID, Windows Hello): signing in on the login page, managing them in Settings
+    if (page === "login" || page === "settings") {
+      scripts.push("/testing/Javascript/Passkeys.js");
+    }
+    if (page === "login") {
+      scripts.push("/testing/Javascript/Dates.js"); // The birth date's box and its calendar
+      scripts.push("/testing/Javascript/Login.js");
+    }
+    else if (!isPublic) {
+      scripts.push("/testing/Javascript/Session.js"); // Sends signed-out visitors to login, so public pages skip it
+      // Which budget the page opens, and the budget picker over the header's buttons (before Process Budget, which asks
+      // it which budget to load)
+      scripts.push("/testing/Javascript/Budgets.js");
+      // The Menu page shows no budget, but its picker's list and Share open the same panels as the budget pages'
+      if (page === "menu") scripts.push("/testing/Javascript/Budget UI.js");
+    }
+    if (page === "notfound") {
+      scripts.push("/testing/Javascript/Debug.js");
+    }
+    // Every page that shows budget data loads + saves it through Process Budget,
+    // then draws itself: the calendar page, settings, or the menu data pages (the front page shows none)
+    if (BUDGET_PAGES.includes(page) && !frontPage) {
+      scripts.push("/testing/Javascript/Dates.js"); // Days stored, shown, typed, and picked (Process Budget.js uses it)
+      scripts.push("/testing/Javascript/Process Budget.js");
+      scripts.push("/testing/Javascript/Budget UI.js");
+      // The budget's recipes, Pantry, and meals: every signed-in budget page (a meal's day uses the Pantry, and the
+      // reminders' plan counts them), and the Quick Calendar page, which shows the Meals fractal
+      if (!keyPage || page === "quickcal") scripts.push("/testing/Javascript/Kitchen.js");
+      // Connected spreadsheets' reading (Quick Budget and Quick Calendar never read them)
+      if (!keyPage) scripts.push("/testing/Javascript/Spreadsheets.js");
+      // Connected calendars' reading and pay, on the pages that keep them up to date, and the Quick Calendar page, which reads
+      // its budget's linked Calendar Fractals with it
+      // (The Taxes page uses its state tax tables for an estimate)
+      if (page === "home" || page === "spreadsheets" || page === "quickcal" || page === "taxes") scripts.push("/testing/Javascript/Calendars.js");
+      // Search (Home's): before the page script, which opens it
+      if (page === "home") scripts.push("/testing/Javascript/Budget Search.js");
+      // On standby: Home's Upload The Old Spreadsheet button (Sheet Upload.js, in Business Mode), which brings a budget
+      // kept in the older Google Sheets version (downloaded as .xlsx) into the open budget. It did that job and is put
+      // away, not deleted: leave it here in case it's needed again, and bring the button back by putting this line back.
+      // if (page === "home") scripts.push("/testing/Javascript/Sheet Upload.js");
+      // The Holidays fractal's days, where linked fractals show (before Fractals.js, which shows them)
+      if (page === "home" || page === "spreadsheets" || page === "quickcal") scripts.push("/testing/Javascript/Holidays.js");
+      // The calendar (Calendar Fractals and their entries): Home shows it, the Budgets, Calendars & Spreadsheets page
+      // manages it (and its links), Settings counts its icons, the Quick Calendar page is it, Snapshot can show its
+      // entries, Recurring lists its repeating ones, and the Kitchen tab's Undo takes back changes to them, like Home's
+      if (page === "home" || page === "spreadsheets" || page === "settings" || page === "quickcal" || page === "snapshot" || page === "recurring" || page === "recipes") scripts.push("/testing/Javascript/Fractals.js");
+      // The kitchen's windows (a recipe, a meal, New Entry's Meal): where recipes and meals are added and changed
+      if (page === "home" || page === "recipes" || page === "recurring" || page === "quickcal") scripts.push("/testing/Javascript/Kitchen UI.js");
+      // Home screen icons' looks: the window for the picture when Home, Snapshot, or the Lists page makes one, and
+      // Customize on each icon's own page (its theme)
+      if (page === "home" || page === "quick" || page === "quickcal" || page === "quicklists" || page === "snapshot" || page === "lists") scripts.push("/testing/Javascript/Quick Icon.js");
+      // The line graphs (Bob's page, the Accrual Calculator, and Snapshot)
+      if (page === "bob" || page === "payments" || page === "calculator" || page === "snapshot") scripts.push("/testing/Javascript/Line Graph.js");
+      // Push notifications on this device: Settings turns them on and off, and Home asks once after a sign-in
+      if (page === "home" || page === "settings") scripts.push("/testing/Javascript/Notifications.js");
+      // Bob's page works out his warnings for Home too (Calendar Page.js renderBobWarnings), and his page borrows the menu data
+      // pages' tables, New Row, and Edit for the tracker in his Data card (the Kitchen tab, for the Pantry and its foods).
+      // Snapshot draws its cards with both.
+      if (page === "home" || page === "snapshot") scripts.push("/testing/Javascript/Bob Page.js");
+      if (page === "bob" || page === "snapshot" || page === "recipes") scripts.push("/testing/Javascript/Budget Pages.js");
+      // The Lists page's windows and its card on Recurring (after Budget Pages.js, which draws the rest of that page)
+      if (page === "recurring") scripts.push("/testing/Javascript/Budget Pages.js", "/testing/Javascript/Lists.js");
+      // (Snapshot's List cards show the Shopping list's kitchen foods with it, on a signed-in page: an icon's reads no lists)
+      if (page === "snapshot" && !keyed) scripts.push("/testing/Javascript/Lists.js");
+      // (A Quick Lists icon's page draws and changes its lists with it)
+      if (page === "quicklists") scripts.push("/testing/Javascript/Lists.js");
+      if (page !== "recurring") scripts.push(PAGE_SCRIPTS[page] || "/testing/Javascript/Budget Pages.js");
+      // The Budgets, Calendars & Spreadsheets page's calendars
+      if (page === "spreadsheets") scripts.push("/testing/Javascript/Calendars Page.js");
+    }
+    return scripts;
+  }
+
+  // Another page's scripts, at their fingerprinted addresses: Layout.js loads them early, while this page slides out
+  window.pageScripts = function pageScripts(page){
+    let signedIn = false;
+    try { signedIn = !!storage.getItem("prismal_jwt"); } catch (e) {}
+    return scriptsFor(page, signedIn).map(window.assetUrl);
+  };
+
+  // This page's scripts
+  function loadPageScripts(){
+    scriptsFor(PAGE, isLoggedIn).forEach(appendScript);
+  }
+
+  /* ===============================
+   *  7) Add version badge
+   * =============================== */
+  function addVersionBadge(){
+    if (document.getElementById("versionBadge")) return;
+    const badge = document.createElement("div");
+    badge.id = "versionBadge";
+    badge.textContent = `v${SITE_VERSION}`;
+    document.body.appendChild(badge);
+  }
+
+  /* ===============================
+   *  8) Init
+   * =============================== */
+  function onDOMReady(fn) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", fn, { once: true });
+    } else {
+      fn();
+    }
+  }
+
+  // Testing's How It Works and Privacy Policy show the site's own words (main's data-from), so there's one copy of each. Its
+  // links stay on this side.
+  async function fillLongPage(main) {
+    try {
+      const response = await fetch(main.dataset.from);
+      if (!response.ok) return;
+      const words = new DOMParser().parseFromString(await response.text(), "text/html").querySelector("main");
+      if (!words) return;
+      words.querySelectorAll('a[href^="/"]').forEach(link => {
+        const to = link.getAttribute("href");
+        if (!/^\/(login\.html|llms|Resources|Favicon|testing\/)/.test(to)) link.setAttribute("href", `/testing${to}`);
+      });
+      main.replaceWith(document.adoptNode(words));
+    } catch (e) {}
+  }
+
+  onDOMReady(async () => {
+    if (forwarded || !document.body) return;
+    // The page holds still until it has slid in (Layout.js gives scrolling back)
+    const CONTAINER = document.getElementById("transitionContainer");
+    if (CONTAINER) {
+      document.documentElement.style.overflowY = "hidden";
+      document.body.style.overflowY = "hidden";
+      CONTAINER.style.overflowY = "visible";
+    }
+
+    const LONG_PAGE = TESTING_SIDE && document.querySelector("main[data-from]");
+    if (LONG_PAGE) await fillLongPage(LONG_PAGE);
+    loadPageScripts();
+    addVersionBadge();
+    applyTheme(); // (Its color for the browser's bar: the page's <meta> is in now)
+  });
+})();

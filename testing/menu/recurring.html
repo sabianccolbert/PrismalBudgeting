@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" class="noJs">
+  <head>
+    <script src="/testing/Javascript/Boot.js"></script>
+    <link rel="stylesheet" href="/testing/stylesheet.css?v=dbd690a29b">
+    <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/testing/budgetStyle.css?v=16ed0a0dae">
+    <link rel="stylesheet" href="/testing/themes.css?v=31fb08fe1c">
+    <title>Prismal Planning - Recurring Entries</title>
+    <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Prismal Recurring" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Open Graph / Social Media Preview Cards -->
+    <meta property="og:title" content="Prismal Planning - Recurring Entries">
+    <meta property="og:description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta property="og:image" content="https://prismalplanning.org/Favicon/og-image.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://prismalplanning.org">
+    <!-- Modern Favicons -->
+    <link rel="icon" type="image/png" href="/Favicon/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/Favicon/favicon.svg" />
+    <link rel="shortcut icon" href="/Favicon/favicon.ico" />
+
+    <!-- Apple Touch Icon (iOS Home Screen) -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
+
+
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
+  </head>
+  <body>
+    <canvas id="constellations"></canvas>
+    <div id="transitionContainer">
+      <header>
+        <div class="brand">
+          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
+          <div class="brandText stacked">
+            <h1>Recurring Entries</h1>
+            <h2 translate="no">Prismal Planning</h2>
+          </div>
+        </div>
+        <nav class="navButtons" aria-label="Pages">
+          <a id="menuBack" class="navButton" href="/testing/menu/">
+            <img class="navIcon" src="/Resources/Icons/BackNav.webp?v=5fc649006a" alt="">
+            <span>Back</span>
+          </a>
+          <a class="navButton" href="/testing/">
+            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <span>Home</span>
+          </a>
+          <a id="logoutButton" class="navButton logoutButton" href="logout">
+            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
+            <span>Logout</span>
+          </a>
+        </nav>
+      </header>
+      <main>
+        <!-- Three cards: the budget's recurring entries (with Monthly and Yearly, Budget Pages.js), the calendar's
+             repeating entries (Calendar Fractals), and the meals that repeat (the Meals fractal). Each starts shut, its
+             heading the button that opens it (foldRecurringSections). -->
+        <div class="controlsCard pageControls recurringControls">
+          <div class="cardHeader">
+            <div class="cardHeading">
+              <h2 id="pageTitle" class="cardTitle">Recurring Budget Entries</h2>
+              <p id="pageSubtitle" class="cardSubtitle" hidden></p>
+            </div>
+          </div>
+          <div id="pageToolbar" class="tableToolbar"></div>
+        </div>
+        <div id="panelSlot"></div>
+        <section id="recurringBudgetCard" class="budgetCard pageCard" aria-label="Recurring budget entries">
+          <p id="dataStatus" class="dataStatus">Loading...</p>
+          <div id="dataView"></div>
+        </section>
+
+        <section id="calendarRepeatsCard" class="budgetCard pageCard repeatsCard" aria-labelledby="calendarRepeatsHeading" hidden>
+          <h2 id="calendarRepeatsHeading" class="repeatsHeading">Recurring Calendar Entries</h2>
+          <p class="panelHint">Your Calendar Fractals' entries that repeat. The calendar shows each one on every day it lands on.</p>
+          <div id="calendarRepeatsToolbar" class="tableToolbar"></div>
+          <div id="calendarRepeatsView"></div>
+        </section>
+
+        <section id="mealsCard" class="budgetCard pageCard repeatsCard" aria-labelledby="mealsHeading" hidden>
+          <h2 id="mealsHeading" class="repeatsHeading">Recurring Meal Entries</h2>
+          <p class="panelHint">Meals that repeat, in the calendar's Meals fractal. The calendar shows each one on every day it lands on.</p>
+          <div id="mealsToolbar" class="tableToolbar"></div>
+          <div id="mealsView"></div>
+        </section>
+
+        <section id="listsRepeatsCard" class="budgetCard pageCard repeatsCard" aria-labelledby="listsRepeatsHeading" hidden>
+          <h2 id="listsRepeatsHeading" class="repeatsHeading">Recurring List Items</h2>
+          <p class="panelHint">Items on the Lists page that come back every so often: checked off and removed, each waits for its next day.</p>
+          <div id="listsRepeatsView"></div>
+        </section>
+
+        <!-- Help: opens this page's help, floating over the page (Layout.js) -->
+        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
+          <h3 id="helpTitle">Recurring Entries Help</h3>
+          <p>Everything that repeats, in four cards: your budget's recurring entries, your Calendar Fractals' entries that repeat, your meals that repeat (the Meals fractal's), and the Lists page's items that repeat. Recurring budget entries are added to your calendar for you, like paychecks and bills, on every day they land on from today on. They start with a checkmark: ✔️ Regular, ✔️✖️ Hidden, or ✔️⭕️ Transfer. Help on the home page explains what each refraction type does.</p>
+
+          <h4>Recurring Calendar Entries And Meal Entries</h4>
+          <ul>
+            <li><strong>Recurring Calendar Entries</strong> lists your Calendar Fractals' entries that repeat. Tap one to change it or delete it (for every time it repeats), or tap New Calendar Entry to add one; it starts with Repeat on. Turn Repeat off, and it's on its first day only, so it leaves this list.</li>
+            <li><strong>Recurring Meal Entries</strong> lists the meals that repeat, from the Kitchen tab or New Entry's Meal. Tap one to change it or delete it, or tap New Meal Entry. A meal filled in from a recipe follows the recipe while its title, foods, and notes are left as the recipe has them.</li>
+            <li>To change just one day of either, tap it on that day on Home's calendar.</li>
+          </ul>
+
+          <h4>Adding And Changing Budget Entries</h4>
+          <ul>
+            <li>Tap New Entry to add one, or tap a row to change it or delete it. A title too long for its column ends in "..." (on a phone, after a second line): tap the title to see it whole, and tap it again to cut it short.</li>
+            <li><strong>Placeholder</strong> makes every day it lands on a placeholder: a stand-in for an amount you expect, like an estimate for groceries. Its row and its days show in yellow, and each day's placeholder counts like any entry until that day passes, then it's deleted. With Placeholder on, <strong>Delete each one</strong> is a number of <strong>days ahead of the current day</strong>: it deletes them early, so the current day and the days after it, that many in all, don't have one (3 days ahead: today, tomorrow, and the day after); blank or 0 is once its own day passes. A day you change for it keeps its own Placeholder switch.</li>
+            <li><strong>Wavelength</strong> (once Wavelength Planning is on, on Bob's page) is what its title's money is for, one of your wavelengths, which every entry with the title shares.</li>
+            <li><strong>Remind Me</strong> sends a reminder that many days before each day it lands on (with reminders on in Settings), like an entry's own.</li>
+            <li><strong>Add A Note</strong>, at the very bottom under the buttons, gives the recurring entry a note of its own, as long as you like, and underlines its title in the table (each day it lands on can have its own too: tap it on that day).</li>
+            <li>Two recurring entries can have the same title only when their refraction type or Equity account is different: Payday can be a Regular, a Hidden, and a Transfer recurring entry, and "Payday → Savings" and "Payday → HSA" are two different ones. If you add (or change) one so it matches another in title, type, and account, it says so, and you change the one that's there instead.</li>
+            <li>If two ever do match, they're listed at the top under "Needs a look": change one's title, type, or account, or delete one. Until then, on a day both land on, only the first one in the list does.</li>
+            <li>A Transfer with an account picked can come <strong>From</strong> another Equity account instead of In Bank, like moving money from Savings into an HSA every month: then In Bank stays the same.</li>
+            <li>For Hidden or Transfer, you can pick one of your Equity accounts, like Savings for a transfer into savings every payday. Each time it lands, a Transfer gives the account the opposite amount (a Transfer cost adds to it), and a Hidden entry its own amount (a Hidden cost takes from it). With an account picked, tap % next to the amount to make it a percent of the account's balance instead: each day it lands works out its own, from the balance as that day starts, and the table shows the percent. Help on the Equity page has more.</li>
+            <li><strong>% of something else:</strong> any recurring entry's amount can be a %. Tap % (or tap it again) for <strong>A Percent Of</strong>: pick another recurring entry (this one is that percent of its amount each time it lands, like 10% of a Paycheck) or an Equity account (that percent of its balance the day it lands). What it's a percent of shows under the amount; tap it to pick another.</li>
+            <li>The little ? next to Refraction Type shows what each type does.</li>
+            <li><strong>Its Days</strong>, in a recurring entry's window, lists every day it's on (on the calendar, in History, and in Upcoming), newest first. Tap one to change just that day.</li>
+            <li>To change just one day, tap that day on the calendar, then tap the entry. That makes a temporary recurring entry (like ❗️✔️) for that day only.</li>
+            <li>Changing a recurring entry's title or refraction type takes the days you changed for it along (from today on), so they keep their amounts, and a day you deleted it from stays deleted.</li>
+          </ul>
+
+          <h4>When They Land</h4>
+          <ul>
+            <li><strong>Frequency</strong> is a number and Days, Weeks, or Months, like every 2 weeks. It counts from the Start Date: every 2 weeks lands on the Start Date, then 14 days later, and so on.</li>
+            <li>Months land on the Start Date's day of the month, or on the month's last day when the month is shorter (an entry that starts on the 31st lands on the 30th in 30-day months). Every 12 months is once a year.</li>
+            <li>For something on the 1st and the 15th, add two monthly entries with different titles, like Paycheck 1st and Paycheck 15th. (An older recurring entry set to Semi-Monthly still lands on the 1st and 15th.)</li>
+            <li><strong>End Date</strong> is the last day it can land on. Leave it blank to keep it going.</li>
+            <li><strong>Until $0</strong> (under End Date, for a Hidden or Transfer entry with an Equity account, like a loan's payment) finds the day that account gets to $0.00 with everything planned, then ends the payments the day before and puts a last payment of only what's left on that day, so it lands on $0.00 exactly. It asks first.</li>
+            <li>Moving the End Date earlier turns any days you changed after it (from today on, like ❗️✔️) into plain unique entries, since there's nothing left for them to hold back; a $0.00 one goes away.</li>
+          </ul>
+
+          <h4>Days That Already Passed</h4>
+          <p>Once a day passes, its recurring entries turn into unique entries (like ❗️✔️), so changing or deleting a recurring entry only changes today and later. Deleting one stops it from today on, and any days you changed for it keep their changes.</p>
+
+          <h4>Monthly And Yearly</h4>
+          <p>At the top, Monthly is about how much your recurring costs add up to each month (every 2 weeks counts as a little over twice a month). Yearly is what you've spent so far this year, plus every recurring cost still to land this year. <strong>Without transfers</strong> leaves ⭕️ Transfers out, since that money is still yours, and <strong>All entries</strong> counts them too (✖️ Hidden costs count in both, like any cost). Each of the page's four sections starts shut: tap its heading to open it.</p>
+
+          <h4>Edit</h4>
+          <p>Tap Edit to drag rows by their ≡ bar, add sections (+ Section) to group your rows, or check rows and delete them. A section's heading brings its whole section with it (its rows, up to the next heading), between two other sections or to the end. In Edit, tap a section's name to change it; out of Edit, a tap on a heading folds its rows away or opens them.</p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

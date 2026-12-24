@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" class="noJs">
+  <head>
+    <script src="/testing/Javascript/Boot.js"></script>
+    <link rel="stylesheet" href="/testing/stylesheet.css?v=dbd690a29b">
+    <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/testing/budgetStyle.css?v=16ed0a0dae">
+    <link rel="stylesheet" href="/testing/themes.css?v=31fb08fe1c">
+    <title>Prismal Planning - Business</title>
+    <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Prismal Business" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Open Graph / Social Media Preview Cards -->
+    <meta property="og:title" content="Prismal Planning - Business">
+    <meta property="og:description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
+    <meta property="og:image" content="https://prismalplanning.org/Favicon/og-image.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://prismalplanning.org">
+    <!-- Modern Favicons -->
+    <link rel="icon" type="image/png" href="/Favicon/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/Favicon/favicon.svg" />
+    <link rel="shortcut icon" href="/Favicon/favicon.ico" />
+
+    <!-- Apple Touch Icon (iOS Home Screen) -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/Favicon/apple-touch-icon.png" />
+
+
+    <!-- No Web App Manifest on purpose: browsers would offer to install the whole site as an app. Only the home
+         screen icons' pages are meant to be saved, each from its own link -->
+  </head>
+  <body>
+    <canvas id="constellations"></canvas>
+    <div id="transitionContainer">
+      <header>
+        <div class="brand">
+          <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
+          <div class="brandText stacked">
+            <h1>Business</h1>
+            <h2 translate="no">Prismal Planning</h2>
+          </div>
+        </div>
+        <nav class="navButtons" aria-label="Pages">
+          <a id="menuBack" class="navButton" href="/testing/menu/">
+            <img class="navIcon" src="/Resources/Icons/BackNav.webp?v=5fc649006a" alt="">
+            <span>Back</span>
+          </a>
+          <a class="navButton" href="/testing/">
+            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <span>Home</span>
+          </a>
+          <a id="logoutButton" class="navButton logoutButton" href="logout">
+            <img class="navIcon" src="/Resources/Icons/Logout.webp?v=38a63f5bfb" alt="">
+            <span>Logout</span>
+          </a>
+        </nav>
+      </header>
+      <main>
+        <!-- Business Mode's page (Budget Pages.js renderBusinessPage): the year's figures, each part's entries, and the
+             owners -->
+        <div id="pageToolbar" class="tableToolbar"></div>
+        <div id="panelSlot"></div>
+        <p id="dataStatus" class="dataStatus">Loading...</p>
+        <div id="dataView"></div>
+
+        <!-- Help: opens this page's help, floating over the page (Layout.js) -->
+        <button class="helpButton" type="button" data-toggle="helpView" aria-controls="helpView" aria-expanded="false">Help</button>
+        <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
+          <h3 id="helpTitle">Business Help</h3>
+          <p>The Business page is for a budget its owner turned Business Mode on for (Budgets, Calendars &amp; Spreadsheets, in the Menu, under Budgets). Only that budget has it; your other budgets stay as they are.</p>
+
+          <h4>How Entries Count</h4>
+          <ul>
+            <li>The entry's refraction type decides it: a <strong>❗️ Regular</strong> or <strong>✖️ Hidden</strong> gain is revenue, and a cost is an expense. A <strong>⭕️ Transfer</strong> counts nowhere: money moving between the business's own accounts, a loan borrowed or paid back, or sales tax collected or paid.</li>
+            <li>In Business Mode, the refraction types have three more: <strong>🏷️ Asset</strong> (something the business owns, bought or sold with its money), <strong>📥 Contribution</strong> (an owner putting money in), and <strong>📤 Distribution</strong> (an owner taking money out). Each changes In Bank like a Transfer, or with <strong>No money went through the business's account</strong> on, In Bank stays the same (something an owner gave, a cost an owner paid themselves, or a write-off). With more than one owner, pick whose it is under <strong>Owner</strong>.</li>
+            <li>An Asset, Contribution, or Distribution goes by its title: every entry with that title is the same type, for the same owner, and typing that title in New Entry picks it again, the way its last entry went.</li>
+            <li>An entry counts once its day has passed (days before today), from History and the calendar, each year on its own.</li>
+            <li><strong>Help With Business Entries</strong>, beside Help at the bottom of Home, says how to enter each kind of business money: assets bought or given by an owner, contributions, distributions, loans, sales tax, owners' taxes, and write-offs.</li>
+          </ul>
+
+          <h4>What It Shows</h4>
+          <ul>
+            <li><strong>Revenue</strong> and <strong>Expenses</strong> add up their entries, and <strong>Profit</strong> is the two together.</li>
+            <li><strong>Assets</strong> adds up its entries, and each owner shows what they put in (gains), took out (costs), and the two together.</li>
+            <li>A budget with titles kept in <strong>Loans</strong>, <strong>Sales Tax</strong>, <strong>Tax Payments</strong>, or <strong>Asset Purchases</strong> from before shows those too (and their rows on Taxes): those titles still count there, whatever their type.</li>
+            <li><strong>Taxes</strong> has the year's figures whoever does the business's taxes asks for: revenue, expenses, and profit; what was paid for assets, and their value at the year's end; and each owner's contributions, distributions, and capital at the year's end (what they put in, less what they took out, with an equal share of the profit since the budget's first day). <strong>Download For An Accountant</strong> saves the year's entries and those figures as a .csv file.</li>
+            <li>Each category's entries are listed under it, newest first: tap its name to open or close the list.</li>
+            <li>Pick another year at the top to see that one.</li>
+          </ul>
+
+          <h4>Owners</h4>
+          <p>Tap <strong>Edit Owners</strong> under Owners to add the business's owners by name (or change one's name), then enter what each puts in or takes out as their Contributions and Distributions. An owner whose Contributions or Distributions still have entries can't be taken out until those are another owner's: rename one instead.</p>
+          <p>These are estimates from your entries, not tax or legal advice.</p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
