@@ -2398,13 +2398,40 @@ function siteEntryBehind() {
   return history.length > 1 && getReferrerInfo().IS_INTERNAL_REFERRER;
 }
 
-// A new entry, one deeper
+// Whether the browser scrolls the page back to where the entry showing was left, as it does when a page is gone back to
+function browserKeepsScroll(KEEPS) {
+  try { history.scrollRestoration = KEEPS ? "auto" : "manual"; } catch {}
+}
+
+// A new entry, one deeper. The one it covers won't scroll the page when it shows again: the page scrolls behind an open
+// window (to a day on the calendar, for a new entry), and stays there as the window closes. Once it shows, it's as it
+// was, so Back from another page still finds the page where it was left.
 function pushBackEntry() {
+  browserKeepsScroll(false);
   try {
     history.pushState({ [BACK_KEY]: true, depth: BACK_DEPTH + 1 }, "", location.href);
     BACK_DEPTH++;
     BACK_HREF = location.href;
   } catch {}
+  browserKeepsScroll(true);
+}
+
+// A phone's keyboard can scroll the page behind a window as one of its boxes takes the focus: with no finger having
+// scrolled it, the page goes back to where it was as the first window opened, once they're all closed
+let OPENED_AT = 0;      // Where the page was scrolled to then
+let PAGE_MOVED = "";    // What has scrolled it since: "finger", "keyboard", or nothing
+let FINGER_AT = -Infinity;
+window.addEventListener("touchmove", () => { FINGER_AT = performance.now(); }, { capture: true, passive: true });
+window.addEventListener("scroll", () => {
+  if (BACK_LAYERS.length === 0) return;
+  if (performance.now() - FINGER_AT < 2000) PAGE_MOVED = "finger"; // (It goes on a moment after the finger lifts)
+  else if (!PAGE_MOVED && window.matchMedia("(pointer: coarse)").matches && document.activeElement?.matches("input, textarea")) PAGE_MOVED = "keyboard";
+}, { passive: true });
+
+function undoKeyboardScroll() {
+  if (BACK_LAYERS.length > 0) return;
+  if (PAGE_MOVED === "keyboard") window.scrollTo(0, OPENED_AT);
+  PAGE_MOVED = "";
 }
 
 // The page's own way back (Back went past every window and the guard). An icon's page with its Back showing goes where
@@ -2444,6 +2471,7 @@ window.BackLayers = {
   // EL (a floating window) just opened: Back closes it with CLOSE()
   opened(EL, CLOSE) {
     if (!EL || BACK_LAYERS.some(LAYER => LAYER.el === EL)) return;
+    if (BACK_LAYERS.length === 0) { OPENED_AT = window.scrollY; PAGE_MOVED = ""; }
     const LAYER = { el: EL, close: CLOSE };
     LAYER.observer = new MutationObserver(() => { if (layerGone(EL)) layerClosed(LAYER); });
     LAYER.observer.observe(EL, { attributes: true, attributeFilter: ["class", "hidden"] });
@@ -2486,6 +2514,7 @@ window.addEventListener("popstate", (EVENT) => {
     return;
   }
   BACK_HREF = location.href;
+  setTimeout(() => browserKeepsScroll(true), 0); // (Once this step is over: pushBackEntry)
   const DEPTH = depthOf(EVENT.state);
   const STEPS = BACK_DEPTH - DEPTH;
   BACK_DEPTH = DEPTH;
@@ -2496,6 +2525,7 @@ window.addEventListener("popstate", (EVENT) => {
     // open: it gets another)
     const MISSING = BACK_IGNORE > 0 ? 0 : (BACK_GUARD ? 1 : 0) + BACK_LAYERS.length - BACK_DEPTH;
     for (let ADDED = 0; ADDED < MISSING; ADDED++) pushBackEntry();
+    undoKeyboardScroll();
     return;
   }
   // (Forward is the browser's own)
@@ -2504,6 +2534,7 @@ window.addEventListener("popstate", (EVENT) => {
     if (TOP) {
       TOP.observer.disconnect();
       try { TOP.close(); } catch (ERROR) { console.warn("Couldn't close a window for Back:", ERROR); }
+      undoKeyboardScroll();
       continue;
     }
     goBackFromPage();
@@ -2524,6 +2555,7 @@ for (const TYPE of ["pointerup", "keydown"]) document.addEventListener(TYPE, add
 // Shown (loaded, or brought back by Back or Forward): where the entry showing is, and an entry deeper than the page has
 // open (its windows closed as the page was left) goes back to the one it needs
 function placeBackEntry() {
+  browserKeepsScroll(true); // (One left with a window open)
   BACK_HREF = location.href;
   BACK_DEPTH = depthOf(history.state);
   BACK_GUARD = BACK_DEPTH >= 1 && !!(backTarget() || document.getElementById("menuBack"));
