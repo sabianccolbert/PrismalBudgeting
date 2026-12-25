@@ -260,7 +260,8 @@ const Taxes = (() => {
       }
     }
     answers.notSure = Array.isArray(stored.notSure) ? stored.notSure.filter(id => known.has(id)) : [];
-    answers.w2s = Array.isArray(stored.w2s) ? stored.w2s.slice(0, MAX_W2S).map(normalizeW2) : [];
+    // (One kept with nothing in it was skipped with Not Sure: it's still to come)
+    answers.w2s = Array.isArray(stored.w2s) ? stored.w2s.slice(0, MAX_W2S).map(w2 => normalizeW2(w2 ?? { missing: true })) : [];
     if (stored.marks && typeof stored.marks === "object") {
       for (const [key, mark] of Object.entries(stored.marks)) if (key !== "__proto__" && MARKS.some(item => item.key === mark)) answers.marks[key] = mark;
     }
@@ -554,8 +555,8 @@ const Taxes = (() => {
     w2.source = stored.source === "pdf" ? "pdf" : "typed";
     return w2;
   }
-  // (One skipped has no boxes yet)
-  const w2s = () => Array.from(A.w2s.slice(0, Math.min(amount("w2Count"), MAX_W2S)), w2 => w2 || normalizeW2({ missing: true }));
+  // The W-2s, as many as the count says (one not filled in yet is still to come)
+  const w2s = () => Array.from({ length: Math.min(amount("w2Count"), MAX_W2S) }, (_, n) => A.w2s[n] || normalizeW2({ missing: true }));
   const w2Total = (key) => money(w2s().reduce((sum, w2) => sum + (w2[key] || 0), 0));
   // The year's total of a box 12 code across the W-2s (0 for none)
   function w2Code(code) {
@@ -954,11 +955,11 @@ const Taxes = (() => {
     const niitFrom = mfs ? F.niit.fromMfs : joint || status === "qss" ? F.niit.fromMfj : F.niit.from;
     const niit = money(Math.min(investment, Math.max(0, agi - niitFrom)) * F.niit.rate / 100);
     const totalTax = money(Math.max(0, incomeTax - nonrefundable) + seTax + householdTax + extraMedicare + tipsTax + payoutTax + niit);
-    // Payments. Social Security withheld past its most is each person's own, from two or more employers.
-    const excessSocialSecurity = money(["you", "spouse"].reduce((total, who) => {
-      const own = personW2s(who);
-      return total + (own.length > 1 ? Math.max(0, sum(own, "box4") - ss.wageBase * 6.2 / 100) : 0);
-    }, 0));
+    // Payments. Social Security withheld past its most is each person's own, from two or more employers: what one employer
+    // took past the most is that employer's to give back.
+    const mostWithheld = money(ss.wageBase * 6.2 / 100);
+    const excessSocialSecurity = money(["you", "spouse"].reduce((total, who) =>
+      total + Math.max(0, personW2s(who).reduce((taken, w2) => taken + Math.min(w2.box4 || 0, mostWithheld), 0) - mostWithheld), 0));
     const medicareWithheldExtra = money(Math.max(0, w2Total("box6") - w2Total("box5") * 1.45 / 100));
     const payments = money(w2Total("box2") + amount("formWithheld") + amount("estimates") + amount("lastRefund") + additionalChild + aotcRefundable + eitc + excessSocialSecurity + medicareWithheldExtra);
     const result = money(payments - totalTax);

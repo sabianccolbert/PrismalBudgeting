@@ -988,14 +988,16 @@ button.listDayAdd:hover { background: var(--raised); }
   .dayNumber { font-size: 15px; }
   .dayNumber.isFirst { font-size: 12.5px; }
   .isToday .dayNumber { margin: -1px 0 -1px -2px; padding: 1px 6px; }
-  .dayBank { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+  /* (Smaller on a narrower phone, and the longest closer together, so five digits and a minus fit in the day) */
+  .dayBank { grid-column: 1 / -1; margin: 0; font-size: clamp(9.5px, 3.06vw, 12px); }
+  .dayBank .isLong { letter-spacing: -0.07em; }
   .dayMarks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; align-items: center; }
   .markNames { display: none; }
   .dayMark { gap: 4px; line-height: 1.15; }
   .markMore { font-size: 12px; line-height: 1.15; }
   .calendarCard.hasOpenDay .elastic-table:not(.guestDays) .cell-content { gap: 2px; padding-bottom: 3px; }
   .calendarCard.hasOpenDay .dayTop { gap: 0 3px; min-height: 0; line-height: 1.15; }
-  .calendarCard.hasOpenDay .dayBank { font-size: 11px; }
+  .calendarCard.hasOpenDay .dayBank { font-size: clamp(9.5px, 3.06vw, 11px); }
   .calendarCard.hasOpenDay .dayMarks { gap: 1px 4px; }
   .calendarCard.hasOpenDay .dayMark { gap: 3px; }
   .calendarCard.hasOpenDay .dayMark > .mark { width: 11px; height: 11px; }

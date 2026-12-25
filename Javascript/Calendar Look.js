@@ -1,8 +1,9 @@
 // Calendar Look: how the calendar's days look, on Home and the Quick Calendar page (window.CalendarLook). A day has its
 // number and In Bank at the top, a mark for each kind of entry on it with how many there are (with their names, on a
-// computer) or its entries themselves (Always Visible), and every line in full once the calendar is zoomed in. Under each week, In Bank is water: higher when there's
-// more. Holding a day down magnifies it, and sliding from there reads the days beside it. What each day says comes from
-// Process Budget.js (fillGuestDay) and Fractals.js; the day that's open is in Process Budget.js too (THE OPEN DAY).
+// computer) or its entries themselves (Always Visible), and every line in full once the calendar is zoomed in. Under
+// each week, In Bank is water: higher when there's more. Holding a day down magnifies it, and sliding from there reads
+// the days beside it. What each day says comes from Process Budget.js (fillGuestDay) and Fractals.js; the day that's
+// open is in Process Budget.js too (THE OPEN DAY).
 
 window.CalendarLook = (() => {
   "use strict";
@@ -46,8 +47,12 @@ window.CalendarLook = (() => {
   };
 
   const toneOf = (amount) => (Math.round(amount * 100) < 0 ? "negative" : Math.round(amount * 100) > 0 ? "positive" : "isZero");
-  // (Whole dollars, where a phone's day has no room for the cents)
-  const wholeMoney = (amount) => `${amount < 0 ? "-" : ""}$${Math.abs(amount) >= 100000 ? `${Math.floor(Math.abs(amount) / 1000)}K` : Math.floor(Math.abs(amount))}`;
+  // (Whole dollars, where a phone's day has no room for the cents: thousands from $100,000, millions from $10,000,000)
+  const wholeMoney = (amount) => {
+    const size = Math.abs(amount);
+    const words = size >= 100000000 ? `${Math.floor(size / 1000000)}M` : size >= 10000000 ? `${Math.floor(size / 100000) / 10}M` : size >= 100000 ? `${Math.floor(size / 1000)}K` : Math.floor(size);
+    return `${amount < 0 ? "-" : ""}$${words}`;
+  };
 
   // One kind of entry on a day: its mark, how many, their names, and what they add up to
   function kindRow(kind, entries) {
@@ -117,7 +122,9 @@ window.CalendarLook = (() => {
     top.append(el("span", `dayNumber${first ? " isFirst" : ""}`, first ? `${MONTHS[date.getMonth()]} 1` : String(date.getDate())), window.Icons.mark("bell"));
     if (balance !== null) {
       const bank = el("span", "dayBank");
-      bank.append(el("span", "exact", formatMoney(balance)), el("span", "about", wholeMoney(balance)));
+      // (The longest, like -$12345, are drawn closer on a phone: tide.css)
+      const about = wholeMoney(balance);
+      bank.append(el("span", "exact", formatMoney(balance)), el("span", about.length > 6 ? "about isLong" : "about", about));
       top.append(bank);
     }
     return top;
