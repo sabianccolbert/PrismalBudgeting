@@ -174,17 +174,20 @@
     }
   });
 
-  // Move the calendar so a day is in its first week (kept inside its range). A zoomed day closes first.
-  function moveCalendar(date) {
+  // Move the calendar so a day is in its first week (kept inside its range). An open day closes first, unless keepDay (the
+  // calendar is moving to it: showWeeksOf).
+  function moveCalendar(date, keepDay = false) {
     const anchor = date < range.first ? range.first : date > range.last ? range.last : createSafeMidnight(date);
     const latest = addDays(range.last, -(CALENDAR_DAYS - 1));
     const start = addDays(anchor, -anchor.getDay());
     viewAnchor = anchor;
     viewStart = start > latest ? latest : start;
     listScrollTo = "today";
-    if (activeEditCell) closeZoomedDay(true);
+    if (activeEditCell && !keepDay) closeZoomedDay(true);
     renderCalendar();
   }
+  // The weeks with a day in them, for one that's opening (Process Budget.js openDayOf)
+  window.showWeeksOf = (date) => moveCalendar(date, true);
 
   // Draw the five weeks showing: each day's date and its calendar entries (fillGuestDay in Process Budget.js draws a day
   // with no budget lines the same way Home does), the header's month and year, and how many entries are waiting
@@ -321,22 +324,22 @@
       moveCalendar(new Date(Number(year.value), viewAnchor.getMonth(), Math.min(viewAnchor.getDate(), lastDay)));
     });
     document.getElementById("addEventButton").addEventListener("click", (event) => window.Fractals.openNewEvent(event.currentTarget, { date: today }));
-    // While a date box is waiting, tapping a day fills it in instead of zooming the day (like on Home)
+    // While a date box is waiting, tapping a day fills it in instead of opening the day (like on Home)
     document.querySelector(".elastic-table").addEventListener("click", BudgetUI.pickTappedDay, true);
-    // An entry held down, or right-clicked, on a zoomed day or one that isn't (the line nearest the finger there): its
-    // quick menu, as on Home, with Full Editing (Fractals.quickMenu; with it off, or for one waiting, it opens as a tap
-    // opens it)
-    BudgetUI.wireQuickMenus(document.querySelector(".elastic-table"), ".fractalEvent", (target, point) => {
-      const td = target.closest("td");
-      return !td || td.classList.contains("isZoomClosing") ? false : window.Fractals.quickMenu(target, point);
-    }, BudgetUI.dayLineUnder(".fractalEvent"));
+    // An entry right-clicked in the weeks: its quick menu, as on Home, with Full Editing (Fractals.quickMenu; with it off, or
+    // for one waiting, it opens as a tap opens it)
+    const QUICK_LINES = ".fractalEvent, .dayMark[data-event]";
+    BudgetUI.wireQuickMenus(document.querySelector(".elastic-table"), QUICK_LINES,
+      (target, point) => (target.closest("td")?.classList.contains("isZoomClosing") || window.CalendarLook?.glassOn() ? false : window.Fractals.quickMenu(target, point)),
+      BudgetUI.dayLineUnder(QUICK_LINES));
   }
 
-  // The calendar's entries or the fractals checked changed: the days draw again (a zoomed one too, at its new size)
+  // The calendar's entries or the fractals checked changed: the days draw again (the open one too)
   document.addEventListener("fractals:changed", () => {
     if (!window.Fractals.data()) return;
     renderCalendar();
-    if (activeEditCell) refitZoomedDay();
+    refreshGuestDay();
+    if (CLASSIC_STYLE && activeEditCell) refitZoomedDay();
   });
 
   // Coming back to the page shows what changed on the calendar meanwhile (and which waiting entries joined it), and reads

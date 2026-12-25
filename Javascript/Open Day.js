@@ -1,0 +1,420 @@
+// Open Day: how a day of the calendar looks and opens in the Modern style (Boot.js STYLE; Classic's is Classic Days.js).
+// A tapped day opens under the calendar's five weeks (#openDay, on Home and the Quick Calendar page), so the weeks stay
+// together, and its own day in them shows which one it is. The open day has its In Bank and entries, its calendar entries
+// beside their hours, and its meals. It's a cell of a table of its own (table.guestDays), drawn from wherever the budget
+// has the day: History, the calendar, or the days after it (Process Budget.js THE CALENDAR'S DAYS, which has what both
+// styles do with a day). activeEditCell is that cell while a day is open. Tapping its day again, its ×, or Escape closes it.
+
+let openedDay = null; // { cell (the open day's), time (its date, as a number) }, while a day is open
+
+// Draw one of the weeks' days in its cell: its lines, then its calendar entries (Fractals.js), and how it looks all the
+// way out (Calendar Look.js). text: the day as its budget stores it.
+function drawDay(td, date, text) {
+  td.querySelector('.cell-content').replaceChildren(...dayLines(date, text));
+  markDay(td, date, text);
+  td.classList.toggle('isPicked', !!openedDay && openedDay.time === date.getTime());
+  if (window.Fractals) window.Fractals.renderDay(td, date);
+  window.CalendarLook?.dress(td, date, shownDayText(text, date));
+  labelDay(td, date, shownDayText(text, date));
+}
+
+// 1. THE OPEN DAY
+
+// Its place on the page, made the first time a day opens: { box (the section), cell }
+let openDayParts = null;
+function openDayPlace() {
+  if (openDayParts && openDayParts.box.isConnected) return openDayParts;
+  let box = document.getElementById('openDay');
+  if (!box) {
+    const card = pageDayTable()?.closest('.budgetCard');
+    if (!card) return null;
+    box = document.createElement('section');
+    box.id = 'openDay';
+    box.className = 'openDay';
+    card.after(box);
+  }
+  const table = document.createElement('table');
+  table.className = 'elastic-table guestDays';
+  table.setAttribute('role', 'presentation');
+  const cell = table.createTBody().insertRow().insertCell();
+  cell.appendChild(Object.assign(document.createElement('div'), { className: 'cell-content' }));
+  table.addEventListener('click', openDayTap);
+  // An entry held down, or right-clicked: its quick menu (Edit, Move, Copy, Delete)
+  BudgetUI.wireQuickMenus(table, '.lineEntry, .fractalEvent', openDayQuickMenu);
+  wireDaySwipe(box);
+  box.replaceChildren(table);
+  openDayParts = { box, cell };
+  return openDayParts;
+}
+
+// The open day drawn: its name between ‹ and ›, what the calendar shows with its + ? and × buttons, then its money, its
+// calendar entries, and its meals (Fractals.js puts the last two in)
+function drawOpenDay(td, day) {
+  const content = td.querySelector('.cell-content');
+  const icon = window.Icons.icon;
+  const make = (tag, className, words) => Object.assign(document.createElement(tag), { className, textContent: words ?? '' });
+  const button = (className, label, face) => {
+    const made = make('button', className);
+    made.type = 'button';
+    made.setAttribute('aria-label', label);
+    made.title = label;
+    made.append(face);
+    return made;
+  };
+  // (Which of its buttons had the focus, to give it back once it's drawn again)
+  const focused = content.contains(document.activeElement) ? document.activeElement.closest('[data-stop]')?.dataset.stop : null;
+
+  const step = (by, label, name) => {
+    const made = button('iconButton dayStep', label, icon(name, 22));
+    made.dataset.step = by;
+    made.dataset.stop = `step${by}`;
+    made.disabled = !nextOpenDay(day.date, by);
+    return made;
+  };
+  const name = make('h2', 'openDate');
+  name.tabIndex = -1;
+  name.append(longDate(day.date));
+  if (day.date.getTime() === today.getTime()) name.append(' ', make('span', 'todayTag', 'Today'));
+  const names = make('div', 'openName');
+  names.append(step(-1, 'The day before', 'left'), name, step(1, 'The next day', 'right'));
+
+  const tools = make('div', 'openTools');
+  const view = cellViewButtons();
+  if (view) tools.append(view);
+  for (const [kind, label, face] of [['cellAdd', 'New entry on this day', icon('plus', 22)], ['cellHelp', 'Open day help', '?'], ['cellClose', 'Close day', icon('close', 22)]]) {
+    const made = button(`cell-action-btn ${kind} ${kind === 'cellHelp' ? 'helpButton' : 'iconButton'}`, label, face);
+    made.dataset.stop = kind;
+    if (kind === 'cellHelp') {
+      made.setAttribute('aria-haspopup', 'dialog');
+      made.setAttribute('aria-expanded', 'false');
+    }
+    tools.append(made);
+  }
+  const head = make('div', 'openHead');
+  head.append(names, tools);
+
+  const body = make('div', 'openBody');
+  const shows = window.Fractals ? window.Fractals.view() : 'budget';
+  if (shows !== 'calendar' && !window.Fractals?.isQuick()) {
+    const money = make('div', 'openMoney');
+    const lines = dayLines(day.date, day.text).slice(1);
+    const system = lines.filter(line => line.classList.contains('lineSystem'));
+    const entries = lines.filter(line => !line.classList.contains('lineSystem'));
+    const bank = system.shift();
+    if (bank) {
+      bank.classList.add('openBank');
+      money.append(bank);
+    }
+    if (system.length) {
+      const totals = make('div', 'openTotals');
+      totals.append(...system);
+      money.append(totals);
+    }
+    for (const row of entries) aboutEntry(row, day.text);
+    money.append(...(entries.length ? entries : [make('p', 'panelHint', day.kind === 'blank' ? "This day is before your budget's History." : 'No entries on this day.')]));
+    body.append(money);
+  }
+  content.replaceChildren(head, body);
+  markDay(td, day.date, day.text);
+  // (The bank's words say whose balance it is, and that it's the day's last)
+  td.closest('.openDay').setAttribute('aria-label', longDate(day.date));
+  if (window.Fractals) window.Fractals.renderDay(td, day.date);
+  labelDay(td, day.date, shownDayText(day.text, day.date));
+  if (focused) content.querySelector(`[data-stop="${focused}"]:not(:disabled)`)?.focus({ preventScroll: true });
+}
+
+// "Thursday, December 24", with its year in another year
+function longDate(date) {
+  const parts = { weekday: 'long', month: 'long', day: 'numeric' };
+  if (date.getFullYear() !== today.getFullYear()) parts.year = 'numeric';
+  return date.toLocaleDateString(undefined, parts);
+}
+
+// What an open day's entry is, in small words under its title (its type, and anything else about it), for the page's style to
+// show: they're not part of the entry's own words
+function aboutEntry(row, text) {
+  const line = row.classList.contains('lineEntry') ? row : row.querySelector('.lineEntry');
+  if (!line) return;
+  const read = readLine(String(text).split('\n')[Number(line.dataset.line)]);
+  const business = businessTypeOf(read.sprite, read.title, read.amount);
+  const type = business ? BUSINESS_TYPES.find(one => one.key === business)?.name : read.sprite.includes('✖') ? 'Hidden' : read.sprite.includes('⭕') ? 'Transfer' : 'Regular';
+  line.dataset.about = [type, read.sprite.includes('✔') ? 'repeats' : '', read.sprite.includes('➕') ? 'from a spreadsheet or calendar' : '', isPlaceholder(read.sprite) ? 'placeholder' : '', line.classList.contains('hasNote') ? 'has a note' : ''].filter(Boolean).join(', ');
+}
+
+// Open a day of the calendar's (closing any other). animate: false puts it there without moving the page or the focus.
+function zoomDay(cell, animate = true) {
+  const time = dayTime(cell);
+  if (time !== null) openDayOf(new Date(time), animate);
+}
+
+// Open any day of the budget: the weeks go to it first when they don't have it
+function zoomBudgetDay(date) {
+  openDayOf(date);
+}
+
+// Open a day (a Date) under the weeks: animate: with the page moved so the weeks and the day both show, and the focus on it
+function openDayOf(date, animate = true) {
+  const place = openDayPlace();
+  const table = pageDayTable();
+  if (!place || !table) return;
+  if (!dayCellOn(table, date)) window.showWeeksOf?.(date);
+  const day = budgetDayAt(date);
+  if (!day) return;
+  const wasOpen = !!activeEditCell;
+  const tall = weekHeight();
+  const { box, cell } = place;
+  window.editingCell = true;
+  activeEditCell = cell;
+  openedDay = { cell, time: day.date.getTime() };
+  cell.classList.add('is-editing');
+  fillGuestDay(cell, day);
+  box.hidden = false;
+  box.classList.toggle('isOpening', !wasOpen && !reducedMotion());
+  showPickedDay();
+  if (!wasOpen) afterOpenChange();
+  if (window.Fractals) window.Fractals.dayZoomed(cell);
+  if (!animate) return;
+  if (!document.querySelector('.budgetPanel')) box.querySelector('.openDate').focus({ preventScroll: true });
+  showOpenDay(box, table);
+  easeWeeks(tall);
+}
+
+// How tall a week is now, and the weeks easing from how tall they were (they're shorter over an open day), after anything
+// that measures the page
+const weekHeight = () => pageDayTable()?.tBodies[0].rows[0].offsetHeight || 0;
+function easeWeeks(from) {
+  const to = weekHeight();
+  if (!from || !to || Math.abs(from - to) < 8 || reducedMotion()) return;
+  for (const row of pageDayTable().tBodies[0].rows) row.animate?.([{ minHeight: `${from}px` }, { minHeight: `${to}px` }], { duration: 220, easing: 'ease-out' });
+}
+
+// The page moves so the weeks are at the top of the screen with the open day under them, or further on a short screen
+// (never up past where they are already)
+const OPEN_DAY_SHOWS = 330; // Pixels of the open day to have on the screen, or a little under half of a short one
+function showOpenDay(box, table) {
+  const above = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const weeks = (table.closest('.budgetCard') || table).getBoundingClientRect().top - above;
+  const day = box.getBoundingClientRect().top - window.innerHeight + Math.min(OPEN_DAY_SHOWS, window.innerHeight * 0.45);
+  const by = Math.max(weeks, day);
+  if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+// Which of the weeks' days is open, on the days
+function showPickedDay() {
+  const table = pageDayTable();
+  if (!table) return;
+  const cell = openedDay ? dayCellOn(table, new Date(openedDay.time)) : null;
+  table.querySelectorAll('td.isPicked').forEach(td => {
+    if (td === cell) return;
+    td.classList.remove('isPicked');
+    updateDayAccess(td);
+  });
+  if (cell && !cell.classList.contains('isPicked')) {
+    cell.classList.add('isPicked');
+    updateDayAccess(cell);
+  }
+}
+
+// A day opened, or closed: the weeks are shorter over an open one, and so is their water
+function afterOpenChange() {
+  document.documentElement.classList.toggle('dayZoomed', !!activeEditCell);
+  window.CalendarLook?.showZoom();
+  document.dispatchEvent(new CustomEvent('openday:changed'));
+}
+
+// Close the open day. immediate: with nothing else moving (the calendar going somewhere else, or the page being left)
+function closeZoomedDay(immediate = false) {
+  const cell = activeEditCell;
+  const time = openedDay?.time;
+  window.editingCell = false;
+  activeEditCell = null;
+  openedDay = null;
+  if (!cell) return;
+  const tall = weekHeight();
+  const box = cell.closest('.openDay');
+  const hadFocus = box.contains(document.activeElement) || document.activeElement === document.body;
+  cell.classList.remove('is-editing');
+  box.hidden = true;
+  cell.querySelector('.cell-content').replaceChildren();
+  showPickedDay();
+  afterOpenChange();
+  if (immediate) return;
+  // (The Tab key carries on from its day in the weeks)
+  const table = pageDayTable();
+  const own = table && time !== undefined ? dayCellOn(table, new Date(time)) : null;
+  if (hadFocus && own) {
+    own.querySelector('.cell-content').focus({ preventScroll: true });
+    own.scrollIntoView({ block: 'nearest' });
+  }
+  easeWeeks(tall);
+}
+
+// The day step days from a day (1: the next day, -1: the day before), or null past the calendar's first or last day
+function nextOpenDay(date, step) {
+  return budgetDayAt(addDays(date, step));
+}
+
+// The open day moves to the next day (step 1) or the day before it (-1), sliding across; the page stays where it is, since
+// the open day is always in the same place. dragged: how far a finger had already moved it sideways.
+const DAY_SLIDE_MS = 240;
+function slideToDay(step, dragged = 0) {
+  if (!activeEditCell || !openedDay) return;
+  const next = nextOpenDay(new Date(openedDay.time), step);
+  if (!next) return;
+  window.Sounds?.play('soft');
+  const content = activeEditCell.querySelector('.cell-content');
+  const hadFocus = content.contains(document.activeElement);
+  openDayOf(next.date, false);
+  // (The button tapped keeps the focus; from anywhere else on the day it goes to the new day's name, so that's read out)
+  if (hadFocus && !content.contains(document.activeElement)) content.querySelector('.openDate').focus({ preventScroll: true });
+  if (reducedMotion() || !content.animate) return;
+  content.animate([{ transform: `translateX(${step * 70 + dragged * 0.3}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: DAY_SLIDE_MS, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' });
+}
+
+// After a change, the open day shows its day as it is now
+function refreshGuestDay() {
+  if (!activeEditCell || !openedDay) return;
+  const day = budgetDayAt(new Date(openedDay.time));
+  if (day) fillGuestDay(activeEditCell, day);
+  else closeZoomedDay(true);
+}
+
+document.addEventListener('budget:updated', refreshGuestDay);
+
+// The open day goes away when the page is left (so Back never shows it still open)
+window.FloatingWindows?.closeOnPageExit(() => closeZoomedDay(true));
+
+// 2. TAPS, KEYS, AND SWIPES
+
+const wiredTables = new WeakSet();
+
+// Tapping a day opens it, and holding one down magnifies it (Calendar Look.js), on this table (once)
+function wireElasticTable(table) {
+  if (!table || wiredTables.has(table)) return;
+  wiredTables.add(table);
+  table.addEventListener('click', zoomTappedDay);
+  window.CalendarLook?.wireGlass(table);
+}
+
+// A tap on one of the weeks' days: it opens, or closes when it's the one that's open
+function zoomTappedDay(e) {
+  const cell = e.target.closest('td');
+  if (!cell || window.CalendarLook?.glassOn() || !cell.querySelector('.cell-content')?.childElementCount) return;
+  if (openedDay && dayTime(cell) === openedDay.time) closeZoomedDay();
+  else zoomDay(cell);
+}
+
+// A tap on the open day: its buttons, an entry (its options open; History's keep the balances), or a calendar day's In Bank
+// (it's set). Its calendar entries' taps are Fractals.js's.
+function openDayTap(event) {
+  const td = activeEditCell;
+  if (!td) return;
+  // (With Tap To Add on, a tap anywhere on a day is that day's)
+  if (BudgetUI.tapAddActive()) return BudgetUI.pickDate(new Date(openedDay.time), td);
+  const step = event.target.closest('.dayStep');
+  if (step) return slideToDay(Number(step.dataset.step));
+  const action = event.target.closest('.cell-action-btn');
+  if (action) {
+    if (action.classList.contains('cellHelp')) openDayHelp(action, td);
+    else if (action.classList.contains('cellAdd')) BudgetUI.openNewEntry(action, { date: new Date(openedDay.time) });
+    else {
+      BudgetUI.closeWaitingPanel();
+      closeZoomedDay();
+    }
+    return;
+  }
+  const lineEl = event.target.closest('.lineEntry, .lineInBank');
+  const day = lineEl ? budgetDayAt(new Date(openedDay.time)) : null;
+  if (!day) return;
+  if (lineEl.classList.contains('lineInBank')) {
+    if (day.kind === 'calendar') BudgetUI.openInBankOptions(lineEl, day.date);
+    return;
+  }
+  const lineIndex = Number(lineEl.dataset.line);
+  const line = day.text.split('\n')[lineIndex];
+  if (line) BudgetUI.openEntryOptions(lineEl, line, day.date, { lineIndex, inHistory: day.kind === 'history' });
+}
+
+// An open day's entry's quick menu (a budget entry's, or a calendar entry's)
+function openDayQuickMenu(target, point) {
+  if (target.classList.contains('fractalEvent')) return window.Fractals?.quickMenu(target, point);
+  const day = openedDay ? budgetDayAt(new Date(openedDay.time)) : null;
+  const lineIndex = Number(target.dataset.line);
+  const line = day ? String(day.text).split('\n')[lineIndex] : '';
+  if (!line) return false;
+  return BudgetUI.entryQuickMenu(target, line, day.date, { lineIndex, inHistory: day.kind === 'history', point });
+}
+
+// The arrow keys: on an open day, ← and → go to the day before and the next day; on one of the weeks' days, all four go to
+// the day that way. Escape closes the open day (not while typing, or with a window open).
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable], [role="radio"]') || document.querySelector('.budgetPanel, .datePicker, .timePicker, .helpView:not([hidden])')) return;
+  if (activeEditCell && e.key === 'Escape') return closeZoomedDay();
+  const across = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  const days = across || { ArrowUp: -7, ArrowDown: 7 }[e.key];
+  if (!days) return;
+  const from = e.target.closest?.('.elastic-table:not(.guestDays) td');
+  if (from) {
+    const to = dayTime(from) === null ? null : dayCellOn(from.closest('table'), addDays(new Date(dayTime(from)), days));
+    if (!to) return;
+    e.preventDefault();
+    to.querySelector('.cell-content').focus();
+  } else if (activeEditCell && across) {
+    e.preventDefault();
+    slideToDay(across);
+  }
+});
+
+// A finger moving sideways across the open day: the day moves with it, and letting go goes to the next day or the day
+// before. A finger on something that scrolls sideways (many calendar entries side by side) scrolls that first.
+const DAY_SWIPE_PX = 50;
+const DAY_DRAG_START_PX = 12;
+const DAY_DRAG_STRETCH = 0.3; // How much of a drag a day with none after it (or before it) gives
+let daySwipe = null; // { content, x, y, atLeft, atRight, dragging, offset } for the finger on the open day
+function wireDaySwipe(box) {
+  box.addEventListener('touchstart', (e) => {
+    daySwipe = null;
+    if (e.touches.length !== 1 || !activeEditCell) return;
+    const scroller = e.target.closest('.dayTimesScroll');
+    const most = scroller ? scroller.scrollWidth - scroller.clientWidth : 0;
+    const touch = e.touches[0];
+    daySwipe = { content: activeEditCell.querySelector('.cell-content'), x: touch.clientX, y: touch.clientY, atLeft: !scroller || scroller.scrollLeft <= 1, atRight: !scroller || scroller.scrollLeft >= most - 1, dragging: false, offset: 0 };
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => {
+    const swipe = daySwipe;
+    if (!swipe || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - swipe.x;
+    const dy = e.touches[0].clientY - swipe.y;
+    if (!swipe.dragging) {
+      if (Math.hypot(dx, dy) < DAY_DRAG_START_PX) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.5 || !(dx < 0 ? swipe.atRight : swipe.atLeft)) {
+        daySwipe = null; // (A scroll, not a swipe)
+        return;
+      }
+      swipe.dragging = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    const moved = dx - Math.sign(dx) * DAY_DRAG_START_PX;
+    swipe.offset = nextOpenDay(new Date(openedDay.time), dx < 0 ? 1 : -1) ? moved : moved * DAY_DRAG_STRETCH;
+    if (!reducedMotion()) swipe.content.style.transform = `translateX(${swipe.offset}px)`;
+  }, { passive: false });
+  const settle = (swipe) => {
+    swipe.content.style.transform = '';
+    if (swipe.offset && !reducedMotion()) swipe.content.animate?.([{ transform: `translateX(${swipe.offset}px)` }, { transform: 'none' }], { duration: DAY_SLIDE_MS, easing: 'ease-out' });
+  };
+  box.addEventListener('touchend', () => {
+    const swipe = daySwipe;
+    daySwipe = null;
+    if (!swipe || !swipe.dragging || !openedDay) return;
+    const step = swipe.offset < 0 ? 1 : -1;
+    if (Math.abs(swipe.offset) < DAY_SWIPE_PX - DAY_DRAG_START_PX || !nextOpenDay(new Date(openedDay.time), step)) return settle(swipe);
+    swipe.content.style.transform = '';
+    slideToDay(step, swipe.offset);
+  });
+  box.addEventListener('touchcancel', () => {
+    if (daySwipe?.dragging) settle(daySwipe);
+    daySwipe = null;
+  });
+}
+
+wireElasticTable(document.querySelector('.elastic-table')); // The calendar on this page

@@ -5,10 +5,11 @@
     <!-- First, before anything loads: no request from this page says its address, which carries the key -->
     <meta name="referrer" content="no-referrer">
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" href="/stylesheet.css?v=dbd690a29b">
+    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/budgetStyle.css?v=16ed0a0dae">
-    <link rel="stylesheet" href="/themes.css?v=2768af58a9">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
     <title>Prismal Planning - Quick Calendar</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
     <meta name="robots" content="noindex, nofollow">
@@ -34,7 +35,7 @@
   <body>
     <canvas id="constellations"></canvas>
     <div id="transitionContainer">
-      <header>
+      <header class="pageBar">
         <div class="brand">
           <img src="/Resources/Prismal.webp?v=b498fd3810" alt="Prismal Logo" class="brand-icon">
           <div class="brandText">
@@ -43,12 +44,12 @@
         </div>
         <nav class="navButtons" aria-label="Pages">
           <a class="navButton" href="/">
-            <img class="navIcon" src="/Resources/Icons/HomeNav.webp?v=8adf7194df" alt="">
+            <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
             <span>Home</span>
           </a>
         </nav>
       </header>
-      <main>
+      <main class="quickCalendarPage">
         <p id="dataStatus" class="dataStatus">Loading...</p>
         <section id="setupCard" class="budgetCard settingsCard setupCard" aria-labelledby="setupHeading" hidden>
           <h3 id="setupHeading">Add This Page To Your Home Screen</h3>
@@ -115,77 +116,97 @@
              checked (Quick Calendar.js fills in the days, and Fractals.js their entries) -->
         <section id="calendarCard" class="budgetCard calendarCard" data-view="calendar" aria-labelledby="calendarTitle" hidden>
           <h2 id="calendarTitle" class="srOnly">Calendar</h2>
-          <div class="calendarHeader">
-            <div class="calendarShows">
-              <button id="fractalPicker" class="budgetPicker fractalPicker" type="button"></button>
+          <template data-style="classic">
+            <div class="calendarHeader">
+              <div class="calendarShows">
+                <button id="fractalPicker" class="budgetPicker fractalPicker" type="button"></button>
+              </div>
+              <div class="calendarNav">
+                <button id="calendarToday" class="budgetButton" type="button">Today</button>
+                <button id="calendarPrev" class="budgetButton calendarStep" type="button" aria-label="The month before">‹</button>
+                <select id="calendarMonth" class="selectInput calendarMonth" aria-label="Month"></select>
+                <button id="calendarNext" class="budgetButton calendarStep" type="button" aria-label="The next month">›</button>
+                <select id="calendarYear" class="selectInput calendarYear" aria-label="Year"></select>
+                <label class="checkboxField listModeSwitch">
+                  <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
+                  <span>List Mode</span>
+                </label>
+              </div>
             </div>
-            <div class="calendarNav">
-              <button id="calendarToday" class="budgetButton" type="button">Today</button>
-              <button id="calendarPrev" class="budgetButton calendarStep" type="button" aria-label="The month before">‹</button>
-              <select id="calendarMonth" class="selectInput calendarMonth" aria-label="Month"></select>
-              <button id="calendarNext" class="budgetButton calendarStep" type="button" aria-label="The next month">›</button>
-              <select id="calendarYear" class="selectInput calendarYear" aria-label="Year"></select>
-              <label class="checkboxField listModeSwitch">
-                <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
-                <span>List Mode</span>
-              </label>
+          </template>
+          <div class="calendarHeader" data-style="modern">
+            <div class="calendarNav" role="group" aria-label="The weeks showing">
+              <span class="monthPick"><select id="calendarMonth" class="calendarMonth" aria-label="Month"></select><svg class="icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></span>
+              <span class="monthPick"><select id="calendarYear" class="calendarYear" aria-label="Year"></select><svg class="icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></span>
+              <span class="monthSteps">
+                <button id="calendarPrev" class="iconButton calendarStep" type="button" aria-label="The month before" title="The month before"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+                <button id="calendarToday" class="plainButton" type="button">Today</button>
+                <button id="calendarNext" class="iconButton calendarStep" type="button" aria-label="The next month" title="The next month"><svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button>
+              </span>
             </div>
+            <button id="fractalPicker" class="budgetPicker fractalPicker" type="button"></button>
+            <label class="checkboxField listModeSwitch">
+              <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
+              <span>List Mode</span>
+            </label>
           </div>
           <!-- List Mode: the five weeks as one list that scrolls, in place of the table (Quick Calendar.js), kept on this
                device for each icon -->
           <div id="calendarList" class="calendarList" hidden></div>
-          <table class="elastic-table">
-            <thead>
-              <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-              <tr>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-                <td><div class="cell-content"></div></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="calendarScroll">
+            <table class="elastic-table">
+              <thead>
+                <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+                <tr>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                  <td><div class="cell-content"></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <!-- Help: opens this page's help, floating over the page (Layout.js). First, so it's the one that moves under the
@@ -201,15 +222,15 @@
             <li><strong>Calendar Fractals</strong> (above the calendar) lists your calendars, the ones your budget links from elsewhere (like one someone shares with you), and Holidays: check the ones to show.</li>
             <li><strong>Today</strong>, the month's ‹ and ›, and the month and year lists move the calendar, which shows five weeks. Days that passed are duller.</li>
             <li><strong>List Mode</strong> shows the five weeks as one list, each day with its entries and a + for a new one. This device remembers it for this icon.</li>
-            <li><strong>Tap a day</strong> to zoom in on it: its entries show beside the hours, or as a list with its List switch on. Swipe it left or right for the next day or the day before. Its <strong>?</strong> shows what you can tap, swipe, and hold on it.</li>
+            <li><strong>Tap a day</strong> to <span data-style="modern">open it under the five weeks</span><template data-style="classic">zoom in on it</template>: its entries show beside the hours, or as a list with its List switch on. Swipe it left or right for the next day or the day before. Its <strong>?</strong> shows what you can tap, swipe, and hold on it.</li>
             <li><strong>More Start Days</strong> (in New Entry) puts an entry or a meal on other days too: tap <strong>Tap To Add</strong>, tap each day on the calendar, then <strong>Done</strong>. A calendar entry keeps its length on each.</li>
-            <li><strong>New Entry</strong> (or a zoomed day's +) adds an entry: its title, Calendar Fractal, when it starts and ends (or All day), travel time, where it is, whether it repeats, alerts (before or after it starts, each one an alarm if you like), and a note. Its <strong>Meal</strong> button adds a meal instead, to the Meals fractal of the budget this icon was made in: its title, day, foods, and a note, whether it repeats, and Recipes (a window of that budget's recipes to fill it in from).</li>
+            <li><strong>New Entry</strong> (or <span data-style="modern">an open day's</span><template data-style="classic">a zoomed day's</template> +) adds an entry: its title, Calendar Fractal, when it starts and ends (or All day), travel time, where it is, whether it repeats, alerts (before or after it starts, each one an alarm if you like), and a note. Its <strong>Meal</strong> button adds a meal instead, to the Meals fractal of the budget this icon was made in: its title, day, foods, and a note, whether it repeats, and Recipes (a window of that budget's recipes to fill it in from).</li>
             <li><strong>Tap an entry</strong> to change it or delete it (a repeating one asks Just this day or Every time), or Copy it to another day. Entries shared with you and a linked calendar's only show.</li>
-            <li><strong>Hold an entry down</strong> (on a day, zoomed or not, or in a list), or right-click it, for <strong>Edit</strong>, <strong>Move</strong>, <strong>Copy</strong>, and <strong>Delete</strong>, with Full Editing on. A repeating one's Move and Delete are for that day alone (to change every one, use Edit and pick Every time), and a Delete can't be undone.</li>
+            <li><strong>Hold an entry down</strong> (on a day<template data-style="classic">, zoomed or not,</template> or in a list), or right-click it, for <strong>Edit</strong>, <strong>Move</strong>, <strong>Copy</strong>, and <strong>Delete</strong>, with Full Editing on. A repeating one's Move and Delete are for that day alone (to change every one, use Edit and pick Every time), and a Delete can't be undone.</li>
             <li><strong>Full Editing</strong> (in Settings' Signed-In Devices, on to start) lets this page change your calendar. With it off, what you add waits to join your calendar, and the entries already on it only show here.</li>
             <li><strong>Waiting entries</strong> (with a dashed edge) are the ones this icon added that haven't joined your calendar yet: a meal always waits, and an entry waits while Full Editing is off. They join the next time Prismal Planning opens on the device that made this icon (a meal, once its budget is open there; on any other device, they wait on Home to be added). Until then, tap one here to change it or delete it.</li>
             <li><strong>Home</strong> goes to Prismal Planning (its login page, in this page's theme, when this browser isn't signed in). Opened from your home screen, Home goes to Prismal Planning in the icon's own app (signing in there first when it isn't signed in), and the app stays on whatever page you leave it on for 15 minutes; after that, it comes back here by itself.</li>
-            <li><strong>Customize</strong> (at the bottom) picks this page's theme. Only this icon changes, and Automatic follows the theme in Settings. Its picture on your home screen is picked when the icon is made.</li>
+            <li><strong>Customize</strong> (at the bottom) picks this page's theme and style. Only this icon's theme changes, and Automatic follows the theme in Settings. The style, Modern or Classic, is for everything opened in this browser, or in this icon's app. Its picture on your home screen is picked when the icon is made.</li>
             <li>The icon stops working when your password changes, on Sign Out Everywhere, or when Quick Calendar icons are turned off in Settings.</li>
           </ul>
         </section>

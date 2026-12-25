@@ -1,9 +1,8 @@
-// Calendar Page: the home page. "Lowest in bank after today", Bob's message (his card opens his page, and shows his
-// warnings over the calendar, see BOB'S WARNINGS), the calendar's day cells, and the new-entry / entry-options
-// panels. The calendar shows any five weeks, from a year before the budget began to five years from today (THE CALENDAR'S
-// HEADER moves it), with the budget's entries, the calendar's (Fractals.js), or both.
-// Zooming a day is handled in Process Budget.js (LAYOUT FUNCTIONS); tapping an entry inside a
-// zoomed day opens its options here.
+// Calendar Page: the home page. The bar's In Bank and Lowest, Bob's message (his card opens his page, and shows his
+// warnings over the calendar, see BOB'S WARNINGS), and the calendar's days. The calendar shows any five weeks, from a year
+// before the budget began to five years from today (THE CALENDAR'S CONTROLS moves it), with the budget's entries, the
+// calendar's (Fractals.js), or both. How a day looks in the weeks is in Calendar Look.js, and the day that's open under
+// them is in Process Budget.js (THE OPEN DAY).
 
 // =====================================================================
 // #region SETUP
@@ -22,14 +21,14 @@ window.workspaceReady.then((loaded) => {
   wireCalendar();
   wireCalendarHeader();
   wireGettingStarted();
-  BudgetUI.wireUndoButtons();
+  showWelcome();
   wireQuickWaiting();
   wireCalendarWaiting();
   wireBobWarnings();
   wireShownAccount();
+  wireFigures();
   openLinkedDay();
-  // (New Entry starts as a budget entry; its long buttons switch to a calendar entry or a meal)
-  document.getElementById("addEntryButton")?.addEventListener("click", (event) => BudgetUI.openNewEntry(event.currentTarget, { kind: "budget" }));
+  openLinkedSetup();
   document.getElementById("quickEntryButton")?.addEventListener("click", (event) => openQuickEntrySetup(event.currentTarget));
   document.getElementById("quickCalendarButton")?.addEventListener("click", (event) => openQuickCalendarSetup(event.currentTarget));
   document.getElementById("lookAheadButton")?.addEventListener("click", (event) => openLookAheadPanel(event.currentTarget));
@@ -44,28 +43,21 @@ window.workspaceReady.then((loaded) => {
 document.addEventListener("budget:updated", (event) => {
   if (!workspaceLoaded) return;
   // (A search that changed nothing else: Home's days don't show it, so they aren't drawn again)
-  if (event.detail && event.detail.search) {
-    BudgetUI.renderUndoButtons();
-    renderOtherEdits();
-    return;
-  }
+  if (event.detail && event.detail.search) return;
   renderHome();
 });
 
-// The calendar's entries, the fractals checked, or what the calendar shows changed: the days draw again (a zoomed one
-// too, at its new size)
+// The calendar's entries, the fractals checked, or what the calendar shows changed: the days draw again (the open one too)
 document.addEventListener("fractals:changed", () => {
   if (!workspaceLoaded) return;
   renderCalendar();
   renderCalendarWaiting();
-  if (activeEditCell) {
-    refreshGuestDay();
-    refitZoomedDay();
-  }
+  refreshGuestDay();
+  if (CLASSIC_STYLE && activeEditCell) refitZoomedDay(); // (The day itself is what's open there, at its new size)
 });
 
-// A reminder square tapped (REMINDER SQUARES in Process Budget.js) changes which days glow yellow: only the glows and
-// squares change then (the days stay as they are, so a zoomed day doesn't move under the next tap)
+// A reminder's bell tapped (REMINDER SQUARES in Process Budget.js) changes which days have the yellow bar: only the bars and
+// bells change then (the days stay as they are, so the open day doesn't move under the next tap)
 document.addEventListener("reminders:ok", (event) => {
   if (!workspaceLoaded) return;
   if (!event.detail || !event.detail.squares) return renderCalendar();
@@ -92,7 +84,7 @@ document.addEventListener("reminders:ok", (event) => {
 document.addEventListener("kitchen:settings", () => {
   if (!workspaceLoaded) return;
   renderCalendar();
-  if (activeEditCell) refreshGuestDay();
+  refreshGuestDay();
 });
 
 // Coming back to the page shows what another device (or someone sharing an entry) changed on the calendar meanwhile
@@ -116,8 +108,6 @@ function renderHome() {
   renderCalendarWaiting();
   renderCalendar();
   renderInfoRow();
-  BudgetUI.renderUndoButtons();
-  renderOtherEdits();
 }
 
 //#endregion
@@ -227,6 +217,55 @@ function isGettingStarted() {
   try { stored = localStorage.getItem(GETTING_STARTED_KEY); } catch (e) { return false; }
   if (!stored || !budgetInfo) return false;
   return stored === String(budgetInfo.id) || (stored === "1" && budgetInfo.first && budgetInfo.owned);
+}
+
+// The window for picking how the site looks on this device, each choice shown as it's picked. A new account's first window has
+// the style and the theme (over the Getting Started card). Any other account gets the style once on each device, with what
+// changed when the site got its second one (LOOK_SEEN_KEY, Boot.js); a link to a day, an entry, or an icon's setup goes
+// first, and it waits for the next time Home opens. Picking the other style opens the page again in it, and the window too.
+function showWelcome() {
+  const linked = location.hash !== "" || /[?&](day|event)=/.test(location.search);
+  let waiting = null;
+  try {
+    waiting = localStorage.getItem(WELCOME_KEY) || (localStorage.getItem(LOOK_SEEN_KEY) || linked ? null : "look");
+    if (!waiting) return;
+    localStorage.setItem(LOOK_SEEN_KEY, "1");
+    localStorage.removeItem(WELCOME_KEY);
+  } catch (e) {
+    return;
+  }
+  const isNew = waiting !== "look";
+  const openAgain = () => { try { localStorage.setItem(WELCOME_KEY, waiting); } catch (e) {} };
+  BudgetUI.openPanel({
+    origin: null,
+    title: isNew ? "Welcome! Pick Your Look" : "A New Look",
+    build(form, panel) {
+      const words = (text) => BudgetUI.element("p", "panelText", text);
+      const style = BudgetUI.field("Style", BudgetUI.styleChoices({ before: openAgain }));
+      if (!isNew) {
+        form.append(
+          words("Prismal Planning has a new style, Modern. Your budget and settings are the same, and so is everything it does. Some buttons are in new places: the ? at the top of each page says where."),
+          words("The style it had before is Classic. Pick either one for this device, here or any time in Settings, under Style And Theme."),
+          style,
+          BudgetUI.buttonRow([{ label: "Done", kind: "primary", onClick: () => panel.close() }])
+        );
+        return;
+      }
+      form.append(
+        words("Pick how Prismal Planning looks on this device. Both can always be changed later in Settings, under Style And Theme."),
+        style,
+        BudgetUI.field("Theme", BudgetUI.pictureChoices({
+          label: "Theme",
+          choices: BudgetUI.THEME_INFO.map(theme => ({ ...theme, swatch: theme.key })),
+          picked: Themes.saved(),
+          onPick(theme) {
+            if (!Themes.set(theme)) BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
+          }
+        })),
+        BudgetUI.buttonRow([{ label: "Start Planning", kind: "primary", onClick: () => panel.close() }])
+      );
+    }
+  });
 }
 
 // The card is done for good (both steps are done, or it was hidden)
@@ -342,7 +381,7 @@ const dayAt = (index) => (showsOwnWeeks() ? gridDates[Math.floor(index / 7)][ind
 // The last day showing
 const lastDayShown = () => dayAt(CALENDAR_DAYS - 1);
 
-// A link to a day (a Change Logs change's Go To: /?day=YYYY-MM-DD) moves the calendar there and zooms in on that day once
+// A link to a day (a Change Logs change's Go To: /?day=YYYY-MM-DD) moves the calendar there and opens that day once
 // the page has slid in. A reminder's notification also names what it's about: &entry= (an entry's title on that day,
 // whose options open) or &event= (a calendar entry, whose window opens, for the day in &day=). They come off the
 // address, so going back or reloading doesn't open them again.
@@ -363,9 +402,7 @@ function openLinkedItem({ day: dayText = null, entry = null, event = null } = {}
   const list = entry && !event ? listItemNamed(entry, goodDay ? day : null) : null;
   if (list) return transitionTo(`/menu/lists.html#list-${list}`);
   if (goodDay) moveCalendar(day);
-  const started = Date.now();
-  const open = async () => {
-    if (document.documentElement.style.overflowY === "hidden" && Date.now() - started < 3000) return requestAnimationFrame(open);
+  whenPageIn(async () => {
     if (event) {
       const calendar = window.Fractals.data() || await window.Fractals.load();
       const found = calendar && calendar.events.find(item => String(item.id) === String(event));
@@ -374,8 +411,17 @@ function openLinkedItem({ day: dayText = null, entry = null, event = null } = {}
     }
     zoomBudgetDay(day);
     if (entry) requestAnimationFrame(() => openRemindedEntry(day, entry));
+  });
+}
+
+// Do something once the page has slid in (its scrolling is off until then), or in 3 seconds at most
+function whenPageIn(work) {
+  const started = Date.now();
+  const look = () => {
+    if (document.documentElement.style.overflowY === "hidden" && Date.now() - started < 3000) requestAnimationFrame(look);
+    else work();
   };
-  open();
+  look();
 }
 window.openLinkedItem = openLinkedItem;
 
@@ -396,7 +442,7 @@ function listItemNamed(title, day) {
   return null;
 }
 
-// The zoomed day's entry with this title (a reminder's, which can have its Equity accounts after it), opened as if tapped
+// The open day's entry with this title (a reminder's, which can have its Equity accounts after it), opened as if tapped
 function openRemindedEntry(day, title) {
   const cell = activeEditCell;
   const text = budgetDayAt(day)?.text;
@@ -413,44 +459,33 @@ function openRemindedEntry(day, title) {
   else BudgetUI.showToast(`${title} isn't on that day anymore.`, true);
 }
 
-// Move the calendar so a day is in its first week (kept inside the calendar's range). A zoomed day closes first.
-function moveCalendar(date) {
+// Move the calendar so a day is in its first week (kept inside the calendar's range). An open day closes first, unless
+// keepDay (the calendar is moving to it: showWeeksOf).
+function moveCalendar(date, keepDay = false) {
   const range = calendarRange();
   const anchor = date < range.first ? range.first : date > range.last ? range.last : createSafeMidnight(date);
   const latest = addDays(range.last, -(CALENDAR_DAYS - 1));
   const start = addDays(anchor, -anchor.getDay());
   viewAnchor = anchor;
   viewStart = start > latest ? latest : start;
-  if (activeEditCell) closeZoomedDay(true);
+  if (activeEditCell && !keepDay) closeZoomedDay(true);
   listScrollTo = "today";
   renderCalendar();
   renderLowestCard(); // (It follows the five weeks showing)
 }
 
-// The last day's two lines about the days after the calendar through Lowest's last day (writeBudgetMath in Process
-// Budget.js writes them under its In Bank: "✅ $812.40 Lowest: 11/14" and "✅ $905.10 Last Day: 02/20"; a budget saved
-// before Lowest's look ahead has "✅ $905.10 Day 28 In Bank" until it's worked out). Home shows them in the Lowest card
-// instead of on the day. { kind: "lowest" | "last", amount, date (MM/DD, for "lowest") }, or null for any other line.
-function afterCalendarLine(line) {
-  const parts = getParts(line);
-  if (!BudgetUI.isSystemLine(parts[0])) return null;
-  const words = parts.slice(2).join(" ");
-  const lowest = words.match(/^Lowest: (\d{1,2}\/\d{1,2})$/);
-  if (lowest) return { kind: "lowest", amount: parseAmount(parts[1]), date: lowest[1] };
-  if (/^Last Day: \d{1,2}\/\d{1,2}$/.test(words) || words === "Day 28 In Bank") return { kind: "last", amount: parseAmount(parts[1]) };
-  return null;
-}
+// The weeks with a day in them, for one that's opening (Process Budget.js openDayOf): the budget's own five weeks when it's
+// in those
+window.showWeeksOf = (date) => moveCalendar(date >= gridStartDate && date <= gridEndDate ? today : date, true);
 
-// Draw each day: date, system lines, then entries (one element per line so entries are tappable), then the calendar's
-// entries (Fractals.js). The weekdays over the days come from the days themselves. The budget's own five weeks are
-// drawn from its calendar; any days the calendar was moved to are drawn from wherever the budget has them (fillGuestDay
-// in Process Budget.js), and their taps work the way that day's do there. List Mode draws the same days as one list
-// instead (renderCalendarList).
+// Draw each day of the five weeks (Process Budget.js drawDay) and the water under them. The weekdays over the days come from
+// the days themselves. The budget's own five weeks are drawn from its calendar; any days the calendar was moved to are
+// drawn from wherever the budget has them (fillGuestDay). List Mode draws the same days as one list instead
+// (renderCalendarList).
 function renderCalendar() {
   const own = showsOwnWeeks();
-  const mode = window.Fractals.view();
   const card = document.querySelector(".calendarCard");
-  if (card) card.dataset.view = mode;
+  if (card) card.dataset.view = window.Fractals.view();
   if (!gridDates[0]) return;
   window.Fractals.prepare(formatToYMD(dayAt(0)), formatToYMD(lastDayShown()));
   document.querySelectorAll(".elastic-table:not(.guestDays) thead th").forEach((th, c) => {
@@ -461,9 +496,8 @@ function renderCalendar() {
   cells.forEach((td, index) => {
     const r = Math.floor(index / 7);
     const c = index % 7;
-    const content = td.querySelector(".cell-content");
     const date = dayAt(index);
-    if (!content) return;
+    if (!td.querySelector(".cell-content")) return;
     if (!own) {
       delete td.dataset.row;
       delete td.dataset.col;
@@ -473,65 +507,40 @@ function renderCalendar() {
     if (!calendarData[r]) return;
     delete td.dataset.date;
     delete td.dataset.kind;
-    const isLastDay = r === CALENDAR_ROWS - 1 && c === 6;
-
-    const fragment = document.createDocumentFragment();
-    String(shownDayText(calendarData[r][c] ?? "", date)).split("\n").forEach((line, l) => {
-      if (isLastDay && afterCalendarLine(line)) return; // In the Lowest card instead
-      // The first line is the day, shown in this device's date format
-      if (l === 0 || line.trim()) fragment.appendChild(BudgetUI.renderDayLine(l === 0 ? showDayInYear(date) : line, l, date));
-    });
-
-    // Its round + (New Entry on that day) and × (close) show once it's zoomed (handled in Process Budget.js)
-    content.replaceChildren(fragment, zoomDayButtons());
-
     td.dataset.row = r;
     td.dataset.col = c;
-    td.classList.toggle("isToday", date.getTime() === today.getTime());
-    td.classList.toggle("isPast", date < today);
-    // (The days after the calendar going below $0 turn the Lowest card red instead, see renderLowestCard. A day
-    // isn't red while the calendar shows only its own entries: the day's In Bank is hidden then.)
-    td.classList.toggle("isNegative", dayBelowZero(calendarData[r][c], date) && mode !== "calendar");
-    // (Orange: a day whose meals the Pantry doesn't have enough for, with Settings' switch on and Meals showing)
-    td.classList.toggle("isMealShort", !!window.Kitchen && window.Kitchen.dayGlows(date));
-    // (Yellow: a day from today on with an entry that has a reminder)
-    td.classList.toggle("isReminded", mode !== "calendar" && remindedToday().has(date.getTime()));
-    labelDay(td, date, shownDayText(calendarData[r][c], date));
-    window.Fractals.renderDay(td, date);
+    drawDay(td, date, calendarData[r][c] ?? "");
   });
+  window.CalendarLook?.drawWater(dayAt(0));
   renderCalendarNav();
   renderCalendarList();
   BudgetUI.markTapAdded();
 }
 
-// Taps on the calendar: filling a waiting date box, and an entry on a zoomed day
+// A day opened or closed: the weeks' heights change, and their water with them
+document.addEventListener("openday:changed", () => {
+  if (workspaceLoaded && gridDates[0]) window.CalendarLook?.drawWater(dayAt(0));
+});
+
+// Taps on the calendar: filling a waiting date box, and the quick menu of an entry held down or right-clicked. (A tap that
+// opens a day or one of its entries is its style's: Open Day.js and Classic Days.js)
 function wireCalendar() {
   const calendarTable = document.querySelector(".elastic-table");
   if (!calendarTable) return;
 
-  // While a date field is waiting, tapping a day fills it in instead of zooming the day
+  // While a date field is waiting, tapping a day fills it in instead of opening the day
   calendarTable.addEventListener("click", BudgetUI.pickTappedDay, true);
 
-  // Tapping an entry inside a zoomed day opens its options (not while the day shrinks back: a tap then zooms it
-  // in again, see Process Budget.js). A day the calendar was moved to works like one zoomed in as a guest.
-  calendarTable.addEventListener("click", (event) => {
-    const lineEl = event.target.closest(".lineEntry, .lineInBank");
-    if (!lineEl) return;
-    const td = lineEl.closest("td");
-    if (!td || !td.classList.contains("is-editing") || td.classList.contains("isZoomClosing")) return;
-    if (td.dataset.row === undefined) return guestEntryTap(event);
-    if (lineEl.classList.contains("lineInBank")) BudgetUI.openInBankOptions(lineEl, gridDates[Number(td.dataset.row)][Number(td.dataset.col)]);
-    else openEntryOptions(lineEl, Number(td.dataset.row), Number(td.dataset.col), Number(lineEl.dataset.line));
-  });
+  if (CLASSIC_STYLE) calendarTable.addEventListener("click", zoomedLineTap);
 
-  // An entry held down, or right-clicked: its quick menu (Edit, Move, Copy, Delete), on a zoomed day or one that isn't
-  // (the line nearest the finger there: BudgetUI.dayLineUnder; the day doesn't zoom). A day the calendar was moved to (a
-  // guest day) is read the way a tap reads it.
-  const QUICK_LINES = ".lineEntry, .fractalEvent";
+  // An entry right-clicked in the weeks, or held down where its line shows: its quick menu (Edit, Move, Copy, Delete), for
+  // the line or the mark nearest the finger (BudgetUI.dayLineUnder). The day doesn't open. A day the calendar was moved to
+  // is read the way a tap reads it.
+  const QUICK_LINES = ".lineEntry, .fractalEvent, .dayMark[data-line], .dayMark[data-event]";
   BudgetUI.wireQuickMenus(calendarTable, QUICK_LINES, (target, point) => {
     const td = target.closest("td");
-    if (!td || td.classList.contains("isZoomClosing")) return false;
-    if (target.classList.contains("fractalEvent")) return window.Fractals?.quickMenu(target, point);
+    if (!td || td.classList.contains("isZoomClosing") || window.CalendarLook?.glassOn()) return false;
+    if (target.dataset.event) return window.Fractals?.quickMenu(target, point);
     const lineIndex = Number(target.dataset.line);
     if (td.dataset.row === undefined) {
       const time = dayTime(td);
@@ -551,12 +560,11 @@ function wireCalendar() {
 //#endregion
 
 // =====================================================================
-// #region THE CALENDAR'S HEADER (what it shows, the fractals, and moving it)
+// #region THE CALENDAR'S CONTROLS (what it shows, the fractals, and moving it)
 // =====================================================================
-// At the left: three buttons for what the calendar shows ($ the budget, the calendar's entries, or both between them;
-// kept in this browser), and Calendar Fractals, the list of calendars to check (Fractals.js). At the right: Today, the
-// month (a list) with ‹ and › (each moves to a month's first week), the year, the count of other devices' edits (OTHER
-// DEVICES' EDITS), and List Mode (LIST MODE).
+// In the bar: the month and the year (lists), and Today between ‹ and › (each moves to a month's first week). In its View
+// window: three checks for what the calendar shows (the budget, the calendar's entries, and meals; kept in this browser),
+// Calendar Fractals (the list of calendars to check, Fractals.js), and List Mode (LIST MODE).
 
 // The header's buttons: what the calendar shows, the fractal list, and the ways to move it (the year list runs over the
 // calendar's range)
@@ -598,6 +606,8 @@ function wireCalendarHeader() {
     const lastDay = new Date(Number(year.value), anchor.getMonth() + 1, 0).getDate();
     moveCalendar(new Date(Number(year.value), anchor.getMonth(), Math.min(anchor.getDate(), lastDay)));
   });
+  document.getElementById("zoomPick")?.append(window.CalendarLook.zoomPicker());
+  document.getElementById("marksKey")?.append(window.CalendarLook.marksKey());
   wireListMode();
   renderCalendarNav();
 }
@@ -614,28 +624,6 @@ function renderCalendarNav() {
   document.getElementById("calendarPrev").disabled = new Date(anchor.getFullYear(), anchor.getMonth(), 0) < range.first;
   document.getElementById("calendarNext").disabled = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1) > range.last;
   document.getElementById("calendarToday").classList.toggle("isCurrent", showsOwnWeeks());
-}
-
-//#endregion
-
-// =====================================================================
-// #region OTHER DEVICES' EDITS (the count over the calendar)
-// =====================================================================
-// How many changes were made somewhere else since the Change Logs were last looked at in this browser: on another
-// device, or by anyone the budget is shared with (otherDevicesEdits in Process Budget.js; the daily update doesn't
-// count). A grey 0, or a red count. It opens the Change Logs, which sets it back to 0.
-
-function renderOtherEdits() {
-  const link = document.getElementById("otherEdits");
-  if (!link) return;
-  const count = otherDevicesEdits();
-  const shown = count > 99 ? "99+" : String(count);
-  link.textContent = shown;
-  link.classList.toggle("hasEdits", count > 0);
-  // (Its name starts with the number it shows, for voice control)
-  const words = `${shown} ${count === 1 ? "edit" : "edits"} from other devices since you last looked at the Change Logs`;
-  link.title = words;
-  link.setAttribute("aria-label", `${words}. Opens the Change Logs.`);
 }
 
 //#endregion
@@ -725,11 +713,7 @@ function renderCalendarList() {
     const day = budgetDayAt(date) || { date, text: formatToMMDD(date), kind: "blank" };
     const section = BudgetUI.element("section", "listDay");
     section.dataset.date = formatToMMDDYYYY(date);
-    section.classList.toggle("isToday", date.getTime() === today.getTime());
-    section.classList.toggle("isPast", date < today);
-    section.classList.toggle("isNegative", dayBelowZero(day.text, date) && mode !== "calendar");
-    section.classList.toggle("isMealShort", !!window.Kitchen && window.Kitchen.dayGlows(date));
-    section.classList.toggle("isReminded", mode !== "calendar" && remindedToday().has(date.getTime()));
+    markDay(section, date, day.text);
     if (date.getTime() === today.getTime()) todayEl = section;
 
     const head = BudgetUI.element("div", "listDayHead");
@@ -895,7 +879,7 @@ function calendarWaitingRow(waiting) {
 // =====================================================================
 // An entry's window (a budget entry's options, or a calendar entry's) moves on to the entry before it or after it, in
 // the order they show: a day's budget entries, then its calendar entries, then the next day's (whichever the calendar is
-// showing). The day of the entry it moves to zooms in under it.
+// showing). The day of the entry it moves to opens under it.
 
 // A day's entries in the order they show: [{ kind: "budget", date, line, lineIndex, inHistory } | { kind: "event",
 // date, event, day (the day that occurrence starts, in its own time zone) }]
@@ -1024,6 +1008,39 @@ function renderLowestCard() {
   box.hidden = !after.lowest && (after.last === null || after.last === undefined);
   const belowZero = lowestAmount < 0 || (after.lowest && after.lowest.amount < 0) || (typeof after.last === "number" && after.last < 0);
   box.closest(".lowestCard")?.classList.toggle("isNegative", !!belowZero);
+  renderFigures(shown.lowest, name);
+}
+
+// The bar's two figures: In Bank at the end of today, and the lowest it gets on the days showing with the day it's on (or
+// the picked account's). A tap on the first one sets In Bank, and on the second opens the Lowest window.
+function renderFigures(lowest, account) {
+  const figure = (id, label, amount, isLow) => {
+    const button = document.getElementById(id);
+    if (!button) return;
+    document.getElementById(`${id}Label`).textContent = label;
+    document.getElementById(`${id}Amount`).textContent = amount === null ? "---" : formatMoney(amount);
+    button.classList.toggle("low", isLow);
+  };
+  const day = budgetDayAt(today);
+  const now = day ? (account ? shownBalanceOn(today) : readInBank(day.text)) : null;
+  figure("bankFigure", `${account || "In Bank"} today`, now, now !== null && now < 0);
+  figure("lowestFigure", lowest ? `Lowest, ${showDay(lowest.date)}` : "Lowest", lowest ? lowest.amount : null, !!lowest && lowest.amount < 0);
+}
+
+function wireFigures() {
+  document.getElementById("bankFigure")?.addEventListener("click", (event) => {
+    if (shownAccountName()) zoomBudgetDay(today); // (In Bank is set, and an account's balance has its own page)
+    else BudgetUI.openInBankOptions(event.currentTarget, today);
+  });
+}
+
+// The Menu's Quick Budget and Quick Calendar links (/#quickEntryButton, #quickCalendarButton) open those buttons'
+// window, where the icons are made
+function openLinkedSetup() {
+  const button = ["#quickEntryButton", "#quickCalendarButton"].includes(location.hash) ? document.querySelector(location.hash) : null;
+  if (!button) return;
+  try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {}
+  whenPageIn(() => button.click());
 }
 
 // What In Bank shows (SHOWN ACCOUNT in Process Budget.js): Default, or one of the Equity accounts, picked over the calendar
@@ -1278,13 +1295,6 @@ function showQuickCalendarSetup(origin, look) {
       });
     }
   });
-}
-
-// Options for an entry tapped inside a zoomed day: set or add to the amount, change its type or account, move it, or
-// delete it (BudgetUI.openEntryOptions, which a day drawn from History shares)
-function openEntryOptions(lineEl, r, c, lineIndex) {
-  const line = String(calendarData[r][c]).split("\n")[lineIndex];
-  if (line) BudgetUI.openEntryOptions(lineEl, line, gridDates[r][c], { lineIndex });
 }
 
 //#endregion

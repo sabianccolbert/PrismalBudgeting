@@ -3161,7 +3161,7 @@ function renderPurposesCard(card) {
   const sum = totals.slices.reduce((all, slice) => all + slice.total, 0);
   const parts = [];
   if (sum > 0) parts.push(wavelengthSpectrum(totals, sum, card, range));
-  else parts.push(BudgetUI.element("p", "panelHint", "Nothing spent in these days yet. Pick a wavelength at the bottom of an entry's form (tap an entry on a zoomed day, or add a new one), or give titles one below."));
+  else parts.push(BudgetUI.element("p", "panelHint", `Nothing spent in these days yet. Pick a wavelength at the bottom of an entry's form (tap an entry on ${OPENED_DAY}, or add a new one), or give titles one below.`));
   if (totals.none > 0) {
     const unsorted = BudgetUI.element("button", "budgetButton purposeUnsorted", `${formatMoney(totals.none)} is Undefined ›`);
     unsorted.type = "button";

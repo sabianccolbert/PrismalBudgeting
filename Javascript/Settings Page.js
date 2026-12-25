@@ -32,26 +32,7 @@ let outsideLoadStatus = 0;   // The keys' HTTP status, when they didn't load
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// The themes (THEME), each with a few words about it, and Custom's five colors and its other choices
-const THEME_INFO = [
-  { key: "prismal", name: "Prismal", about: "The neon starfield" },
-  { key: "professional", name: "Professional", about: "Light and plain" },
-  { key: "dark", name: "Dark", about: "Professional, dark" },
-  { key: "spooky", name: "Spooky", about: "Sharp, dark, and red" },
-  { key: "elements", name: "Elements", about: "Fire, water, air, and earth" },
-  { key: "poison", name: "Poison", about: "Purple and green" },
-  { key: "blue", name: "Blue", about: "A medium blue" },
-  { key: "fall", name: "Fall", about: "Pumpkins and falling leaves" },
-  { key: "winter", name: "Winter", about: "Whites, blues, and snow" },
-  { key: "festive", name: "Festive", about: "Red, green, gold, and lights" },
-  { key: "floral", name: "Floral", about: "Pastel flowers" },
-  { key: "digital", name: "Digital", about: "Blocky, black and green" },
-  { key: "love", name: "Love", about: "Pastel pinks, reds, and hearts" },
-  { key: "clovers", name: "Clovers", about: "Dark green, light grey, and clovers" },
-  { key: "playful", name: "Playful", about: "Spring pastels, eggs, and chicks" },
-  { key: "mechanical", name: "Mechanical", about: "Steel, brass, and gears" },
-  { key: "custom", name: "Custom", about: "Your own" }
-];
+// A Custom theme's five colors, and its other choices (THEME)
 const CUSTOM_COLORS = [
   { part: "background", label: "Background" },
   { part: "cards", label: "Cards" },
@@ -583,7 +564,7 @@ function wireMotion() {
   stars.disabled = animations.disabled = deviceAsks;
   document.getElementById("motionNote").textContent = deviceAsks
     ? "This device asks for less motion in its own settings, so the starfield is off, and so are the other animations."
-    : "Other animations are pages sliding in, windows growing out of their buttons, and days zooming in.";
+    : `Other animations are pages sliding in, windows growing out of their buttons, and days ${CLASSIC_STYLE ? "zooming in" : "opening"}.`;
   for (const [input, which] of [[stars, "stars"], [animations, "animations"]]) {
     input.addEventListener("change", () => {
       if (Motion.set(which, input.checked)) return;
@@ -598,7 +579,7 @@ function wireMotion() {
 // =====================================================================
 // #region THEME (this browser)
 // =====================================================================
-// A button for each theme (its swatch, its name, and a few words), then each Custom theme kept with the account (made on
+// The two styles (Budget UI.js styleChoices), then a button for each theme (its swatch, its name, and a few words), then each Custom theme kept with the account (made on
 // any of its devices), and New Custom Theme at the end, which opens a window to make one (openCustomTheme). Picking one
 // shows it right away and keeps it in this browser (Boot.js Themes): each device keeps its own choice, and the account
 // only keeps the Custom themes' list (POST /api/account/themes). A Custom theme this browser made before the list was
@@ -610,6 +591,7 @@ function wireThemes() {
     document.getElementById("themeView")?.setAttribute("hidden", "");
     return;
   }
+  document.getElementById("styleField")?.append(BudgetUI.styleChoices({ spot: "themeView" }));
   drawThemeChoices();
 }
 
@@ -626,29 +608,22 @@ function customThemeList() {
 function drawThemeChoices() {
   const holder = document.getElementById("themeChoices");
   if (!holder) return;
-  const button = (key, name, about, onClick) => {
-    const choice = BudgetUI.element("button", "budgetButton choice themeChoice");
-    choice.type = "button";
-    choice.setAttribute("role", "radio");
+  const button = (key, words, onPick) => {
+    const choice = BudgetUI.pictureChoice({ swatch: key, ...words }, onPick);
     choice.dataset.theme = key;
-    const swatch = BudgetUI.element("span", "themeSwatch");
-    swatch.dataset.swatch = key;
-    choice.append(swatch, BudgetUI.element("span", "choiceName", name), BudgetUI.element("span", "choiceDetail", about));
-    choice.addEventListener("click", () => onClick(choice));
     return choice;
   };
-  const builtIn = THEME_INFO.filter(theme => theme.key !== "custom").map(theme => button(theme.key, theme.name, theme.about, () => pickTheme(theme)));
+  const builtIn = BudgetUI.THEME_INFO.map(theme => button(theme.key, theme, () => pickTheme(theme)));
   // (A Custom theme tapped while it's on opens to change it)
   const customs = customThemeList().map((theme) => {
-    const choice = button("custom", theme.name, "Your own", (tapped) => {
+    const choice = button("custom", { name: theme.name, about: "Your own", custom: theme }, (tapped) => {
       if (customIsOn(theme)) openCustomTheme(tapped, theme);
       else pickCustomTheme(theme);
     });
     choice.dataset.customId = theme.id || "";
-    choice.querySelector(".themeSwatch").style.background = `linear-gradient(135deg, ${theme.background} 0%, ${theme.cards} 40%, ${theme.glow} 75%, ${theme.chosen} 100%)`;
     return choice;
   });
-  const make = button("new", "New Custom Theme", "Make your own", (tapped) => openCustomTheme(tapped, null));
+  const make = button("new", { name: "New Custom Theme", about: "Make your own" }, (tapped) => openCustomTheme(tapped, null));
   make.removeAttribute("role");
   make.classList.add("newThemeChoice");
   holder.replaceChildren(...builtIn, ...customs, make);
@@ -836,7 +811,7 @@ function openCustomTheme(origin, editing) {
       const name = BudgetUI.textField({ label: "Name", value: editing ? editing.name : `My Theme${others > 0 ? ` ${others + 1}` : ""}`, maxLength: LIMITS.themeName });
       form.append(name.el);
 
-      const base = BudgetUI.segmented(THEME_INFO.filter(theme => theme.key !== "custom").map(theme => ({ key: theme.key, label: theme.name })), draft.base, (key) => {
+      const base = BudgetUI.segmented(BudgetUI.THEME_INFO.map(theme => ({ key: theme.key, label: theme.name })), draft.base, (key) => {
         draft = { ...Themes.tidyCustom({ base: key }), ...(draft.id ? { id: draft.id } : {}) };
         fill();
         Themes.preview(draft);
@@ -982,6 +957,7 @@ function openCustomTheme(origin, editing) {
 
 // Check whether this device already has push on, and make sure the server knows about it (a subscription made with
 // keys the server no longer has can't be used, so it goes: see Notifications.js)
+let pushChecked = false; // Whether they're on here is known
 async function refreshPushState() {
   pushSubscription = null;
   if (PushNotifications.supported() && reminderSettings.push.available) {
@@ -998,6 +974,7 @@ async function refreshPushState() {
       console.warn("Couldn't check push notifications on this device:", err);
     }
   }
+  pushChecked = true;
   renderPush();
 }
 
@@ -1009,6 +986,10 @@ function renderPush() {
   const buttons = document.getElementById("pushButtons");
   buttons.replaceChildren();
   renderReminderCard();
+  if (!pushChecked && !pushBlockedReason() && Notification.permission === "granted") {
+    status.textContent = "Checking this device...";
+    return;
+  }
 
   const otherDevices = reminderSettings.push.devices - (pushSubscription ? 1 : 0);
   const others = otherDevices > 0 ? ` They're also on for ${otherDevices} other device${otherDevices > 1 ? "s" : ""}.` : "";
