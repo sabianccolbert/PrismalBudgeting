@@ -1489,7 +1489,7 @@ document.addEventListener("focusin", warmLink);
 // Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_style", "prismal_look_seen", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
-  "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_day_hours", "prismal_quickcal_icons", "prismal_list_mode", "prismal_logs_seen", "prismal_bob_okayed",
+  "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_day_hours", "prismal_quickcal_icons", "prismal_list_mode", "prismal_always_visible", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
   "prismal_browser", "prismal_icon_theme", "prismal_icon_own_themes", "prismal_quicklists_icons"];
 function clearSignedInData() {
@@ -1974,7 +1974,7 @@ function injectGlobalFooter() {
 //   - an id: its link (the page's address and #id), for Share and for Go To links;
 //   - its heading (an h2 or h3 child, or a .sectionTitle), which names it in the Share window (data-card-name names it
 //     instead, for a card whose heading isn't its name).
-// data-fold on a card (or on a group of cards, like Settings' three) makes it fold open and shut by its heading, shut to
+// data-fold on a card (or on a group of cards, like Settings' four) makes it fold open and shut by its heading, shut to
 // start; this tab remembers which are open on each page. Tap and hold anywhere on the card (its words too, but not
 // what has a tap or hold of its own: OWN_PRESS), or right-click it, for its Share window: its name, its page, its link,
 // Copy, and Share. While it's held, the browser doesn't select its words or show its own menu, and the tap that ends a

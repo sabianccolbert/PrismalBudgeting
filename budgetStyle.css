@@ -854,7 +854,7 @@
   color: var(--BASE_COLOR);
 }
 
-.panelClose:hover {
+.panelClose:hover:where(.hasMouse *) {
   box-shadow: none;
 }
 
@@ -927,7 +927,7 @@
   border-radius: 50%;
 }
 
-.fieldHelpButton:hover,
+.fieldHelpButton:hover:where(.hasMouse *),
 .fieldHelpButton:focus-visible,
 .fieldHelpButton[aria-expanded="true"] {
   transform: none;
@@ -995,12 +995,12 @@
   resize: vertical;
 }
 
-.budgetPanel input[type="text"]:hover,
+.budgetPanel input[type="text"]:hover:where(.hasMouse *),
 .budgetPanel input[type="text"]:focus,
-.budgetPanel textarea:hover,
+.budgetPanel textarea:hover:where(.hasMouse *),
 .budgetPanel textarea:focus,
 .budgetPanel select:focus,
-.searchBar input:hover,
+.searchBar input:hover:where(.hasMouse *),
 .searchBar input:focus,
 .searchBar select:focus {
   transform: none;
@@ -1128,7 +1128,7 @@ button.dropdownBox {
   cursor: pointer;
 }
 
-button.dropdownBox:hover,
+button.dropdownBox:hover:where(.hasMouse *),
 button.dropdownBox[aria-expanded="true"] {
   transform: none;
   color: var(--TEXT_BRIGHT);
@@ -1165,7 +1165,7 @@ button.dropdownBox:focus-visible {
   padding: 0.4em 0.8em;
 }
 
-.dropdownList .dropdownOption[aria-selected="true"]:not(.isActive):not(:hover) {
+.dropdownList .dropdownOption[aria-selected="true"]:not(.isActive):not(:hover:where(.hasMouse *)) {
   background: rgba(var(--PICK_RGB), 0.16);
 }
 
@@ -1179,7 +1179,7 @@ button.dropdownBox:focus-visible {
   color: var(--NEGATIVE_TEXT);
 }
 
-.dropdownOption:hover .choiceDetail:not(.negative),
+.dropdownOption:hover:where(.hasMouse *) .choiceDetail:not(.negative),
 .dropdownOption.isActive .choiceDetail:not(.negative) {
   color: var(--BASE_COLOR);
 }
@@ -1805,7 +1805,7 @@ button.dropdownBox:focus-visible {
   cursor: pointer;
 }
 
-.searchTable tr.clickable:hover td {
+.searchTable tr.clickable:hover:where(.hasMouse *) td {
   background: rgba(var(--TINT_RGB), 0.06);
 }
 
@@ -2187,7 +2187,7 @@ main > [data-page-info] {
   outline: none;
 }
 
-.infoCard.bobCard:has(.bobLink:hover),
+.infoCard.bobCard:has(.bobLink:hover:where(.hasMouse *)),
 .infoCard.bobCard:has(.bobLink:focus-visible) {
   transform: scale(1.02);
   text-shadow: none;
@@ -2234,7 +2234,7 @@ main > [data-page-info] {
   color: var(--TEXT_DIM);
 }
 
-.bobLink:hover .bobMore,
+.bobLink:hover:where(.hasMouse *) .bobMore,
 .bobLink:focus-visible .bobMore {
   color: var(--TEXT_BRIGHT);
 }
@@ -2308,7 +2308,7 @@ main > [data-page-info] {
   cursor: pointer;
 }
 
-.goalButton:hover,
+.goalButton:hover:where(.hasMouse *),
 .goalButton:focus-visible {
   border-color: var(--PANEL_BORDER);
 }
@@ -2427,7 +2427,7 @@ main > [data-page-info] {
   box-shadow: none;
 }
 
-.newEntryButton:hover {
+.newEntryButton:hover:where(.hasMouse *) {
   box-shadow: none;
 }
 
@@ -2794,7 +2794,7 @@ button.prismLabel {
   cursor: pointer;
 }
 
-button.prismLabel:hover,
+button.prismLabel:hover:where(.hasMouse *),
 button.prismLabel:focus-visible {
   transform: none;
   text-decoration: underline;
@@ -2976,7 +2976,7 @@ html.lessMotion .budgetPanel.prismFlash {
     color var(--SLOW_COLOR);
 }
 
-.lowestAccount:hover,
+.lowestAccount:hover:where(.hasMouse *),
 .lowestAccount:focus-visible {
   transform: scale(1.05);
   color: var(--TEXT_HOT);
@@ -3005,7 +3005,7 @@ button.fractalPicker {
   box-shadow: var(--GLASS_SHADOW);
 }
 
-button.fractalPicker:hover,
+button.fractalPicker:hover:where(.hasMouse *),
 button.fractalPicker:focus-visible,
 button.fractalPicker[aria-expanded="true"] {
   transform: none;
@@ -3300,7 +3300,7 @@ button.fractalColor.noColor {
   cursor: pointer;
 }
 
-.dataTable tr.clickable:hover td {
+.dataTable tr.clickable:hover:where(.hasMouse *) td {
   filter: brightness(1.3);
 }
 
@@ -3418,7 +3418,7 @@ button.fractalColor.noColor {
   cursor: default;
 }
 
-.accountEntryItem button.accountEntryButton:hover,
+.accountEntryItem button.accountEntryButton:hover:where(.hasMouse *),
 .accountEntryItem button.accountEntryButton:focus-visible {
   transform: none;
   outline: none;
@@ -3457,7 +3457,7 @@ button.fractalColor.noColor {
   opacity: 0.55;
 }
 
-.sectionButton:hover {
+.sectionButton:hover:where(.hasMouse *) {
   opacity: 1;
 }
 
@@ -3549,15 +3549,15 @@ button.fractalColor.noColor {
   -webkit-user-select: text;
 }
 
-.budgetCard input[type="text"]:hover,
+.budgetCard input[type="text"]:hover:where(.hasMouse *),
 .budgetCard input[type="text"]:focus,
-.budgetCard input[type="time"]:hover,
+.budgetCard input[type="time"]:hover:where(.hasMouse *),
 .budgetCard input[type="time"]:focus,
-.budgetCard input[type="email"]:hover,
+.budgetCard input[type="email"]:hover:where(.hasMouse *),
 .budgetCard input[type="email"]:focus,
-.budgetCard input[type="password"]:hover,
+.budgetCard input[type="password"]:hover:where(.hasMouse *),
 .budgetCard input[type="password"]:focus,
-.budgetCard select:hover,
+.budgetCard select:hover:where(.hasMouse *),
 .budgetCard select:focus {
   transform: none;
   text-shadow: none;
@@ -3581,7 +3581,7 @@ a.budgetButton {
   line-height: normal;
 }
 
-a.budgetButton:hover {
+a.budgetButton:hover:where(.hasMouse *) {
   transform: scale(1.05);
   color: var(--TEXT_HOT);
   text-shadow: 0 0 10px rgba(var(--PICK_RGB), 0.85);
@@ -3710,7 +3710,7 @@ a.budgetButton:hover {
   box-shadow: none;
 }
 
-.budgetItem button.budgetOpen:hover,
+.budgetItem button.budgetOpen:hover:where(.hasMouse *),
 .budgetItem button.budgetOpen:focus-visible {
   transform: none;
   outline: none;
@@ -3958,7 +3958,7 @@ nav.settingsJump li > a {
   border-radius: 9999px;
 }
 
-nav.settingsJump li > a:hover,
+nav.settingsJump li > a:hover:where(.hasMouse *),
 nav.settingsJump li > a:focus-visible {
   color: var(--TEXT_HOT);
   border-color: var(--GLOW_EDGE);
@@ -4238,7 +4238,7 @@ html.lessMotion .sheetForm.isOpening {
   height: 1.2em;
 }
 
-.sheetPick:hover,
+.sheetPick:hover:where(.hasMouse *),
 .sheetPick:focus-visible {
   transform: scale(1.08);
   box-shadow: 0 0 10px rgba(var(--YELLOW_RGB), 0.65);
@@ -4653,7 +4653,7 @@ html.lessMotion .sheetForm.isOpening {
   cursor: pointer;
 }
 
-.paycheckNextButton:hover,
+.paycheckNextButton:hover:where(.hasMouse *),
 .paycheckNextButton:focus-visible {
   outline: none;
   border-color: var(--GLOW_EDGE);
@@ -5079,7 +5079,7 @@ html.lessMotion .helpTopic summary::after {
   transition: none;
 }
 
-.helpTopic summary:hover {
+.helpTopic summary:hover:where(.hasMouse *) {
   background: rgba(var(--GLOW_RGB), 0.14);
 }
 
@@ -5128,7 +5128,7 @@ button.helpLink {
   cursor: pointer;
 }
 
-button.helpLink:hover {
+button.helpLink:hover:where(.hasMouse *) {
   transform: none;
   box-shadow: none;
 }
@@ -5556,7 +5556,7 @@ button.bobDataRow {
   cursor: pointer;
 }
 
-button.bobDataRow:hover,
+button.bobDataRow:hover:where(.hasMouse *),
 button.bobDataRow:focus-visible {
   transform: none;
   outline: none;
@@ -5688,7 +5688,7 @@ button.bobDataRow:focus-visible {
   cursor: pointer;
 }
 
-.foldToggle:hover,
+.foldToggle:hover:where(.hasMouse *),
 .foldToggle:focus-visible {
   transform: none;
   outline: none;
@@ -5992,7 +5992,7 @@ html.lessMotion .foldChevron {
   box-shadow: none;
 }
 
-.quickMenuItem:hover,
+.quickMenuItem:hover:where(.hasMouse *),
 .quickMenuItem:focus-visible {
   transform: none;
   background: var(--GLASS_BUTTON);
@@ -6071,12 +6071,12 @@ html.lessMotion .foldChevron {
 }
 
 /* The stretch pointed at (or tabbed to) lights up, and the others step back */
-.spectrum:hover .spectrumStretch:not(:hover),
+.spectrum:hover:where(.hasMouse *) .spectrumStretch:not(:hover:where(.hasMouse *)),
 .spectrum:focus-within .spectrumStretch:not(:focus) {
   opacity: 0.45;
 }
 
-.spectrumStretch:hover .spectrumHit,
+.spectrumStretch:hover:where(.hasMouse *) .spectrumHit,
 .spectrumStretch:focus-visible .spectrumHit {
   opacity: 0.28;
 }
@@ -6255,7 +6255,7 @@ html.lessMotion .foldChevron {
   cursor: pointer;
 }
 
-.purposeLegendButton:hover,
+.purposeLegendButton:hover:where(.hasMouse *),
 .purposeLegendButton:focus-visible {
   transform: none;
   outline: none;
@@ -6700,7 +6700,7 @@ html.lightCards {
   cursor: pointer;
 }
 
-.spectrumRemove:hover,
+.spectrumRemove:hover:where(.hasMouse *),
 .spectrumRemove:focus-visible {
   color: var(--TEXT_BRIGHT);
   background: rgba(var(--TINT_RGB, 255, 255, 255), 0.12);
@@ -7562,7 +7562,7 @@ button.snapshotAdd:first-child {
   padding: 0.6em 1em;
 }
 
-button.snapshotAdd:hover,
+button.snapshotAdd:hover:where(.hasMouse *),
 button.snapshotAdd:focus-visible {
   transform: none;
   color: var(--TEXT_BRIGHT);
@@ -7605,7 +7605,7 @@ button.snapshotChoice {
   cursor: pointer;
 }
 
-button.snapshotChoice:hover,
+button.snapshotChoice:hover:where(.hasMouse *),
 button.snapshotChoice:focus-visible {
   transform: none;
   outline: none;
@@ -7782,7 +7782,7 @@ button.kitchenToggle {
   margin-right: 0;
 }
 
-button.kitchenToggle:hover,
+button.kitchenToggle:hover:where(.hasMouse *),
 button.kitchenToggle:focus-visible {
   transform: none;
   background: rgba(var(--GLOW_RGB), 0.12);
@@ -8036,7 +8036,7 @@ button.recipeOpen {
   box-shadow: none;
 }
 
-button.recipeOpen:hover,
+button.recipeOpen:hover:where(.hasMouse *),
 button.recipeOpen:focus-visible {
   transform: none;
   background: rgba(var(--GLOW_RGB), 0.12);
@@ -8186,7 +8186,7 @@ button.foodRemove {
   cursor: pointer;
 }
 
-.percentBaseButton:hover,
+.percentBaseButton:hover:where(.hasMouse *),
 .percentBaseButton:focus-visible {
   transform: none;
   color: var(--TEXT_BRIGHT);
@@ -8274,8 +8274,8 @@ button.foodRemove {
   margin-bottom: 0;
 }
 
-/* Settings' three groups (Budget And Calendar, This Device, Your Account): each heading is a glass bar of its own,
-   bigger and brighter than a card's, so the page reads as three parts to open. */
+/* Settings' groups: each heading is a glass bar of its own, bigger and brighter than a card's, so the page reads as four
+   parts to open. */
 .settingsGroupFold {
   margin-bottom: 2.2vmin;
 }
@@ -8539,7 +8539,7 @@ html.lightCards {
   cursor: pointer;
 }
 
-.listItemTitle:hover,
+.listItemTitle:hover:where(.hasMouse *),
 .listItemTitle:focus-visible {
   transform: none;
   outline: none;

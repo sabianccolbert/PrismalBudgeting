@@ -211,6 +211,9 @@ html {
      back */
   scrollbar-gutter: stable;
 
+  /* (No flash of the phone's own over what a finger lands on: every scroll that starts on a button or a row has one) */
+  -webkit-tap-highlight-color: transparent;
+
   /* The color at the edges while a page slides */
   background-color: black;
 
@@ -462,7 +465,7 @@ a {
     text-shadow var(--SLOW_SHADOW);
 }
 
-a:hover {
+a:hover:where(.hasMouse *) {
   transform: scale(1.05);
   text-shadow: var(--SHADOW);
   color: var(--LINK_LIGHT);
@@ -536,7 +539,7 @@ button {
     color var(--SLOW_COLOR);
 }
 
-button:hover {
+button:hover:where(.hasMouse *) {
   /* It grows, and its edge brightens and glows */
   transform: scale(1.05);
   color: var(--TEXT_HOT);
@@ -726,7 +729,7 @@ header .stacked h2 {
   transition: transform var(--SLOW_TRANSFORM), box-shadow var(--SLOW_SHADOW), border-color var(--SLOW_BORDER);
 }
 
-.navButtons a.navButton:hover,
+.navButtons a.navButton:hover:where(.hasMouse *),
 .navButtons a.navButton:focus-visible {
   transform: scale(1.05);
   color: var(--TEXT_HOT);
@@ -771,7 +774,7 @@ header .stacked h2 {
   box-shadow: var(--GLASS_SHADOW);
 }
 
-.headerSide button.budgetPicker:hover,
+.headerSide button.budgetPicker:hover:where(.hasMouse *),
 .headerSide button.budgetPicker:focus-visible,
 .headerSide button.budgetPicker[aria-expanded="true"] {
   transform: none;
@@ -1280,7 +1283,7 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
-input[type="checkbox"]:hover,
+input[type="checkbox"]:hover:where(.hasMouse *),
 input[type="checkbox"]:focus {
   transform: none;
   box-shadow: none;
@@ -1320,7 +1323,7 @@ input[type="checkbox"].pillSwitch:checked {
     var(--EDGE_GRADIENT) border-box;
 }
 
-input[type="checkbox"].pillSwitch:hover,
+input[type="checkbox"].pillSwitch:hover:where(.hasMouse *),
 input[type="checkbox"].pillSwitch:focus-visible {
   box-shadow: var(--SHADOW);
 }
@@ -1385,7 +1388,7 @@ html.lessMotion input[type="checkbox"].pillSwitch {
   font-size: 4vmin;
 }
 
-.textButton:hover {
+.textButton:hover:where(.hasMouse *) {
   box-shadow: none;
 }
 
@@ -1438,7 +1441,7 @@ html.lessMotion input[type="checkbox"].pillSwitch {
   box-shadow: var(--GLOW_SHADOW);
 }
 
-.authCard #primary-action-btn:hover {
+.authCard #primary-action-btn:hover:where(.hasMouse *) {
   box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
 }
 
@@ -1450,7 +1453,7 @@ html.lessMotion input[type="checkbox"].pillSwitch {
   color: var(--TEXT_DIM);
 }
 
-.authCard .textButton:hover {
+.authCard .textButton:hover:where(.hasMouse *) {
   color: var(--TEXT_HOT);
 }
 
@@ -1576,7 +1579,7 @@ button.pickDay[aria-expanded="true"]::before,
   box-shadow: var(--GLOW_SHADOW);
 }
 
-.budgetButton.primary:not(:disabled):hover {
+.budgetButton.primary:not(:disabled):hover:where(.hasMouse *) {
   box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
 }
 
@@ -1588,7 +1591,7 @@ button.pickDay[aria-expanded="true"]::before,
   box-shadow: none;
 }
 
-.budgetButton.danger:not(:disabled):hover {
+.budgetButton.danger:not(:disabled):hover:where(.hasMouse *) {
   color: var(--NEGATIVE_TEXT, #ff6b7a);
   border-color: rgba(255, 107, 122, 0.6);
   box-shadow: none;
@@ -1596,9 +1599,9 @@ button.pickDay[aria-expanded="true"]::before,
 
 /* Boxes: a little brighter edge under the pointer, and a bright one while it's being typed in. No glow. (A date box a tap
    on a day will fill shows it on the calendar instead: its dashed outline, budgetStyle.css body.datePicking.) */
-input:not([type="checkbox"]):not([type="range"]):not([type="number"]):hover,
-select:hover,
-textarea:hover {
+input:not([type="checkbox"]):not([type="range"]):not([type="number"]):hover:where(.hasMouse *),
+select:hover:where(.hasMouse *),
+textarea:hover:where(.hasMouse *) {
   border-color: var(--GLASS_LINE_BRIGHT);
 }
 
@@ -1719,7 +1722,7 @@ button.pickDay[aria-expanded="true"] {
   border-radius: 10px;
 }
 
-.datePicker input.pickerInput:hover,
+.datePicker input.pickerInput:hover:where(.hasMouse *),
 .datePicker input.pickerInput:focus {
   transform: none;
   box-shadow: none;
@@ -1764,7 +1767,7 @@ button.pickDay[aria-expanded="true"] {
   cursor: pointer;
 }
 
-.pickerOption:hover,
+.pickerOption:hover:where(.hasMouse *),
 .pickerOption.isActive {
   color: var(--TEXT_HOT);
   background: var(--PICK_FILL), rgba(var(--PICK_RGB), 0.22);
@@ -1817,7 +1820,7 @@ button.pickDay[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1px var(--GLOW_EDGE), 0 0 10px rgba(var(--GLOW_RGB), 0.6);
 }
 
-.datePicker .pickerDay:hover,
+.datePicker .pickerDay:hover:where(.hasMouse *),
 .datePicker .pickerDay:focus-visible {
   transform: none;
   outline: none;
@@ -1875,7 +1878,7 @@ button.pickDay[aria-expanded="true"] {
   cursor: pointer;
 }
 
-.pickerFoot .pickerHelpButton:hover,
+.pickerFoot .pickerHelpButton:hover:where(.hasMouse *),
 .pickerFoot .pickerHelpButton:focus-visible,
 .pickerFoot .pickerHelpButton[aria-expanded="true"] {
   color: var(--TEXT_HOT);

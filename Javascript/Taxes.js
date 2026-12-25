@@ -260,7 +260,8 @@ const Taxes = (() => {
       }
     }
     answers.notSure = Array.isArray(stored.notSure) ? stored.notSure.filter(id => known.has(id)) : [];
-    answers.w2s = Array.isArray(stored.w2s) ? stored.w2s.slice(0, MAX_W2S).map(normalizeW2) : [];
+    // (One kept with nothing in it was skipped with Not Sure: it's still to come)
+    answers.w2s = Array.isArray(stored.w2s) ? stored.w2s.slice(0, MAX_W2S).map(w2 => normalizeW2(w2 ?? { missing: true })) : [];
     if (stored.marks && typeof stored.marks === "object") {
       for (const [key, mark] of Object.entries(stored.marks)) if (key !== "__proto__" && MARKS.some(item => item.key === mark)) answers.marks[key] = mark;
     }
@@ -368,8 +369,8 @@ const Taxes = (() => {
     { id: "livedApart", part: "you", kind: "yesno", show: () => married() && v().joint === "separate", ask: "Did you live apart from your spouse for the last six months of the year, and pay more than half the cost of keeping up your home for a child who lived with you more than half the year?", why: "Then you're \"considered unmarried\": you can file as head of household, and take the care credit and the earned income credit a separate return otherwise can't." },
     { id: "widowed", part: "you", kind: "yesno", show: () => !married(), ask: () => `Did your spouse die in ${A.year - 2} or ${A.year - 1} (and you haven't married again), with a child you claim living with you all year in a home you paid more than half the cost of?`, why: "That's a qualifying surviving spouse, who uses the joint return's brackets and standard deduction." },
     { id: "head", part: "you", kind: "yesno", show: () => !married() && !yes("widowed"), ask: "Did you pay more than half the cost of keeping up your home for a child or relative who lived with you more than half the year?", why: "That's head of household, with a bigger standard deduction than single. A parent you support counts even if they live elsewhere.", hint: "IRS Publication 501 has the exact rules." },
-    { id: "age65", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you (you and your spouse) were 65 or older at the end of the year?" : "Were you 65 or older at the end of the year? (1 for yes, 0 for no)"), why: () => `Each person 65 or older gets a bigger standard deduction, and the new ${dollars(figures().senior.amount)} senior deduction.` },
-    { id: "blind", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you are legally blind?" : "Are you legally blind? (1 for yes, 0 for no)"), why: "Each adds to the standard deduction." },
+    { id: "age65", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you (you and your spouse) were 65 or older at the end of the year?" : "Were you 65 or older at the end of the year?"), why: () => `Each person 65 or older gets a bigger standard deduction, and the new ${dollars(figures().senior.amount)} senior deduction.` },
+    { id: "blind", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you are legally blind?" : "Are you legally blind?"), why: "Each adds to the standard deduction." },
     { id: "claimed", part: "you", kind: "yesno", ask: "Can someone else (like a parent) claim you as a dependent?", why: "A dependent's standard deduction is smaller, and some credits aren't theirs to claim." },
     { id: "kids", part: "you", kind: "count", most: () => 20, show: () => !yes("claimed"), ask: "How many children under 17 at the end of the year lived with you more than half the year, and count as your dependents?", why: "Each can bring the Child Tax Credit." },
     { id: "kidsSsn", part: "you", kind: "yesno", show: () => !yes("claimed") && amount("kids") > 0, ask: "Does each of them have a Social Security number that's valid for work?", why: "The Child Tax Credit needs it; a child without one can bring the smaller credit for other dependents." },
@@ -406,9 +407,9 @@ const Taxes = (() => {
     { id: "q529", part: "income", kind: "money", show: () => has("forms", "q"), ask: "The taxable part of 529 or Coverdell money taken out: its earnings on what wasn't spent on qualified education (0 if all of it was)", why: () => `That part is income, usually with ${figures().earlyPayout}% more on top (IRS Publication 970 works it out).` },
     { id: "formWithheld", part: "income", kind: "money", show: () => ["r", "g", "w2g", "nec", "misc", "int", "div", "b", "ssa", "k"].some(form => has("forms", form)), ask: "Federal income tax taken out on these forms, all together (box 4 on most)", why: "It's tax you've already paid." },
     { id: "noForm", part: "income", kind: "yesno", ask: "Is there any income you didn't get a form for?", why: "All income counts, form or not: cash or app payments for work (babysitting, pet sitting, yard work, gig apps), cash tips, selling things you made or bought to resell, rent, crypto you sold or earned, gambling or prize winnings, bartering, a hobby that makes money. Not income: gifts, someone paying you back, or selling your own things for less than you paid." },
-    { id: "noFormWork", part: "income", kind: "money", show: () => yes("noForm"), ask: "Money for work you did for yourself (babysitting, gig apps, side jobs, cash tips from it) with no form", why: "It's self-employment income: Schedule C, and self-employment tax once it's $400 or more after costs." },
+    { id: "noFormWork", part: "income", kind: "money", show: () => yes("noForm"), ask: "Money for work you did for yourself (babysitting, gig apps, side jobs, cash tips from it) with no form", hint: () => (businessMode() ? "Leave out what's in this budget: Bob gets it from the Business page." : ""), why: "It's self-employment income: Schedule C, and self-employment tax once it's $400 or more after costs." },
     { id: "noFormOther", part: "income", kind: "money", show: () => yes("noForm"), ask: "Other income with no form (gambling or prizes, bartering, crypto earned, a hobby)", why: "It goes on Schedule 1 (things sold for a profit on Schedule D, rent on Schedule E)." },
-    { id: "scan", part: "income", kind: "scan", show: () => !businessMode() && possibleIncome().length > 0, ask: "Are any of these income?", why: "These are this year's gains in your budget that aren't paychecks or transfers. Mark each so nothing's missed or counted twice." },
+    { id: "scan", part: "income", kind: "scan", show: () => !businessMode() && possibleIncome().length > 0, ask: "Are any of these income?", hint: "Pick Income only for what no other question has. Pay that's on a W-2 or a form, work you did for yourself, and a business's money are Income already counted.", why: "These are this year's gains in your budget that aren't recurring paychecks or transfers. Mark each so nothing's missed or counted twice." },
     { id: "tips", part: "income", kind: "money", ask: "Tips you got at work that aren't in a W-2's box 1 (0 if none)", hint: "Cash tips you didn't report to your employer count here, and so do allocated tips in a W-2's box 8 (unless your own tip records show you got less).", why: () => `Tips are income. The new deduction takes off up to ${dollars(figures().tips.most)} of them for jobs where people customarily tip.` },
     { id: "tipJob", part: "income", kind: "yesno", show: () => amount("tips") > 0 || w2Code("TP") > 0, ask: "Is your job one where people customarily tip (on the IRS's list)?", why: "Only those tips can be deducted." },
     { id: "overtime", part: "income", kind: "money", show: () => !w2Code("TT"), ask: "The extra half of time-and-a-half overtime pay you got (0 if none)", why: () => `The new deduction takes off up to ${dollars(figures().overtime.most)} of it (${dollars(figures().overtime.mostMfj)} together).` },
@@ -421,7 +422,7 @@ const Taxes = (() => {
     { id: "ownBusiness", part: "business", kind: "yesno", show: () => !selfEmployedWithoutAsking(), ask: "Did you work for yourself this year (freelance, gig apps, a side business, an LLC)?", why: "Working for yourself means Schedule C and self-employment tax, or a business return." },
     { id: "business", part: "business", kind: "business", show: businessMode, ask: "Your business, from the Business page", why: "Business Mode keeps the business's money in this budget, so its year starts here." },
     { id: "bizKind", part: "business", kind: "choice", show: selfEmployed, options: [["sole", "Just me, with no LLC"], ["smllc", "An LLC with one owner"], ["partnership", "An LLC or partnership with two or more owners"], ["scorp", "An S corporation"], ["ccorp", "A corporation"]], ask: "What kind of business is it?", why: "A one-owner LLC that didn't choose otherwise is on your own return (Schedule C). Two or more owners make a partnership by default, with its own return. An S corporation or corporation chose that by filing a form." },
-    { id: "bizIncome", part: "business", kind: "money", show: () => onSchedC() && !businessMode(), ask: "What the business took in this year, all of it (1099s included)", why: "That's Schedule C's gross receipts." },
+    { id: "bizIncome", part: "business", kind: "money", show: () => onSchedC() && !businessMode(), ask: () => (amount("noFormWork") > 0 ? `What the business took in this year (1099s included), not counting the ${formatMoney(amount("noFormWork"))} with no form you already gave` : "What the business took in this year, all of it (1099s included)"), why: "That's Schedule C's gross receipts." },
     { id: "bizExpenses", part: "business", kind: "money", show: () => onSchedC() && !businessMode(), ask: "What it cost to run the business (not counting the car or a home office)", why: "Ordinary and necessary costs come off what it took in." },
     { id: "lines", part: "business", kind: "lines", show: () => onSchedC() && businessMode() && expenseTitles().length > 0, ask: "Which Schedule C line is each expense?", why: "Schedule C lists costs by kind. Pick one for each title; every entry with that title goes with it." },
     { id: "miles", part: "business", kind: "count", most: () => 200000, show: onSchedC, ask: "Business miles you drove (not to and from a regular workplace; 0 if none)", why: () => `The standard mileage rate is ${Math.round(figures().mileage * 1000) / 10} cents a mile for ${A.year}. Keep a log.` },
@@ -458,7 +459,7 @@ const Taxes = (() => {
     { id: "aotcStudents", part: "deductions", kind: "count", most: () => 10, show: () => has("forms", "tuition"), ask: "How many students (you, your spouse, or a dependent) were in their first four years of college, at least half the time, and hadn't had this credit four times?", why: () => `Each can bring the American opportunity credit, up to ${dollars(figures().education.aotcFirst + figures().education.aotcSecond / 4)}, and part of it is paid even past your tax.` },
     { id: "aotcCost", part: "deductions", kind: "money", show: () => has("forms", "tuition") && amount("aotcStudents") > 0, ask: "What you paid for those students' tuition, fees, and course materials this year, after scholarships", why: () => `Up to ${dollars(figures().education.aotcFirst + figures().education.aotcSecond)} a student counts.` },
     { id: "llcCost", part: "deductions", kind: "money", show: () => has("forms", "tuition"), ask: "What you paid for any other college, graduate, or job-skills courses this year, after scholarships (0 if none)", why: () => `That can bring the lifetime learning credit: ${figures().education.llcPercent}% of up to ${dollars(figures().education.llcCost)}.` },
-    { id: "earnerAge", part: "deductions", kind: "yesno", show: () => (yes("kidsSsn") ? amount("kids") : 0) + amount("olderKids") === 0, ask: "Were you (or your spouse) at least 25 and under 65 at the end of the year?", why: "The earned income credit without children needs it." },
+    { id: "earnerAge", part: "deductions", kind: "yesno", show: () => !yes("claimed") && (yes("kidsSsn") ? amount("kids") : 0) + amount("olderKids") === 0, ask: "Were you (or your spouse) at least 25 and under 65 at the end of the year?", why: "The earned income credit without children needs it." },
     // Payments and filing
     { id: "estimates", part: "filing", kind: "money", ask: "Federal estimated tax you paid for the year (0 if none)", why: "It's tax you've already paid." },
     { id: "lastRefund", part: "filing", kind: "money", ask: "Last year's refund you had put toward this year's tax (0 if none)", why: "It counts as paid." },
@@ -554,7 +555,8 @@ const Taxes = (() => {
     w2.source = stored.source === "pdf" ? "pdf" : "typed";
     return w2;
   }
-  const w2s = () => A.w2s.slice(0, Math.min(amount("w2Count"), MAX_W2S));
+  // The W-2s, as many as the count says (one not filled in yet is still to come)
+  const w2s = () => Array.from({ length: Math.min(amount("w2Count"), MAX_W2S) }, (_, n) => A.w2s[n] || normalizeW2({ missing: true }));
   const w2Total = (key) => money(w2s().reduce((sum, w2) => sum + (w2[key] || 0), 0));
   // The year's total of a box 12 code across the W-2s (0 for none)
   function w2Code(code) {
@@ -569,7 +571,8 @@ const Taxes = (() => {
   // The year's gains in the budget that might be income: Regular or Hidden ones on days that passed, that aren't a
   // recurring entry's or a connected spreadsheet's or calendar's (a paycheck), by title: [{ key, title, total, count }],
   // biggest first
-  const MARKS = [{ key: "income", name: "Income" }, { key: "gift", name: "A gift" }, { key: "payback", name: "Paid back" }, { key: "refund", name: "A refund" }, { key: "unsure", name: "Not sure" }];
+  // (counted: income another answer already has, like a paycheck on a W-2)
+  const MARKS = [{ key: "income", name: "Income" }, { key: "counted", name: "Income already counted" }, { key: "gift", name: "A gift" }, { key: "payback", name: "Paid back" }, { key: "refund", name: "A refund" }, { key: "unsure", name: "Not sure" }];
   let incomeCache = null;
   // (Worked out once, and again after the budget changes)
   function possibleIncome() {
@@ -952,11 +955,11 @@ const Taxes = (() => {
     const niitFrom = mfs ? F.niit.fromMfs : joint || status === "qss" ? F.niit.fromMfj : F.niit.from;
     const niit = money(Math.min(investment, Math.max(0, agi - niitFrom)) * F.niit.rate / 100);
     const totalTax = money(Math.max(0, incomeTax - nonrefundable) + seTax + householdTax + extraMedicare + tipsTax + payoutTax + niit);
-    // Payments. Social Security withheld past its most is each person's own, from two or more employers.
-    const excessSocialSecurity = money(["you", "spouse"].reduce((total, who) => {
-      const own = personW2s(who);
-      return total + (own.length > 1 ? Math.max(0, sum(own, "box4") - ss.wageBase * 6.2 / 100) : 0);
-    }, 0));
+    // Payments. Social Security withheld past its most is each person's own, from two or more employers: what one employer
+    // took past the most is that employer's to give back.
+    const mostWithheld = money(ss.wageBase * 6.2 / 100);
+    const excessSocialSecurity = money(["you", "spouse"].reduce((total, who) =>
+      total + Math.max(0, personW2s(who).reduce((taken, w2) => taken + Math.min(w2.box4 || 0, mostWithheld), 0) - mostWithheld), 0));
     const medicareWithheldExtra = money(Math.max(0, w2Total("box6") - w2Total("box5") * 1.45 / 100));
     const payments = money(w2Total("box2") + amount("formWithheld") + amount("estimates") + amount("lastRefund") + additionalChild + aotcRefundable + eitc + excessSocialSecurity + medicareWithheldExtra);
     const result = money(payments - totalTax);
@@ -1058,6 +1061,10 @@ const Taxes = (() => {
     if (yes("itemize")) gather.push(estimate.itemizing ? "receipts for what you'll itemize: property tax bills, charity receipts, medical bills" : "receipts for what you could itemize, in case the real amounts make itemizing better: property tax bills, charity receipts, medical bills");
     now.push(`Gather: ${gather.join("; ") || "your W-2s and any 1099s"}.`);
     if (paysEstimates() && amount("estimates") > 0) now.push(`The last estimated payment for the year is due ${D.estimate4} (Form 1040-ES).`);
+    else if (paysEstimates() && estimate.result <= -1000 && today <= dayOf(D.estimate4)) {
+      now.push(`You haven't paid estimated tax for the year, and the estimate says you'd owe about ${formatMoney(-estimate.result)}: a payment by ${D.estimate4} (Form 1040-ES) keeps any penalty for paying late smaller.`);
+      nowLinks.push(LINKS.estimated);
+    }
     steps.push({ title: "Get ready", when: "Now", items: now, links: nowLinks });
     // 2. Employers' forms
     const employer = [];
@@ -1354,7 +1361,7 @@ const Taxes = (() => {
       } },
       { label: at === list.length - 1 ? "See My Plan" : "Next", kind: "primary", onClick: next }
     ];
-    card.append(bobPicture(), progress, where, ask, ...(question.hint ? [el("p", "panelHint", question.hint)] : []), control.el, why, error, BudgetUI.buttonRow(buttons));
+    card.append(bobPicture(), progress, where, ask, ...(words(question.hint) ? [el("p", "panelHint", words(question.hint))] : []), control.el, why, error, BudgetUI.buttonRow(buttons));
     card.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.target.matches("input[type=text], input[inputmode]")) {
         event.preventDefault();
@@ -1397,6 +1404,17 @@ const Taxes = (() => {
         values[question.id] = picked;
         return "";
       } };
+    }
+    // (A count of one person at the most is Yes or No, kept as 1 or 0)
+    if (kind === "count" && question.most && question.most() === 1) {
+      const known = values[question.id];
+      const group = BudgetUI.segmented(YES_NO.map(([value, label]) => ({ key: value, label })), typeof known === "number" ? (known > 0 ? "yes" : "no") : null, () => {});
+      group.el.classList.add("taxesChoices");
+      return { el: group.el, store: () => {
+        if (!group.value()) return "Pick one (or Not Sure).";
+        values[question.id] = group.value() === "yes" ? 1 : 0;
+        return "";
+      }, unsure: () => { delete values[question.id]; } };
     }
     if (kind === "money" || kind === "count") {
       const box = el("input", "textInput taxesNumber");
@@ -1548,7 +1566,8 @@ const Taxes = (() => {
           { label: "Type It In", onClick: () => { A.w2s[n] = normalizeW2({}); save(); draw(); } },
           { label: "I Don't Have It Yet", onClick: () => { A.w2s[n] = normalizeW2({ missing: true }); save(); draw(); } }
         ]));
-      return { el: box, store: () => "Upload your W-2, type it in, or tap I Don't Have It Yet (or Not Sure)." };
+      // (Not Sure: one that hasn't come yet, so the plan says what to do about it)
+      return { el: box, store: () => "Upload your W-2, type it in, or tap I Don't Have It Yet (or Not Sure).", unsure: () => { A.w2s[n] = normalizeW2({ missing: true }); } };
     }
     const fields = [];
     const checks = [];

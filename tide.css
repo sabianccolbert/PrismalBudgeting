@@ -26,6 +26,7 @@
   --raised: #1c1d52;       /* what's raised on them, or under the pointer, */
   --field: #0b0a2a;        /* and boxes to type in */
   --line: #3a3b66;         /* Lines between things, */
+  --sectionEnd: color-mix(in srgb, var(--edges) 60%, var(--line)); /* the bottom of a section, */
   --edges: #7577b4;        /* and the edges of buttons and boxes */
   --text: #cfd1e8;         /* Words, */
   --bright: #ffffff;       /* names and numbers, */
@@ -273,7 +274,7 @@ html.homeJs body::after { content: none; }
 }
 #transitionContainer > header.topBar > :last-child { margin-left: 0; }
 .topBar .topLogo { flex: none; margin: 0; padding: 0; line-height: 0; }
-.topBar .topLogo:hover { transform: none; }
+.topBar .topLogo:hover:where(.hasMouse *) { transform: none; }
 header.topBar .brand-icon { width: 42px; height: 42px; border-radius: calc(12px * var(--round)); filter: none; }
 .topBar .brandText { display: none; }
 .frontPage .topBar .brandText { display: block; }
@@ -302,7 +303,7 @@ header.topBar .brand-icon { width: 42px; height: 42px; border-radius: calc(12px 
   font-size: 15px;
   white-space: nowrap;
 }
-.topBar button.budgetPicker:hover, .topBar button.budgetPicker[aria-expanded="true"] { background: var(--raised); color: var(--bright); transform: none; }
+.topBar button.budgetPicker:hover:where(.hasMouse *), .topBar button.budgetPicker[aria-expanded="true"] { background: var(--raised); color: var(--bright); transform: none; }
 .budgetPickerName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .budgetPickerDot { background: var(--pink); box-shadow: none; }
 
@@ -323,7 +324,7 @@ header.topBar .brand-icon { width: 42px; height: 42px; border-radius: calc(12px 
   appearance: none;
   cursor: pointer;
 }
-:is(.topBar, .calendarHeader) .calendarNav .monthPick select:hover { background: var(--raised); }
+:is(.topBar, .calendarHeader) .calendarNav .monthPick select:hover:where(.hasMouse *) { background: var(--raised); }
 :is(.topBar, .calendarHeader) .calendarNav .monthPick select option { background: var(--panel); color: var(--bright); font-size: 16px; }
 .monthSteps { display: inline-flex; align-items: center; gap: 2px; }
 .monthSteps button:disabled { opacity: 0.45; }
@@ -342,7 +343,7 @@ header.topBar .brand-icon { width: 42px; height: 42px; border-radius: calc(12px 
   line-height: 1.2;
   text-align: left;
 }
-.topBar button.figure:hover { border-color: var(--edges); transform: none; }
+.topBar button.figure:hover:where(.hasMouse *) { border-color: var(--edges); transform: none; }
 .figure span { color: var(--soft); font-size: 12px; white-space: nowrap; }
 .figure b { color: var(--bright); font-size: 16px; font-variant-numeric: tabular-nums; }
 .figure.low b { color: var(--low); }
@@ -366,7 +367,7 @@ header.topBar .brand-icon { width: 42px; height: 42px; border-radius: calc(12px 
   color: var(--text);
   font-size: 15px;
 }
-.topBar button.changesButton:hover { background: var(--raised); transform: none; }
+.topBar button.changesButton:hover:where(.hasMouse *) { background: var(--raised); transform: none; }
 .topBar button.changesButton.some { border-color: var(--waterEdge); }
 .topBar button.changesButton.hasEdits { color: var(--bright); background: var(--picked); font-weight: 700; }
 
@@ -385,9 +386,9 @@ button.iconButton, a.iconButton {
   box-shadow: none;
   color: var(--text);
 }
-button.iconButton:hover, a.iconButton:hover { background: var(--raised); color: var(--bright); transform: none; text-shadow: none; }
+button.iconButton:hover:where(.hasMouse *), a.iconButton:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); transform: none; text-shadow: none; }
 button.plainButton { min-height: 40px; margin: 0; padding: 8px 10px; border: 0; border-radius: calc(13px * var(--round)); background: none; box-shadow: none; color: var(--bright); font-size: 15px; white-space: nowrap; }
-button.plainButton:hover { background: var(--raised); transform: none; }
+button.plainButton:hover:where(.hasMouse *) { background: var(--raised); transform: none; }
 .topBar button.helpButton, footer .helpButton, button.businessHelpButton {
   display: inline-grid;
   place-items: center;
@@ -405,7 +406,7 @@ button.plainButton:hover { background: var(--raised); transform: none; }
   font-size: 16px;
   line-height: 1;
 }
-.topBar button.helpButton:hover { background: var(--picked); transform: none; }
+.topBar button.helpButton:hover:where(.hasMouse *) { background: var(--picked); transform: none; }
 
 /* The dock */
 .dock { position: fixed; z-index: 11; inset: auto 0 0; display: flex; justify-content: center; padding: 0 12px max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
@@ -414,18 +415,18 @@ button.plainButton:hover { background: var(--raised); transform: none; }
 .dockIn { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid var(--line); border-radius: calc(26px * var(--round)); background: var(--raised); box-shadow: var(--lift); pointer-events: auto; }
 .dock a.dockTab { display: grid; justify-items: center; align-content: center; gap: 2px; box-sizing: border-box; width: 82px; height: 52px; margin: 0; padding: 0 2px; border-radius: calc(18px * var(--round)); color: var(--text); font-size: 12px; line-height: 1.1; text-align: center; text-decoration: none; transition: background 0.2s; }
 .dockTab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dock a.dockTab:hover { background: color-mix(in srgb, var(--picked) 55%, transparent); color: var(--bright); transform: none; text-shadow: none; }
+.dock a.dockTab:hover:where(.hasMouse *) { background: color-mix(in srgb, var(--picked) 55%, transparent); color: var(--bright); transform: none; text-shadow: none; }
 .dock a.dockTab[aria-current] { background: var(--picked); color: var(--bright); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
 .dockTab .icon { filter: var(--iconGlow, none); }
 .dockTab:not([aria-current]) .icon { color: var(--icons, inherit); }
 .dockPicture { width: 22px; height: 22px; border-radius: 50%; }
 .dock button.newEntryButton { flex: none; width: 60px; height: 60px; margin: -14px 6px 0; padding: 4px; border: 0; border-radius: 50%; background: var(--ring); box-shadow: none; transition: transform 0.18s; }
 .dock .newEntryPlus { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--bg); color: var(--bright); }
-.dock button.newEntryButton:hover { transform: scale(1.07); }
+.dock button.newEntryButton:hover:where(.hasMouse *) { transform: scale(1.07); }
 .dock button.newEntryButton[aria-busy="true"] { opacity: 0.7; }
 .frontPage .dock, .snapshotKey .dock, .noJs .dock, .noStorage .dock { display: none; }
 /* (A bar's class more than the phone's rules below, which show its left side again) */
-.frontPage .topBar :is(.topLeft, .figures, .topTools), .snapshotKey .topBar :is(.topTools > :not(.helpButton), .budgetPicker, #menuBack) { display: none; }
+.frontPage .topBar :is(.topLeft, .figures, .topTools), .snapshotKey .topBar :is(.topTools > :not(.helpButton, .snapshotHome), .budgetPicker, #menuBack), html:not(.snapshotKey) .topBar .snapshotHome { display: none; }
 
 /* The room under the page's end that the dock covers */
 #transitionContainer > footer { padding: 34px 16px calc(96px + env(safe-area-inset-bottom)); text-align: center; }
@@ -444,8 +445,9 @@ html.frameSlide.fromLeft #transitionContainer:not(.ready) > :is(main, footer) { 
 #transitionContainer.frame-slide-out { pointer-events: none; }
 #transitionContainer.frame-slide-out.toLeft > :is(main, footer) { transform: translateX(calc(-1 * var(--SLIDE_DISTANCE))); }
 #transitionContainer.frame-slide-out.toRight > :is(main, footer) { transform: translateX(var(--SLIDE_DISTANCE)); }
-/* (Coming from anywhere else, the dock comes up with the page, and goes down when it's left) */
-html:not(.frameSlide) .dockIn { animation: dockUp var(--SLIDE_DURATION) ease-in-out; }
+/* (Coming from anywhere else, the dock comes up with the page, and goes down when it's left. From a page with the dock,
+   html.dockStays is on for good (Boot.js), so it doesn't come up again once the page is in.) */
+html:not(.dockStays) .dockIn { animation: dockUp var(--SLIDE_DURATION) ease-in-out; }
 @keyframes dockUp { from { transform: translateY(130%); } }
 #transitionContainer.slide-out ~ .dock .dockIn { transform: translateY(150%); transition: transform var(--SLIDE_DURATION) ease-in-out; }
 @media (prefers-reduced-motion: reduce) {
@@ -504,8 +506,9 @@ html.lessMotion :is(.dockIn, .dock button.newEntryButton) { animation: none !imp
 }
 @media (forced-colors: active) { .dockTab[aria-current] { outline: 3px solid Highlight; } }
 
-/* A Snapshot icon's page: its bar has only the logo and its name */
+/* A Snapshot icon's page: its bar has only the logo, its name, Home, and Help */
 html.snapshotKey #transitionContainer > header.topBar { display: flex; }
+html.snapshotKey .topBar a.snapshotHome { flex: none; text-decoration: none; white-space: nowrap; }
 
 /*========================================*
  *  3) PARTS: words, buttons, boxes, sections, rows, and windows
@@ -518,7 +521,7 @@ p { font-size: 1em; }
 b, strong { color: var(--bright); }
 main a:not([class]), .budgetPanel a:not([class]), .helpView a:not([class]) { color: var(--link); text-underline-offset: 3px; }
 a { transition: none; }
-a:hover { transform: none; color: var(--bright); text-shadow: none; }
+a:hover:where(.hasMouse *) { transform: none; color: var(--bright); text-shadow: none; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 main:focus, h1:focus, h2:focus { outline: none; }
 
@@ -542,14 +545,14 @@ main:focus, h1:focus, h2:focus { outline: none; }
   text-shadow: none;
   transition: none;
 }
-.budgetButton:hover, a.budgetButton:hover { transform: none; border-color: var(--edges); background: var(--picked); box-shadow: none; color: var(--bright); text-shadow: none; }
+.budgetButton:hover:where(.hasMouse *), a.budgetButton:hover:where(.hasMouse *) { transform: none; border-color: var(--edges); background: var(--picked); box-shadow: none; color: var(--bright); text-shadow: none; }
 .budgetButton.primary, a.budgetButton.primary { border-color: var(--act); background: var(--act); box-shadow: none; color: var(--onAct); font-weight: 700; }
-.budgetButton.primary:not(:disabled):hover, a.budgetButton.primary:hover { background: var(--act); box-shadow: none; color: var(--onAct); filter: brightness(1.12); }
+.budgetButton.primary:not(:disabled):hover:where(.hasMouse *), a.budgetButton.primary:hover:where(.hasMouse *) { background: var(--act); box-shadow: none; color: var(--onAct); filter: brightness(1.12); }
 .budgetButton.danger { border-color: var(--low); background: none; color: var(--low); }
-.budgetButton.danger:not(:disabled):hover { border-color: var(--low); background: var(--below); color: var(--onBelow); }
+.budgetButton.danger:not(:disabled):hover:where(.hasMouse *) { border-color: var(--low); background: var(--below); color: var(--onBelow); }
 .budgetButton:disabled { opacity: 0.55; background: none; }
 button { box-shadow: none; text-shadow: none; transition: none; }
-button:hover { transform: none; box-shadow: none; }
+button:hover:where(.hasMouse *) { transform: none; box-shadow: none; }
 .panelButtons, .budgetCard .panelButtons { gap: 8px; margin-top: 14px; }
 
 /* A button's icon is drawn in its words' color */
@@ -565,7 +568,7 @@ button.pickDay .buttonIcon { width: 21px; height: 21px; }
 /* A row of choices: the picked one is the brightest thing in it */
 .segmented, .choiceList { gap: 6px; }
 .segmented .budgetButton, .choiceList .budgetButton { max-width: 100%; min-height: 40px; white-space: normal; padding: 7px 15px; border-radius: calc(13px * var(--round)); background: none; color: var(--text); font-size: 15px; }
-.segmented .budgetButton:hover, .choiceList .budgetButton:hover { background: var(--raised); }
+.segmented .budgetButton:hover:where(.hasMouse *), .choiceList .budgetButton:hover:where(.hasMouse *) { background: var(--raised); }
 .segmented .budgetButton[aria-checked="true"], .choiceList .budgetButton[aria-checked="true"] { border-color: var(--bright); background: var(--bright); box-shadow: none; color: var(--bg); font-weight: 700; }
 .segmented .budgetButton[aria-checked="true"] :is(.mark, img.sprite), .choiceList .budgetButton[aria-checked="true"] :is(.mark, img.sprite) { --ink: currentColor; }
 .choiceList .budgetButton[aria-checked="true"] .choiceDetail:not(.negative), .choiceList .budgetButton[aria-checked="true"] .choiceDetail.negative { color: inherit; }
@@ -573,7 +576,7 @@ button.pickDay .buttonIcon { width: 21px; height: 21px; }
 
 /* What is this? */
 .fieldHelpButton { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: 0 2px 0 6px; padding: 0; border: 1px solid var(--edges); border-radius: 50%; background: none; color: var(--text); font-size: 14px; line-height: 1; vertical-align: middle; }
-.fieldHelpButton:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--picked); box-shadow: none; color: var(--bright); }
+.fieldHelpButton:is(:hover:where(.hasMouse *), :focus-visible, [aria-expanded="true"]) { background: var(--picked); box-shadow: none; color: var(--bright); }
 .fieldHelp { padding: 10px 14px; border: 0; border-left: 3px solid var(--waterEdge); border-radius: 0 calc(12px * var(--round)) calc(12px * var(--round)) 0; background: var(--raised); color: var(--text); font-size: 14px; }
 
 /* Boxes */
@@ -598,7 +601,7 @@ button.pickDay .buttonIcon { width: 21px; height: 21px; }
   background-size: 6px 6px;
   background-repeat: no-repeat;
 }
-:is(.budgetPanel, .budgetCard, .searchBar) :is(input:not([type="checkbox"]), select, textarea):is(:hover, :focus) { box-shadow: none; }
+:is(.budgetPanel, .budgetCard, .searchBar) :is(input:not([type="checkbox"]), select, textarea):is(:hover:where(.hasMouse *), :focus) { box-shadow: none; }
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 input:focus, textarea:focus, select:focus { color: var(--bright); }
 input:not([type="checkbox"]):not([type="range"]):focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -611,15 +614,15 @@ button.pickDay { min-height: 44px; border: 1px solid var(--edges); border-radius
 input[type="checkbox"] { accent-color: var(--act); }
 input[type="checkbox"].pillSwitch { --SWITCH_H: 26px; --KNOB: 18px; width: 46px; height: 26px; border: 1px solid var(--edges); background: radial-gradient(circle closest-side, var(--soft) 90%, transparent 100%) left 3px center / var(--KNOB) var(--KNOB) no-repeat, var(--field); }
 input[type="checkbox"].pillSwitch:checked { border-color: var(--waterEdge); background: radial-gradient(circle closest-side, #ffffff 90%, transparent 100%) right 3px center / var(--KNOB) var(--KNOB) no-repeat, var(--act); }
-input[type="checkbox"].pillSwitch:is(:hover, :focus-visible) { box-shadow: none; }
+input[type="checkbox"].pillSwitch:is(:hover:where(.hasMouse *), :focus-visible) { box-shadow: none; }
 
-/* A page's sections: a line over each, and nothing around them */
+/* A page's sections: nothing around them, and each ends with the bottom of a card, a line whose ends curve up and fade
+   out, with a little color over it */
 .budgetCard, .controlsCard, .infoCard {
   width: 100%;
   margin: 0;
-  padding: 18px 0 24px;
+  padding: 18px 0 28px;
   border: 0;
-  border-top: 1px solid var(--line);
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -627,15 +630,30 @@ input[type="checkbox"].pillSwitch:is(:hover, :focus-visible) { box-shadow: none;
   font-size: 15px;
   text-align: left;
 }
+:where(.budgetCard, .controlsCard, .infoCard, .settingsGroup, .menuGroup, .guide > section, .guide > nav) { position: relative; }
+:is(main :is(.budgetCard:not(.calendarCard, .helpView), .controlsCard, .bobCard), .settingsGroup.foldHeading, .menuGroup, .guide > section, .guide > nav)::after, .policyText hr {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  height: 22px;
+  border: 1px solid var(--sectionEnd);
+  border-top: 0;
+  border-radius: 0 0 calc(20px * var(--round)) calc(20px * var(--round));
+  background: linear-gradient(transparent 20%, color-mix(in srgb, var(--sectionEnd) 26%, transparent));
+  -webkit-mask-image: linear-gradient(transparent, #000 80%);
+  mask-image: linear-gradient(transparent, #000 80%);
+  pointer-events: none;
+}
 .budgetCard h2, .budgetCard h3, .cardHeading .cardTitle { margin: 0 0 10px; color: var(--bright); font-size: 18px; font-weight: 700; }
 .budgetCard h4 { font-size: 15px; }
 .budgetCard p { line-height: 1.45; }
 .cardHeading .cardSubtitle { color: var(--soft); font-size: 13.5px; }
-.controlsCard.pageControls { border-top: 0; padding: 4px 0 14px; }
+.controlsCard.pageControls { padding: 4px 0 20px; }
 .controlsCard.pageControls:not(:has(*)) { display: none; }
 .wideColumns { gap: 0 44px; }
 html:is([data-theme], .customTheme) main :is(.budgetCard:not(.calendarCard), .settingsGroup) { position: relative; }
-html:is([data-theme], .customTheme) main .budgetCard:not(.calendarCard):not(.pageCard)::before { content: ""; position: absolute; left: 0; top: -2px; width: 40px; height: 3px; border-radius: calc(2px * var(--round)); background: var(--accent); }
+html:is([data-theme], .customTheme) main .budgetCard:not(.calendarCard):not(.pageCard)::before { content: ""; position: absolute; left: 24px; bottom: -1px; width: 40px; height: 3px; border-radius: calc(2px * var(--round)); background: var(--accent); }
 
 /* Windows, Help, and Search */
 .budgetPanel, .budgetCard.helpView, .searchBar.searchBox, .datePicker, .timePicker {
@@ -666,14 +684,14 @@ html:is([data-theme], .customTheme) main .budgetCard:not(.calendarCard):not(.pag
 .helpView > h4:not(:first-of-type) { margin-top: 26px; }
 .helpTopic { border-color: var(--line); }
 .helpTopic summary { min-height: 46px; padding: 6px 4px; border-radius: calc(10px * var(--round)); color: var(--bright); font-weight: 700; }
-.helpTopic summary:hover { background: var(--raised); }
+.helpTopic summary:hover:where(.hasMouse *) { background: var(--raised); }
 .helpTopic summary:focus-visible { outline: 3px solid var(--focus); outline-offset: -1px; }
 .helpTopic summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .helpTopic[open] > summary::after { margin-top: 5px; transform: rotate(-135deg); }
 .helpHint { color: var(--soft); font-size: 14px; }
 button.helpLink { color: var(--link); }
 .panelClose, .helpClose { min-width: 34px; height: 34px; padding: 0; border-radius: calc(12px * var(--round)); color: var(--text); font-size: 26px; line-height: 1; }
-.panelClose:hover, .helpClose:hover { background: var(--raised); color: var(--bright); }
+.panelClose:hover:where(.hasMouse *), .helpClose:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); }
 .overlayBackdrop { background: var(--shade); }
 .panelEntry { background: var(--raised); border-radius: calc(12px * var(--round)); }
 .budgetToast { padding: 10px 16px; border: 1px solid var(--waterEdge); border-radius: calc(16px * var(--round)); background: var(--panel); color: var(--bright); box-shadow: var(--lift); font-size: 15px; }
@@ -712,8 +730,13 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
  *  4) THE CALENDAR: the weeks, their water and marks, an open day, and List Mode
  *========================================*/
 .budgetCard.calendarCard { max-width: none; padding: 0; border: 0; }
-.calendarCard > .tableScroll, .calendarScroll { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: calc(18px * var(--round)); background: color-mix(in srgb, var(--bg) 45%, transparent); }
+.calendarScroll { overflow: hidden; overflow: clip; border: 1px solid var(--line); border-radius: calc(18px * var(--round)); background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .calendarScroll:has(> .elastic-table[hidden]) { display: none; }
+/* (The weeks scroll sideways only when View has them closer, wider than the screen. A box that scrolls with nothing to scroll
+   to takes a finger's slide from the page, so a page pinched in couldn't move sideways from them. Pinched in with the weeks
+   closer, a slide past their end goes on with the page.) */
+.calendarCard.isZoomed > .calendarScroll { overflow: auto hidden; overscroll-behavior-x: contain; }
+.calendarCard.isZoomed.isScreenPinched > .calendarScroll { overscroll-behavior-x: auto; }
 
 /* The weeks are laid out as grids, so water can go under their days */
 .elastic-table { display: block; width: 100%; margin: 0; padding: 0; border-spacing: 0; text-align: left; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -733,7 +756,7 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
 .elastic-table:not(.guestDays) td { cursor: pointer; }
 .elastic-table:not(.guestDays) .cell-content { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 5px; box-sizing: border-box; height: 100%; min-height: 100%; padding: 7px 8px 8px; font-size: 13.5px; line-height: 1.25; white-space: nowrap; }
 .elastic-table:not(.guestDays) .cell-content > * { pointer-events: none; }
-@media (hover: hover) { .elastic-table:not(.guestDays) td:hover { background-color: color-mix(in srgb, var(--waterEdge) 16%, transparent); } }
+.elastic-table:not(.guestDays) td:hover:where(.hasMouse *) { background-color: color-mix(in srgb, var(--waterEdge) 16%, transparent); }
 .elastic-table .cell-content:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 
 /* What a day needs looked at: red from the bottom for ending below $0, an orange corner for a meal the Pantry is short
@@ -787,8 +810,13 @@ td.isReminded.isToday .dayTop .dayNumber { color: var(--onAct); }
 /* (Its lines show only closer in) */
 .elastic-table:not(.guestDays) .cell-content > :not(.dayTop, .dayMarks) { display: none; }
 .calendarCard:is(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :not(.dayTop, .dayMarks, .lineDate) { display: block; overflow: hidden; text-overflow: ellipsis; }
-.calendarCard:is(.isZoomed, .isPinched) :is(.dayMarks, .dayBank) { display: none; }
+.calendarCard:is(.isZoomed, .isPinched) .cell-content :is(.dayMarks, .dayBank) { display: none; }
 .calendarCard.isZoomed .cell-content { gap: 3px; }
+/* (View's Always Visible: all the way out, the entries themselves in place of the marks, a line each. The day's number and In
+   Bank stay at the top, and a week is as tall as its fullest day.) */
+.calendarCard.showsEntries .cell-content > .dayMarks { display: none; }
+.calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { gap: 2px; }
+.calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :is(.lineEntry, .lineRow, .lineEvent) { display: block; flex: none; overflow: hidden; text-overflow: ellipsis; }
 .calendarCard.isZoomed .elastic-table { width: max(100%, 1080px); }
 .calendarCard.isZoomedMost .elastic-table { width: max(150%, 1700px); }
 .calendarCard.isZoomedMost .elastic-table:not(.guestDays) .cell-content { font-size: 16px; }
@@ -796,6 +824,8 @@ td.isReminded.isToday .dayTop .dayNumber { color: var(--onAct); }
 .calendarCard.hasOpenDay .elastic-table { --row: max(76px, calc((100dvh - 212px) / 9)); }
 .calendarCard.hasOpenDay .dayMarks { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 11px; }
 .calendarCard.hasOpenDay :is(.markNames, .markTotal) { display: none; }
+.calendarCard.hasOpenDay.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { max-height: var(--row); overflow: hidden; }
+.calendarCard.showsEntries .cell-content > .dayTop { flex: none; }
 
 /* A day's lines, wherever they show */
 .lineEntry, .lineSystem, .lineEvent { min-width: 0; }
@@ -847,7 +877,7 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 .openHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }
 .openName, .openTools { display: flex; align-items: center; gap: 4px; }
 .openTools .helpButton { display: inline-grid; place-items: center; width: 34px; height: 34px; min-width: 0; margin: 0 3px; padding: 0; border: 1px solid var(--edges); border-radius: 50%; background: none; color: var(--bright); font-size: 16px; line-height: 1; }
-.openTools .helpButton:hover { background: var(--picked); }
+.openTools .helpButton:hover:where(.hasMouse *) { background: var(--picked); }
 .openDate { margin: 0; padding: 3px 8px; border-radius: calc(10px * var(--round)); color: var(--bright); font-size: 19px; font-weight: 700; text-align: center; }
 .todayTag { margin-left: 4px; padding: 2px 9px; border-radius: calc(10px * var(--round)); background: var(--act); color: var(--onAct); font-size: 13px; font-weight: 400; }
 .openBody { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px 34px; }
@@ -880,10 +910,10 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 .hasNote .lineName, .hasNote:not(:has(.lineName)) { text-decoration: underline; text-underline-offset: 0.18em; }
 .hasNote:has(.lineName) { text-decoration: none; }
 .openDay :is(.lineEntry, .lineInBank, .fractalEvent)[role="button"] { cursor: pointer; }
-.openDay :is(.lineEntry, .openBank, .lineMeal)[role="button"]:hover { background: var(--raised); }
+.openDay :is(.lineEntry, .openBank, .lineMeal)[role="button"]:hover:where(.hasMouse *) { background: var(--raised); }
 .reminderSquare { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: calc(12px * var(--round)); background: none; }
 .reminderSquare .mark { width: 17px; height: 17px; }
-.reminderSquare:hover { background: var(--raised); }
+.reminderSquare:hover:where(.hasMouse *) { background: var(--raised); }
 .openMoney .lineRow { flex-direction: row-reverse; }
 .elastic-table:not(.guestDays) .reminderSquare { display: none; }
 .elastic-table:not(.guestDays) .lineRow > .lineEntry { overflow: hidden; text-overflow: ellipsis; }
@@ -891,7 +921,7 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 /* (Its calendar entries, beside their hours, or as a list) */
 .openHours > .lineEvent, .openMeals > .lineEvent { margin: 0 0 6px; }
 .openHours > .lineEvent { padding: 7px 12px; border-left-width: 5px; border-radius: calc(11px * var(--round)); }
-.openHours > .lineEvent[role="button"]:hover { background: color-mix(in srgb, var(--eventColor) 32%, var(--panel)); }
+.openHours > .lineEvent[role="button"]:hover:where(.hasMouse *) { background: color-mix(in srgb, var(--eventColor) 32%, var(--panel)); }
 .openMeals > .lineEvent { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 0 10px; box-sizing: border-box; min-height: 48px; margin: 0 -8px; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: calc(12px * var(--round)); }
 .openMeals > .lineEvent > .mark { width: 19px; height: 19px; margin: 0; justify-self: center; }
 .openMeals > .lineEvent::after { content: attr(data-about); grid-column: 2; color: var(--soft); font-size: 13px; }
@@ -906,7 +936,7 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 .timeBlock, .timeTravel { position: absolute; box-sizing: border-box; overflow: hidden; line-height: 1.25; text-align: left; }
 :is(.timeBlock, .timeTravel) > span { display: block; min-width: 0; font-size: 13px; }
 .timeBlock { display: grid; align-content: start; padding: 5px 9px; border: 1px solid var(--eventColor); border-left-width: 5px; border-radius: calc(11px * var(--round)); background: color-mix(in srgb, var(--eventColor) 18%, var(--panel)); color: var(--bright); cursor: pointer; }
-.timeBlock:hover { background: color-mix(in srgb, var(--eventColor) 32%, var(--panel)); }
+.timeBlock:hover:where(.hasMouse *) { background: color-mix(in srgb, var(--eventColor) 32%, var(--panel)); }
 .timeBlock[data-short] { padding-block: 1px; align-content: center; }
 .timeBlockTitle { overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
 .timeBlockTime { overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
@@ -924,7 +954,7 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 /* The calendar's checks: what it shows */
 .cellView, .calendarView.segmented { display: inline-flex; flex-wrap: nowrap; gap: 5px; }
 .cellViewButton, .calendarView .budgetButton.viewCheck { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 52px; height: 38px; min-height: 0; margin: 0; padding: 0 9px; border: 1px solid var(--edges); border-radius: calc(12px * var(--round)); background: none; color: var(--soft); font-size: 15px; font-weight: 700; }
-.cellViewButton:hover, .calendarView .budgetButton.viewCheck:hover { background: var(--raised); }
+.cellViewButton:hover:where(.hasMouse *), .calendarView .budgetButton.viewCheck:hover:where(.hasMouse *) { background: var(--raised); }
 .cellViewButton[aria-pressed="true"], .calendarView .budgetButton.viewCheck[aria-pressed="true"] { border-color: var(--waterEdge); background: var(--picked); color: var(--bright); }
 .viewTick { width: 13px; height: 13px; background: currentColor; -webkit-mask: var(--mark-off) center / contain no-repeat; mask: var(--mark-off) center / contain no-repeat; border: 0; }
 [aria-pressed="true"] > .viewTick { -webkit-mask-image: var(--mark-on); mask-image: var(--mark-on); }
@@ -941,13 +971,13 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 .listDay.isPast .listDayName { color: var(--soft); }
 .listDay.isToday .listDayName { background: var(--act); color: var(--onAct); }
 button.listDayAdd { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: calc(13px * var(--round)); background: none; color: var(--bright); font-size: 25px; line-height: 1; }
-button.listDayAdd:hover { background: var(--raised); }
+button.listDayAdd:hover:where(.hasMouse *) { background: var(--raised); }
 .listDay > :is(.lineSystem, .lineEntry, .lineEvent, .lineRow > .lineEntry) { margin: 0 0 3px; padding: 7px 10px; border-radius: calc(12px * var(--round)); }
 .listDay .lineRow > .lineEntry { padding: 7px 10px; border-radius: calc(12px * var(--round)); }
 .listDay > .lineSystem { padding-block: 2px; color: var(--soft); }
 .listDay > .lineMeal { padding-left: 10px; }
 .listDay [role="button"] { cursor: pointer; }
-.listDay :is(.lineEntry, .lineInBank, .lineMeal)[role="button"]:hover { background: var(--raised); }
+.listDay :is(.lineEntry, .lineInBank, .lineMeal)[role="button"]:hover:where(.hasMouse *) { background: var(--raised); }
 .listDayEmpty { margin: 0; padding: 2px 10px 6px; color: var(--soft); font-size: 14px; }
 .calendarCard[data-view="calendar"] :is(.calendarList, .elastic-table:not(.guestDays)) :is(.lineSystem, .lineEntry, .lineRow) { display: none !important; }
 
@@ -974,14 +1004,16 @@ button.listDayAdd:hover { background: var(--raised); }
   .dayNumber { font-size: 15px; }
   .dayNumber.isFirst { font-size: 12.5px; }
   .isToday .dayNumber { margin: -1px 0 -1px -2px; padding: 1px 6px; }
-  .dayBank { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+  /* (Smaller on a narrower phone, and the longest closer together, so five digits and a minus fit in the day) */
+  .dayBank { grid-column: 1 / -1; margin: 0; font-size: clamp(9.5px, 3.06vw, 12px); }
+  .dayBank .isLong { letter-spacing: -0.07em; }
   .dayMarks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; align-items: center; }
   .markNames { display: none; }
   .dayMark { gap: 4px; line-height: 1.15; }
   .markMore { font-size: 12px; line-height: 1.15; }
   .calendarCard.hasOpenDay .elastic-table:not(.guestDays) .cell-content { gap: 2px; padding-bottom: 3px; }
   .calendarCard.hasOpenDay .dayTop { gap: 0 3px; min-height: 0; line-height: 1.15; }
-  .calendarCard.hasOpenDay .dayBank { font-size: 11px; }
+  .calendarCard.hasOpenDay .dayBank { font-size: clamp(9.5px, 3.06vw, 11px); }
   .calendarCard.hasOpenDay .dayMarks { gap: 1px 4px; }
   .calendarCard.hasOpenDay .dayMark { gap: 3px; }
   .calendarCard.hasOpenDay .dayMark > .mark { width: 11px; height: 11px; }
@@ -989,6 +1021,14 @@ button.listDayAdd:hover { background: var(--raised); }
   .calendarCard.hasOpenDay .markCount.isOne { display: none; }
   .calendarCard.isZoomed .elastic-table:not(.guestDays) .cell-content { padding: 6px 7px 8px; font-size: 13px; }
   .calendarCard.isZoomedMost .elastic-table:not(.guestDays) .cell-content { padding: 8px 10px 10px; font-size: 16px; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { gap: 1px; padding: 5px 2px 4px 3px; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :is(.lineEntry, .lineRow, .lineEvent) { font-size: 9px; line-height: 1.25; }
+  /* (Always Visible on a phone: an entry's amount, or its time, then its name under it, so both can be read, and a long
+     amount under its mark. While a day is open, only the name) */
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .lineEntry { white-space: normal; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .lineName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .eventTime::after { content: "\A"; white-space: pre; }
+  .calendarCard.showsEntries.hasOpenDay:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) :is(.lineAmount, .eventTime) { display: none; }
   .calendarCard.isPinched .elastic-table:not(.guestDays) .cell-content { gap: 2px; padding: 3px 2px; font-size: 5px; line-height: 1.2; }
   .calendarCard.isPinched .dayNumber { font-size: 9px; }
   .calendarCard.isPinched .dayTop { min-height: 12px; }
@@ -1020,7 +1060,7 @@ button.listDayAdd:hover { background: var(--raised); }
 .budgetCard.isFolded, .budgetCard.bobFold:not(.isOpen), .kitchenCard:not(.isOpen) { padding-bottom: 14px; }
 .budgetCard.bobFold:not(.isOpen) .sectionHead { margin-bottom: 0; }
 .foldToggle, button.kitchenToggle { min-height: 34px; margin-left: -6px; padding: 3px 6px; border-radius: calc(10px * var(--round)); font-weight: 700; }
-:is(.foldToggle, button.kitchenToggle):is(:hover, :focus-visible) { background: var(--raised); box-shadow: none; }
+:is(.foldToggle, button.kitchenToggle):is(:hover:where(.hasMouse *), :focus-visible) { background: var(--raised); box-shadow: none; }
 :is(.foldToggle, button.kitchenToggle, button.bobDataRow, .listItemTitle, button.recipeOpen, .budgetItem button.budgetOpen):focus-visible { outline: 3px solid var(--focus); outline-offset: -1px; }
 .foldChevron, .kitchenArrow { width: 10px; height: 10px; margin: -4px 6px 0; border: solid var(--soft); border-width: 0 2px 2px 0; font-size: 0; transform: rotate(45deg); }
 .foldToggle[aria-expanded="true"] .foldChevron, .bobFold.isOpen .foldChevron, .kitchenCard.isOpen .kitchenArrow { margin-top: 5px; transform: rotate(-135deg); }
@@ -1061,9 +1101,9 @@ button.listDayAdd:hover { background: var(--raised); }
 .dataTable .amountCell.isPlaceholder { color: var(--yellow); }
 .dataTable .aliasCell { color: var(--soft); font-size: 13.5px; opacity: 1; }
 .dataTable tbody tr:last-child td { border-bottom: 0; }
-.dataTable tr.clickable:hover td { background: var(--raised); }
-.dataTable tr.clickable:hover td:first-child { border-radius: calc(10px * var(--round)) 0 0 calc(10px * var(--round)); }
-.dataTable tr.clickable:hover td:last-child { border-radius: 0 calc(10px * var(--round)) calc(10px * var(--round)) 0; }
+.dataTable tr.clickable:hover:where(.hasMouse *) td { background: var(--raised); }
+.dataTable tr.clickable:hover:where(.hasMouse *) td:first-child { border-radius: calc(10px * var(--round)) 0 0 calc(10px * var(--round)); }
+.dataTable tr.clickable:hover:where(.hasMouse *) td:last-child { border-radius: 0 calc(10px * var(--round)) calc(10px * var(--round)) 0; }
 .dataTable tr.selected td { background: var(--picked); }
 .dataTable .categoryRow td, .dataTable .categoryRow.withTotals td { padding: 18px 10px 6px; border-bottom: 1px solid var(--line); background: none; color: var(--waterEdge); font-size: 14px; font-weight: 700; text-align: left; }
 /* (A section that folds has its arrow before its words, level with them) */
@@ -1082,7 +1122,7 @@ button.listDayAdd:hover { background: var(--raised); }
 /* Rows: what it is at the left, its buttons or figure at the right, and a line under each */
 .bobDataRow { gap: 12px; min-height: 48px; padding: 8px 6px; border-radius: calc(12px * var(--round)); }
 .bobDataItem + .bobDataItem { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
-button.bobDataRow:is(:hover, :focus-visible) { background: var(--raised); box-shadow: none; }
+button.bobDataRow:is(:hover:where(.hasMouse *), :focus-visible) { background: var(--raised); box-shadow: none; }
 .bobDataLabel, .budgetName, .recipeTitle, .sheetName { color: var(--bright); font-size: 15px; font-weight: 700; }
 .bobDataNote, .budgetDetail, .recipeDetail, .sheetCount { color: var(--soft); font-size: 13px; opacity: 1; }
 .bobDataValue { color: var(--bright); font-weight: 700; }
@@ -1094,14 +1134,14 @@ button.bobDataRow:is(:hover, :focus-visible) { background: var(--raised); box-sh
 .budgetItem, .recipeItem { gap: 8px; padding: 9px 4px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: none; }
 .budgetItem:last-child, .recipeItem:last-child { border-bottom: 0; }
 .budgetItem .budgetOpen { padding: 5px 4px; }
-.budgetItem button.budgetOpen:is(:hover, :focus-visible) { background: var(--raised); box-shadow: none; }
+.budgetItem button.budgetOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: var(--raised); box-shadow: none; }
 .budgetItem.isOpen { border-color: color-mix(in srgb, var(--line) 70%, transparent); border-radius: calc(12px * var(--round)); background: var(--picked); box-shadow: none; }
 .budgetItem .budgetShare, .budgetInvitationButtons .budgetButton { min-height: 36px; padding: 5px 13px; font-size: 14px; }
 .budgetInvitationButtons { gap: 6px; }
 .sheetItem { padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .sheetItem:first-child { border-top: 0; }
 .budgetButton.sheetButton { padding: 5px 6px; border-color: transparent; border-radius: calc(12px * var(--round)); background: none; font-weight: 400; }
-.budgetButton.sheetButton:hover { border-color: transparent; background: var(--raised); }
+.budgetButton.sheetButton:hover:where(.hasMouse *) { border-color: transparent; background: var(--raised); }
 .sheetProblems, .recurringProblems { margin: 10px 0; padding: 11px 14px; border: 0; border-left: 3px solid var(--low); border-radius: 0 calc(12px * var(--round)) calc(12px * var(--round)) 0; background: var(--raised); font-size: 14px; }
 .sheetsVerify { padding: 11px 14px; border: 0; border-left: 3px solid var(--yellow); border-radius: 0 calc(12px * var(--round)) calc(12px * var(--round)) 0; background: var(--raised); }
 
@@ -1127,7 +1167,7 @@ button.bobDataRow:is(:hover, :focus-visible) { background: var(--raised); box-sh
 :root .lowestCard, :root .lowestCard.isNegative { display: block; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; }
 :root .lowestCard.isNegative .infoLabel { color: var(--soft); }
 .lowestCard .infoLabel { display: block; font-size: 14px; }
-.lowestAccount, .lowestAccount:is(:hover, :focus-visible) { display: block; width: auto; max-width: 100%; margin: 6px 0 10px; transform: none; box-shadow: none; }
+.lowestAccount, .lowestAccount:is(:hover:where(.hasMouse *), :focus-visible) { display: block; width: auto; max-width: 100%; margin: 6px 0 10px; transform: none; box-shadow: none; }
 .lowestAmount { display: block; color: var(--bright); font-size: 38px; font-weight: 700; line-height: 1.15; text-shadow: none; }
 :root .lowestCard .negative { color: var(--low); text-shadow: none; }
 .afterCalendar { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
@@ -1137,12 +1177,13 @@ button.bobDataRow:is(:hover, :focus-visible) { background: var(--raised); box-sh
 
 /* The Menu: groups of links, two across on a wide screen */
 .menuGroups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 44px; margin: 4px 0 26px; text-align: left; }
-.menuGroup h2 { margin: 0 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.menuGroup { padding-bottom: 20px; }
+.menuGroup h2 { margin: 0 0 8px; padding-top: 14px; }
 .menuLinks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
 .menuLinks li { margin: 0; min-width: 0; }
 .menuLinks li:has(> :is([hidden], [data-is-tab])) { display: none; }
 main .menuLink { display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-height: 66px; padding: 9px 12px; border-radius: calc(16px * var(--round)); color: var(--text); text-decoration: none; }
-main .menuLink:hover { background: var(--raised); color: var(--text); }
+main .menuLink:hover:where(.hasMouse *) { background: var(--raised); color: var(--text); }
 .menuLink > svg { flex: none; color: var(--icons, var(--waterEdge)); filter: var(--iconGlow, none); }
 .menuLinkWords { display: grid; min-width: 0; }
 .menuLinkName, .menuLinkName.hasPicture { display: block; color: var(--bright); font-size: 16px; font-weight: 700; }
@@ -1154,26 +1195,27 @@ main .menuLink:hover { background: var(--raised); color: var(--text); }
 .recipeItem.isShort { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--meal); }
 .recipeItem.isShort .recipeDetail, .kitchenShortNote { color: var(--meal); }
 button.recipeOpen { padding: 5px 8px; border-radius: calc(12px * var(--round)); }
-button.recipeOpen:is(:hover, :focus-visible) { background: var(--raised); }
+button.recipeOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: var(--raised); }
 .recipeItem.hasColor { background: linear-gradient(90deg, var(--cardTint), transparent 60%); box-shadow: inset 3px 0 0 var(--cardColor); }
 .budgetButton.recipeAdd { min-width: 40px; margin: 0; padding: 0; font-size: 20px; }
 button.foodRemove { width: 34px; height: 34px; border: 0; border-radius: calc(10px * var(--round)); background: none; color: var(--text); font-size: 18px; }
-button.foodRemove:hover { background: var(--raised); color: var(--bright); }
+button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); }
 .dataTable.pantryTable tr.isShopping td, .dataTable.pantryTable tr.isShort td { background: none; }
 .dataTable.pantryTable tr.isShopping td:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--low); }
 .dataTable.pantryTable tr.isShort:not(.isShopping) td:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--meal); }
 
 /* Lists: as many across as fit */
 .listsTop .listsToolbar { margin: 0; }
-.budgetCard.listsTools { border-top: 0; padding: 0 0 18px; }
+.budgetCard.listsTools { padding: 10px 0 28px; }
 .budgetCard.listsTools::before { content: none !important; }
 .listsCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 0 44px; }
+.budgetCard.pageCard.listCard { padding-bottom: 28px; }
 .listCard .listHeading { margin: 0 0 8px; font-size: 18px; font-weight: 700; text-shadow: none; }
 .listItems { margin-bottom: 10px; }
 .listAdd { flex-direction: row; gap: 8px; }
 .listItem { gap: 12px; min-height: 48px; padding: 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .listItemTitle { padding: 5px 4px; border-radius: calc(10px * var(--round)); font-size: 16px; }
-.listItemTitle:is(:hover, :focus-visible) { background: var(--raised); }
+.listItemTitle:is(:hover:where(.hasMouse *), :focus-visible) { background: var(--raised); }
 .listItemAbout { color: var(--soft); font-size: 13px; }
 .listCheck { width: 22px; height: 22px; accent-color: var(--act); }
 .kitchenMark { color: var(--soft); font-size: 12px; letter-spacing: 0; text-transform: none; }
@@ -1184,7 +1226,7 @@ button.foodRemove:hover { background: var(--raised); color: var(--bright); }
 #shoppingSettings { width: auto; margin: 16px 0 0; font-size: 14px; }
 
 /* Bob */
-.budgetCard.bobTop { display: flex; align-items: center; gap: 24px; padding: 8px 0 24px; border-top: 0; }
+.budgetCard.bobTop { display: flex; align-items: center; gap: 24px; padding: 8px 0 28px; }
 .budgetCard.bobTop::before { content: none !important; }
 .bobSection.isOff .sectionTitle { color: var(--bright); }
 .budgetCard.bobSection.isOff { background: none; }
@@ -1198,14 +1240,15 @@ p.snapshotStartNote { width: 100%; margin: 0 0 14px; color: var(--soft); font-si
 .snapshotNumber.negative { color: var(--low); }
 .snapshotNote { color: var(--soft); font-size: 13.5px; }
 .snapshotGrid.isEditing .budgetCard.snapshotCard { padding: 14px; border: 1px dashed var(--edges); border-radius: calc(16px * var(--round)); }
+.snapshotGrid.isEditing .budgetCard.snapshotCard::after { content: none; }
 .snapshotGrid.isEditing { gap: 16px; }
 
-/* Settings: three groups, each heading a button */
+/* Settings: four groups, each heading a button */
 .settingsJump ul { gap: 6px; }
 .settingsGroupFold { --GROUP_INDENT: 0px; margin-bottom: 14px; }
 .settingsGroupFold:not(.isFolded)::before { content: none; }
 .settingsGroupFold .budgetCard { width: 100%; margin: 0; }
-.settingsGroupFold > .settingsGroup.foldHeading { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; color: var(--waterEdge); font-size: 19px; letter-spacing: 0; text-shadow: none; }
+.settingsGroupFold > .settingsGroup.foldHeading { width: 100%; margin: 0; padding-bottom: 10px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--waterEdge); font-size: 19px; letter-spacing: 0; text-shadow: none; }
 .settingsGroupFold:not(.isFolded) > .settingsGroup.foldHeading { margin-bottom: 0; }
 .settingsGroupFold > .settingsGroup .foldToggle { min-height: 54px; margin: 0; padding: 8px 6px; border-radius: calc(12px * var(--round)); }
 .settingsGroupFold > .settingsGroup .foldChevron { font-size: 0; }
@@ -1251,9 +1294,9 @@ p.snapshotStartNote { width: 100%; margin: 0 0 14px; color: var(--soft); font-si
 .pageBar :is(.logo, h1) { margin: 0; color: var(--bright); font-family: var(--font); font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: 0; text-shadow: none; }
 .pageBar .stacked h2 { margin: 0; color: var(--soft); font-family: var(--font); font-size: 13px; font-weight: 400; letter-spacing: 0; text-shadow: none; }
 header.pageBar .navButtons { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-header.pageBar .navButtons .navButton { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; width: auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 12px; border: 0; border-radius: calc(12px * var(--round)); background: none; box-shadow: none; color: var(--text); font-size: 15px; text-shadow: none; }
+header.pageBar .navButtons .navButton, html.snapshotKey .topBar a.snapshotHome { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; width: auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 12px; border: 0; border-radius: calc(12px * var(--round)); background: none; box-shadow: none; color: var(--text); font-size: 15px; text-shadow: none; }
 header.pageBar .navButtons .navButton[hidden] { display: none; }
-header.pageBar .navButtons .navButton:hover { background: var(--raised); color: var(--bright); transform: none; }
+header.pageBar .navButtons .navButton:hover:where(.hasMouse *), html.snapshotKey .topBar a.snapshotHome:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); transform: none; }
 #transitionContainer > main:is(.quickPage, .quickCalendarPage, .readingPage, .policyText) { --PAGE_WIDTH: 100%; }
 #transitionContainer > main.quickPage { max-width: 600px; }
 #transitionContainer > main.quickListsPage { max-width: 900px; }
@@ -1265,7 +1308,7 @@ header.pageBar .navButtons .navButton:hover { background: var(--raised); color: 
 .quickBalanceAmount.negative { color: var(--low); }
 :is(main, footer) > .helpButton { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; min-height: 40px; margin: 14px 8px 0 0; padding: 7px 16px; border: 1px solid var(--edges); border-radius: calc(14px * var(--round)); background: none; color: var(--bright); font-size: 15px; box-shadow: none; text-shadow: none; }
 :is(main, footer) > .helpButton[hidden] { display: none; }
-:is(main, footer) > .helpButton:hover { background: var(--picked); }
+:is(main, footer) > .helpButton:hover:where(.hasMouse *) { background: var(--picked); }
 .notFoundNote { margin: 40px 0; font-size: 17px; }
 .authCard button:not(.textButton, .pickDay) { min-height: 44px; border-radius: calc(14px * var(--round)); }
 .quickCalendarPage .calendarHeader { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; }
@@ -1273,18 +1316,18 @@ header.pageBar .navButtons .navButton:hover { background: var(--raised); color: 
 .quickCalendarPage :is(.quickCalendarControls, .prismSection) { display: block; width: 100%; max-width: none; margin: 0; padding: 0 0 14px; border: 0; text-align: left; }
 .quickCalendarPage :is(.quickCalendarControls, .prismSection)[hidden] { display: none; }
 .quickCalendarControls .panelHint:not([hidden]) { display: inline-block; margin: 0 0 0 12px; }
-.quickCalendarPage .calendarCard { padding-top: 0; border-top: 0; }
-.quickCalendarPage .listModeSwitch { flex: none; }
+.quickCalendarPage .calendarCard { padding-top: 0; }
+.quickCalendarPage :is(.listModeSwitch, .alwaysVisibleSwitch) { flex: none; }
 
 /* How It Works, and the Privacy Policy: words to read, with a line between their parts */
 main.policyText { margin: 0 auto; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); font-size: 15.5px; text-align: left; }
 main.policyText :is(p, li) { font-size: 15.5px; line-height: 1.6; }
 main.policyText h3 { margin: 26px 0 8px; color: var(--bright); font-size: 21px; font-weight: 700; text-shadow: none; }
 main.policyText h4 { margin: 20px 0 6px; color: var(--bright); font-size: 17px; font-weight: 700; text-shadow: none; }
-.policyText hr { height: 0; margin: 22px 0; border: 0; border-top: 1px solid var(--line); background: none; box-shadow: none; }
+.policyText hr { position: static; margin: 6px 0 22px; box-shadow: none; }
 .guide { display: block; width: 100%; font-size: 15.5px; }
-.guide > section, .guide > nav, .guide > section:nth-child(even) { width: 100%; margin: 0; padding: 20px 0 24px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
-.guide > section:first-child { border-top: 0; padding-top: 4px; }
+.guide > section, .guide > nav, .guide > section:nth-child(even) { width: 100%; margin: 0; padding: 20px 0 28px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.guide > section:first-child { padding-top: 4px; }
 .guide h2 { margin: 0 0 10px; color: var(--bright); font-size: 22px; font-weight: 700; text-shadow: none; }
 .guide h3 { margin: 22px 0 6px; color: var(--bright); font-size: 17px; font-weight: 700; text-shadow: none; }
 .guide :is(p, li, dd) { font-size: 15.5px; line-height: 1.6; }

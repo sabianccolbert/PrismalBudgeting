@@ -135,13 +135,13 @@
     rememberSnapshotIcon(window.SNAPSHOT_KEY); // (This device's own: Settings sends it this browser's theme)
     // Home goes on when this browser is signed in, and to the login page when it isn't (keeping this page's theme), worked
     // out as it's tapped, since this page can stay open for days (like Quick Budget's: Quick Entry.js)
-    const home = document.querySelector(".topBar .topLogo, .navButtons .snapshotHome");
+    const homes = document.querySelectorAll(".topBar .topLogo, .snapshotHome");
     const homeAddress = () => {
       if (signedInNow()) return "/";
       const look = window.Themes ? Themes.lookQuery() : "";
       return look ? `/login.html?${look}` : "/login.html";
     };
-    if (home) {
+    for (const home of homes) {
       home.setAttribute("href", homeAddress());
       home.addEventListener("click", () => home.setAttribute("href", homeAddress()));
     }

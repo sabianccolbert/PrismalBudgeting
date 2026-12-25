@@ -5,11 +5,11 @@
     <!-- First, before anything loads: no request from this page says its address, which carries the key -->
     <meta name="referrer" content="no-referrer">
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
+    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=0ce4356169">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=41561a3e3b">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=0172ee0aa2">
     <title>Prismal Planning - Quick Calendar</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
     <meta name="robots" content="noindex, nofollow">
@@ -149,6 +149,11 @@
               <input id="listModeSwitch" type="checkbox" class="pillSwitch" role="switch">
               <span>List Mode</span>
             </label>
+            <!-- Each day's entries instead of its marks (Calendar Look.js): this device's, as in Home's View window -->
+            <label class="checkboxField alwaysVisibleSwitch">
+              <input id="alwaysVisible" type="checkbox" class="pillSwitch" role="switch">
+              <span>Always Visible</span>
+            </label>
           </div>
           <!-- List Mode: the five weeks as one list that scrolls, in place of the table (Quick Calendar.js), kept on this
                device for each icon -->
@@ -225,6 +230,7 @@
               <li><strong>Calendar Fractals</strong> picks which of your calendars show, with the ones shared with you and Holidays.</li>
               <li><strong>Today</strong>, ‹ and ›, the month, and the year move it. It shows five weeks at a time, and days that passed are duller.</li>
               <li><strong>List Mode</strong> shows the days as one list.</li>
+              <li data-style="modern"><strong>Always Visible</strong> shows each day's entries instead of its marks. This device remembers it.</li>
               <li><strong>Tap a day</strong> to <span data-style="modern">open it under the weeks</span><template data-style="classic">zoom in on it</template>. Swipe it for the next day or the day before. Its <strong>?</strong> says what you can do there.</li>
             </ul>
           </details>

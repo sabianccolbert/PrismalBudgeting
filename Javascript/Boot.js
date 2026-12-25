@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.25.2026.A";
+  const SITE_VERSION = "12.25.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -31,15 +31,15 @@
     "/Javascript/Budget Search.js": "3bbc43ab5c",
     "/Javascript/Budget UI.js": "5cf29b4666",
     "/Javascript/Budgets.js": "7d6514b5ab",
-    "/Javascript/Calendar Look.js": "b44d2c9baa",
+    "/Javascript/Calendar Look.js": "3b0f6f2195",
     "/Javascript/Calendar Page.js": "5def48ba36",
     "/Javascript/Calendars Page.js": "1021b543f1",
     "/Javascript/Calendars.js": "089529d964",
     "/Javascript/Classic Days.js": "2f73a198d5",
     "/Javascript/Classic Page.js": "4a33b874a3",
-    "/Javascript/Dates.js": "374a164f00",
+    "/Javascript/Dates.js": "c375e60e4e",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Dock.js": "40689b0655",
+    "/Javascript/Dock.js": "b5361c4a0f",
     "/Javascript/Fractals.js": "2f0122b5ad",
     "/Javascript/Frame.js": "ed42741c18",
     "/Javascript/Help.js": "3292b89419",
@@ -48,7 +48,7 @@
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f274b97957",
     "/Javascript/Kitchen.js": "d339b9dfe7",
-    "/Javascript/Layout.js": "b53aee1874",
+    "/Javascript/Layout.js": "24eab6f7fb",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "6d82de57dd",
     "/Javascript/Lists.js": "a8f74044e7",
@@ -56,22 +56,22 @@
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "07503eea2d",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "2694f598b7",
+    "/Javascript/Process Budget.js": "3c2f9b8934",
     "/Javascript/Quick Calendar.js": "08c738fb89",
     "/Javascript/Quick Entry.js": "d3b50a0200",
     "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
     "/Javascript/Recipes Page.js": "552c32adab",
     "/Javascript/Session.js": "db2dcab759",
-    "/Javascript/Settings Page.js": "b319534b51",
+    "/Javascript/Settings Page.js": "d5179022b8",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "24f27c3a63",
+    "/Javascript/Snapshot Page.js": "a760f9dd18",
     "/Javascript/Sounds.js": "8bfdf488a6",
     "/Javascript/Spreadsheets Page.js": "c4bd2f7b78",
     "/Javascript/Spreadsheets.js": "796342cd5c",
     "/Javascript/Sprites.js": "09b7f6c93b",
-    "/Javascript/Starfield Setup.js": "01d4122a3f",
-    "/Javascript/Taxes.js": "f93e2f7579",
+    "/Javascript/Starfield Setup.js": "215845dfa2",
+    "/Javascript/Taxes.js": "710533db57",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",
@@ -117,9 +117,9 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "6ea4c3f6f2",
-    "/classic.css": "0ac09cf4ca",
-    "/stylesheet.css": "33582bac18",
+    "/budgetStyle.css": "41561a3e3b",
+    "/classic.css": "ef7e4b0cd3",
+    "/stylesheet.css": "0ce4356169",
     "/themes.css": "74b5299476"
   };
   // </stamp:files>
@@ -250,7 +250,7 @@
     logs: { name: "Change Logs", short: "Logs", href: "/menu/logs.html", icon: "log", image: "/Resources/Icons/Undo.webp", about: "Every change to your budget" },
     business: { name: "Business", href: "/menu/business.html", icon: "store", image: "/Resources/Icons/Wallet.webp", about: "Revenue, expenses, profit, assets, taxes, and what each owner put in and took out, year by year" },
     taxes: { name: "Taxes", href: "/menu/taxes.html", picture: "/Resources/Bob.webp", about: "Bob's questions about your year, then a step-by-step plan for filing your taxes" },
-    settings: { name: "Settings", href: "/settings.html", icon: "gear", image: "/Resources/Icons/Settings.webp", about: "Reminders, budgets, Quick Budget and Quick Calendar icons, sounds, themes, and your account" }
+    settings: { name: "Settings", href: "/settings.html", icon: "gear", image: "/Resources/Icons/Settings.webp", about: "Reminders, home screen icons, the style and theme, sounds, signing in, and your account" }
   };
   Object.assign(window, { PAGE_INFO, TAB_PAGES, TAB_CHOICES, DEFAULT_TABS, TABS_KEY });
 
@@ -288,6 +288,11 @@
     document.write(CLASSIC_SHEETS.map(sheet => `<link rel="stylesheet" href="${window.assetUrl(sheet)}">`).join("")
       + `<script src="${window.assetUrl("/Javascript/Classic Page.js")}"></scr` + "ipt>");
   }
+  // Modern's dock is written with Kitchen, Lists, and Bob. With other tabs picked, its script goes in before the page is
+  // read too, and puts them on it before it shows.
+  const OWN_DOCK = !CLASSIC && !!storage && !!storage.getItem("prismal_jwt") && keptTabs.join() !== DEFAULT_TABS.join();
+  const OWN_DOCK_SCRIPTS = ["/Javascript/Icons.js", "/Javascript/Dock.js"];
+  if (OWN_DOCK) document.write(OWN_DOCK_SCRIPTS.map(src => `<script src="${window.assetUrl(src)}"></scr` + "ipt>").join(""));
   if (CLASSIC) dressClassic();
   else document.addEventListener("DOMContentLoaded", () => document.querySelectorAll('template[data-style="classic"]').forEach(part => part.remove()), { once: true });
   // Keeps a style on this device, and opens the page again in it, at spot when it's given (an element's id there). False when
@@ -343,6 +348,32 @@
       return true;
     }
   };
+
+  // What lights up under the pointer is for a mouse (body.hasMouse, which every :hover in the sheets asks for): a finger
+  // that touches a row to scroll would leave it lit. The last pointer used says which, on a computer with both. While a
+  // mouse's wheel scrolls, nothing it passes over lights up, until the page has stopped. (On the body: a change on html
+  // has Chrome and Edge work out the screen's width again)
+  let mouse = !!(window.matchMedia && window.matchMedia("(hover: hover)").matches);
+  let wheeledAt = -Infinity;
+  let passing = 0; // The wait for the page to stop
+  const showLights = () => { if (document.body) document.body.classList.toggle("hasMouse", mouse && !passing); };
+  if (document.body) showLights(); else document.addEventListener("DOMContentLoaded", showLights);
+  const quietly = { capture: true, passive: true };
+  for (const type of ["pointerdown", "pointermove"]) {
+    window.addEventListener(type, (event) => {
+      if ((event.pointerType === "mouse") === mouse) return;
+      mouse = !mouse;
+      showLights();
+    }, quietly);
+  }
+  window.addEventListener("wheel", () => { wheeledAt = performance.now(); }, quietly);
+  window.addEventListener("scroll", () => {
+    if (!mouse || performance.now() - wheeledAt > 400) return;
+    const already = passing;
+    clearTimeout(passing);
+    passing = setTimeout(() => { passing = 0; showLights(); }, 150);
+    if (!already) showLights();
+  }, quietly);
 
   const isLoggedIn = !!(storage && storage.getItem("prismal_jwt"));
   // A sign-in that's over but not signed out yet: left 15 minutes without activity (idleOver: Session.js signs it out once
@@ -1102,7 +1133,7 @@
   // dock, or what's under Classic's tabs. Layout.js takes the class off once it's in. Anything else (Back, Forward, a
   // reload, or a link from somewhere else) slides it up into view.
   const SLIDE_CLASSES = { left: "fromRight", right: "fromLeft", down: "fromTop",
-    ...(CLASSIC ? { tab: "tabSlide" } : { frameLeft: "frameSlide fromRight", frameRight: "frameSlide fromLeft" }) };
+    ...(CLASSIC ? { tab: "tabSlide" } : { frameLeft: "frameSlide dockStays fromRight", frameRight: "frameSlide dockStays fromLeft" }) };
   let slide = null;
   try {
     slide = JSON.parse(sessionStorage.getItem("prismal_slide") || "null");
@@ -1265,7 +1296,8 @@
 
   // This page's scripts
   function loadPageScripts(){
-    scriptsFor(PAGE, isLoggedIn).forEach(appendScript);
+    // (With the dock's own tabs, two are in already: section 2b)
+    scriptsFor(PAGE, isLoggedIn).filter(src => !(OWN_DOCK && OWN_DOCK_SCRIPTS.includes(src))).forEach(appendScript);
   }
 
   /* ===============================
