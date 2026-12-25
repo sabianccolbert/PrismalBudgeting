@@ -5,10 +5,10 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=2fdfd717e7">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=5d65dd24e6">
     <title>How Prismal Planning Works: Pages, Features, Rules, and Data</title>
-    <meta name="description" content="A complete guide to Prismal Planning, the calendar-based budget that projects your bank balance for every day of the next five weeks: every page, every feature, how the math works, and how the data is stored.">
+    <meta name="description" content="A complete guide to Prismal Planning, the calendar budget that shows your bank balance for every day ahead: how to do things step by step in both of its styles, Modern and Classic, every page and feature, how the math works, and how the data is stored.">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="dark">
@@ -34,7 +34,7 @@
       "@context": "https://schema.org",
       "@type": "TechArticle",
       "headline": "How Prismal Planning Works",
-      "description": "A complete guide to Prismal Planning: every page, every feature, how the budget math works, and how the data is stored.",
+      "description": "A complete guide to Prismal Planning: how to do things step by step in both of its styles, Modern and Classic, every page and feature, how the budget math works, and how the data is stored.",
       "url": "https://prismalplanning.org/how-it-works.html",
       "dateModified": "2026-12-25",
       "inLanguage": "en",
@@ -80,6 +80,14 @@
         },
         {
           "@type": "Question",
+          "name": "What are Prismal Planning's Modern and Classic styles, and how do I tell which one I have?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "They're two ways the same website can be laid out. Modern, which everyone starts with, has a dock along the bottom of the screen (Home, Kitchen, Lists, +, Bob, Snapshot, and Menu), a bar at the top with Search, your changes with Undo, and Help, and days that open under the calendar. Classic, how the site looked before, has a header with Snapshot, Menu, and Logout, tabs at the top, a New Entry button on Home, and days that zoom in. Every feature is in both, and your budget is the same in either. If the steps you were given don't match your screen, they're probably for the other style. Switch in Settings, under Style And Theme."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Can I change how Prismal Planning looks?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -99,7 +107,7 @@
           "name": "What does In Bank mean in Prismal Planning?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "In Bank is how much will be in your budget's bank account at the end of a day: the In Bank of the day before, plus that day's Regular gains, minus its Regular costs, plus its transfers. Hidden entries (like spending cash) never change it. Every day on the five-week calendar shows its own In Bank, and a day whose In Bank is below $0 turns red."
+            "text": "In Bank is how much will be in your budget's bank account at the end of a day: the In Bank of the day before, plus that day's Regular gains, minus its Regular costs, plus its transfers. Hidden entries (like spending cash) never change it. Every day on the five-week calendar shows its own In Bank, and a day whose In Bank is below $0 stands out in red."
           }
         },
         {
@@ -107,7 +115,7 @@
           "name": "What's the difference between Regular, Hidden, and Transfer entries?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Regular (a red circle) is an everyday cost or gain: it changes In Bank and counts in the tracker. Hidden (a purple circle) is money spent or received outside your budget's account, like spending cash: it counts as a cost or gain, but In Bank stays the same. Transfer (a green circle with an equals sign) is money moving between your own accounts, like moving $100 into savings: it changes In Bank, but isn't a cost or gain (one from another of your accounts, like Savings into an HSA, doesn't change In Bank at all)."
+            "text": "Regular (❗️) is an everyday cost or gain: it changes In Bank and counts in the tracker. Hidden (✖️) is money spent or received outside your budget's account, like spending cash: it counts as a cost or gain, but In Bank stays the same. Transfer (⭕️) is money moving between your own accounts, like moving $100 into savings: it changes In Bank, but isn't a cost or gain (one from another of your accounts, like Savings into an HSA, doesn't change In Bank at all)."
           }
         },
         {
@@ -115,7 +123,7 @@
           "name": "How do I add an entry to a past day or a future day?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Tap the day on Home's calendar to open it (move the calendar with ‹ and ›, the month, or the year to reach any day from a year before your budget began to five years from today), then tap its round + button: New Entry opens with that day in its date box. Or tap New Entry (the + at the bottom of the page, or Home's button in the Classic style) and type or pick the date. A day after the budget's five weeks goes into Upcoming until its day joins them."
+            "text": "Tap the day on Home's calendar to open it (move the calendar with ‹ and ›, the month, or the year to reach any day from a year before your budget began to five years from today), then tap its + button: New Entry opens with that day in its date box. Or tap New Entry (the + at the bottom of the page, or Home's button in the Classic style) and type or pick the date. A day after the budget's five weeks goes into Upcoming until its day joins them."
           }
         },
         {
@@ -123,7 +131,7 @@
           "name": "Can I change an entry's title?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Tap the entry on a zoomed day (or in Search's results, or an account's list of entries) and change its Title. Any entry on a day before today can be renamed, History included. From today on, an entry from a recurring entry or a connected spreadsheet or calendar keeps its title; change it on the Recurring Entries or Budgets, Calendars & Spreadsheets page instead."
+            "text": "Yes. Tap its day on Home's calendar, then the entry (or tap it in Search's results, or an account's list of entries) and change its Title. Any entry on a day before today can be renamed, History included. From today on, an entry from a recurring entry or a connected spreadsheet or calendar keeps its title; change it on the Recurring Entries or Budgets, Calendars & Spreadsheets page instead."
           }
         },
         {
@@ -131,7 +139,7 @@
           "name": "Can two people or two devices use the same budget at once?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Share it: tap the budget's name above the buttons at the top of any page, tap Share beside it, and type the other person's username or email. Once they join it from their own budget list, each of you sees the other's changes within about 5 seconds, with no reload, and each of you can keep budgets of your own too. Your own devices work the same way, signed in on each. Entries from someone else's Quick Budget icon wait on Home, in Quick Budget Entries To Add, for whoever has the budget open to add or delete."
+            "text": "Yes. Share it: tap the budget's name at the top of any page (at the left in the Modern style, above the buttons in Classic), tap Share beside it, and type the other person's username or email. Once they join it from their own budget list, each of you sees the other's changes within about 5 seconds, with no reload, and each of you can keep budgets of your own too. Your own devices work the same way, signed in on each. Entries from someone else's Quick Budget icon wait on Home, in Quick Budget Entries To Add, for whoever has the budget open to add or delete."
           }
         },
         {
@@ -139,7 +147,7 @@
           "name": "Can I have more than one budget in Prismal Planning?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Tap the budget's name above the buttons at the top of any page, then New Budget. Each budget has its own calendar, entries, Equity, and Bob, and the same list switches between them, along with the budgets other accounts share with you. An account can have up to 10 budgets of its own."
+            "text": "Yes. Tap the budget's name at the top of any page (at the left in the Modern style, above the buttons in Classic), then New Budget. Each budget has its own calendar, entries, Equity, and Bob, and the same list switches between them, along with the budgets other accounts share with you. An account can have up to 10 budgets of its own."
           }
         },
         {
@@ -171,7 +179,7 @@
           "name": "How far ahead does Prismal Planning look?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Home's calendar shows five weeks at a time, starting with this week, and moves to any five weeks from a year before your budget began to five years from today, each day as your budget expects it. Lowest in bank after today also counts the days after the calendar's five weeks, through Lowest's last day (2 months past the calendar to start: Look Ahead, on its card, changes it). Equity shows each balance six months ahead, and the Equity window on Bob's page shows every balance on any day up to 10 years ahead. Search can look up to two years ahead for recurring entries."
+            "text": "Home's calendar shows five weeks at a time, starting with this week, and moves to any five weeks from a year before your budget began to five years from today, each day as your budget expects it. Lowest in bank after today also counts the days after the calendar's five weeks, through Lowest's last day (2 months past the calendar to start: its Look Ahead changes it). Equity shows each balance six months ahead, and the Equity window on Bob's page shows every balance on any day up to 10 years ahead. Search can look up to two years ahead for recurring entries."
           }
         },
         {
@@ -195,7 +203,7 @@
           "name": "Is there a Prismal Planning app?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Prismal Planning runs in any web browser, on a phone or a computer, with nothing to install. A Quick Budget icon on a phone's home screen opens a New Entry form with no sign-in, and opens like an app of its own. The Snapshot page (the header's Snapshot button) can go on a home screen too, to see the numbers and graphs you pick with one tap, and so can Quick Calendar (your calendar) and Quick Lists (your lists)."
+            "text": "Prismal Planning runs in any web browser, on a phone or a computer, with nothing to install. A Quick Budget icon on a phone's home screen opens a New Entry form with no sign-in, and opens like an app of its own. The Snapshot page (on the dock in the Modern style, and in the header in Classic) can go on a home screen too, to see the numbers and graphs you pick with one tap, and so can Quick Calendar (your calendar) and Quick Lists (your lists)."
           }
         },
         {
@@ -235,7 +243,7 @@
           "name": "Does Prismal Planning have a calendar for appointments, not just money?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Home's calendar can show your budget, your own calendar entries, your meals, or any of them together (the three checks over it). Calendar entries, like appointments, shifts, and birthdays, go in Calendar Fractals: your calendars, each with its own name and color. An entry can have a time or be all day, and a location, travel time, a repeat, alerts (push notifications), a note, and people you share it with. Add one with New Entry's Calendar Entry button, or from a Quick Calendar icon on your phone's home screen."
+            "text": "Yes. Home's calendar can show your budget, your own calendar entries, your meals, or any of them together (its three checks: in View, at the top, in the Modern style, and over the calendar in Classic). Calendar entries, like appointments, shifts, and birthdays, go in Calendar Fractals: your calendars, each with its own name and color. An entry can have a time or be all day, and a location, travel time, a repeat, alerts (push notifications), a note, and people you share it with. Add one with New Entry's Calendar Entry button, or from a Quick Calendar icon on your phone's home screen."
           }
         },
         {
@@ -251,7 +259,7 @@
           "name": "Where did the History page go?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "History is on Home's calendar: move the calendar back with ‹, the month, or the year, and each past day shows what History has for it, and zooms in and changes the same way. Nothing in History was lost."
+            "text": "History is on Home's calendar: move the calendar back with ‹, the month, or the year, and each past day shows what History has for it, and opens and changes the same way. Nothing in History was lost."
           }
         },
         {
@@ -259,7 +267,7 @@
           "name": "Is Prismal Planning the same as Prismal Budget?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Prismal Budget was renamed Prismal Planning in November 2026 and moved from prismalbudget.org to prismalplanning.org, so use prismalplanning.org from now on. Accounts, budgets, and passwords stayed the same. Passkeys, Quick Budget icons, and push reminders were tied to the old address, so they're set up again here: passkeys and reminders in Settings, and Quick Budget icons from Home."
+            "text": "Yes. Prismal Budget was renamed Prismal Planning in November 2026 and moved from prismalbudget.org to prismalplanning.org, so use prismalplanning.org from now on. Accounts, budgets, and passwords stayed the same. Passkeys, Quick Budget icons, and push reminders were tied to the old address, so they're set up again here: passkeys and reminders in Settings, and Quick Budget icons from the Menu in the Modern style, or Home in Classic."
           }
         },
         {
@@ -302,12 +310,14 @@
           <section id="overview" aria-labelledby="overviewTitle">
             <h2 id="overviewTitle">What Prismal Planning Is</h2>
             <p>Prismal Planning (<a href="https://prismalplanning.org">prismalplanning.org</a>) is a web budgeting app built around a five-week calendar. Every day on the calendar lists that day's entries (costs and gains), and the budget adds them up into <strong>In Bank</strong>: how much money will be in your budget's bank account at the end of each day. Recurring entries like paychecks and bills fill themselves in, and so do entries from spreadsheets you connect (like a list of bills you already keep in Google Sheets or Excel), so you can see days where your balance would go negative before they happen, and the lowest your balance gets for months past them. The same calendar holds your own calendar entries too (appointments, shifts, birthdays), in Calendar Fractals of your own colors, which can be shared, send alerts, and show in Apple or Google Calendar (see <a href="#fractals">Your calendar</a>). An account can keep more than one budget, and share any budget it owns with other accounts (see <a href="#budgets">Budgets and sharing</a>). Prismal Planning is for people 18 and older.</p>
-            <p>This page explains every page, feature, rule, and data format in detail, in plain words, with exact formats and examples, as the website works now: what each page shows, top to bottom; what every button does; the limits; what each feature needs; and how the budget is worked out and stored. It's written so a person, a search engine, or an AI assistant can answer a question about Prismal Planning from this page alone. <a href="#layouts">Each page, top to bottom</a>, <a href="#limits">Limits at a glance</a>, <a href="#requirements">What each feature needs</a>, and <a href="#faq">Common questions</a> are good places to start. The site has two styles, picked on each device: <a href="#styles">The Two Styles</a> says where everything is in each.</p>
+            <p>This page explains every page, feature, rule, and data format in detail, in plain words, with exact formats and examples, as the website works now: what each page shows, top to bottom; what every button does; the limits; what each feature needs; and how the budget is worked out and stored. It's written so a person, a search engine, or an AI assistant can answer a question about Prismal Planning from this page alone. <a href="#how-to">How to do things, step by step</a>, <a href="#layouts">Each page, top to bottom</a>, <a href="#limits">Limits at a glance</a>, <a href="#requirements">What each feature needs</a>, and <a href="#faq">Common questions</a> are good places to start.</p>
+            <p><strong>The site has two styles, Modern and Classic</strong>, picked on each device, and some buttons are in a different place in each. Everyone starts with Modern, so steps for someone who hasn't said which they have should be Modern's, with Classic's beside them. <a href="#how-to">The steps</a> are written for both, and <a href="#styles">The Two Styles</a> says where everything is in each.</p>
             <p class="guideUpdated">Last updated: December 25, 2026 (site version 12.25.2026.A).</p>
           </section>
 
           <nav class="toc" aria-labelledby="tocTitle">
             <h2 id="tocTitle">Contents</h2>
+            <p><a href="#how-to">How to do things, step by step</a> (in Modern and in Classic), then every part in detail:</p>
             <ol>
               <li><a href="#pages">The pages</a> (and <a href="#styles">the two styles, Modern and Classic</a>)</li>
               <li><a href="#starfield">The starfield background (and its hidden controls)</a></li>
@@ -326,8 +336,7 @@
               <li><a href="#calculator">Paycheck and Accrual Calculators</a></li>
               <li><a href="#change-logs">Change Logs</a></li>
               <li><a href="#reminders">Daily reminders</a></li>
-              <li><a href="#budgets">Budgets and sharing (and Business Mode)</a></li>
-              <li><a href="#taxes">The Taxes page</a></li>
+              <li><a href="#budgets">Budgets and sharing (and Business Mode)</a> (and <a href="#taxes">the Taxes page</a>)</li>
               <li><a href="#account-security">Accounts, sign-in, and security</a> (and <a href="#outside-apps">outside apps and agents</a>)</li>
               <li><a href="#storage">How the data is stored</a></li>
               <li><a href="#architecture">How the website is built</a></li>
@@ -339,6 +348,179 @@
               <li><a href="#faq">Common questions</a></li>
             </ol>
           </nav>
+
+          <section id="how-to" aria-labelledby="howToTitle">
+            <h2 id="howToTitle">How To Do Things In Prismal Planning, Step By Step</h2>
+            <p>Prismal Planning comes in two styles, <strong>Modern</strong> and <strong>Classic</strong>, and some buttons are in a different place in each, so every step below says where to tap in both. <strong>To tell which one you have:</strong> Modern has a dock, a row of buttons along the bottom of the screen with a + in its middle. Classic has tabs at the top, and Snapshot, Menu, and Logout in its header. Everyone starts with Modern, unless they pick Classic. (<a href="#styles">Everything that's different between them</a>.)</p>
+
+            <h3 id="how-add-entry">Add A Cost Or A Gain (An Entry)</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>+</strong> in the middle of the dock, from any page but Lists.</li>
+              <li><strong>In Classic:</strong> On Home, tap <strong>New Entry</strong>, beside the tabs.</li>
+              <li><strong>Then, in both:</strong> Pick <strong>Budget Entry</strong> at the top if it isn't picked already. Type a title, the date, and the amount (from the cents, like a cash register: 1234 is $12.34), pick <strong>Cost</strong> for money out or <strong>Gain</strong> for money in, and tap <strong>Add Entry</strong>. In Bank changes from that day on. See <a href="#entries">Entries</a>.</li>
+            </ul>
+
+            <h3 id="how-add-on-day">Add Something On A Certain Day</h3>
+            <ul>
+              <li><strong>In Modern:</strong> On Home, tap the day. It opens under the five weeks. Tap the <strong>+</strong> at the top of it.</li>
+              <li><strong>In Classic:</strong> On Home, tap the day. It zooms in over the page. Tap its round <strong>+</strong>.</li>
+              <li><strong>Then, in both:</strong> New Entry opens with that day already in its date box. For a day the five weeks don't show, move the calendar first with ‹ and ›, the month, or the year. The days that have passed work the same way.</li>
+            </ul>
+
+            <h3 id="how-change-entry">Change, Move, Copy, Or Delete An Entry</h3>
+            <ul>
+              <li><strong>In Modern:</strong> On Home, tap its day to open it under the weeks, then tap the entry.</li>
+              <li><strong>In Classic:</strong> On Home, tap its day to zoom in, then tap the entry.</li>
+              <li><strong>Then, in both:</strong> Its window changes its title, amount, type, day, or note, or deletes it. Holding the entry down (or right-clicking it) has <strong>Edit</strong>, <strong>Move</strong>, <strong>Copy</strong>, and <strong>Delete</strong> instead. A change to one that repeats is for that day only: <strong>Go To Recurring</strong> changes every one.</li>
+            </ul>
+
+            <h3 id="how-add-recurring">Add A Paycheck, A Bill, Or Anything That Repeats</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then <strong>Recurring Entries</strong>, under Money.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Menu</strong> at the top right of Home, then <strong>Recurring Entries</strong>.</li>
+              <li><strong>Then, in both:</strong> Tap <strong>Recurring Budget Entries</strong> to open it, then <strong>New Entry</strong>. Type its title and amount, pick Cost or Gain, its start date, and its frequency (like every 2 weeks, or monthly), and an end date if it has one, then tap <strong>Add Entry</strong>. It fills in every day it lands on by itself. See <a href="#recurring">Recurring entries</a>.</li>
+            </ul>
+
+            <h3 id="how-match-bank">Make In Bank Match What Your Bank Says</h3>
+            <ul>
+              <li><strong>In Modern:</strong> On Home, tap today to open it under the weeks, then tap its <strong>In Bank</strong>.</li>
+              <li><strong>In Classic:</strong> On Home, tap today to zoom in, then tap its <strong>In Bank</strong>.</li>
+              <li><strong>Then, in both:</strong> Type what your bank says and save it. The difference goes on that day as an entry titled Catchup, and every day after it follows.</li>
+            </ul>
+
+            <h3 id="how-see-lowest">See How Low Your Bank Account Will Get</h3>
+            <ul>
+              <li><strong>In Modern:</strong> On Home, <strong>Lowest</strong> is in the bar at the top. Tap it for the day it's on, and the days after the five weeks.</li>
+              <li><strong>In Classic:</strong> On Home, the <strong>Lowest</strong> card is under the calendar, with the days after the five weeks beside it.</li>
+              <li><strong>Then, in both:</strong> <strong>Look Ahead</strong>, in the same place, picks how much further it looks, up to 12 months. Every day on the calendar shows its own In Bank too.</li>
+            </ul>
+
+            <h3 id="how-use-savings">Put Money In Savings, Or Pay A Credit Card Or A Loan</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>+</strong> in the middle of the dock.</li>
+              <li><strong>In Classic:</strong> On Home, tap <strong>New Entry</strong>.</li>
+              <li><strong>Then, in both:</strong> Type a title and the amount as a <strong>Cost</strong>, pick <strong>Transfer</strong> for its Refraction Type, and pick the account (like Savings) under Equity Account. In Bank goes down, and the account goes up. To take money out of savings, make it a <strong>Gain</strong>.</li>
+            </ul>
+
+            <h3 id="how-add-account">Add A Savings Account, A Credit Card, A Car Loan, Or A Mortgage</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then <strong>Equity</strong>, under Money.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Menu</strong> at the top right of Home, then <strong>Equity</strong>.</li>
+              <li><strong>Then, in both:</strong> Tap <strong>New Account</strong>, pick what kind it is, fill in its boxes, and tap <strong>Add Account</strong>. Tapping an account later changes its balance, its limit, or its interest. See <a href="#other-accounts">Equity</a>.</li>
+            </ul>
+
+            <h3 id="how-add-appointment">Add An Appointment, A Shift, Or A Birthday</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>+</strong> in the middle of the dock, or the + on a day that's open.</li>
+              <li><strong>In Classic:</strong> On Home, tap <strong>New Entry</strong>, or the + on a zoomed day.</li>
+              <li><strong>Then, in both:</strong> Pick <strong>Calendar Entry</strong> at the top. Type a title, pick its Calendar Fractal (which of your calendars it's in), its day, and its times or All day, and tap <strong>Add Entry</strong>. It never changes your money. One that repeats is made on Recurring Entries, in the Menu: open <strong>Recurring Calendar Entries</strong>, then tap <strong>New Calendar Entry</strong>.</li>
+            </ul>
+
+            <h3 id="how-add-meal">Plan A Meal, And Keep Track Of Your Food</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>+</strong> in the middle of the dock and pick <strong>Meal</strong> at the top. The food you have and your recipes are on <strong>Kitchen</strong>, on the dock.</li>
+              <li><strong>In Classic:</strong> On Home, tap <strong>New Entry</strong> and pick <strong>Meal</strong> at the top. The food you have and your recipes are on the <strong>Kitchen</strong> tab.</li>
+              <li><strong>Then, in both:</strong> Type a title and the meal's foods, or fill it in from a recipe. On its day, its foods come out of the Pantry. See <a href="#recipes">The Kitchen</a>.</li>
+            </ul>
+
+            <h3 id="how-add-to-list">Add Something To The Shopping List, Or Any List</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Lists</strong> on the dock, then the dock's <strong>+</strong>.</li>
+              <li><strong>In Classic:</strong> Tap the <strong>Lists</strong> tab, then the <strong>+</strong> at the top of the page.</li>
+              <li><strong>Then, in both:</strong> Or type in the box at the bottom of a list and tap <strong>Add</strong>. Check an item off once it's done, and <strong>Remove</strong> takes the checked ones away. See <a href="#lists">Lists</a>.</li>
+            </ul>
+
+            <h3 id="how-find-entry">Search For An Entry</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap the magnifying glass at the top right, on any page.</li>
+              <li><strong>In Classic:</strong> On Home, tap <strong>Search</strong>, under New Entry.</li>
+              <li><strong>Then, in both:</strong> Type a title, or part of one. What's coming up shows first, apart from what's passed, and tapping a result changes it. See <a href="#search">Search</a>.</li>
+            </ul>
+
+            <h3 id="how-undo-change">Undo A Change</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap the arrow with a number at the top right, on any page, then <strong>Undo</strong>. <strong>Redo</strong> is beside it.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Undo</strong> beside the tabs, on Home, Kitchen, or Lists. <strong>Redo</strong> is next to it.</li>
+              <li><strong>Then, in both:</strong> They cover the changes made since the page's tab was opened. For an older one, open <strong>Change Logs</strong> in the Menu, where each change has an Undo of its own.</li>
+            </ul>
+
+            <h3 id="how-show-entries">See Each Day's Entries Without Opening The Day</h3>
+            <ul>
+              <li><strong>In Modern:</strong> On Home, tap <strong>View</strong> in the bar at the top and turn on <strong>Always Visible</strong>: each day shows its entries instead of its marks. View's <strong>Zoom</strong> (Closer or Closest) shows them bigger, and holding a day down shows it in a magnifying glass.</li>
+              <li><strong>In Classic:</strong> The days show their entries already. On a computer, hold the mouse button down on a day to magnify it. On a phone, spread two fingers on it.</li>
+              <li><strong>Then, in both:</strong> <strong>List Mode</strong> shows the days as one long list instead. It's in View in Modern, and over the calendar's right in Classic.</li>
+            </ul>
+
+            <h3 id="how-pick-shown">Pick What The Calendar Shows</h3>
+            <ul>
+              <li><strong>In Modern:</strong> On Home, tap <strong>View</strong> in the bar at the top.</li>
+              <li><strong>In Classic:</strong> On Home, use the buttons over the calendar's left.</li>
+              <li><strong>Then, in both:</strong> The three checks turn your budget, your calendar's entries, and your meals on or off, and <strong>Calendar Fractals</strong> picks which of your calendars show. Each device keeps its own.</li>
+            </ul>
+
+            <h3 id="how-share-budget">Share A Budget With Someone</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap the budget's name, at the top left.</li>
+              <li><strong>In Classic:</strong> Tap the budget's name, above the buttons at the top right.</li>
+              <li><strong>Then, in both:</strong> Tap <strong>Share</strong> beside the budget and type the other person's username or email. Once they join it from their own list of budgets, each of you sees the other's changes within seconds. See <a href="#budgets">Budgets and sharing</a>.</li>
+            </ul>
+
+            <h3 id="how-new-budget">Make Another Budget, Or Switch Between Them</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap the budget's name, at the top left.</li>
+              <li><strong>In Classic:</strong> Tap the budget's name, above the buttons at the top right.</li>
+              <li><strong>Then, in both:</strong> Tap a budget to open it, or <strong>New Budget</strong> to make one. The whole site shows the budget you picked until you open another.</li>
+            </ul>
+
+            <h3 id="how-add-icon">Put An Icon On Your Phone's Home Screen</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then pick one under For Your Home Screen: <strong>Quick Budget</strong> (adds an entry), <strong>Quick Calendar</strong>, <strong>Quick Lists</strong>, or <strong>Snapshot</strong> (the numbers you pick).</li>
+              <li><strong>In Classic:</strong> On Home, tap <strong>Quick Budget</strong> or <strong>Quick Calendar</strong>. <strong>Quick Lists</strong> is on the Lists tab, and Snapshot's page has <strong>Add To Home Screen</strong>.</li>
+              <li><strong>Then, in both:</strong> Pick the icon's picture and colors, then follow the steps for your phone (<a href="#devices">they're all here</a>). It opens with no login, so keep the phone locked. An icon's own page has its style and theme under Customize, at the bottom.</li>
+            </ul>
+
+            <h3 id="how-add-reminders">Turn On Reminders</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then <strong>Settings</strong>, under More.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Menu</strong> at the top right of Home, then <strong>Settings</strong>.</li>
+              <li><strong>Then, in both:</strong> Open <strong>Budget And Calendar</strong>, then <strong>Reminders</strong>. Turn on <strong>Notifications On This Device</strong>, the <strong>Calendar Link</strong>, or both, then pick what gets a reminder and when it comes. See <a href="#reminders">Daily reminders</a>.</li>
+            </ul>
+
+            <h3 id="how-set-goal">Set A Savings Goal</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Bob</strong> on the dock.</li>
+              <li><strong>In Classic:</strong> Tap the <strong>Bob</strong> tab.</li>
+              <li><strong>Then, in both:</strong> Under Bob's Bits, tap <strong>Goals</strong>, turn it on, and tap <strong>New Goal</strong>. Pick what it's for, the amount, and a day to reach it by. Bob says if you're on track, and how much to set aside from each payday if you aren't. See <a href="#goals">Goals</a>.</li>
+            </ul>
+
+            <h3 id="how-connect-paychecks">Get Paychecks From Your Work Calendar, Or Entries From A Spreadsheet</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then <strong>Budgets, Calendars &amp; Spreadsheets</strong>, under Your Budget.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Menu</strong> at the top right of Home, then <strong>Budgets, Calendars &amp; Spreadsheets</strong>.</li>
+              <li><strong>Then, in both:</strong> For the calendar your shifts are on, open <strong>Automated Calendars &amp; Paychecks</strong> and tap <strong>Add Calendar</strong>. For a spreadsheet, open <strong>Connected Spreadsheets</strong> and tap <strong>Add Spreadsheet</strong> (either one needs a verified email). Then follow its steps. See <a href="#calendars">Automated Calendars &amp; Paychecks</a> and <a href="#spreadsheets">Connected spreadsheets</a>.</li>
+            </ul>
+
+            <h3 id="how-file-taxes">Get A Plan For Filing Your Taxes</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then <strong>Taxes</strong>, under Money.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Menu</strong> at the top right of Home, then <strong>Taxes</strong>.</li>
+              <li><strong>Then, in both:</strong> Answer Bob's questions, a few at a time (Not Sure is always fine), and he makes a step-by-step plan with an estimate. It's a guide, not tax advice, and your answers stay in your browser. See <a href="#taxes">The Taxes page</a>.</li>
+            </ul>
+
+            <h3 id="how-change-look">Change The Theme, Or Switch Between Modern And Classic</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then <strong>Settings</strong>, under More.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Menu</strong> at the top right of Home, then <strong>Settings</strong>.</li>
+              <li><strong>Then, in both:</strong> Open <strong>Look And Feel</strong>, then <strong>Style And Theme</strong>. Tap <strong>Modern</strong> or <strong>Classic</strong> for the style, and any theme for the colors. Each browser keeps its own, and switching never changes the budget.</li>
+            </ul>
+
+            <h3 id="how-save-copy">Save A Copy Of Everything</h3>
+            <ul>
+              <li><strong>In Modern:</strong> Tap <strong>Menu</strong> at the right end of the dock, then <strong>Settings</strong>, under More.</li>
+              <li><strong>In Classic:</strong> Tap <strong>Menu</strong> at the top right of Home, then <strong>Settings</strong>.</li>
+              <li><strong>Then, in both:</strong> Open <strong>Your Account</strong>, then <strong>Your Data And Privacy</strong>, and tap <strong>Download My Data</strong>. <strong>Upload A Backup</strong>, under it, brings one back. See <a href="#backups">Backups</a>.</li>
+            </ul>
+          </section>
 
           <section id="pages" aria-labelledby="pagesTitle">
             <h2 id="pagesTitle">1. The Pages</h2>
@@ -360,7 +542,7 @@
                   <tr><td>Change Logs</td><td><code>/menu/logs.html</code></td><td>Required</td><td>A record of every change to the budget, each with its own Undo, and a Search through it. Tapping a change shows what it changed, with a button to go there; changes from other devices are highlighted.</td></tr>
                   <tr><td>Taxes</td><td><code>/menu/taxes.html</code></td><td>Required</td><td><a href="#taxes">Bob's questions</a> about your tax year, then a step-by-step plan for filing, with an estimate; answers stay in the browser.</td></tr>
                   <tr><td>Business</td><td><code>/menu/business.html</code></td><td>Required</td><td>For a budget with <a href="#business-mode">Business Mode</a> on: the year's profit, revenue, expenses, assets, and what each owner put in and took out, and the owners.</td></tr>
-                  <tr><td>Settings</td><td><code>/settings.html</code></td><td>Required</td><td>In the Menu: a Go To row of every card at its top, then its cards in three groups (Budget And Calendar, This Device, and Your Account) and Updates. Daily reminders (push notifications and a calendar link, and with more than one budget, which one they're about), the Kitchen's switches, a style (Modern or Classic) and a theme for this device (one of sixteen, or a Custom one), language and dates, sounds (music and sound effects on this device), Reduced Motion (the starfield held still, and other animations off, on this device), this device's name (for Change Logs), the front page tabs, email (every email of yours in one list, which one is the Default, and a new one added or verified), birth date (fix one typed wrong), password (change it, or email a reset link), passkeys, signed-in devices (Quick Budget icons and whether they show balances, Quick Calendar icons and Full Editing, Snapshot icons, Quick Lists icons, Sign Out Everywhere), keys for outside apps, your data and privacy (Download My Data, Upload A Backup, analytics on this device), and deleting the account.</td></tr>
+                  <tr><td>Settings</td><td><code>/settings.html</code></td><td>Required</td><td>In the Menu: a Go To row of every card at its top, then its cards in four groups and Updates. <strong>Budget And Calendar:</strong> daily reminders (push notifications and a calendar link, and with more than one budget, which one they're about), the Kitchen's switches, home screen icons (how many of each work, turning them off, whether Quick Budget icons show balances, and Full Editing on Quick Calendar icons), and keys for outside apps. <strong>Look And Feel:</strong> a style (Modern or Classic) and a theme for this device (one of sixteen, or a Custom one), the front page tabs (in Modern, the dock's pages), language and dates, sounds (music and sound effects on this device), and Reduced Motion (the starfield held still, and other animations off, on this device). <strong>Signing In And Devices:</strong> email (every email of yours in one list, which one is the Default, and a new one added or verified), password (change it, or email a reset link), passkeys, signed-in devices (Sign Out Everywhere), and this device's name (for Change Logs). <strong>Your Account:</strong> birth date (fix one typed wrong), your data and privacy (Download My Data, Upload A Backup, analytics on this device), and deleting the account.</td></tr>
                   <tr><td>Snapshot</td><td><code>/snapshot.html</code></td><td>Required</td><td>The numbers and graphs you pick from across your budget, as cards (the header's Snapshot button, on Home, its tabs, and the Menu): Edit adds them (+), moves them (≡), and takes them off (×), and Add To Home Screen shows how to put the page on a phone's home screen. See <a href="#snapshot">Snapshot</a>.</td></tr>
                   <tr><td>Quick Budget</td><td><code>/quick.html?key=…</code></td><td>Its key</td><td>A New Entry form for a phone's home screen, with no login, under In Bank today and the lowest it gets (unless Settings turns balances off), with the entries it added that are still waiting, to change or delete. On an Apple Watch it shows just In Bank today and the lowest it gets. Without a key, or with one that stopped working, it goes to the login page. Its Home button goes to Home when this browser is signed in, and straight to the login page when it isn't (a browser whose signed-in pages went 15 minutes without a tap, key, or scroll is signed out), checked at the moment it's tapped. Opened from the home screen as an app, Home goes on inside the app (signing in there first when the app isn't signed in), and the app stays on the page it's left on for 15 minutes, then comes back to Quick Budget.</td></tr>
                   <tr><td>Quick Calendar</td><td><code>/quickcal.html?key=…</code></td><td>Its key</td><td>Your calendar for a phone's home screen, with no login: the same calendar as Home's (Calendar Fractals, Today, the month and year, zoomed days), without the budget. New Entry adds a calendar entry or a meal, and shards fill one in. With Settings' Full Editing on (as it starts), what you add goes straight on your calendar, and tapping an entry changes or deletes it; with it off, a new entry waits (with a dashed edge) until it joins your calendar. Meals always wait. Without a key, or with one that stopped working, it says how to make a new icon (see <a href="#quick-calendar">Quick Calendar</a>). Its Home button works like Quick Budget's, in a browser and in an app opened from the home screen.</td></tr>
@@ -385,13 +567,13 @@
                   <tr><td>Undo and Redo</td><td>In the changes window, on every page: the arrow with a number at the top right, which counts the changes made here since the tab opened. The window lists them, and says how many edits other devices made.</td><td>Buttons beside the tabs on Home, Kitchen, and Lists. The edits other devices made are the round number beside the calendar's year.</td></tr>
                   <tr><td>Search</td><td>The magnifying glass at the top right, on every page.</td><td>Home's Search button.</td></tr>
                   <tr><td>The budget picker</td><td>The open budget's name in the bar.</td><td>Just above the header's buttons.</td></tr>
-                  <tr><td>What the calendar shows</td><td><strong>View</strong>, in Home's bar: the three checks (your budget's entries, your calendar's, and your meals), Calendar Fractals, what In Bank shows, List Mode, Zoom (All Out, Closer, or Closest), and What The Marks Mean.</td><td>Over the calendar: the same three checks, Calendar Fractals, and what In Bank shows at the left, List Mode at the right.</td></tr>
+                  <tr><td>What the calendar shows</td><td><strong>View</strong>, in Home's bar: the three checks (your budget's entries, your calendar's, and your meals), Calendar Fractals, what In Bank shows, List Mode, Zoom (All Out, Closer, or Closest), Always Visible (each day's entries instead of its marks), and What The Marks Mean.</td><td>Over the calendar: the same three checks, Calendar Fractals, and what In Bank shows at the left, List Mode at the right.</td></tr>
                   <tr><td>Making a home screen icon</td><td>The Menu's For Your Home Screen: Quick Budget, Quick Calendar, Quick Lists, and Snapshot. Settings' Home Screen Icons links to them too.</td><td>Quick Budget and Quick Calendar are two of Home's buttons, and Settings' Home Screen Icons links to all four.</td></tr>
-                  <tr><td>A day in the five weeks</td><td>Its number and In Bank, then a mark for each kind of entry with how many there are (on a computer, their names and what they come to as well), over water that shows how much is In Bank.</td><td>In Bank, Gains, and Costs, then its entries, one to a line, on a small glass tile. A day below $0 is red.</td></tr>
+                  <tr><td>A day in the five weeks</td><td>Its number and In Bank, then a mark for each kind of entry with how many there are (on a computer, their names and what they come to as well), over water that shows how much is In Bank. With View's <strong>Always Visible</strong> on, its entries themselves are there in place of the marks: on a computer, a line each; on a phone, each one's amount or time with its name under it. Each device keeps that choice, and a Quick Calendar icon's page has the same switch over its calendar.</td><td>In Bank, Gains, and Costs, then its entries, one to a line, on a small glass tile. A day below $0 is red.</td></tr>
                   <tr><td>Tapping a day</td><td>It opens under the five weeks, which get shorter and stay in sight. Its money is first, then its calendar entries beside their hours (the hours that have some, or all 24), then its meals. At its top: ‹, ›, the three checks, <strong>+</strong>, <strong>?</strong>, and <strong>×</strong>.</td><td>It zooms in over the page, which dims behind it, with the checks, <strong>?</strong>, <strong>+</strong>, and <strong>×</strong> across its top.</td></tr>
                   <tr><td>Reading a day without opening it</td><td>Hold it down, with a finger or the mouse, and a magnifying glass shows every line of it; slide to read the days beside it. View's Zoom shows every line of every day.</td><td>On a computer, hold the mouse button down on it. On a phone, spread two fingers on it.</td></tr>
                   <tr><td>Lowest</td><td>In Home's bar. Tapping it opens its window, with the day it's on, the days after the five weeks, and Look Ahead.</td><td>A card under the calendar.</td></tr>
-                  <tr><td>The Menu</td><td>Its links are in four groups: Money, Your Budget, For Your Home Screen, and More (this page, the Privacy Policy &amp; Terms of Use, and Logout).</td><td>A card for each page, with Snapshot, Home, and Logout in the header.</td></tr>
+                  <tr><td>The Menu</td><td>Its links are in four groups: Money, Your Budget, For Your Home Screen, and More (Settings, this page, the Privacy Policy &amp; Terms of Use, and Logout).</td><td>A card for each page, with Snapshot, Home, and Logout in the header.</td></tr>
                   <tr><td>How it looks</td><td>An open page with few boxes, thin line icons, and each theme's own font, background, and stars.</td><td>Glass cards over the starfield, colored icons, and the look <a href="#themes">Themes</a> describes.</td></tr>
                 </tbody>
               </table>
@@ -409,14 +591,14 @@
               <li><strong>Kitchen</strong> (<code>/menu/recipes.html</code>): the header; the tabs beside a card with the page's icon, "Kitchen", and Undo and Redo; the Pantry, Recipes, and Your Foods cards, each opened and closed by its heading; Kitchen Settings; the footer with Help.</li>
               <li><strong>Lists</strong> (<code>/menu/lists.html</code>): the header; the tabs beside a card with "Lists", Undo, Redo, + (New Item), and Quick Lists (glowing); the Groups card (Groups, Edit Lists, and Edit Groups); a card for each list in the group showing; with the Shopping group, a line that goes to Kitchen Settings; the footer with Help (see <a href="#lists">The Lists tab</a>).</li>
               <li><strong>Equity</strong> (<code>/menu/accounts.html</code>, in the Menu): the header (Back, Home, Logout); a card with "Equity", New Account, and Edit (in Edit: + Section, Delete Selected, and Done); the totals (Total today with In Bank, Total in 6 Months, In Bank today); the table (Account, Balance, and In 6 Months; tapping an account opens its panel, with every entry for it); a note on where balances come from; the footer with Help.</li>
-              <li><strong>Menu</strong> (<code>/menu/</code>): the header (Snapshot, Home, Logout); a card for each page: Recurring Entries, Equity, Budgets, Calendars &amp; Spreadsheets, Paycheck Calculator, Accrual Calculator, Change Logs, Business (while the open budget has Business Mode on), Taxes (with Bob's picture), and Settings, each with what it's for; the footer. In Modern, they're in four groups, with links for the home screen icons, this page, the Privacy Policy &amp; Terms of Use, and Logout.</li>
+              <li><strong>Menu</strong> (<code>/menu/</code>): the header (Snapshot, Home, Logout); a card for each page: Recurring Entries, Equity, Budgets, Calendars &amp; Spreadsheets, Paycheck Calculator, Accrual Calculator, Change Logs, Business (while the open budget has Business Mode on), Taxes (with Bob's picture), and Settings, each with what it's for; the footer. In Modern, they're in four groups, with links for the home screen icons, this page, the Privacy Policy &amp; Terms of Use, and Logout. Settings is under More.</li>
               <li><strong>Budgets, Calendars &amp; Spreadsheets</strong> (<code>/menu/spreadsheets.html</code>): the header (Back); Budgets (every budget, each with its buttons, invitations, and New Budget); Calendar Fractals (From and To, each one with its ≡, color, hours, how many entries it has, and Edit; invitations to entries shared with you; New Calendar Fractal); Calendar Fractals' Links; Sharing (Shared Users); Automated Calendars &amp; Paychecks (a few words on adding one; each calendar with On/Off and Delete, Paychecks And Shifts, what its last read found, and Needs a look, and the ones only on your calendar; Add Calendar); Connected Spreadsheets (a few words on connecting one; the note and Send Verification Email until the email is verified; each spreadsheet with On/Off and Delete, and Needs a look; Add Spreadsheet; the note about Other Emails); the footer with Help. Each card folds shut to start: tap its title to open it.</li>
               <li><strong>Paycheck Calculator</strong> (<code>/menu/calculator.html</code>): the header (Back); the last results (Take Home, Taxes, Gross); How It Adds Up; Over A Year; the graph (In place of, Payday, and How often, over In Bank with and without this paycheck); Crystals (Add Crystal, ?, Edit Crystals, and the crystals); Calculate a Paycheck (Earnings, Pre-tax Deductions, Taxes, Post-tax, and Calculate); the footer with Help.</li>
               <li><strong>Accrual Calculator</strong> (<code>/menu/payments.html</code>): the header (Back, Home, Logout); the graph; Gems (Add Gem, ?, Save Changes To the gem put in last, Edit Gems, and the gems); Paying It Off, or Saving Up (The Balance: It's (Owed or Saved), Account, Balance owed or Balance now, Goal amount (Saved only), Interest rate, Compounds, Interest added, On day; Payments or Deposits: Payment or Deposit, Every, First payment or deposit, Extra each one, Pay it off by or Reach it by); When It's Paid Off, When It's Reached, or What It Grows To (the results, Each Payment or Each Deposit in a box that scrolls, and Add To Goals); with In Bank or an Equity account picked, "(the account) At Your Budget's Pace" and Its Entries (Coming up, then Today and before, in a box that scrolls); the footer with Help.</li>
               <li><strong>Change Logs</strong> (<code>/menu/logs.html</code>): the header (Back); Search (its results 100 at a time too, with more as their end comes into view, or Show More Results); the table (Time, Took, Action, Details, Added By, Undo), newest first: the newest 100 at first (and every row another device made that hasn't been seen here), then 100 more each time the end of the page comes into view, or Show Older Changes is tapped; the footer with Help.</li>
               <li><strong>Bob</strong> (<code>/menu/bob.html</code>): the header (Snapshot, Menu, Logout); the tabs beside a card with his picture, "Bob", and what his page is for; Bob's Highlights (his picture, and a line from each card that's on); then Bob's Bits, a row for each of his cards with what it says now, or Off (Goals, Payday, Spending Pace, Big Bills, Weekly Check, Catchup Entries, Refunds, and Business in Business Mode): tap one to open it in a window, with its ?, its switch, and, while it's on, its Warnings switch; Wavelength Planning, a card of its own that folds, with the same switches (its Days: Past with a number and Days, Weeks, or Months, Since Last Paycheck, or From And To with its From and To; Add Or Change Wavelengths, the spectrum and its legend, and what isn't on a wavelength yet); then the folding cards with no switch: the Spectrum Graph (Add a line: its two lists and Add; the lines picked, each with its ×; then its graph), and Data's three, In Bank And Equity, Paydays And Spending, and Bills And The Tracker (a row with a › opens a window, most with a line graph at the bottom; Equity's window has a table with the day's box at the top of its third column, and the Tracker's window has From, To, New Row, Edit, a search box, and the tracker's table); the footer with Help.</li>
               <li><strong>Snapshot</strong> (<code>/snapshot.html</code>): the header (Home, Menu, Logout); a card with its icon (four blue cards), "Snapshot", <strong>Edit</strong> (Done while editing), and <strong>Add To Home Screen</strong> (which opens Add This Page To Your Home Screen, with the steps for each phone, under it); in Edit, a dashed + across the top; the cards, side by side as many as fit (one under another on a phone), each with its title (in Edit, a ≡ before it and a × after it) and what it shows; in Edit, a dashed + in the next empty space; the footer with Help.</li>
-              <li><strong>Settings</strong> (<code>/settings.html</code>): the header (Back, to the Menu; Home; Logout); Go To (a button for each card); Budget And Calendar (Reminders: Notifications On This Device, the Calendar Link, then, once either is on, a switch for each kind, the time, and Reminders are about when there's more than one budget; Kitchen Settings); This Device (Style And Theme; Language And Dates; Sounds; Reduced Motion; Device Name); Your Account (Front Page Tabs; Email; Birth Date; Password; Passkeys; Home Screen Icons; Signed-In Devices; Outside Apps; Your Data And Privacy; Delete Account); Updates; the footer with Help. The three groups, and each card in them, fold shut to start: tap a title to open it, and Go To opens the ones around the card it goes to. On a wide screen, the first two groups are one column and Your Account and Updates the other.</li>
+              <li><strong>Settings</strong> (<code>/settings.html</code>): the header (Back, to the Menu; Home; Logout); Go To (a button for each card); Budget And Calendar (Reminders: Notifications On This Device, the Calendar Link, then, once either is on, a switch for each kind, the time, and Reminders are about when there's more than one budget; Kitchen Settings; Home Screen Icons; Outside Apps); Look And Feel (Style And Theme; Front Page Tabs; Language And Dates; Sounds; Reduced Motion); Signing In And Devices (Email; Password; Passkeys; Signed-In Devices; Device Name); Your Account (Birth Date; Your Data And Privacy; Delete Account); Updates; the footer with Help. The four groups, and each card in them, fold shut to start: tap a title to open it, and Go To opens the ones around the card it goes to. On a wide screen, the first two groups are one column, and the other two and Updates the other.</li>
               <li><strong>Quick Budget</strong> (<code>/quick.html?key=…</code>): the header (Home); In Bank today and the lowest it gets (unless balances are off); Add This Page To Your Home Screen (right after it's set up, with the steps for each phone); Undo, Redo, and Waiting; the form (New Entry: Title, Amount, Date, Refraction Type, Equity account, Placeholder, Remind me, Add Entry); Prisms (Add Prism, ?, Edit Prisms, and the prisms); the footer with Help and Customize. On an Apple Watch, just In Bank today over the lowest it gets.</li>
               <li><strong>Quick Calendar</strong> (<code>/quickcal.html?key=…</code>): the header (Home); Add This Page To Your Home Screen (right after it's set up, with the steps for each phone); New Entry, and how many entries are waiting; Shards (Add Shard, ?, Edit Shards, and the shards); the calendar (Calendar Fractals, Today, ‹ the month (a list) ›, the year, and List Mode, over the weekdays and five weeks of days, or with List Mode on, the five weeks as one list, each day with its entries and a +; this device remembers List Mode for each icon, in a scrambled form of its key); the footer with Help and Customize.</li>
               <li><strong>Quick Lists</strong> (<code>/quicklists.html?key=…</code>): the header (Home); Add This Page To Your Home Screen (right after it's set up, with the steps for each phone); New Item, and whose lists they are; the Groups card (Groups, Edit Lists, Edit Groups); a card for each list in the group showing; the footer with Help and Customize.</li>
@@ -776,7 +958,7 @@
             <p>In Bank is a running total. It starts from the In Bank of the last day in History (the most recent Saturday), or $0 for a new budget. Each day: In Bank = the day before's In Bank + that day's Regular gains − Regular costs + transfers. Hidden entries show in the day's Gains and Costs, but never change In Bank (they happen outside the budget's account). Transfers aren't Gains or Costs, so a day with any has a line of its own, <code>♦️</code> Transfers: every Transfer that day added up, above or below $0 (a purple diamond with an =). It's worked out again after every change, so it's always up to date.</p>
 
             <h3 id="look-ahead">Lowest's Look Ahead</h3>
-            <p>The budget looks past the calendar too, through <strong>Lowest's last day</strong>: a number of days, weeks, or months after the calendar's last day (2 months to start, which is about three months from today; up to 12 months, 52 weeks, or 366 days). <strong>Look Ahead</strong>, on Home's Lowest card, changes it (and it's logged). It's each device's own (kept on the device, through signing out): Home, Bob's page, Snapshot, and the reminders' plan that device sends count through it, and Quick Budget on that device asks for the lowest through it. A device that hasn't picked one goes by the budget's look ahead from before each device had its own, or 2 months. The In Bank days kept for Quick Budget reach as far as the device that saved the budget last looks, so a Quick Budget looking further counts only as far as they go. A Snapshot Lowest card can have its own Until (in Edit). Those days count recurring entries, connected spreadsheets' entries, and Upcoming entries, but not Hidden ones, and what the budget finds is kept as two lines in the calendar's last day, right under its In Bank:</p>
+            <p>The budget looks past the calendar too, through <strong>Lowest's last day</strong>: a number of days, weeks, or months after the calendar's last day (2 months to start, which is about three months from today; up to 12 months, 52 weeks, or 366 days). <strong>Look Ahead</strong> changes it (in Modern, tap Lowest in Home's bar; in Classic, it's on Home's Lowest card), and it's logged. It's each device's own (kept on the device, through signing out): Home, Bob's page, Snapshot, and the reminders' plan that device sends count through it, and Quick Budget on that device asks for the lowest through it. A device that hasn't picked one goes by the budget's look ahead from before each device had its own, or 2 months. The In Bank days kept for Quick Budget reach as far as the device that saved the budget last looks, so a Quick Budget looking further counts only as far as they go. A Snapshot Lowest card can have its own Until (in Edit). Those days count recurring entries, connected spreadsheets' entries, and Upcoming entries, but not Hidden ones, and what the budget finds is kept as two lines in the calendar's last day, right under its In Bank:</p>
             <ul>
               <li><code>✅ $812.40 Lowest: 11/14</code>: the lowest In Bank after the calendar, through Lowest's last day, and the day it happens.</li>
               <li><code>✅ $1650.00 Last Day: 02/20</code>: In Bank on Lowest's last day. (A budget saved before the look ahead has <code>Day 28 In Bank</code> here until it's worked out again.)</li>
@@ -784,7 +966,7 @@
             <p>Home's Lowest card shows the same kind of figures for the days after the five weeks showing (moving with the calendar, under those days' dates, like "From 12/28 to 02/28": "Lowest is on 01/09: $812.40" and "On 02/28: $1650.00", each amount red when it's below $0), with the Look Ahead button under them, so the calendar's last day doesn't show these lines itself. If any of the card's amounts is below $0, the whole Lowest card turns red. The last day itself only turns red for its own In Bank.</p>
 
             <h3 id="moving-calendar">Moving The Calendar</h3>
-            <p>Home's calendar shows five weeks. It starts on the budget's own five, and its header moves it to any other five weeks, from the Sunday a year before the budget began (when it was made, or its first day in History, whichever is earlier) through the Saturday five years after today. At its top right: <strong>Today</strong> (back to this week), the <strong>month</strong> (a list, which goes to that month's first week) with <strong>‹</strong> and <strong>›</strong> beside it (each goes to a month's first week), the <strong>year</strong> (the same month in another year; a month outside the calendar's range goes to its nearest end), the count of <strong>edits from other devices</strong>, and <strong>List Mode</strong> (both below). Days that passed are duller than the rest.</p>
+            <p>Home's calendar shows five weeks. It starts on the budget's own five, and its header moves it to any other five weeks, from the Sunday a year before the budget began (when it was made, or its first day in History, whichever is earlier) through the Saturday five years after today. At its top right (in Modern, in the bar at the top of the page): <strong>Today</strong> (back to this week), the <strong>month</strong> (a list, which goes to that month's first week) with <strong>‹</strong> and <strong>›</strong> beside it (each goes to a month's first week), the <strong>year</strong> (the same month in another year; a month outside the calendar's range goes to its nearest end), the count of <strong>edits from other devices</strong>, and <strong>List Mode</strong> (both below). Days that passed are duller than the rest.</p>
             <ul>
               <li><strong>Past weeks</strong> show what History has for each day: its date, its In Bank, and its entries, which change the way any day before today does (see <a href="#history-changes">Changing a History entry</a>). A day before History began, or one it skipped, shows just its date.</li>
               <li><strong>Weeks after the budget's five</strong> show each day the way the daily update will fill it in (recurring entries, connected spreadsheets' and calendars' entries, and Upcoming entries), with its In Bank. A change on one of those days goes into Upcoming. They're worked out a week further each time the calendar goes later, and kept until the next change, so going years ahead stays quick.</li>
@@ -864,7 +1046,7 @@
             <p>An entry dated after the calendar waits in Upcoming, in date order. When its day joins the calendar, it moves onto that day (combining with a matching entry there). Lowest's lines (Lowest and Last Day) and Lowest in bank after today count Upcoming entries. Home's calendar shows them on their days when it's moved past the budget's five weeks (tap the day, then the entry, to change it), and Search finds them.</p>
 
             <h3 id="snapshot">Snapshot</h3>
-            <p>The header's <strong>Snapshot</strong> button (on Home, its tabs, and the Menu, where Settings used to be) opens one page of the numbers and graphs you pick from across your budget. It starts with In Bank today, Lowest in bank after today, Upcoming, and the In Bank graph, with a note saying so until it's changed. The cards are kept with the budget, so every device (and anyone it's shared with) sees the same page, and each card is worked out the way its own page works it out, again with every change.</p>
+            <p><strong>Snapshot</strong> (in Modern, on the dock; in Classic, a button in the header, on Home, its tabs, and the Menu) opens one page of the numbers and graphs you pick from across your budget. It starts with In Bank today, Lowest in bank after today, Upcoming, and the In Bank graph, with a note saying so until it's changed. The cards are kept with the budget, so every device (and anyone it's shared with) sees the same page, and each card is worked out the way its own page works it out, again with every change.</p>
             <ul>
               <li><strong>The layout:</strong> as many cards side by side as fit (each at least about 350 pixels wide), in order from left to right and top to bottom; on a phone, one under another.</li>
               <li><strong>Edit</strong> (Done to finish) puts a dashed <strong>+</strong> across the top and another in the next empty space after the last card, and a <strong>≡</strong> and a <strong>×</strong> on each card's title (and on each section, with Change for its title). Every change is saved at once, and logged as 📸 Snapshot in Change Logs (with its Undo).</li>
@@ -957,7 +1139,7 @@
 
             <h3 id="quick-calendar">Quick Calendar (Home Screen Icon)</h3>
             <ul>
-              <li>Home's <strong>Quick Calendar</strong> button (under Quick Budget) sets up an icon for a phone's home screen that opens your calendar with no login (<code>/quickcal.html?key=…</code>), with the steps for adding it to the home screen. It's the same calendar as Home's (Calendar Fractals, with the calendars the budget links from elsewhere, which the server reads for it, and Holidays; Today, the month and year lists, five weeks at a time, zoomed days, and List), from a year ago to five years from today, without the budget.</li>
+              <li><strong>Quick Calendar</strong> (in Modern, in the Menu, under For Your Home Screen; in Classic, a button on Home, under Quick Budget) sets up an icon for a phone's home screen that opens your calendar with no login (<code>/quickcal.html?key=…</code>), with the steps for adding it to the home screen. It's the same calendar as Home's (Calendar Fractals, with the calendars the budget links from elsewhere, which the server reads for it, and Holidays; Today, the month and year lists, five weeks at a time, zoomed days, and List), from a year ago to five years from today, without the budget.</li>
               <li id="quickcal-full-editing"><strong>Full Editing</strong> (Settings' Home Screen Icons, <strong>Full Editing on Quick Calendar icons</strong>, on to start) makes the icon work like a calendar app: <strong>New Entry</strong> (or a zoomed day's +) puts an entry straight on your calendar, and a tapped entry can be changed, deleted (a repeating one asks Just this day or Every time), or copied, in any Calendar Fractal your account can change, like on Home (an entry more than a month back comes back into the list first). It has no Undo, and it can't share an entry or change a fractal's settings. Entries shared with you and a linked calendar's only show.</li>
               <li><strong>With Full Editing off</strong>, New Entry's calendar entry waits to join your calendar, with a dashed edge, and can be changed or deleted there until then, and the entries already on your calendar only show there. A <strong>Meal</strong> (New Entry's Meal button: a meal for the Meals fractal of the budget the icon was made in, filled in from that budget's recipes if you like) always waits this way, and joins its budget's Meals by itself on the device that made the icon once that budget is open there. A waiting entry joins by itself the next time Prismal Planning opens on the device that made the icon (or a browser there that opened it); from another device's icon it waits on Home, in <strong>Quick Calendar Entries To Add</strong>, with Add and Delete.</li>
               <li>The key can only read the calendar's entries (never who they're shared with), and its budget's meals, recipes, and foods (never the Pantry), add entries and meals, and with Full Editing change and delete entries; it never sees the budget's money. It stops working when the password changes or is reset, on Sign Out Everywhere, or when Settings' Home Screen Icons turns Quick Calendar icons off (which also deletes the entries still waiting from them). An account can have 10 icons (an 11th stops the oldest), and up to 100 entries can wait. Like Quick Budget's, the page isn't linked anywhere, is kept out of search engines, and loads no analytics.</li>
@@ -1013,7 +1195,7 @@
 
           <section id="recipes" aria-labelledby="recipesTitle">
             <h2 id="recipesTitle">7. The Kitchen: Recipes, The Pantry, And Meals</h2>
-            <p>The <strong>Kitchen</strong> tab (<code>/menu/recipes.html</code>) keeps a budget's kitchen, and its meals go on the calendar, in the <strong>Meals</strong> fractal. Everyone the budget is shared with sees all of it and can change it. Each part works by itself: only the Pantry, only recipes, or only meals.</p>
+            <p>The <strong>Kitchen</strong> tab (<code>/menu/recipes.html</code>; on the dock in Modern) keeps a budget's kitchen, and its meals go on the calendar, in the <strong>Meals</strong> fractal. Everyone the budget is shared with sees all of it and can change it. Each part works by itself: only the Pantry, only recipes, or only meals.</p>
             <h3>The Kitchen Tab</h3>
             <ul>
               <li>Three cards, each opened and closed by its heading (each stays as it was left, on that device), with how many it has beside its name, and Undo and Redo at the top: Home's, the same steps, so either page's Undo takes back the newest change from either (a recipe, the Pantry, a meal, the foods, a budget entry, or a Calendar Fractal's entry).</li>
@@ -1040,7 +1222,7 @@
               <li>The two reminders (🍽️ days the Pantry is short, 🥫 the Pantry's foods that expire that day) are the account's, on the Reminders card and the Kitchen Settings card both (see <a href="#reminders">Daily reminders</a>).</li>
             </ul>
             <h3 id="lists">The Lists Tab</h3>
-            <p>The Lists tab (<code>/menu/lists.html</code>, the third of the budget's four tabs to start) keeps anything to remember to get or do, in <strong>groups</strong> of <strong>lists</strong>, kept with the budget (everyone it's shared with sees them and can change them). Every change is a step for Undo, like the Kitchen's.</p>
+            <p>The Lists tab (<code>/menu/lists.html</code>, the third of the budget's four tabs to start; on the dock in Modern) keeps anything to remember to get or do, in <strong>groups</strong> of <strong>lists</strong>, kept with the budget (everyone it's shared with sees them and can change them). Every change is a step for Undo, like the Kitchen's.</p>
             <ul>
               <li><strong>Its top card:</strong> Undo and Redo, then <strong>+</strong> (New Item: an item on any list, in any group: Group, List, Title, Day, Repeat, and Remind me).</li>
               <li><strong>The Groups card</strong> (the first card under it): Groups (which group shows, kept for the tab; Shopping to start), Edit Lists (the group's lists shut to their names, each with ↑, ↓, Rename, and Delete, and + List; Done ends it), and Edit Groups (a window doing the same for the groups, with New Group; a new group starts with a list of its own name).</li>
@@ -1051,7 +1233,7 @@
             </ul>
             <h3 id="quick-lists">Quick Lists (Home Screen Icon)</h3>
             <ul>
-              <li>The Lists page's <strong>Quick Lists</strong> button (in its top card, glowing at the right end of the row with Undo, Redo, and +) sets up an icon for a phone's home screen that opens the budget's lists with no login (<code>/quicklists.html?key=…</code>): Customize first (a list to start), then what a no-login icon means and Set It Up, then the steps for adding it to the home screen. Someone the budget is shared with without Can Edit doesn't get the button.</li>
+              <li><strong>Quick Lists</strong> (in Modern, in the Menu, under For Your Home Screen; in Classic, in the Lists page's top card, glowing at the right end of the row with Undo, Redo, and +) sets up an icon for a phone's home screen that opens the budget's lists with no login (<code>/quicklists.html?key=…</code>): Customize first (a list to start), then what a no-login icon means and Set It Up, then the steps for adding it to the home screen. Someone the budget is shared with without Can Edit doesn't get the button.</li>
               <li>It's the Lists page's lists, groups, and items: Groups, Edit Lists, Edit Groups, <strong>New Item</strong>, checking items off, Add, Remove, and an item's window (its title, list, day, Repeat, and Remind me), each change saved right away. It has no Undo, and its Shopping list shows only the items on it (not the Pantry's low foods or the meals' needs). An item's reminders start once Prismal Planning opens on a device that sends them.</li>
               <li>A change made somewhere else meanwhile is never written over: the page makes its own change again on the newer lists. It reads the lists again every half minute while it's on the screen, and when it's looked at again. While the server can't be reached it shows what it had last, greyed, and nothing can be changed until it's back.</li>
               <li>The key can only read and change the budget's lists: never its money, calendar, recipes, Pantry, or meals. A key made by someone who later loses Can Edit only shows the lists. It stops working when the password changes or is reset, on Sign Out Everywhere, when Settings' Home Screen Icons turns Quick Lists icons off, or when its budget is deleted or isn't shared with the account anymore. An account can have 10 icons (an 11th stops the oldest). Like Quick Budget's, the page isn't linked anywhere, is kept out of search engines, and loads no analytics.</li>
@@ -1287,7 +1469,7 @@
 
           <section id="search" aria-labelledby="searchTitle">
             <h2 id="searchTitle">13. Search</h2>
-            <p>Search (the round Search button under New Entry opens it, floating over the page; ×, Escape, or the button again closes it) finds entries by title in History, the calendar, Upcoming, and (through the To date, when it's after the calendar) recurring entries projected up to two years ahead and connected spreadsheets' entries after the calendar.</p>
+            <p>Search (in Modern, the magnifying glass at the top right of every page opens it; in Classic, the round Search button under New Entry on Home; it floats over the page, and ×, Escape, or the button again closes it) finds entries by title in History, the calendar, Upcoming, and (through the To date, when it's after the calendar) recurring entries projected up to two years ahead and connected spreadsheets' entries after the calendar.</p>
             <ul>
               <li><strong>What it looks through:</strong> three buttons by Search's title, like the calendar's: the budget ($), the budget and the calendar, or only the calendar's entries (Calendar Fractals: your own, shared with you, and linked, checked on Home or not), starting as the calendar shows each time Search opens, until one is picked there. With the calendar in it, <strong>From time</strong> and <strong>To time</strong> (both optional) find only calendar entries that are on during those times (an all-day or several-day one always counts, and a To time before the From time goes past midnight, like 10:00 PM to 2:00 AM), and its results come after the budget's, under Your Calendar: newest first, each with its day and time, its color, and its fractal; tapping one opens it. A calendar entry is found by its title the same way (All, Costs, and Gains each find any; Tracker is for the budget's rows, so it finds none), from the From day (or the calendar's first day) through the To day (or a month ahead). With only the calendar, the budget's own filters and each title's All, Costs, Gains, and Tracker go.</li>
               <li>Each title is its own line, with its own buttons: <strong>All</strong> (every entry with that title), <strong>Costs</strong> (only its costs), <strong>Gains</strong> (only its gains), or <strong>Tracker</strong> (the title is a tracker row: find what that row counts, each alias with its own All, Costs, or Gains setting). A small <strong>?</strong> just left of the first title's All shows what each of them (and Exact) finds, under the titles; tapping it again hides it.</li>
@@ -1307,7 +1489,7 @@
 
           <section id="quick-entry" aria-labelledby="quickTitle">
             <h2 id="quickTitle">14. Quick Budget (Home Screen Icon)</h2>
-            <p>The Quick Budget button (on Home, at the top right, over Quick Calendar) sets up an icon for a phone's home screen that opens a New Entry form with no login.</p>
+            <p>Quick Budget (in Modern, in the Menu, under For Your Home Screen; in Classic, a button on Home, at the top right, over Quick Calendar) sets up an icon for a phone's home screen that opens a New Entry form with no login.</p>
             <ul>
               <li id="icon-looks"><strong>Its look:</strong> setting one up starts with its picture and colors (Next keeps the ones it starts with): the icon (Prismal, Minimal, Calendar, Snapshot's four cards, List, Blank, an emoji, or an uploaded image, cut to a square and kept small, as a JPEG at the icon's own size) and its colors (one from each theme, and this device's Custom one). It's kept with that icon's key on the server, so each icon can look different and has the same look on any device, and the icon's page puts it in the links a phone reads when it's added to the home screen. A phone keeps the picture an icon is added with, and no page can change it after that, so another picture takes a new icon. Quick Calendar's icon starts as a calendar and Quick Lists' as a list, and Snapshot's no-login icon works the same way. <strong>Customize</strong>, at the bottom of the icon's own page, picks that page's theme: any of the site's, or this device's Custom one, shown behind the window as you tap it. It's kept with the icon's key too, so only that icon changes, wherever it's opened, whatever theme Settings has. <strong>Automatic</strong> (where each one starts) follows Settings' theme. It has the two <a href="#styles">styles</a> too, for everything opened in that browser, or in that icon's app.</li>
               <li>Setting it up makes a long random key for the budget that's open (the icon always adds to that budget, and with more than one, its page says which: "Adding to sam's budget: Vacation."), and the page opens with the key in its link, to be added to the home screen, with the steps for the phone it's on (a list picks another: see <a href="#devices">Steps for each phone</a>). A page opened inside another app (like Gmail or Instagram) can't add one, so the steps say to open it in the browser first. An account can have 10 icons; making an 11th stops the oldest one.</li>
@@ -1393,7 +1575,7 @@
             <h2 id="budgetsTitle">18. Budgets And Sharing</h2>
             <p>An account can keep more than one budget, and share any budget it owns with other Prismal Planning accounts, so two or more people can each keep a budget of their own and share one too. Each budget is whole on its own: its calendar, History, Upcoming, recurring entries, tracker, Equity, goals and Bob's cards, Snapshot, Kitchen, Lists, connected spreadsheets and calendars, calculators, Business Mode, notes, Change Logs, Undo steps, and daily update. Every account starts with one, "My Budget".</p>
             <ul>
-              <li><strong>The budget picker:</strong> on every signed-in page, a button just above the header's buttons, as wide as they are together, shows the budget that's open (a long name ends in "..."), with a pink dot while invitations wait. Tapping it drops down the list: <em>Yours</em> (your own budgets), <em>Shared With You</em> (each says whose it is: "From sam"), and <em>Invitations</em> (each with Join and Decline), then New Budget and Manage (the Budgets card on Budgets, Calendars &amp; Spreadsheets). The open budget glows and says "Open now". Tapping another one opens it, and the page you're on opens again with it (a change that hasn't reached the server yet asks first).</li>
+              <li><strong>The budget picker:</strong> on every signed-in page, a button (in Modern, at the left of the bar at the top; in Classic, just above the header's buttons, as wide as they are together) shows the budget that's open (a long name ends in "..."), with a pink dot while invitations wait. Tapping it drops down the list: <em>Yours</em> (your own budgets), <em>Shared With You</em> (each says whose it is: "From sam"), and <em>Invitations</em> (each with Join and Decline), then New Budget and Manage (the Budgets card on Budgets, Calendars &amp; Spreadsheets). The open budget glows and says "Open now". Tapping another one opens it, and the page you're on opens again with it (a change that hasn't reached the server yet asks first).</li>
               <li><strong>Share:</strong> each budget you own has a small Share beside it, in the list and on the Budgets card. Share takes the other account's username or email (its own email, or one of its confirmed Other Emails), and that account is invited, with its <strong>Can Edit</strong> switch (on to start): off, they can look at the budget but not change it. Under it is everyone the budget is shared with, each with their Can Edit switch and Stop Sharing, or Cancel Invite for someone who hasn't joined yet; someone invited by email is listed by that email until they join, then by their username. A budget shared with you has no Share: only its owner can share it, so nobody it's shared with can pass it on.</li>
               <li><strong>Joining:</strong> an invitation shows in the invited account's list (with the dot on its picker), saying whose budget it is. Join puts it under Shared With You, ready to open; Decline takes the invitation away. Nothing in the budget can be seen until it's joined.</li>
               <li><strong>What sharing allows:</strong> everyone a budget is shared with can open it and, with Can Edit on, change anything in it, the same as its owner: entries, recurring entries, Equity, goals, Bob's cards, Snapshot, the Kitchen, Lists, connected spreadsheets and calendars (their links too, and a calendar's pay and tax settings), the calculators, notes, and an Upload A Backup into it. They see its owner's username and the usernames of everyone else who joined. Only the owner can share it, rename it, or delete it. Each person's own things stay their own: their email, password, passkeys, reminder time, and their devices' choices. A budget's Quick Budget prisms are the budget's, so everyone's icons for it have the same ones.</li>
@@ -1423,7 +1605,7 @@
             <ul>
               <li><strong>Bob's questions,</strong> one card at a time (with a progress bar, <strong>Back</strong>, <strong>Not Sure</strong>, and <strong>Why Bob asks</strong>): you (residency, a Social Security number or an ITIN (yes or no, never the number), filing status (married people who lived apart the last six months with a child can be head of household), age, children under 17, older children still at home or in school, other dependents, the states you lived and worked in, and your city or county where local taxes exist); the money that came in (each W-2, or none: 0 W-2s goes straight on, for anyone self-employed, retired, or living on other income; the other tax forms you got: 1099-NEC, MISC, K, INT and OID, DIV, B and DA, R, SSA and RRB, G, W-2G, C, S, SA, Q, K-1s, 1098s, and 1095-A; income with no form; tips and overtime; and situations with forms of their own: a rental, a farm, income or accounts abroad, military service, alimony from before 2019, a child's investment income, disaster losses, and clergy); working for yourself (what kind of business, its income and costs, miles, a home office, contractors, employees, sales tax); paying people in your home (a babysitter, nanny, housekeeper, caregiver, or yard worker, and child care costs); deductions and credits; and how you'll file. A question shows only when an earlier answer makes it matter.</li>
               <li><strong>Upload Your W-2</strong> reads a W-2 PDF from an employer's payroll site on the device (pdf.js; the file is never sent or kept, and its Social Security number is never used or kept): boxes 1 to 6 and 10, the employer, box 12's codes, and the state's boxes. Each box it read is marked until you check it (Looks Right, or a fix); Next waits for that. A scan or photo has no text to read: type it in instead. <strong>I Don't Have It Yet</strong> keeps a W-2 that hasn't come (its boxes typed from the year's last pay stub, or left at 0), and the plan says what to do meanwhile (Form 4852 if it never comes). On a joint return, each W-2 says whose it is, since Social Security's most withheld is each person's own.</li>
-              <li><strong>Income with no form:</strong> Bob says what counts and what doesn't, and lists the year's Regular and Hidden gains in the budget that aren't a recurring entry's, a connected spreadsheet's or calendar's, or a transfer, each to mark income, a gift, paid back, a refund, or not sure (only income counts).</li>
+              <li><strong>Income with no form:</strong> Bob says what counts and what doesn't, and lists the year's Regular and Hidden gains in the budget that aren't a recurring entry's, a connected spreadsheet's or calendar's, or a transfer, each to mark income, income already counted (it's on a W-2, a form, or another card), a gift, paid back, a refund, or not sure (only income counts).</li>
               <li><strong>Business Mode:</strong> the Business page's year comes in, and each expense title gets a Schedule C line (kept with the budget, per title like a wavelength; Change Logs say "💼 Schedule C Line"), so the plan adds Schedule C's costs up by line (meals at half).</li>
               <li><strong>Your Filing Plan:</strong> numbered steps, each with what to do, by when, which form and line, the numbers you gave, and the IRS's or the state's page: getting ready (an IP PIN, the IRS online account's transcript, what to gather, and whether the income means filing at all), forms you owe others (W-2s for household employees, 1099-NECs), a business's own return, the federal return in the form's order, the state's (part-year, nonresident, and local taxes), filing it (free ways, and when a professional is worth it), and after you file; then what Bob isn't sure about. <strong>Save My Plan</strong> downloads it as text, and <strong>Add The Dates</strong> as a calendar file with a reminder a week before each.</li>
               <li><strong>The estimate:</strong> a federal refund or amount owed (and a rougher one for the state, through its withholding rules), headed "Estimate Only: Not Your Real Tax", with what it leaves out. It counts only the answers to questions that show (an answer to one that stopped showing never counts), and uses the year's IRS figures (2026's from Rev. Proc. 2025-32): brackets, short- and long-term gains, the standard deduction, itemizing (with 2026's 0.5% floor on charity and the 37% bracket's cut, and 90% of gambling losses; taken only when it leaves less taxed than the standard deduction with the gifts to charity that count without itemizing), Schedule 1-A's deductions (tips' and overtime's phase-outs by whole thousands, car loan interest's by any part of one), student loan interest's phase-out, the qualified business income deduction, self-employment tax (with each person's own Social Security room), household employment taxes (only on the people paid enough), the net investment income tax, added taxes on early payouts, and the child, child care, education, and earned income credits (the earned income credit worked out on both earned income and AGI, the smaller; the credits that need a Social Security number left out with an ITIN, and the education credits and student loan interest left out for someone who can be claimed as a dependent).</li>
@@ -1466,7 +1648,7 @@
             </ul>
 
             <h3 id="outside-apps">Outside Apps And Agents</h3>
-            <p>Another app, a script you write, or an agent you set up can use one of your budgets through Prismal Planning's web API, with a key you make in Settings (Outside Apps, under Your Account). The key goes with each request, and the answers are JSON (see <a href="#outside-api">For whoever writes the app</a>, below).</p>
+            <p>Another app, a script you write, or an agent you set up can use one of your budgets through Prismal Planning's web API, with a key you make in Settings (Outside Apps, under Budget And Calendar). The key goes with each request, and the answers are JSON (see <a href="#outside-api">For whoever writes the app</a>, below).</p>
             <ul>
               <li><strong>Making a key:</strong> in Settings' Outside Apps, name it (up to 40 characters, like the app it's for), pick its budget (with more than one) and what it can do, then type your password (an account without one, a recent sign-in: Confirm It's You). The key starts with <code>ppk_</code> and shows only once, so copy it into the app then. Prismal Planning keeps only a form of it that can't be turned back into the key, and emails your account a note whenever one is made.</li>
               <li><strong>What it can do</strong> is picked when it's made: <strong>Only read</strong>; <strong>Read and add</strong>; or <strong>Read, add, change, and delete</strong>. A budget shared with you without Can Edit only gets keys that read, and a key made before its Can Edit was turned off only reads from then on.</li>
@@ -2043,33 +2225,35 @@ curl -X POST https://prismal-budget-api.prismalbudget.workers.dev/api/v1/budget/
               <dt>Does Prismal Planning connect to my bank account?</dt>
               <dd>No. Prismal Planning never connects to a bank. Entries are typed in (New Entry, or a Quick Budget icon on a phone's home screen), fill in by themselves from recurring entries, or come from a spreadsheet you connect. To match the bank, tap a day's In Bank on the calendar and type what the bank says: the difference goes on that day as a Regular entry titled Catchup.</dd>
               <dt>What does In Bank mean in Prismal Planning?</dt>
-              <dd>In Bank is how much will be in your budget's bank account at the end of a day: the In Bank of the day before, plus that day's Regular gains, minus its Regular costs, plus its transfers. Hidden entries (like spending cash) never change it. Every day on the five-week calendar shows its own In Bank, and a day whose In Bank is below $0 turns red.</dd>
+              <dd>In Bank is how much will be in your budget's bank account at the end of a day: the In Bank of the day before, plus that day's Regular gains, minus its Regular costs, plus its transfers. Hidden entries (like spending cash) never change it. Every day on the five-week calendar shows its own In Bank, and a day whose In Bank is below $0 stands out in red.</dd>
               <dt>What's the difference between Regular, Hidden, and Transfer entries?</dt>
-              <dd>Regular (a red circle) is an everyday cost or gain: it changes In Bank and counts in the tracker. Hidden (a purple circle) is money spent or received outside your budget's account, like spending cash: it counts as a cost or gain, but In Bank stays the same. Transfer (a green circle with an equals sign) is money moving between your own accounts, like moving $100 into savings: it changes In Bank, but isn't a cost or gain (one from another of your accounts, like Savings into an HSA, doesn't change In Bank at all).</dd>
+              <dd>Regular (❗️) is an everyday cost or gain: it changes In Bank and counts in the tracker. Hidden (✖️) is money spent or received outside your budget's account, like spending cash: it counts as a cost or gain, but In Bank stays the same. Transfer (⭕️) is money moving between your own accounts, like moving $100 into savings: it changes In Bank, but isn't a cost or gain (one from another of your accounts, like Savings into an HSA, doesn't change In Bank at all).</dd>
               <dt>How do I add an entry to a past day or a future day?</dt>
-              <dd>Tap the day on Home's calendar to open it (move the calendar with ‹ and ›, the month, or the year to reach any day from a year before your budget began to five years from today), then tap its round + button: New Entry opens with that day in its date box. Or tap New Entry (the + at the bottom of the page, or Home's button in the Classic style) and type or pick the date. A day after the budget's five weeks goes into Upcoming until its day joins them.</dd>
+              <dd>Tap the day on Home's calendar to open it (move the calendar with ‹ and ›, the month, or the year to reach any day from a year before your budget began to five years from today), then tap its + button: New Entry opens with that day in its date box. Or tap New Entry (the + at the bottom of the page, or Home's button in the Classic style) and type or pick the date. A day after the budget's five weeks goes into Upcoming until its day joins them.</dd>
               <dt>Can I change an entry's title?</dt>
-              <dd>Yes. Tap the entry on a zoomed day (or in Search's results, or an account's list of entries) and change its Title. Any entry on a day before today can be renamed, History included. From today on, an entry from a recurring entry or a connected spreadsheet or calendar keeps its title; change it on the Recurring Entries or Budgets, Calendars &amp; Spreadsheets page instead.</dd>
+              <dd>Yes. Tap its day on Home's calendar, then the entry (or tap it in Search's results, or an account's list of entries) and change its Title. Any entry on a day before today can be renamed, History included. From today on, an entry from a recurring entry or a connected spreadsheet or calendar keeps its title; change it on the Recurring Entries or Budgets, Calendars &amp; Spreadsheets page instead.</dd>
               <dt>Can two people or two devices use the same budget at once?</dt>
-              <dd>Yes. Share it: tap the budget's name above the buttons at the top of any page, tap Share beside it, and type the other person's username or email. Once they join it from their own budget list, each of you sees the other's changes within about 5 seconds, with no reload, and each of you can keep budgets of your own too. Your own devices work the same way, signed in on each. Entries from someone else's Quick Budget icon wait on Home, in Quick Budget Entries To Add, for whoever has the budget open to add or delete.</dd>
+              <dd>Yes. Share it: tap the budget's name at the top of any page (at the left in the Modern style, above the buttons in Classic), tap Share beside it, and type the other person's username or email. Once they join it from their own budget list, each of you sees the other's changes within about 5 seconds, with no reload, and each of you can keep budgets of your own too. Your own devices work the same way, signed in on each. Entries from someone else's Quick Budget icon wait on Home, in Quick Budget Entries To Add, for whoever has the budget open to add or delete.</dd>
               <dt>Can I have more than one budget in Prismal Planning?</dt>
-              <dd>Yes. Tap the budget's name above the buttons at the top of any page, then New Budget. Each budget has its own calendar, entries, Equity, and Bob, and the same list switches between them, along with the budgets other accounts share with you. An account can have up to 10 budgets of its own.</dd>
+              <dd>Yes. Tap the budget's name at the top of any page (at the left in the Modern style, above the buttons in Classic), then New Budget. Each budget has its own calendar, entries, Equity, and Bob, and the same list switches between them, along with the budgets other accounts share with you. An account can have up to 10 budgets of its own.</dd>
               <dt>Can someone I share my budget with share it with others?</dt>
               <dd>No. Only a budget's owner can share it, rename it, or delete it, so the Share button only shows next to your own budgets. Everyone it's shared with can open it (and change anything in it, with Can Edit on), and can leave it, and its owner can stop sharing it with anyone (Share's list, or the Budgets card on Budgets, Calendars &amp; Spreadsheets).</dd>
               <dt>What happens to a shared budget if its owner deletes their account?</dt>
               <dd>It's deleted with the account, for everyone it's shared with, since it's the owner's budget. What the others added to it goes with it, and their own budgets stay just as they are. The owner can save a copy first with Download My Data.</dd>
+              <dt>What are Prismal Planning's Modern and Classic styles, and how do I tell which one I have?</dt>
+              <dd>They're two ways the same website can be laid out. Modern, which everyone starts with, has a dock along the bottom of the screen (Home, Kitchen, Lists, +, Bob, Snapshot, and Menu), a bar at the top with Search, your changes with Undo, and Help, and days that open under the calendar. Classic, how the site looked before, has a header with Snapshot, Menu, and Logout, tabs at the top, a New Entry button on Home, and days that zoom in. Every feature is in both, and your budget is the same in either. If the steps you were given don't match your screen, they're probably for the other style. Switch in Settings, under Style And Theme. The steps for each are under <a href="#how-to">How to do things</a>.</dd>
               <dt>Can I change how Prismal Planning looks?</dt>
               <dd>Yes. In Settings, under Style And Theme, pick a style: Modern (a dock at the bottom, and days that open under the calendar) or Classic (a header with a button for each page, tabs, and days that zoom in). Then pick a theme, which works in either one: Prismal (the neon starfield), Professional (light and plain), Dark (Professional, dark), Spooky (sharp corners, a sharper font, dark with blood red, and embers and bats among the stars), Elements (fire, water, air, and earth, matte), Poison (purple and green), Blue (a medium blue), Fall (pumpkins, orange, and falling leaves), Winter (whites, icy blues, and snow), Festive (red, green, gold, and lights), Floral (pastel flowers), Digital (blocky, black and green), Love (pastel pinks, reds, and hearts), Clovers (dark green, light greys, and clovers), Playful (spring pastels, eggs, and chicks), or Mechanical (steel, brass, and gears). Custom, at the end, makes your own: start from any theme, pick the background, card, word, glow, and chosen colors, and the corners, font, stars, and icons, and watch it change behind its window before you save it. Each browser keeps its own style and theme (so does each app added to a home screen, like a Quick Budget or Quick Calendar icon), even on the same device or budget, and the login page and the front page look like Prismal (the login page keeps your theme when Quick Budget's or Quick Calendar's Home opens it).</dd>
               <dt>Which accounts does every Prismal Planning budget have?</dt>
               <dd>Savings and Cash. Both are on the Equity page from the start, and can be renamed but not deleted. You can add others, like a credit card (with its interest and its limit, called Max) or an HSA.</dd>
               <dt>How far ahead does Prismal Planning look?</dt>
-              <dd>Home's calendar shows five weeks at a time, starting with this week, and moves to any five weeks from a year before your budget began to five years from today, each day as your budget expects it. Lowest in bank after today also counts the days after the calendar's five weeks, through Lowest's last day (2 months past the calendar to start: Look Ahead, on its card, changes it). Equity shows each balance six months ahead, and the Equity window on Bob's page shows every balance on any day up to 10 years ahead. Search can look up to two years ahead for recurring entries.</dd>
+              <dd>Home's calendar shows five weeks at a time, starting with this week, and moves to any five weeks from a year before your budget began to five years from today, each day as your budget expects it. Lowest in bank after today also counts the days after the calendar's five weeks, through Lowest's last day (2 months past the calendar to start: its Look Ahead changes it). Equity shows each balance six months ahead, and the Equity window on Bob's page shows every balance on any day up to 10 years ahead. Search can look up to two years ahead for recurring entries.</dd>
               <dt>What is a placeholder in Prismal Planning?</dt>
               <dd>An entry that stands in for one you expect but don't know yet, like an estimate for groceries. It shows in yellow and counts like any entry until its day passes (or a day picked for it, before or after its own); then the budget deletes it the next time it opens, and In Bank goes on without it.</dd>
               <dt>Does Prismal Planning work offline?</dt>
               <dd>Partly. A change made while offline is kept on the page and saved as soon as the connection comes back (the page tries every 30 seconds, and leaving before then asks first). Signing in and loading the budget need the internet.</dd>
               <dt>Is there a Prismal Planning app?</dt>
-              <dd>Prismal Planning runs in any web browser, on a phone or a computer, with nothing to install. A Quick Budget icon on a phone's home screen opens a New Entry form with no sign-in, and opens like an app of its own. The Snapshot page (the header's Snapshot button) can go on a home screen too, to see the numbers and graphs you pick with one tap, and so can Quick Calendar (your calendar) and Quick Lists (your lists).</dd>
+              <dd>Prismal Planning runs in any web browser, on a phone or a computer, with nothing to install. A Quick Budget icon on a phone's home screen opens a New Entry form with no sign-in, and opens like an app of its own. The Snapshot page (on the dock in the Modern style, and in the header in Classic) can go on a home screen too, to see the numbers and graphs you pick with one tap, and so can Quick Calendar (your calendar) and Quick Lists (your lists).</dd>
               <dt>How do I delete my Prismal Planning account?</dt>
               <dd>Settings, Delete Account, with your password. It deletes the account and all of its data at once, the budgets it owns included, for everyone they're shared with. Download My Data (in Settings, under Your Data And Privacy) saves everything first, if you'd like a copy.</dd>
               <dt>Can I bring my Prismal Planning back from a backup?</dt>
@@ -2079,13 +2263,13 @@ curl -X POST https://prismal-budget-api.prismalbudget.workers.dev/api/v1/budget/
               <dt>How do I see how much paying extra on a loan or credit card saves?</dt>
               <dd>Use the Accrual Calculator (Menu, then Accrual Calculator), with Owed picked. Type what's owed, its interest (the APR, how it compounds, and when it's added), and the payment, or pick In Bank or one of your Equity accounts to fill them in. It shows when it's paid off and the interest on the way, what paying extra each time saves, and the payment it takes to be done by a day, with every payment in a list. With Saved picked, it does the same for savings: what a balance grows to with deposits and interest, when it reaches a goal amount, and the deposit it takes to get there by a day. With an account picked, it also shows that account's own pace from your budget, and its entries before and after today. It keeps what you typed for next time, gems save the balances you look at often, and Add To Goals makes a goal on Bob's page that follows one.</dd>
               <dt>Does Prismal Planning have a calendar for appointments, not just money?</dt>
-              <dd>Yes. Home's calendar can show your budget, your own calendar entries, your meals, or any of them together (the three checks over it). Calendar entries, like appointments, shifts, and birthdays, go in Calendar Fractals: your calendars, each with its own name and color. An entry can have a time or be all day, and a location, travel time, a repeat, alerts (push notifications), a note, and people you share it with. Add one with New Entry's Calendar Entry button, or from a Quick Calendar icon on your phone's home screen.</dd>
+              <dd>Yes. Home's calendar can show your budget, your own calendar entries, your meals, or any of them together (its three checks: in View, at the top, in the Modern style, and over the calendar in Classic). Calendar entries, like appointments, shifts, and birthdays, go in Calendar Fractals: your calendars, each with its own name and color. An entry can have a time or be all day, and a location, travel time, a repeat, alerts (push notifications), a note, and people you share it with. Add one with New Entry's Calendar Entry button, or from a Quick Calendar icon on your phone's home screen.</dd>
               <dt>Can I see my Prismal Planning calendar in Apple Calendar, Google Calendar, or Outlook?</dt>
               <dd>Yes. On the Budgets, Calendars &amp; Spreadsheets page, Calendar Fractals' Links makes a private link for every Calendar Fractal together, or for one, with buttons that add it to Apple Calendar or Google Calendar (Outlook and other calendar apps can subscribe to the copied link). It's a subscription: your entries show there and stay up to date as the app checks again (about every hour), and changes made in the other app don't come back.</dd>
               <dt>Where did the History page go?</dt>
-              <dd>History is on Home's calendar: move the calendar back with ‹, the month, or the year, and each past day shows what History has for it, and zooms in and changes the same way. Nothing in History was lost.</dd>
+              <dd>History is on Home's calendar: move the calendar back with ‹, the month, or the year, and each past day shows what History has for it, and opens and changes the same way. Nothing in History was lost.</dd>
               <dt>Is Prismal Planning the same as Prismal Budget?</dt>
-              <dd>Yes. Prismal Budget was renamed Prismal Planning in November 2026 and moved from prismalbudget.org to prismalplanning.org, so use prismalplanning.org from now on. Accounts, budgets, and passwords stayed the same. Passkeys, Quick Budget icons, and push reminders were tied to the old address, so they're set up again here: passkeys and reminders in Settings, and Quick Budget icons from Home.</dd>
+              <dd>Yes. Prismal Budget was renamed Prismal Planning in November 2026 and moved from prismalbudget.org to prismalplanning.org, so use prismalplanning.org from now on. Accounts, budgets, and passwords stayed the same. Passkeys, Quick Budget icons, and push reminders were tied to the old address, so they're set up again here: passkeys and reminders in Settings, and Quick Budget icons from the Menu in the Modern style, or Home in Classic.</dd>
               <dt>Is Prismal Planning part of Prism Wallet, Prism Data, Prism Money, or another Prism company?</dt>
               <dd>No. Prismal Planning is not in any way affiliated with Prism Wallet, Prism Data, Prism Financial, Prism Money, Prism Bill Pay, Prism Planning, or any other entity not named exactly "Prismal Planning".</dd>
               <dt>What is the moving starfield in the background of Prismal Planning?</dt>

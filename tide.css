@@ -425,7 +425,7 @@ button.plainButton:hover { background: var(--raised); transform: none; }
 .dock button.newEntryButton[aria-busy="true"] { opacity: 0.7; }
 .frontPage .dock, .snapshotKey .dock, .noJs .dock, .noStorage .dock { display: none; }
 /* (A bar's class more than the phone's rules below, which show its left side again) */
-.frontPage .topBar :is(.topLeft, .figures, .topTools), .snapshotKey .topBar :is(.topTools > :not(.helpButton), .budgetPicker, #menuBack) { display: none; }
+.frontPage .topBar :is(.topLeft, .figures, .topTools), .snapshotKey .topBar :is(.topTools > :not(.helpButton, .snapshotHome), .budgetPicker, #menuBack), html:not(.snapshotKey) .topBar .snapshotHome { display: none; }
 
 /* The room under the page's end that the dock covers */
 #transitionContainer > footer { padding: 34px 16px calc(96px + env(safe-area-inset-bottom)); text-align: center; }
@@ -444,8 +444,9 @@ html.frameSlide.fromLeft #transitionContainer:not(.ready) > :is(main, footer) { 
 #transitionContainer.frame-slide-out { pointer-events: none; }
 #transitionContainer.frame-slide-out.toLeft > :is(main, footer) { transform: translateX(calc(-1 * var(--SLIDE_DISTANCE))); }
 #transitionContainer.frame-slide-out.toRight > :is(main, footer) { transform: translateX(var(--SLIDE_DISTANCE)); }
-/* (Coming from anywhere else, the dock comes up with the page, and goes down when it's left) */
-html:not(.frameSlide) .dockIn { animation: dockUp var(--SLIDE_DURATION) ease-in-out; }
+/* (Coming from anywhere else, the dock comes up with the page, and goes down when it's left. From a page with the dock,
+   html.dockStays is on for good (Boot.js), so it doesn't come up again once the page is in.) */
+html:not(.dockStays) .dockIn { animation: dockUp var(--SLIDE_DURATION) ease-in-out; }
 @keyframes dockUp { from { transform: translateY(130%); } }
 #transitionContainer.slide-out ~ .dock .dockIn { transform: translateY(150%); transition: transform var(--SLIDE_DURATION) ease-in-out; }
 @media (prefers-reduced-motion: reduce) {
@@ -504,8 +505,9 @@ html.lessMotion :is(.dockIn, .dock button.newEntryButton) { animation: none !imp
 }
 @media (forced-colors: active) { .dockTab[aria-current] { outline: 3px solid Highlight; } }
 
-/* A Snapshot icon's page: its bar has only the logo and its name */
+/* A Snapshot icon's page: its bar has only the logo, its name, Home, and Help */
 html.snapshotKey #transitionContainer > header.topBar { display: flex; }
+html.snapshotKey .topBar a.snapshotHome { flex: none; text-decoration: none; white-space: nowrap; }
 
 /*========================================*
  *  3) PARTS: words, buttons, boxes, sections, rows, and windows
@@ -712,8 +714,13 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
  *  4) THE CALENDAR: the weeks, their water and marks, an open day, and List Mode
  *========================================*/
 .budgetCard.calendarCard { max-width: none; padding: 0; border: 0; }
-.calendarCard > .tableScroll, .calendarScroll { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: calc(18px * var(--round)); background: color-mix(in srgb, var(--bg) 45%, transparent); }
+.calendarScroll { overflow: hidden; overflow: clip; border: 1px solid var(--line); border-radius: calc(18px * var(--round)); background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .calendarScroll:has(> .elastic-table[hidden]) { display: none; }
+/* (The weeks scroll sideways only when View has them closer, wider than the screen. A box that scrolls with nothing to scroll
+   to takes a finger's slide from the page, so a page pinched in couldn't move sideways from them. Pinched in with the weeks
+   closer, a slide past their end goes on with the page.) */
+.calendarCard.isZoomed > .calendarScroll { overflow: auto hidden; overscroll-behavior-x: contain; }
+.calendarCard.isZoomed.isScreenPinched > .calendarScroll { overscroll-behavior-x: auto; }
 
 /* The weeks are laid out as grids, so water can go under their days */
 .elastic-table { display: block; width: 100%; margin: 0; padding: 0; border-spacing: 0; text-align: left; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -787,8 +794,13 @@ td.isReminded.isToday .dayTop .dayNumber { color: var(--onAct); }
 /* (Its lines show only closer in) */
 .elastic-table:not(.guestDays) .cell-content > :not(.dayTop, .dayMarks) { display: none; }
 .calendarCard:is(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :not(.dayTop, .dayMarks, .lineDate) { display: block; overflow: hidden; text-overflow: ellipsis; }
-.calendarCard:is(.isZoomed, .isPinched) :is(.dayMarks, .dayBank) { display: none; }
+.calendarCard:is(.isZoomed, .isPinched) .cell-content :is(.dayMarks, .dayBank) { display: none; }
 .calendarCard.isZoomed .cell-content { gap: 3px; }
+/* (View's Always Visible: all the way out, the entries themselves in place of the marks, a line each. The day's number and In
+   Bank stay at the top, and a week is as tall as its fullest day.) */
+.calendarCard.showsEntries .cell-content > .dayMarks { display: none; }
+.calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { gap: 2px; }
+.calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :is(.lineEntry, .lineRow, .lineEvent) { display: block; flex: none; overflow: hidden; text-overflow: ellipsis; }
 .calendarCard.isZoomed .elastic-table { width: max(100%, 1080px); }
 .calendarCard.isZoomedMost .elastic-table { width: max(150%, 1700px); }
 .calendarCard.isZoomedMost .elastic-table:not(.guestDays) .cell-content { font-size: 16px; }
@@ -796,6 +808,8 @@ td.isReminded.isToday .dayTop .dayNumber { color: var(--onAct); }
 .calendarCard.hasOpenDay .elastic-table { --row: max(76px, calc((100dvh - 212px) / 9)); }
 .calendarCard.hasOpenDay .dayMarks { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 11px; }
 .calendarCard.hasOpenDay :is(.markNames, .markTotal) { display: none; }
+.calendarCard.hasOpenDay.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { max-height: var(--row); overflow: hidden; }
+.calendarCard.showsEntries .cell-content > .dayTop { flex: none; }
 
 /* A day's lines, wherever they show */
 .lineEntry, .lineSystem, .lineEvent { min-width: 0; }
@@ -989,6 +1003,14 @@ button.listDayAdd:hover { background: var(--raised); }
   .calendarCard.hasOpenDay .markCount.isOne { display: none; }
   .calendarCard.isZoomed .elastic-table:not(.guestDays) .cell-content { padding: 6px 7px 8px; font-size: 13px; }
   .calendarCard.isZoomedMost .elastic-table:not(.guestDays) .cell-content { padding: 8px 10px 10px; font-size: 16px; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { gap: 1px; padding: 5px 2px 4px 3px; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :is(.lineEntry, .lineRow, .lineEvent) { font-size: 9px; line-height: 1.25; }
+  /* (Always Visible on a phone: an entry's amount, or its time, then its name under it, so both can be read, and a long
+     amount under its mark. While a day is open, only the name) */
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .lineEntry { white-space: normal; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .lineName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .eventTime::after { content: "\A"; white-space: pre; }
+  .calendarCard.showsEntries.hasOpenDay:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) :is(.lineAmount, .eventTime) { display: none; }
   .calendarCard.isPinched .elastic-table:not(.guestDays) .cell-content { gap: 2px; padding: 3px 2px; font-size: 5px; line-height: 1.2; }
   .calendarCard.isPinched .dayNumber { font-size: 9px; }
   .calendarCard.isPinched .dayTop { min-height: 12px; }
@@ -1200,7 +1222,7 @@ p.snapshotStartNote { width: 100%; margin: 0 0 14px; color: var(--soft); font-si
 .snapshotGrid.isEditing .budgetCard.snapshotCard { padding: 14px; border: 1px dashed var(--edges); border-radius: calc(16px * var(--round)); }
 .snapshotGrid.isEditing { gap: 16px; }
 
-/* Settings: three groups, each heading a button */
+/* Settings: four groups, each heading a button */
 .settingsJump ul { gap: 6px; }
 .settingsGroupFold { --GROUP_INDENT: 0px; margin-bottom: 14px; }
 .settingsGroupFold:not(.isFolded)::before { content: none; }
@@ -1251,9 +1273,9 @@ p.snapshotStartNote { width: 100%; margin: 0 0 14px; color: var(--soft); font-si
 .pageBar :is(.logo, h1) { margin: 0; color: var(--bright); font-family: var(--font); font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: 0; text-shadow: none; }
 .pageBar .stacked h2 { margin: 0; color: var(--soft); font-family: var(--font); font-size: 13px; font-weight: 400; letter-spacing: 0; text-shadow: none; }
 header.pageBar .navButtons { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-header.pageBar .navButtons .navButton { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; width: auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 12px; border: 0; border-radius: calc(12px * var(--round)); background: none; box-shadow: none; color: var(--text); font-size: 15px; text-shadow: none; }
+header.pageBar .navButtons .navButton, html.snapshotKey .topBar a.snapshotHome { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; width: auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 12px; border: 0; border-radius: calc(12px * var(--round)); background: none; box-shadow: none; color: var(--text); font-size: 15px; text-shadow: none; }
 header.pageBar .navButtons .navButton[hidden] { display: none; }
-header.pageBar .navButtons .navButton:hover { background: var(--raised); color: var(--bright); transform: none; }
+header.pageBar .navButtons .navButton:hover, html.snapshotKey .topBar a.snapshotHome:hover { background: var(--raised); color: var(--bright); transform: none; }
 #transitionContainer > main:is(.quickPage, .quickCalendarPage, .readingPage, .policyText) { --PAGE_WIDTH: 100%; }
 #transitionContainer > main.quickPage { max-width: 600px; }
 #transitionContainer > main.quickListsPage { max-width: 900px; }
@@ -1274,7 +1296,7 @@ header.pageBar .navButtons .navButton:hover { background: var(--raised); color: 
 .quickCalendarPage :is(.quickCalendarControls, .prismSection)[hidden] { display: none; }
 .quickCalendarControls .panelHint:not([hidden]) { display: inline-block; margin: 0 0 0 12px; }
 .quickCalendarPage .calendarCard { padding-top: 0; border-top: 0; }
-.quickCalendarPage .listModeSwitch { flex: none; }
+.quickCalendarPage :is(.listModeSwitch, .alwaysVisibleSwitch) { flex: none; }
 
 /* How It Works, and the Privacy Policy: words to read, with a line between their parts */
 main.policyText { margin: 0 auto; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); font-size: 15.5px; text-align: left; }

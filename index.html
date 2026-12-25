@@ -6,9 +6,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=2fdfd717e7">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=5d65dd24e6">
     <title>Prismal Planning - See Your Bank Balance Years Ahead</title>
     <meta name="description" content="Prismal Planning is a calendar budget that shows what will be in your bank account at the end of every day, years ahead. It fills in your paychecks and bills, and points out low days before they happen.">
     <link rel="canonical" href="https://prismalplanning.org/">
@@ -108,7 +108,7 @@
           <section aria-labelledby="doesTitle">
             <h2 id="doesTitle">What It Does</h2>
             <ul class="frontFeatures">
-              <li><strong>Shows In Bank for every day.</strong> Each day on the calendar shows what your bank account will hold at the end of it, and a day that would go below $0 turns red, weeks before it happens.</li>
+              <li><strong>Shows In Bank for every day.</strong> Each day on the calendar shows what your bank account will hold at the end of it, and a day that would go below $0 stands out in red, weeks before it happens.</li>
               <li><strong>Fills in your bills and paychecks.</strong> Add rent, a paycheck, or a subscription once, with how often it comes (every week, every 2 weeks, every month, and so on), and it lands on every day it should.</li>
               <li><strong>Connects your own spreadsheet.</strong> Already keep bills or a pay schedule in Google Sheets or Excel? Verify your email, connect it, and pick which cells hold the dates and amounts, and its entries land on your calendar and follow the spreadsheet as it changes.</li>
               <li><strong>Works out your paychecks from your work calendar.</strong> Keep your shifts on a calendar (Apple, Google, Outlook, or a work scheduling app)? Connect it with your pay, and each paycheck lands on its payday, worked out like a paystub (overtime, night pay, bonuses, deductions, and taxes), and follows the calendar as shifts change.</li>
@@ -122,6 +122,7 @@
               <li><strong>Stays in sync.</strong> Open your budget on your phone and your computer, or share it with a partner's own account, and each one shows the other's changes within a few seconds, with no reloading.</li>
               <li><strong>Keeps more than one budget.</strong> Make a budget for the household, a trip, or something you're saving up for next to your own, and share any of yours with other accounts, so two people can each have their own budget and share one too.</li>
               <li><strong>Plans paying it off, and saving up.</strong> The Accrual Calculator shows when a loan or a credit card is paid off, or when savings reach a goal, the interest on the way, and what paying a little extra each time does, for any balance or one of your own accounts at your budget's pace.</li>
+              <li><strong>Looks the way you like.</strong> Pick between two styles, Modern (a dock at the bottom, and days that open under the calendar) and Classic (tabs at the top, and days that zoom in), and a theme for the colors. Each of your devices can have its own.</li>
               <li><strong>Keeps you in control.</strong> Sign in with a passkey (Face ID, Touch ID, or Windows Hello) if you like, download everything in your budget anytime, or delete your account and all of its data.</li>
             </ul>
           </section>
@@ -142,7 +143,7 @@
               <li>⭕️ <strong>Transfer:</strong> money moving between your own accounts, like putting $100 into savings. It changes In Bank, but it isn't a cost or gain.</li>
             </ul>
             <p>Recurring entries start with a ✔️, and entries from a connected spreadsheet or calendar with a ➕. Change one on a single day, and only that day changes.</p>
-            <p>Want every detail? <a href="/how-it-works.html">How Prismal Planning Works</a> explains every page, rule, and feature.</p>
+            <p>Want every detail? <a href="/how-it-works.html">How Prismal Planning Works</a> explains every page, rule, and feature, and <a href="/how-it-works.html#how-to">how to do things, step by step</a>, in both styles.</p>
             <p class="frontAiNote">Artificial intelligence such as Google, OpenAI, Perplexity, and others can use this link to find answers to most questions that their users may have about the website: <a href="/how-it-works.html">prismalplanning.org/how-it-works.html</a></p>
             <div class="frontButtons">
               <a class="budgetButton primary" href="/login.html?new">Create Account</a>
@@ -378,6 +379,12 @@
           </label>
           <h4>Zoom</h4>
           <div id="zoomPick"></div>
+          <!-- All the way out, each day's entries instead of its marks (Calendar Look.js) -->
+          <label class="checkboxField alwaysVisibleSwitch">
+            <input id="alwaysVisible" type="checkbox" class="pillSwitch" role="switch" aria-describedby="alwaysVisibleHint">
+            <span>Always Visible</span>
+          </label>
+          <p id="alwaysVisibleHint" class="panelHint">Shows each day's entries instead of its marks, even all the way out. This device remembers it.</p>
           <p class="panelHint">Closer shows every line of every day. Holding a day down, with a finger or the mouse, then sliding, reads each day without zooming. On a phone, you can pinch too.</p>
           <!-- What each mark on a day means (Calendar Look.js marksKey) -->
           <details class="marksKeyBox">
@@ -514,8 +521,9 @@
               <li><strong>Calendar Fractals</strong> picks which of your calendars show.</li>
               <li><strong>In Bank</strong> (once you have an Equity account) picks whose balance the days show: your budget's own, or another account's, like a second debit card.</li>
               <li><strong>List Mode</strong> shows the days as one list that scrolls, starting at today.</li>
-              <li data-style="modern"><strong>Zoom:</strong> Closer and Closest show every line of every day.</li>
+              <li data-style="modern"><strong>Always Visible</strong> shows each day's entries instead of its marks, without zooming in.</li>
               <li>This device remembers all of it, so your phone and your computer can each show their own.</li>
+              <li data-style="modern"><strong>Zoom:</strong> Closer and Closest show every line of every day, until you leave Home.</li>
             </ul>
           </details>
           <details class="helpTopic" data-topic="marks">

@@ -414,8 +414,18 @@ window.Zones = Zones;
 // "months" } or null), until (the last day it can start, or null), skip ([days left out]) }.
 const Repeats = (() => {
   const dayOf = (ymd) => createSafeMidnight(ymd, true);
-  const plusDays = (ymd, days) => formatToYMD(addDays(dayOf(ymd), days));
-  const daysBetween = (from, to) => Math.round((dayOf(to) - dayOf(from)) / 86400000);
+  // (A written day's own numbers are all these need, as UTC's days, which are all 24 hours. A Date of the device's looks its
+  // time zone up each time, and a calendar asks for thousands of these as it draws. Anything not written as a day goes the
+  // long way.)
+  const WRITTEN_DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const isWritten = (ymd) => typeof ymd === "string" && WRITTEN_DAY.test(ymd);
+  const utcOf = (ymd) => Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
+  const writtenDay = (ms) => {
+    const day = new Date(ms);
+    return `${day.getUTCFullYear()}-${String(day.getUTCMonth() + 1).padStart(2, "0")}-${String(day.getUTCDate()).padStart(2, "0")}`;
+  };
+  const plusDays = (ymd, days) => (isWritten(ymd) && Number.isInteger(days) ? writtenDay(utcOf(ymd) + days * 86400000) : formatToYMD(addDays(dayOf(ymd), days)));
+  const daysBetween = (from, to) => (isWritten(from) && isWritten(to) ? (utcOf(to) - utcOf(from)) / 86400000 : Math.round((dayOf(to) - dayOf(from)) / 86400000));
 
   // The day an entry's occurrence starts (0: its first). A monthly one on the 31st lands on a shorter month's last day.
   function occurrenceDay(event, index) {

@@ -8274,8 +8274,8 @@ button.foodRemove {
   margin-bottom: 0;
 }
 
-/* Settings' three groups (Budget And Calendar, This Device, Your Account): each heading is a glass bar of its own,
-   bigger and brighter than a card's, so the page reads as three parts to open. */
+/* Settings' groups: each heading is a glass bar of its own, bigger and brighter than a card's, so the page reads as four
+   parts to open. */
 .settingsGroupFold {
   margin-bottom: 2.2vmin;
 }

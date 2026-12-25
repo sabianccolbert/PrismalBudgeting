@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=2fdfd717e7">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=5d65dd24e6">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -60,35 +60,37 @@
         <p id="dataStatus" class="dataStatus">Loading...</p>
 
         <!-- Every card, in the page's order, to jump straight to (each link goes to its card's title). A new card gets a
-             link here too, and goes under one of the three groups' headings. -->
+             link here too, and goes in one of the four groups. One that needs the account
+             (data-account) shows once it loads (Settings Page.js). -->
         <nav class="settingsJump" aria-label="Go to a card">
           <span class="settingsJumpLabel" aria-hidden="true">Go to</span>
           <ul>
             <li><a href="#reminderHeading">Reminders</a></li>
             <li><a href="#recipesSettingsHeading">Kitchen Settings</a></li>
+            <li><a href="#iconsHeading">Home Screen Icons</a></li>
+            <li><a href="#outsideHeading">Outside Apps</a></li>
             <li><a href="#themeHeading">Style And Theme</a></li>
+            <li><a href="#tabsHeading">Front Page Tabs</a></li>
             <li><a href="#languageHeading">Language And Dates</a></li>
             <li><a href="#soundHeading">Sounds</a></li>
             <li><a href="#motionHeading">Reduced Motion</a></li>
-            <li><a href="#deviceNameHeading">Device Name</a></li>
-            <li><a href="#tabsHeading">Front Page Tabs</a></li>
             <li><a href="#emailHeading">Email</a></li>
-            <li><a href="#ageHeading">Birth Date</a></li>
             <li><a href="#passwordHeading">Password</a></li>
             <li><a href="#passkeyHeading">Passkeys</a></li>
-            <li><a href="#iconsHeading">Home Screen Icons</a></li>
             <li><a href="#devicesHeading">Signed-In Devices</a></li>
-            <li><a href="#outsideHeading">Outside Apps</a></li>
+            <li><a href="#deviceNameHeading">Device Name</a></li>
+            <li><a href="#ageHeading">Birth Date</a></li>
             <li><a href="#privacyHeading">Your Data And Privacy</a></li>
             <li><a href="#deleteHeading">Delete Account</a></li>
             <li><a href="#updatesHeading">Updates</a></li>
           </ul>
         </nav>
 
-        <!-- The budget's and calendar's cards and this device's, then the account's and Updates: side by side on a wide
-             screen (.wideColumns), each group under its own heading -->
+        <!-- The budget's cards and how it looks, then signing in, the account, and Updates: side by side on a wide screen
+             (.wideColumns), each group under its own heading -->
         <div class="wideColumns">
           <div class="wideColumn">
+            <!-- Reminders, the Kitchen, and where else the budget, the calendar, and the lists can be used from (icons and outside apps) -->
             <div id="budgetGroup" class="settingsGroupFold" data-fold>
               <h2 class="settingsGroup">Budget And Calendar</h2>
               <div id="settingsView" hidden>
@@ -150,11 +152,85 @@
                 </ul>
               </section>
 
+              <!-- The home screen icons: where each is made, how many work, and what they can do -->
+              <section id="iconsCard" class="budgetCard settingsCard" data-fold data-account hidden aria-labelledby="iconsHeading">
+                <h3 id="iconsHeading">Home Screen Icons</h3>
+                <p>An icon on your phone's home screen opens one part of Prismal Planning with no login. Make one for <a href="/#quickEntryButton">Quick Budget</a>, <a href="/#quickCalendarButton">Quick Calendar</a>, <a href="/menu/lists.html#quickListsButton">Quick Lists</a>, or <a href="/snapshot.html#snapshotHomeScreen">Snapshot</a>.</p>
+                <p id="quickIconStatus" tabindex="-1"></p>
+                <div id="quickIconButtons" class="panelButtons"></div>
+                <!-- Quick Calendar icons (the Menu's Quick Calendar makes them, and Classic's button on Home): how many work, and Turn Off (Settings Page.js) -->
+                <p id="quickCalendarStatus" hidden></p>
+                <div id="quickCalendarButtons" class="panelButtons"></div>
+                <!-- Snapshot icons (Snapshot's Add To Home Screen makes them): how many work, and Turn Off (Settings Page.js) -->
+                <p id="snapshotIconStatus" tabindex="-1"></p>
+                <div id="snapshotIconButtons" class="panelButtons"></div>
+                <!-- Quick Lists icons (the Lists page's Quick Lists button makes them): how many work, and Turn Off (Settings Page.js) -->
+                <p id="listIconStatus" tabindex="-1"></p>
+                <div id="listIconButtons" class="panelButtons"></div>
+                <!-- Whether Quick Budget icons show In Bank, the lowest, and the Equity accounts' balances (Settings Page.js) -->
+                <label class="checkboxField settingsSwitch">
+                  <input id="quickBalancesSwitch" type="checkbox" class="pillSwitch" role="switch">
+                  <span>Show balances on Quick Budget icons</span>
+                </label>
+                <p id="quickBalancesNote" class="panelHint"></p>
+                <!-- Whether Quick Calendar icons change the calendar as a signed-in page does (Settings Page.js) -->
+                <label class="checkboxField settingsSwitch">
+                  <input id="quickcalEditSwitch" type="checkbox" class="pillSwitch" role="switch">
+                  <span>Full Editing on Quick Calendar icons</span>
+                </label>
+                <p id="quickcalEditNote" class="panelHint"></p>
+              </section>
+
+              <!-- Outside apps and agents: keys for the web API (How It Works: Outside Apps), each made for one budget with what
+                   it can do, shown once, and listed with Revoke (Settings Page.js) -->
+              <section id="outsideCard" class="budgetCard settingsCard" data-fold data-account hidden aria-labelledby="outsideHeading">
+                <h3 id="outsideHeading">Outside Apps</h3>
+                <p>Let another app, a script you write, or an agent you set up read your budget, calendar, and lists, and add to them, with a key you make here. A key reaches only your account, and of it only the budget you make it for and the calendars you see with that budget open. <a href="how-it-works.html#outside-apps">How It Works: Outside Apps</a> has what the app needs.</p>
+                <p id="outsideStatus"></p>
+                <ul id="outsideList" class="passkeyList" hidden></ul>
+                <div id="outsideNewKey" class="outsideNewKey" hidden>
+                  <p id="outsideNewKeyNote" tabindex="-1"></p>
+                  <input id="outsideKeyValue" class="linkInput" type="text" readonly aria-label="The new key" translate="no">
+                  <div class="panelButtons">
+                    <button id="outsideCopyButton" type="button" class="budgetButton primary">Copy Key</button>
+                    <button id="outsideDoneButton" type="button" class="budgetButton">Done</button>
+                  </div>
+                </div>
+                <form id="outsideForm" class="settingsForm" hidden>
+                  <h4 class="settingsSubheading">Make A Key</h4>
+                  <label class="settingsField">
+                    <span class="fieldLabel">Key name</span>
+                    <input id="outsideName" type="text" required autocomplete="off" placeholder="Like the app it's for">
+                  </label>
+                  <label id="outsideBudgetField" class="settingsField" hidden>
+                    <span class="fieldLabel">Budget</span>
+                    <select id="outsideBudget" class="selectInput"></select>
+                  </label>
+                  <label class="settingsField">
+                    <span class="fieldLabel">It can</span>
+                    <select id="outsideAccess" class="selectInput">
+                      <option value="read">Only read</option>
+                      <option value="add">Read and add</option>
+                      <option value="full">Read, add, change, and delete</option>
+                    </select>
+                  </label>
+                  <p id="outsideAccessNote" class="panelHint"></p>
+                  <label class="settingsField">
+                    <span class="fieldLabel">Your password</span>
+                    <input id="outsidePassword" type="password" required autocomplete="current-password">
+                  </label>
+                  <p id="outsideFormHint" class="panelHint"></p>
+                  <div class="panelButtons">
+                    <button id="outsideMakeButton" type="submit" class="budgetButton primary">Make Key</button>
+                  </div>
+                </form>
+              </section>
             </div>
 
-            <!-- This device's own choices: they don't need the server, so they show right away (Settings Page.js) -->
-            <div id="deviceGroup" class="settingsGroupFold" data-fold>
-              <h2 class="settingsGroup">This Device</h2>
+            <!-- How it looks and sounds: each of these is this device's own, except Front Page Tabs, the account's. This device's don't need the
+                 server, so they show right away (Settings Page.js) -->
+            <div id="lookGroup" class="settingsGroupFold" data-fold>
+              <h2 class="settingsGroup">Look And Feel</h2>
               <!-- This device's style and theme (Boot.js keeps them, themes.css draws the themes; Settings Page.js fills in a
                    button for each, and Custom's window) -->
               <section id="themeView" class="budgetCard settingsCard" data-fold aria-labelledby="themeHeading">
@@ -174,6 +250,16 @@
                   </ul>
                 </div>
                 <p class="panelHint">New Custom Theme makes one of your own, starting from any of the others. Your Custom themes are kept with your account, so Settings on any of your devices can pick them, while each device keeps which theme it shows. Tap a Custom theme while it's on to change or delete it. The login page and the front page look like Prismal (the login page keeps your theme when Quick Budget's or Quick Calendar's Home opens it).</p>
+              </section>
+
+              <!-- The three tabs after Home, kept with the account (Settings Page.js wireTabs, Layout.js TABS) -->
+              <section id="tabsView" class="budgetCard settingsCard" data-fold data-account hidden aria-labelledby="tabsHeading">
+                <h3 id="tabsHeading">Front Page Tabs</h3>
+                <p>The <span data-style="modern">pages in the dock at the bottom</span><template data-style="classic">tabs at the top of Home</template>. Home is always the first; pick the three beside it. A page you take off goes back to the Menu, and one you put on leaves it. They're kept with your account, so every device shows the same ones.</p>
+                <div id="tabChoices" class="tabChoices"></div>
+                <div class="panelButtons">
+                  <button id="tabsReset" type="button" class="budgetButton" disabled>Back To Kitchen, Lists, And Bob</button>
+                </div>
               </section>
 
               <section id="languageView" class="budgetCard settingsCard" data-fold aria-labelledby="languageHeading">
@@ -226,24 +312,13 @@
                 </label>
                 <p id="motionNote" class="panelHint"></p>
               </section>
-
-              <!-- This device's name, kept with each change made here (Change Logs' Added By: Layout.js thisDeviceName,
-                   Settings Page.js) -->
-              <section id="deviceNameView" class="budgetCard settingsCard" data-fold aria-labelledby="deviceNameHeading">
-                <h3 id="deviceNameHeading">Device Name</h3>
-                <p>Change Logs show it beside each change made on this device (their Added By), so you can tell your devices apart. A change someone you share a budget with makes shows the name they gave their device, or their username until they name it.</p>
-                <label class="settingsField">
-                  <span class="fieldLabel">This device's name</span>
-                  <input id="deviceName" type="text" class="textInput" autocomplete="off" spellcheck="false">
-                </label>
-                <p class="panelHint">Left blank, it's the kind of device this is. Changes made before keep the name they had.</p>
-              </section>
             </div>
 
           </div>
           <div class="wideColumn">
-            <div id="accountView" class="settingsGroupFold" data-fold hidden>
-              <h2 class="settingsGroup">Your Account</h2>
+            <!-- How the account signs in, and the devices it's on -->
+            <div id="signInGroup" class="settingsGroupFold" data-fold>
+              <h2 class="settingsGroup">Signing In And Devices</h2>
               <!-- An account without a password: what needs one takes a sign-in from the last few minutes instead (Settings Page.js) -->
               <section id="confirmYou" class="budgetCard settingsCard" data-fold aria-labelledby="confirmYouHeading" hidden>
                 <h3 id="confirmYouHeading">Confirm It's You</h3>
@@ -251,17 +326,7 @@
                 <div id="confirmYouButtons" class="panelButtons"></div>
               </section>
 
-              <!-- The three tabs after Home, kept with the account (Settings Page.js wireTabs, Layout.js TABS) -->
-              <section id="tabsView" class="budgetCard settingsCard" data-fold aria-labelledby="tabsHeading">
-                <h3 id="tabsHeading">Front Page Tabs</h3>
-                <p>The <span data-style="modern">pages in the dock at the bottom</span><template data-style="classic">tabs at the top of Home</template>. Home is always the first; pick the three beside it. A page you take off goes back to the Menu, and one you put on leaves it. They're kept with your account, so every device shows the same ones.</p>
-                <div id="tabChoices" class="tabChoices"></div>
-                <div class="panelButtons">
-                  <button id="tabsReset" type="button" class="budgetButton" disabled>Back To Kitchen, Lists, And Bob</button>
-                </div>
-              </section>
-
-              <section id="email" class="budgetCard settingsCard" data-fold aria-labelledby="emailHeading">
+              <section id="email" class="budgetCard settingsCard" data-fold data-account hidden aria-labelledby="emailHeading">
                 <h3 id="emailHeading">Email</h3>
                 <p id="emailStatus"></p>
                 <!-- Every email of yours: the Default (password reset links go there) first, then the others, each confirmed by a link we email it (Settings Page.js) -->
@@ -286,23 +351,7 @@
                 </form>
               </section>
 
-              <section id="birthDateCard" class="budgetCard settingsCard" data-fold aria-labelledby="ageHeading">
-                <h3 id="ageHeading">Birth Date</h3>
-                <p id="ageStatus"></p>
-                <form id="ageForm" class="settingsForm">
-                  <div class="settingsField">
-                    <label class="fieldLabel" for="ageInput">Your birth date</label>
-                    <div class="dateRow ageRow">
-                      <input id="ageInput" class="dateInput ageInput" type="text" inputmode="numeric" autocomplete="bday" required>
-                    </div>
-                  </div>
-                  <div class="panelButtons">
-                    <button id="ageButton" type="submit" class="budgetButton primary">Save Birth Date</button>
-                  </div>
-                </form>
-              </section>
-
-              <section id="passwordCard" class="budgetCard settingsCard" data-fold aria-labelledby="passwordHeading">
+              <section id="passwordCard" class="budgetCard settingsCard" data-fold data-account hidden aria-labelledby="passwordHeading">
                 <h3 id="passwordHeading">Password</h3>
                 <form id="passwordForm" class="settingsForm">
                   <p class="panelHint">A new password signs out your other devices and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys. This device stays signed in.</p>
@@ -329,7 +378,7 @@
                 <div id="passwordButtons" class="panelButtons"></div>
               </section>
 
-              <section id="passkeysCard" class="budgetCard settingsCard" data-fold aria-labelledby="passkeyHeading">
+              <section id="passkeysCard" class="budgetCard settingsCard" data-fold data-account hidden aria-labelledby="passkeyHeading">
                 <h3 id="passkeyHeading">Passkeys (Face ID, Touch ID, Windows Hello)</h3>
                 <p id="passkeyStatus"></p>
                 <div id="passkeyButtons" class="panelButtons"></div>
@@ -359,36 +408,7 @@
                 <ul id="signInWithList" class="passkeyList"></ul>
               </section> -->
 
-              <!-- The home screen icons: where each is made, how many work, and what they can do -->
-              <section id="iconsCard" class="budgetCard settingsCard" data-fold aria-labelledby="iconsHeading">
-                <h3 id="iconsHeading">Home Screen Icons</h3>
-                <p>An icon on your phone's home screen opens one part of Prismal Planning with no login. Make one for <a href="/#quickEntryButton">Quick Budget</a>, <a href="/#quickCalendarButton">Quick Calendar</a>, <a href="/menu/lists.html#quickListsButton">Quick Lists</a>, or <a href="/snapshot.html#snapshotHomeScreen">Snapshot</a>.</p>
-                <p id="quickIconStatus" tabindex="-1"></p>
-                <div id="quickIconButtons" class="panelButtons"></div>
-                <!-- Quick Calendar icons (the Menu's Quick Calendar makes them, and Classic's button on Home): how many work, and Turn Off (Settings Page.js) -->
-                <p id="quickCalendarStatus" hidden></p>
-                <div id="quickCalendarButtons" class="panelButtons"></div>
-                <!-- Snapshot icons (Snapshot's Add To Home Screen makes them): how many work, and Turn Off (Settings Page.js) -->
-                <p id="snapshotIconStatus" tabindex="-1"></p>
-                <div id="snapshotIconButtons" class="panelButtons"></div>
-                <!-- Quick Lists icons (the Lists page's Quick Lists button makes them): how many work, and Turn Off (Settings Page.js) -->
-                <p id="listIconStatus" tabindex="-1"></p>
-                <div id="listIconButtons" class="panelButtons"></div>
-                <!-- Whether Quick Budget icons show In Bank, the lowest, and the Equity accounts' balances (Settings Page.js) -->
-                <label class="checkboxField settingsSwitch">
-                  <input id="quickBalancesSwitch" type="checkbox" class="pillSwitch" role="switch">
-                  <span>Show balances on Quick Budget icons</span>
-                </label>
-                <p id="quickBalancesNote" class="panelHint"></p>
-                <!-- Whether Quick Calendar icons change the calendar as a signed-in page does (Settings Page.js) -->
-                <label class="checkboxField settingsSwitch">
-                  <input id="quickcalEditSwitch" type="checkbox" class="pillSwitch" role="switch">
-                  <span>Full Editing on Quick Calendar icons</span>
-                </label>
-                <p id="quickcalEditNote" class="panelHint"></p>
-              </section>
-
-              <section id="devicesCard" class="budgetCard settingsCard" data-fold aria-labelledby="devicesHeading">
+              <section id="devicesCard" class="budgetCard settingsCard" data-fold data-account hidden aria-labelledby="devicesHeading">
                 <h3 id="devicesHeading">Signed-In Devices</h3>
                 <p>Lost a phone, or signed in on a computer that isn't yours? This signs out every device and browser, this one too, and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys. Your budget stays just as it is.</p>
                 <div class="panelButtons">
@@ -396,47 +416,34 @@
                 </div>
               </section>
 
-              <!-- Outside apps and agents: keys for the web API (How It Works: Outside Apps), each made for one budget with what
-                   it can do, shown once, and listed with Revoke (Settings Page.js) -->
-              <section id="outsideCard" class="budgetCard settingsCard" data-fold aria-labelledby="outsideHeading">
-                <h3 id="outsideHeading">Outside Apps</h3>
-                <p>Let another app, a script you write, or an agent you set up read your budget, calendar, and lists, and add to them, with a key you make here. A key reaches only your account, and of it only the budget you make it for and the calendars you see with that budget open. <a href="how-it-works.html#outside-apps">How It Works: Outside Apps</a> has what the app needs.</p>
-                <p id="outsideStatus"></p>
-                <ul id="outsideList" class="passkeyList" hidden></ul>
-                <div id="outsideNewKey" class="outsideNewKey" hidden>
-                  <p id="outsideNewKeyNote" tabindex="-1"></p>
-                  <input id="outsideKeyValue" class="linkInput" type="text" readonly aria-label="The new key" translate="no">
-                  <div class="panelButtons">
-                    <button id="outsideCopyButton" type="button" class="budgetButton primary">Copy Key</button>
-                    <button id="outsideDoneButton" type="button" class="budgetButton">Done</button>
+              <!-- This device's name, kept with each change made here (Change Logs' Added By: Layout.js thisDeviceName,
+                   Settings Page.js) -->
+              <section id="deviceNameView" class="budgetCard settingsCard" data-fold aria-labelledby="deviceNameHeading">
+                <h3 id="deviceNameHeading">Device Name</h3>
+                <p>Change Logs show it beside each change made on this device (their Added By), so you can tell your devices apart. A change someone you share a budget with makes shows the name they gave their device, or their username until they name it.</p>
+                <label class="settingsField">
+                  <span class="fieldLabel">This device's name</span>
+                  <input id="deviceName" type="text" class="textInput" autocomplete="off" spellcheck="false">
+                </label>
+                <p class="panelHint">Left blank, it's the kind of device this is. Changes made before keep the name they had.</p>
+              </section>
+            </div>
+
+            <!-- The account itself -->
+            <div id="accountView" class="settingsGroupFold" data-fold hidden>
+              <h2 class="settingsGroup">Your Account</h2>
+              <section id="birthDateCard" class="budgetCard settingsCard" data-fold aria-labelledby="ageHeading">
+                <h3 id="ageHeading">Birth Date</h3>
+                <p id="ageStatus"></p>
+                <form id="ageForm" class="settingsForm">
+                  <div class="settingsField">
+                    <label class="fieldLabel" for="ageInput">Your birth date</label>
+                    <div class="dateRow ageRow">
+                      <input id="ageInput" class="dateInput ageInput" type="text" inputmode="numeric" autocomplete="bday" required>
+                    </div>
                   </div>
-                </div>
-                <form id="outsideForm" class="settingsForm" hidden>
-                  <h4 class="settingsSubheading">Make A Key</h4>
-                  <label class="settingsField">
-                    <span class="fieldLabel">Key name</span>
-                    <input id="outsideName" type="text" required autocomplete="off" placeholder="Like the app it's for">
-                  </label>
-                  <label id="outsideBudgetField" class="settingsField" hidden>
-                    <span class="fieldLabel">Budget</span>
-                    <select id="outsideBudget" class="selectInput"></select>
-                  </label>
-                  <label class="settingsField">
-                    <span class="fieldLabel">It can</span>
-                    <select id="outsideAccess" class="selectInput">
-                      <option value="read">Only read</option>
-                      <option value="add">Read and add</option>
-                      <option value="full">Read, add, change, and delete</option>
-                    </select>
-                  </label>
-                  <p id="outsideAccessNote" class="panelHint"></p>
-                  <label class="settingsField">
-                    <span class="fieldLabel">Your password</span>
-                    <input id="outsidePassword" type="password" required autocomplete="current-password">
-                  </label>
-                  <p id="outsideFormHint" class="panelHint"></p>
                   <div class="panelButtons">
-                    <button id="outsideMakeButton" type="submit" class="budgetButton primary">Make Key</button>
+                    <button id="ageButton" type="submit" class="budgetButton primary">Save Birth Date</button>
                   </div>
                 </form>
               </section>
@@ -473,13 +480,29 @@
               </section>
             </div>
 
-            <!-- Updates: the version this page is (Settings Page.js), then every update from 11.14.2026.A on, newest first, each
-                 with its bigger changes and then its smaller ones (nothing as small as a typo or one theme's color). Its list
-                 scrolls inside the card. A release adds its own at the top (the go-live steps). -->
             <section id="updatesView" class="budgetCard settingsCard updatesCard" aria-labelledby="updatesHeading">
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="updateComingNext">
+                  <h4 id="updateComingNext">Coming Next</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>In Modern, View has Always Visible: each day shows its entries instead of its marks, without zooming in. Each device keeps its own, and a Quick Calendar icon has it too.</li>
+                    <li>Settings is in four groups that make more sense: Budget And Calendar, Look And Feel, Signing In And Devices, and Your Account.</li>
+                    <li>How It Works has steps for the most common things to do, in Modern and in Classic.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>In Modern, the calendar moves left and right right away when it's zoomed in, without moving it up or down first.</li>
+                    <li>In Modern, the dock stays still while a page loads.</li>
+                    <li>In Modern, a Snapshot icon's page has a Home button, like the other icons' pages.</li>
+                    <li>In Modern, Settings is under More in the Menu.</li>
+                    <li>The starfield's circles come out right under your finger on every device.</li>
+                    <li>Taxes: answering Not Sure about one W-2 and filling in the next works, questions about one person are Yes or No, and money you already gave Bob on one card isn't asked for again on another.</li>
+                    <li>Taxes: the plan says when January's estimated payment is still open.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261225">
                   <h4 id="update20261225">12.25.2026.A</h4>
                   <p class="updatesKind">Bigger changes</p>
@@ -1120,7 +1143,13 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Settings Help</h3>
-          <p><strong>Go to</strong>, at the top, jumps straight to any card. The cards are in three groups that open by their titles: <strong>Budget And Calendar</strong>, <strong>This Device</strong> (which each device keeps for itself), and <strong>Your Account</strong>. Each card says what it does.</p>
+          <p><strong>Go to</strong>, at the top, jumps straight to any card. The cards are in four groups that open by their titles:</p>
+          <ul>
+            <li><strong>Budget And Calendar:</strong> reminders, the Kitchen's switches, home screen icons, and outside apps.</li>
+            <li><strong>Look And Feel:</strong> the style and theme, the <span data-style="modern">dock's pages</span><template data-style="classic">front page tabs</template>, dates, sounds, and motion. Each device keeps its own, except the <span data-style="modern">dock's pages</span><template data-style="classic">tabs</template>, which are your account's.</li>
+            <li><strong>Signing In And Devices:</strong> your email, password, and passkeys, signing out everywhere, and this device's name.</li>
+            <li><strong>Your Account:</strong> your birth date, your data, and deleting the account.</li>
+          </ul>
           <p class="helpHint">A few have more to say:</p>
           <details class="helpTopic" data-topic="reminders" data-beside="#reminderHeading">
             <summary>Reminders</summary>
@@ -1183,7 +1212,7 @@
         <button id="addEntryButton" class="newEntryButton" type="button" aria-label="New Entry" title="New Entry"><span class="newEntryPlus"><svg class="icon" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>
         <a class="dockTab" data-page="bob" href="/menu/bob.html"><img class="dockPicture" src="/Resources/Bob.webp?v=63c7f6554d" alt=""><span>Bob</span></a>
         <a class="dockTab" data-page="snapshot" href="/snapshot.html"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Snapshot</span></a>
-        <a class="dockTab" data-page="menu" href="/menu/"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></a>
+        <a class="dockTab" data-page="menu" href="/menu/" aria-current="true"><svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></a>
       </div>
     </nav>
   </body>

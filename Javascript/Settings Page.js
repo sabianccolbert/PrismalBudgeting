@@ -91,7 +91,9 @@ window.workspaceReady.then(async (loaded) => {
     renderPasskeys();
     renderOutside();
     // renderSignIns(); (On standby)
+    // Your Account, and the other groups' cards that need the account
     document.getElementById("accountView").hidden = false;
+    document.querySelectorAll("[data-account]").forEach(CARD => { CARD.hidden = false; });
     // await signInReturn(); (On standby)
     // A link to a card (like Spreadsheets' to #email) goes to it once it's there
     if (location.hash === "#email") window.showSpot(document.getElementById("email"));

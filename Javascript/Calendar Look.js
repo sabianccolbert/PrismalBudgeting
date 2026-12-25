@@ -1,6 +1,6 @@
 // Calendar Look: how the calendar's days look, on Home and the Quick Calendar page (window.CalendarLook). A day has its
 // number and In Bank at the top, a mark for each kind of entry on it with how many there are (with their names, on a
-// computer), and every line in full once the calendar is zoomed in. Under each week, In Bank is water: higher when there's
+// computer) or its entries themselves (Always Visible), and every line in full once the calendar is zoomed in. Under each week, In Bank is water: higher when there's
 // more. Holding a day down magnifies it, and sliding from there reads the days beside it. What each day says comes from
 // Process Budget.js (fillGuestDay) and Fractals.js; the day that's open is in Process Budget.js too (THE OPEN DAY).
 
@@ -221,6 +221,32 @@ window.CalendarLook = (() => {
   // #region ZOOM, AND THE MAGNIFYING GLASS
   // =====================================================================
 
+  // Always Visible: all the way out, the days show their entries in place of their marks. Kept on this device for Home and
+  // the Quick Calendar page alike (Layout.js DEVICE_SETTINGS).
+  const ALWAYS_VISIBLE_KEY = "prismal_always_visible";
+  const alwaysVisible = () => {
+    try { return localStorage.getItem(ALWAYS_VISIBLE_KEY) === "1"; } catch (e) { return false; }
+  };
+  // Its switch: in Home's View window, and over a Quick Calendar icon's calendar
+  function wireAlwaysVisible() {
+    const toggle = document.getElementById("alwaysVisible");
+    if (!toggle) return;
+    toggle.checked = alwaysVisible();
+    toggle.addEventListener("change", () => {
+      try {
+        if (toggle.checked) localStorage.setItem(ALWAYS_VISIBLE_KEY, "1");
+        else localStorage.removeItem(ALWAYS_VISIBLE_KEY);
+      } catch (e) {}
+      showZoom();
+    });
+    // (Switched in another tab)
+    window.addEventListener("storage", (event) => {
+      if (event.key !== ALWAYS_VISIBLE_KEY) return;
+      toggle.checked = alwaysVisible();
+      showZoom();
+    });
+  }
+
   // How close the calendar is: 0 all the way out (marks), 1 or 2 closer (every line). Pinched in, it shows every line too.
   let zoom = 0;
   function showZoom() {
@@ -228,7 +254,10 @@ window.CalendarLook = (() => {
     if (!card) return;
     card.classList.toggle("isZoomed", zoom > 0);
     card.classList.toggle("isZoomedMost", zoom > 1);
-    card.classList.toggle("isPinched", zoom === 0 && (window.visualViewport?.scale ?? 1) > 1.08);
+    const pinched = (window.visualViewport?.scale ?? 1) > 1.08;
+    card.classList.toggle("isPinched", zoom === 0 && pinched);
+    card.classList.toggle("isScreenPinched", pinched);
+    card.classList.toggle("showsEntries", alwaysVisible());
     // (The screen can be pinched before Process Budget.js, which has the open day, is in)
     card.classList.toggle("hasOpenDay", typeof activeEditCell !== "undefined" && !!activeEditCell);
   }
@@ -237,6 +266,8 @@ window.CalendarLook = (() => {
     showZoom();
   }
   window.visualViewport?.addEventListener("resize", showZoom);
+  wireAlwaysVisible();
+  showZoom();
 
   // Zoom's choices, for the View window
   function zoomPicker() {

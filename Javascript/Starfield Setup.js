@@ -602,13 +602,11 @@ S.startEngine = function startEngine() {
   // Read saved stars first (this also restores slider settings before the sliders bind).
   const SAVED = S.readSavedStarfield();
 
-  // Everything the engine needs to begin (the canvas's size: see canvasBox, in section 5). The star image's
+  // Everything the engine needs to begin (the canvas's size: see measureCanvas, in section 5). The star image's
   // address carries its fingerprint, so browsers keep it until it changes (the worker can't ask Boot.js).
-  const CANVAS_BOX = S.canvasBox();
   const INIT_MESSAGE = {
     type: "INIT",
-    width: Math.round(CANVAS_BOX.width),
-    height: Math.round(CANVAS_BOX.height),
+    ...measureCanvas(),
     settings: { ...S.interactionSettings },
     saved: SAVED,
     wantsDebug: Object.values(S.debugReadouts).some(Boolean),
@@ -699,10 +697,22 @@ S.canvasBox = function canvasBox() {
   return { left: 0, top: 0, width: document.documentElement.clientWidth || window.innerWidth || 0, height: window.innerHeight || 0 };
 };
 
-// Forward one pointer sample to the engine, relative to the canvas.
+// The size the engine draws at: the canvas's, as it was last sent. The browser stretches that drawing over the canvas's box,
+// so while the two differ (a phone can lay the page out again with no resize event: its bars, a home screen app opening),
+// everything drawn is moved by as much.
+let DRAWN_SIZE = { width: 0, height: 0 };
+function measureCanvas() {
+  const BOX = S.canvasBox();
+  DRAWN_SIZE = { width: Math.round(BOX.width), height: Math.round(BOX.height) };
+  return DRAWN_SIZE;
+}
+
+// Forward one pointer sample to the engine, relative to the canvas, at the size it draws at.
 S.sendPointer = function sendPointer(TYPE, X, Y, EVENT_TIMESTAMP) {
   const BOX = S.canvasBox();
-  S.sendToEngine({ type: TYPE, x: X - BOX.left, y: Y - BOX.top, time: S.toEngineTimeMs(EVENT_TIMESTAMP) });
+  const ACROSS = DRAWN_SIZE.width > 0 && BOX.width > 0 ? DRAWN_SIZE.width / BOX.width : 1;
+  const DOWN = DRAWN_SIZE.height > 0 && BOX.height > 0 ? DRAWN_SIZE.height / BOX.height : 1;
+  S.sendToEngine({ type: TYPE, x: (X - BOX.left) * ACROSS, y: (Y - BOX.top) * DOWN, time: S.toEngineTimeMs(EVENT_TIMESTAMP) });
 };
 
 /* GROUP: Event listeners */
@@ -741,15 +751,16 @@ window.addEventListener(
 );
 
 /* GROUP: Resize */
-// The engine resizes the canvas backing store; it just needs the canvas's new size (see canvasBox).
-window.addEventListener("resize", () => {
-  const BOX = S.canvasBox();
-  S.sendToEngine({
-    type: "RESIZE",
-    width: Math.round(BOX.width),
-    height: Math.round(BOX.height)
-  });
-});
+// The engine resizes the canvas backing store; it just needs the canvas's new size (see canvasBox), whenever its box changes,
+// with a resize event or without one.
+function followCanvasSize() {
+  const BEFORE = DRAWN_SIZE;
+  const NOW = measureCanvas();
+  if (NOW.width === BEFORE.width && NOW.height === BEFORE.height) return;
+  S.sendToEngine({ type: "RESIZE", ...NOW });
+}
+window.addEventListener("resize", followCanvasSize);
+if (S.isCanvasReady && typeof ResizeObserver === "function") new ResizeObserver(followCanvasSize).observe(S.constellationCanvas);
 
 /* #endregion 5) PAGE INPUT -> ENGINE */
 

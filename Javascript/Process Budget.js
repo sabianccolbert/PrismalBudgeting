@@ -9577,8 +9577,9 @@ async function budgetApi(endpoint, payload, save = false) {
       },
       body,
       signal: stop ? stop.signal : undefined,
-      // (A small save goes on even if the page is closed or left right then; browsers hold only a little this way)
-      keepalive: save && body !== undefined && new TextEncoder().encode(body).length < KEEPALIVE_BYTES
+      // (A small save goes on even if the page is closed or left right then; browsers hold only a little this way. A text is
+      // at least as many bytes as it's long, so a big one's bytes, megabytes of a whole budget's, needn't be counted.)
+      keepalive: save && body !== undefined && body.length < KEEPALIVE_BYTES && new TextEncoder().encode(body).length < KEEPALIVE_BYTES
     });
     let data = null;
     try { data = await res.json(); } catch (e) {}
@@ -11439,26 +11440,30 @@ function rowsChange(table, beforeRows, nowRows) {
   const spec = RECORD_ROWS[table];
   const was = beforeRows.slice(spec.headerRows);
   const now = nowRows.slice(spec.headerRows);
-  const wasKeys = was.map(spec.key);
-  const nowKeys = now.map(spec.key);
-  if (JSON.stringify(wasKeys) === JSON.stringify(nowKeys)) return null;
-  // (The same rows, as many of each, in another order: kept as the order)
-  const counts = new Map();
-  wasKeys.forEach(key => counts.set(key, (counts.get(key) || 0) + 1));
-  nowKeys.forEach(key => counts.set(key, (counts.get(key) || 0) - 1));
-  if ([...counts.values()].every(count => count === 0)) return { table, removed: [], added: [], order: { before: wasKeys, after: nowKeys } };
-  // Otherwise, the rows the two have alike at their start and end stay, and so do the most rows in the part between that
-  // are alike in the same order; the rest were taken off (at their places before) or put on (at their places now), so two
-  // rows alike, like a food in the Pantry twice, are each taken back from their own place
+  // (Most changes are to one row of a long list, and a row's key is many times the work of its plain text: rows whose text
+  // is the same have the same key, so only the ones that differ get theirs)
+  const alike = (i, j) => JSON.stringify(was[i]) === JSON.stringify(now[j]) || spec.key(was[i]) === spec.key(now[j]);
+  // The rows the two have alike at their start and end stay
   let start = 0;
-  while (start < was.length && start < now.length && wasKeys[start] === nowKeys[start]) start++;
+  while (start < was.length && start < now.length && alike(start, start)) start++;
+  if (start === was.length && start === now.length) return null;
   let wasEnd = was.length;
   let nowEnd = now.length;
-  while (wasEnd > start && nowEnd > start && wasKeys[wasEnd - 1] === nowKeys[nowEnd - 1]) {
+  while (wasEnd > start && nowEnd > start && alike(wasEnd - 1, nowEnd - 1)) {
     wasEnd--;
     nowEnd--;
   }
-  const stays = rowsAlike(wasKeys.slice(start, wasEnd), nowKeys.slice(start, nowEnd));
+  const wasKeys = was.slice(start, wasEnd).map(spec.key);
+  const nowKeys = now.slice(start, nowEnd).map(spec.key);
+  // (The same rows, as many of each, in another order: kept as the order, of the whole list)
+  const counts = new Map();
+  wasKeys.forEach(key => counts.set(key, (counts.get(key) || 0) + 1));
+  nowKeys.forEach(key => counts.set(key, (counts.get(key) || 0) - 1));
+  if ([...counts.values()].every(count => count === 0)) return { table, removed: [], added: [], order: { before: was.map(spec.key), after: now.map(spec.key) } };
+  // Otherwise, so do the most rows in the part between that are alike in the same order; the rest were taken off (at their
+  // places before) or put on (at their places now), so two rows alike, like a food in the Pantry twice, are each taken back
+  // from their own place
+  const stays = rowsAlike(wasKeys, nowKeys);
   const removed = [];
   const added = [];
   for (let i = start; i < wasEnd; i++) if (!stays.was.has(i - start)) removed.push({ at: i, row: was[i] });

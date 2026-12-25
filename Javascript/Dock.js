@@ -24,25 +24,42 @@ window.PageFrame = (() => {
 
   // ---------- The dock ----------
 
+  // Home and the account's three (Layout.js keeps them once it's in, and changes them when Settings does)
+  const tabs = () => (typeof BUDGET_TABS === "undefined" ? window.TAB_PAGES : BUDGET_TABS);
+
   // Its three pages, with this page's marked (the Menu's, on a page of the Menu's)
   function arrange() {
     const DOCK = document.querySelector("#dock .dockIn");
     if (!DOCK) return;
     const NOW = [...DOCK.querySelectorAll("a.dockTab")].slice(1, 4);
-    BUDGET_TABS.slice(1).forEach((PAGE, SPOT) => {
+    tabs().slice(1).forEach((PAGE, SPOT) => {
       const TAB = NOW[SPOT];
       if (!TAB || TAB.dataset.page === PAGE) return;
-      const INFO = PAGE_INFO[PAGE];
+      const INFO = window.PAGE_INFO[PAGE];
+      const NAME = document.createElement("span");
+      NAME.textContent = INFO.short || INFO.name;
       TAB.dataset.page = PAGE;
       TAB.href = INFO.href;
-      TAB.replaceChildren(pageIcon(INFO, 21, "dockPicture"), tabsElement("span", "", INFO.short || INFO.name));
+      TAB.replaceChildren(pageIcon(INFO, 21, "dockPicture"), NAME);
     });
     mark(window.PAGE);
   }
 
+  // With other tabs picked than the page is written with, this file is in before the page is read (Boot.js OWN_DOCK): the
+  // dock has them as soon as it's there, before it shows
+  if (document.readyState === "loading") {
+    const WATCHER = new MutationObserver(() => {
+      if (!document.querySelector('#dock a.dockTab[data-page="menu"]')) return;
+      WATCHER.disconnect();
+      arrange();
+    });
+    WATCHER.observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener("DOMContentLoaded", () => WATCHER.disconnect(), { once: true });
+  }
+
   function mark(PAGE) {
     const TABS = [...document.querySelectorAll("#dock a.dockTab")];
-    const OWN = TABS.find(TAB => TAB.dataset.page === PAGE) || (MENU_PAGES.includes(PAGE) ? TABS.find(TAB => TAB.dataset.page === "menu") : null);
+    const OWN = TABS.find(TAB => TAB.dataset.page === PAGE) || (!tabs().includes(PAGE) && window.TAB_CHOICES.includes(PAGE) ? TABS.find(TAB => TAB.dataset.page === "menu") : null);
     for (const TAB of TABS) {
       if (TAB === OWN) TAB.setAttribute("aria-current", TAB.dataset.page === PAGE ? "page" : "true");
       else TAB.removeAttribute("aria-current");
@@ -52,7 +69,8 @@ window.PageFrame = (() => {
   // A page's icon, or its picture (Bob's and Taxes')
   function pageIcon(INFO, SIZE, CLASS) {
     if (!INFO.picture) return window.Icons.icon(INFO.icon, SIZE);
-    const IMG = tabsElement("img", CLASS);
+    const IMG = document.createElement("img");
+    if (CLASS) IMG.className = CLASS;
     IMG.src = window.assetUrl(INFO.picture);
     IMG.alt = "";
     return IMG;
