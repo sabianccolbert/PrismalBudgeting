@@ -1831,9 +1831,14 @@ function coverWindow(EL, COVERED) {
 
 // Open a page's Help: it zooms out of its button, over a dimmed page
 function openHelp(HELP) {
+  // (One that's open already, asked for again by the keyboard from the page behind: any over it close first)
+  let AGAIN = OPEN_HELP;
+  while (AGAIN && AGAIN !== HELP) AGAIN = AGAIN.helpUnder;
+  while (AGAIN && OPEN_HELP !== HELP) closeHelp();
+  if (AGAIN) coverWindow(HELP.helpOver, false);
+  else HELP.helpUnder = OPEN_HELP;
   const OVER = HELP.helpButton.closest(".helpView, .budgetPanel, .searchBox");
   HELP.helpOver = OVER && OVER !== HELP && SCREEN_LAYER.contains(OVER) ? OVER : null;
-  HELP.helpUnder = OPEN_HELP;
   coverWindow(HELP.helpOver, true);
   if (HELP.helpOver) SCREEN_LAYER.append(HELP); // (Over it: the last one is on top)
   OPEN_HELP = HELP;

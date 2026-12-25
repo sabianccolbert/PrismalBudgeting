@@ -350,7 +350,8 @@ window.Lists = (() => {
     editGroups.id = "editGroupsButton";
     top.replaceChildren(groups.el, buttons);
     top.hidden = false;
-    document.getElementById("shoppingSettings").hidden = group.id !== LISTS_SHOPPING;
+    const settings = document.getElementById("shoppingSettings"); // (Not on a Quick Lists icon's page)
+    if (settings) settings.hidden = group.id !== LISTS_SHOPPING;
     const newItem = document.getElementById("newItemButton");
     if (newItem) newItem.disabled = false;
 
