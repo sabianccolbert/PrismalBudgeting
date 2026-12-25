@@ -2492,6 +2492,10 @@ window.addEventListener("popstate", (EVENT) => {
   if (BACK_GUARD && DEPTH === 0) BACK_GUARD = false;
   if (BACK_IGNORE > 0) {
     BACK_IGNORE--;
+    // (A window opened while the move was on its way can lose its own entry to it, and Back would leave the page with it
+    // open: it gets another)
+    const MISSING = BACK_IGNORE > 0 ? 0 : (BACK_GUARD ? 1 : 0) + BACK_LAYERS.length - BACK_DEPTH;
+    for (let ADDED = 0; ADDED < MISSING; ADDED++) pushBackEntry();
     return;
   }
   // (Forward is the browser's own)
