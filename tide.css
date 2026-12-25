@@ -409,6 +409,8 @@ button.plainButton:hover { background: var(--raised); transform: none; }
 
 /* The dock */
 .dock { position: fixed; z-index: 11; inset: auto 0 0; display: flex; justify-content: center; padding: 0 12px max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
+/* (While the page is pinched in: Layout.js holdDock keeps it at its own size, at the bottom of the screen) */
+.dock.isHeld { inset: 0 auto auto 0; box-sizing: border-box; transform-origin: 0 0; }
 .dockIn { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid var(--line); border-radius: calc(26px * var(--round)); background: var(--raised); box-shadow: var(--lift); pointer-events: auto; }
 .dock a.dockTab { display: grid; justify-items: center; align-content: center; gap: 2px; box-sizing: border-box; width: 82px; height: 52px; margin: 0; padding: 0 2px; border-radius: calc(18px * var(--round)); color: var(--text); font-size: 12px; line-height: 1.1; text-align: center; text-decoration: none; transition: background 0.2s; }
 .dockTab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -659,6 +661,17 @@ html:is([data-theme], .customTheme) main .budgetCard:not(.calendarCard):not(.pag
 .budgetCard.helpView.toolBox > * + :is(h4, details, .segmented, #zoomPick, .checkboxField, .lowestCard, .changesList) { margin-top: 14px; }
 .budgetCard.helpView h3 { font-size: 19px; }
 .helpView h4 { margin: 16px 0 6px; color: var(--bright); font-size: 15px; font-weight: 700; }
+.helpView h5 { margin: 14px 0 4px; color: var(--bright); font-size: 15px; font-weight: 700; }
+.budgetCard.helpView.topicBox { width: min(560px, calc(100vw - 24px)); }
+.helpView > h4:not(:first-of-type) { margin-top: 26px; }
+.helpTopic { border-color: var(--line); }
+.helpTopic summary { min-height: 46px; padding: 6px 4px; border-radius: calc(10px * var(--round)); color: var(--bright); font-weight: 700; }
+.helpTopic summary:hover { background: var(--raised); }
+.helpTopic summary:focus-visible { outline: 3px solid var(--focus); outline-offset: -1px; }
+.helpTopic summary::after { content: ""; width: 9px; height: 9px; margin: -4px 6px 0; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.helpTopic[open] > summary::after { margin-top: 5px; transform: rotate(-135deg); }
+.helpHint { color: var(--soft); font-size: 14px; }
+button.helpLink { color: var(--link); }
 .panelClose, .helpClose { min-width: 34px; height: 34px; padding: 0; border-radius: calc(12px * var(--round)); color: var(--text); font-size: 26px; line-height: 1; }
 .panelClose:hover, .helpClose:hover { background: var(--raised); color: var(--bright); }
 .overlayBackdrop { background: var(--shade); }
@@ -1137,7 +1150,6 @@ main .menuLink:hover { background: var(--raised); color: var(--text); }
 .menuLink > img { flex: none; width: 34px; height: 34px; border-radius: 50%; }
 
 /* The Kitchen: the Pantry beside Recipes on a wide screen, and Your Foods under them */
-.kitchenCardHelp { margin: 0 0 12px; }
 .kitchenBody { margin-top: 0; }
 .recipeItem.isShort { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--meal); }
 .recipeItem.isShort .recipeDetail, .kitchenShortNote { color: var(--meal); }
@@ -1169,6 +1181,7 @@ button.foodRemove:hover { background: var(--raised); color: var(--bright); }
 .listItem.kitchenItem.isShort { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--meal); }
 .listItem.kitchenItem .listItemAbout { color: var(--text); }
 .kitchenSettingsLink { justify-content: flex-start; margin: 16px 0 0; }
+#shoppingSettings { width: auto; margin: 16px 0 0; font-size: 14px; }
 
 /* Bob */
 .budgetCard.bobTop { display: flex; align-items: center; gap: 24px; padding: 8px 0 24px; border-top: 0; }

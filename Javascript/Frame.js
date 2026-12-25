@@ -106,8 +106,10 @@ window.Frame = (() => {
     box.id = "changesBox";
     box.hidden = true;
     box.setAttribute("aria-labelledby", "changesTitle");
-    const title = element("h3", "", "Changes");
-    title.id = "changesTitle";
+    const title = element("h3");
+    const name = element("span", "", "Changes");
+    name.id = "changesTitle";
+    title.append(name, window.Help.button("changes"));
     const steps = element("div", "historyButtons");
     for (const [id, icon, word] of [["undoButton", "undo", "Undo"], ["redoButton", "redo", "Redo"]]) {
       const button = element("button", "budgetButton");

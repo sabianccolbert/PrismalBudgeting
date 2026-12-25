@@ -825,6 +825,12 @@
   padding: 0.8em 1em 0.2em;
 }
 
+/* (A window's own ?, right after its title) */
+.panelHeader:has(> .topicHelpButton) {
+  justify-content: flex-start;
+  gap: 0.2em;
+}
+
 .budgetPanel:focus {
   outline: none;
 }
@@ -4897,8 +4903,8 @@ html.lessMotion .sheetForm.isOpening {
   cursor: pointer;
 }
 
-/* A panel opened over another one: the one under it waits, dimmed */
-.budgetPanel.isUnder {
+/* A panel opened over another one, or a Help over any window: the one under it waits, dimmed */
+.isUnder {
   filter: brightness(0.55);
 }
 
@@ -5028,6 +5034,116 @@ footer.hasHelp > hr {
 
 .helpView li {
   margin-bottom: 0.4em;
+}
+
+/* A page's Help is a few words, then a row for each topic, which opens (Help.js) */
+.helpTopic {
+  border-top: 1px solid var(--PANEL_LINE);
+}
+
+.helpTopic:has(+ :not(.helpTopic)) {
+  border-bottom: 1px solid var(--PANEL_LINE);
+}
+
+.helpTopic + p {
+  margin-top: 1em;
+}
+
+.helpTopic summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  padding: 0.65em 0.3em;
+  color: var(--TEXT_BRIGHT);
+  list-style: none;
+  cursor: pointer;
+}
+
+.helpTopic summary::-webkit-details-marker {
+  display: none;
+}
+
+.helpTopic summary::after {
+  content: "›";
+  flex-shrink: 0;
+  color: var(--TEXT_DIM);
+  transition: transform 0.2s ease;
+}
+
+.helpTopic[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+html.lessMotion .helpTopic summary::after {
+  transition: none;
+}
+
+.helpTopic summary:hover {
+  background: rgba(var(--GLOW_RGB), 0.14);
+}
+
+.helpHint {
+  font-size: 0.9em;
+  color: var(--TEXT_DIM);
+}
+
+.helpView h5 {
+  margin: 1em 0 0.3em;
+  font-size: 1em;
+  font-weight: normal;
+  color: var(--TEXT_BRIGHT);
+}
+
+/* A card's heading that opens it, with a topic's ? after it */
+:is(h2, h3):has(> .foldToggle):has(> .topicHelpButton) {
+  display: flex;
+  align-items: center;
+}
+
+:is(h2, h3) > .foldToggle:has(~ .topicHelpButton) {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+:is(h2, h3) > .topicHelpButton {
+  flex-shrink: 0;
+}
+
+/* A link to another topic, and the way back from one */
+button.helpLink {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--TEXT_BRIGHT);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+button.helpLink:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+button.topicBack {
+  display: block;
+  margin: 0 0 0.6em;
+}
+
+button.topicBack[hidden] {
+  display: none;
+}
+
+#topicTitle {
+  outline: none;
 }
 
 .helpView li > ol {
@@ -7632,14 +7748,9 @@ button.snapshotChoice:focus-visible {
   font-weight: normal;
 }
 
-/* Its ? beside the heading's button (Recipes Page.js addCardHelp), and the note it shows under it */
 .kitchenCardHead > .kitchenToggle {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.kitchenCardHelp {
-  margin: 0.3em 0.4em 0.6em;
 }
 
 button.kitchenToggle {
@@ -7708,6 +7819,13 @@ button.kitchenToggle:focus-visible {
 .kitchenSettingsLink {
   justify-content: center;
   margin: 1em auto 0.5em;
+}
+
+/* Lists' line about what the Kitchen adds to Shopping, under its cards */
+#shoppingSettings {
+  width: min(94vw, var(--PAGE_WIDTH));
+  margin: 1em auto 0.5em;
+  font-size: var(--UI_TEXT);
 }
 
 .kitchenShortNote {
@@ -8044,6 +8162,10 @@ button.foodRemove {
 .controlsCard.recurringControls {
   width: var(--PAGE_WIDTH);
   margin: 0 auto clamp(10px, 2.2vmin, 22px);
+}
+
+.recurringControls .cardHeading {
+  flex: 1 1 auto;
 }
 
 /* A recurring entry's % (Budget UI.js amountField's percentBase): what it's a percent of, a button under the boxes that

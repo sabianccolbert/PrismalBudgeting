@@ -361,7 +361,7 @@
   // Start: the key checks out (its calendar shows), or the page says why not
   (async () => {
     if (!/^[A-Za-z0-9_-]{43}$/.test(key)) {
-      status.textContent = "This page opens from a Quick Calendar icon. Sign in, then use the Quick Calendar button on Home to make one.";
+      status.textContent = "This page opens from a Quick Calendar icon. Sign in, then make one in Settings' Home Screen Icons.";
       return;
     }
     // (What it showed last, while a slow answer is on its way or none can come: see WHAT AN ICON'S PAGE SHOWED LAST in
@@ -379,7 +379,7 @@
       if (result.status === 401) forgetIconCopy("quickcal", key);
       // (Held back by the API's caps against bot accounts, its words say why and when to try again: the icon still works)
       status.textContent = result.data && result.data.capped ? result.data.error : result.status === 401 || result.status === 429
-        ? `${window.Fractals.problem(result, "This Quick Calendar link doesn't work anymore.")} Sign in, then use the Quick Calendar button on Home to make a new icon.`
+        ? `${window.Fractals.problem(result, "This Quick Calendar link doesn't work anymore.")} Sign in, then make a new icon in Settings' Home Screen Icons.`
         : "Couldn't reach the server. Check your connection, then open this page again.";
       return;
     }
@@ -420,7 +420,7 @@
         document.getElementById("calendarCard").hidden = true;
         document.getElementById("quickCalendarControls").hidden = true;
         status.hidden = false;
-        status.textContent = `${window.Fractals.problem(result, "This Quick Calendar link doesn't work anymore.")} Sign in, then use the Quick Calendar button on Home to make a new icon.`;
+        status.textContent = `${window.Fractals.problem(result, "This Quick Calendar link doesn't work anymore.")} Sign in, then make a new icon in Settings' Home Screen Icons.`;
         return;
       }
       wait();

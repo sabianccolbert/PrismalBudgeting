@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=5b0291cc9c">
     <title>Prismal Planning - Lists</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -88,45 +88,44 @@
         <section id="listsTools" class="budgetCard listsTools" data-card-name="Groups" hidden></section>
         <div id="listsView" class="listsCards"></div>
 
-        <div class="panelButtons kitchenSettingsLink">
-          <a class="budgetButton" href="/settings.html#recipesCard">Kitchen Settings</a>
-        </div>
+        <!-- With the Shopping group showing (Lists.js): where what the Kitchen adds to its list is turned on and off -->
+        <p id="shoppingSettings" class="panelHint" hidden>What the Kitchen adds to the Shopping list by itself is picked in <a href="/settings.html#recipesCard">Kitchen Settings</a>.</p>
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Lists Help</h3>
           <p>Lists keeps anything you want to remember to get or do, in <strong>groups</strong> of <strong>lists</strong>. They're kept with this budget, so everyone it's shared with sees them and can change them.</p>
-
-          <h4>Groups And Lists</h4>
-          <ul>
-            <li><strong>Groups</strong>, the first card, picks which group shows. Each of its lists is a card under it.</li>
-            <li><strong>Edit Lists</strong> shuts the group's lists down to their names, each with ↑ and ↓ to move it, Rename, and Delete, and + List adds one. Tap Done when you're finished.</li>
-            <li><strong>Edit Groups</strong> does the same for the groups, in a window, with New Group.</li>
-            <li>The <strong>Shopping</strong> group, and its Shopping list, are always there: they can be renamed and moved, but not deleted.</li>
-          </ul>
-
-          <h4>Items</h4>
-          <ul>
-            <li>Type in the box at the bottom of a list and tap Add (or press Enter) to put something on it. <strong>+</strong> (New Item, at the top) adds one to any list in any group.</li>
-            <li>Tap an item to change it: its title, the list it's on, a <strong>Day</strong> it's for, <strong>Repeat</strong> (it comes back every so often), and <strong>Remind me</strong> (a notification that many days before its day, like an entry's: tapping it opens this page at its list).</li>
-            <li>Check one off and it stays on the list, checked and struck through (tap it again to uncheck it). Everyone the budget is shared with sees the same checks.</li>
-            <li>Once anything on a list is checked, <strong>Remove</strong> beside Add takes the checked items off (Undo brings them back). One that repeats comes back on its next day instead, unchecked, and waits until then. The Recurring Entries page (in the Menu) lists the ones that repeat.</li>
-          </ul>
-
-          <h4>The Shopping List And The Kitchen</h4>
-          <ul>
-            <li>The Shopping list also shows, by itself, the Pantry's foods at or below their <strong>Low At</strong> (red at the left) and the foods the meals on your calendar's five weeks need more of (orange at the left). They come off once the Pantry has enough. Tap one to go to the Pantry.</li>
-            <li>Each has a switch in Settings' Kitchen Settings card (this device's own, on to start).</li>
-          </ul>
-
-          <h4>Quick Lists</h4>
-          <ul>
-            <li><strong>Quick Lists</strong> (at the top, beside +) makes an icon for your phone's home screen that opens this budget's lists with no login. Pick how it looks, tap Set It Up, then follow the steps to add it.</li>
-            <li>The icon changes the lists like this page does, with no Undo. It never sees the budget's money, calendar, or Kitchen, and its Shopping list shows only the items on it.</li>
-            <li>Anyone holding the phone can open it, so only make one on a phone you keep locked. Settings' Signed-In Devices turns Quick Lists icons off, and so do a new password and Sign Out Everywhere.</li>
-          </ul>
-
-          <h4>Undo And Redo</h4>
-          <p><span data-style="modern">The arrow with a number, at the top right of every page, has both. Undo takes back the newest change from any page</span><template data-style="classic">They're Home's: either page's Undo takes back the newest change from either one</template>, whether it's a list, the Kitchen, one of your budget's entries, or one of your calendar's.</p>
+          <p class="helpHint">Tap a line below to read about it. The same help is behind the small ? beside things.</p>
+          <details class="helpTopic" data-topic="groups">
+            <summary>Groups And Lists</summary>
+            <ul>
+              <li><strong>A group</strong> is a set of lists. The first card picks which group shows, and each of its lists is a card under it.</li>
+              <li><strong>Edit Lists</strong> adds, renames, moves, and deletes the group's lists.</li>
+              <li><strong>Edit Groups</strong> does the same for the groups.</li>
+              <li><strong>Shopping</strong> and its Shopping list are always there. They can be renamed and moved, but not deleted.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="items">
+            <summary>Items</summary>
+            <ul>
+              <li><strong>Add one:</strong> type in the box at the bottom of a list and tap Add. <strong>New Item</strong> adds one to any list.</li>
+              <li><strong>Check it off</strong> and it stays there, struck through. <strong>Remove</strong> takes the checked ones off.</li>
+              <li><strong>Tap it</strong> to change its title or its list, or to give it a <strong>Day</strong>.</li>
+              <li><strong>Repeat</strong> brings it back every so often: checked off and removed, it waits for its next day.</li>
+              <li><strong>Remind me</strong> sends a notification that many days before its day.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="shopping">
+            <summary>The Shopping List</summary>
+            <p>Besides what you add, the Shopping list fills in by itself from your Kitchen:</p>
+            <ul>
+              <li><strong>Red at the left:</strong> a Pantry food at or below its <strong>Low At</strong>.</li>
+              <li><strong>Orange at the left:</strong> a food the meals on your calendar's five weeks need more of.</li>
+            </ul>
+            <p>They come off once the Pantry has enough. Tap one to go to the Pantry. Each has a switch in Settings' <a href="/settings.html#recipesSettingsHeading">Kitchen Settings</a>.</p>
+          </details>
+          <details class="helpTopic" data-topic="icons"></details>
+          <details class="helpTopic" data-topic="changes"></details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>

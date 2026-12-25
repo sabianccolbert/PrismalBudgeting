@@ -1416,6 +1416,7 @@
       origin,
       size: "small",
       title: into ? "Add To Compacted" : "Add A Card",
+      help: "snapshotCards",
       build(form, panel) {
         form.addEventListener("submit", (event) => event.preventDefault());
         const list = el("ul", "snapshotChoices");

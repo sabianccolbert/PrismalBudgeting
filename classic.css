@@ -1776,10 +1776,6 @@ button.listDayAdd:focus-visible {
   overflow: visible;
 }
 
-/* Home's calendar header's ? and what it opens, under the header */
-.calendarHeaderHelp {
-  margin: 0.3em 0 0.6em;
-}
 
 /* (Held down, an entry opens its quick menu: a phone's own text selection and its callout stay out of the way) */
 .elastic-table td.is-editing :is(.lineEntry, .fractalEvent),

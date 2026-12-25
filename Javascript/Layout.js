@@ -144,12 +144,29 @@ function readScreen() {
     : { x: 0, y: 0, width: document.documentElement.clientWidth, height: window.innerHeight, scale: 1 };
 }
 
+// Modern's dock (the bar of pages at the bottom) keeps its size, and its place at the bottom of the screen, however far in
+// the page is pinched: while it's zoomed in, the dock is placed over the visual viewport in the screen's own pixels, like
+// the notes. Not zoomed, it's the stylesheet's alone, fixed to the window. A phone's keyboard comes up over it either way.
+const DOCK = document.getElementById("dock");
+const KEYBOARD_UP = 0.75; // The screen's height is under this much of the window's: a keyboard has the rest
+function holdDock() {
+  if (!DOCK) return;
+  const HELD = SCREEN.scale > 1.01;
+  if (!HELD && !DOCK.classList.contains("isHeld")) return;
+  DOCK.classList.toggle("isHeld", HELD);
+  const WINDOW_HEIGHT = document.documentElement.clientHeight;
+  const HEIGHT = SCREEN.height < WINDOW_HEIGHT * KEYBOARD_UP ? WINDOW_HEIGHT : SCREEN.height;
+  DOCK.style.width = HELD ? `${SCREEN.width}px` : "";
+  DOCK.style.transform = HELD ? `translate(${SCREEN.x}px, ${SCREEN.y + HEIGHT / SCREEN.scale}px) scale(${1 / SCREEN.scale}) translateY(-100%)` : "";
+}
+
 // Follow the visual viewport (and tell what's in the screen layer that the screen moved, unless it's pinned)
 function placeScreenLayer(FORCE = false) {
   SCREEN_FRAME = 0;
   const NEXT = readScreen();
   if (!FORCE && Object.keys(NEXT).every(KEY => Math.abs(NEXT[KEY] - SCREEN[KEY]) < 0.01)) return;
   SCREEN = NEXT;
+  holdDock();
   coverScreen(NOTE_LAYER);
   if (!SCREEN_PINNED) coverScreen(SCREEN_LAYER);
   else if (!turnPinnedLayer()) return;
@@ -216,6 +233,7 @@ function pinScreenLayer(PIN = windowOpen()) {
   }
   // (In its place before anything in it is measured)
   SCREEN = readScreen();
+  holdDock();
   PINNED = { left: window.visualViewport ? window.visualViewport.pageLeft : window.scrollX, top: screenTop(), width: SCREEN.width, scale: SCREEN.scale, across: document.documentElement.clientWidth };
   coverScreen(SCREEN_LAYER, true);
   coverScreen(NOTE_LAYER);
@@ -1771,7 +1789,9 @@ function onDOMReady(fn) {
 // page's #transitionContainer, which is transformed and would make a fixed-position section scroll with the page. The
 // dimmed backdrop under it stays in <body>, fixed over the whole window, so it still covers the page wherever the page is
 // scrolled while the help is open (in the screen layer, pinned to the page, it would only cover where the help opened).
-let OPEN_HELP = null;
+// One can open over another window (a ? in New Entry, in View, or in a page's Help): the window its button is in waits
+// under it, dimmed and out of reach, and comes back as it closes.
+let OPEN_HELP = null; // The one on top (its helpUnder: the help window it opened over, if it did)
 const HELP_BACKDROP = document.createElement("div");
 HELP_BACKDROP.className = "overlayBackdrop helpBackdrop";
 HELP_BACKDROP.hidden = true;
@@ -1802,8 +1822,20 @@ function openMadeHelp(HELP, BUTTON) {
 }
 window.openMadeHelp = openMadeHelp;
 
+// The window a help's button is in waits under it, or comes back
+function coverWindow(EL, COVERED) {
+  if (!EL) return;
+  EL.inert = COVERED;
+  EL.classList.toggle("isUnder", COVERED);
+}
+
 // Open a page's Help: it zooms out of its button, over a dimmed page
 function openHelp(HELP) {
+  const OVER = HELP.helpButton.closest(".helpView, .budgetPanel, .searchBox");
+  HELP.helpOver = OVER && OVER !== HELP && SCREEN_LAYER.contains(OVER) ? OVER : null;
+  HELP.helpUnder = OPEN_HELP;
+  coverWindow(HELP.helpOver, true);
+  if (HELP.helpOver) SCREEN_LAYER.append(HELP); // (Over it: the last one is on top)
   OPEN_HELP = HELP;
   pinScreenLayer(true);
   HELP.hidden = false;
@@ -1815,12 +1847,14 @@ function openHelp(HELP) {
   window.BackLayers.opened(HELP, () => closeHelp()); // (Back closes it: BACK)
 }
 
-// IMMEDIATE: no zoom back into the button (leaving the page)
+// Close the help on top. IMMEDIATE: every one, with no zoom back into its button (leaving the page)
 function closeHelp(IMMEDIATE = false) {
   if (!OPEN_HELP) return;
   const HELP = OPEN_HELP;
-  OPEN_HELP = null;
-  HELP_BACKDROP.hidden = true;
+  OPEN_HELP = HELP.helpUnder || null;
+  HELP_BACKDROP.hidden = !OPEN_HELP;
+  coverWindow(HELP.helpOver, false);
+  HELP.helpUnder = HELP.helpOver = null;
   HELP.helpButton.setAttribute("aria-expanded", "false");
   const HIDE = () => { HELP.hidden = true; };
   // (A button drawn again while it was open is gone: there's nothing to go back into)
@@ -1828,6 +1862,7 @@ function closeHelp(IMMEDIATE = false) {
     if (HELP.zoomAnimation) HELP.zoomAnimation.cancel();
     HELP.zoomAnimation = null;
     HIDE();
+    if (IMMEDIATE) closeHelp(true);
     return;
   }
   HELP.helpButton.focus({ preventScroll: true });
@@ -1970,7 +2005,7 @@ function cardName(CARD) {
   const HEADING = CARD.querySelector(":scope > h2, :scope > h3, :scope > .sectionHead .sectionTitle, .sectionTitle, h2, h3");
   if (!HEADING) return "This card";
   const COPY = HEADING.cloneNode(true);
-  COPY.querySelectorAll('[aria-hidden="true"], .foldSummary').forEach(PART => PART.remove());
+  COPY.querySelectorAll('[aria-hidden="true"], .foldSummary, .fieldHelpButton').forEach(PART => PART.remove());
   return COPY.textContent.replace(/\s+/g, " ").trim() || "This card";
 }
 

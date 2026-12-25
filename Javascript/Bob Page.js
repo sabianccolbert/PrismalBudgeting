@@ -48,7 +48,7 @@ const CARDS = [
   {
     id: "spectrum",
     title: "Spectrum Graph",
-    help: "One graph to compare anything on Bob's page: In Bank, the Total, your Equity accounts, tracker rows (a whole row, or one of its aliases), and Bob's own figures, like purchases added up or what's spent each week. Pick a line in the lists and tap Add; × takes one off. The lines are kept with your budget, so every device shows the same ones. Tap a name under the graph to make it Red or Blue (added together with the others of that color), or Hidden.",
+    help: "One graph to compare anything on Bob's page, like In Bank, your accounts, and what you spend on something. Pick a line, tap Add, and tap a name under the graph to change how it's drawn.",
     setup: setupSpectrumCard,
     render: renderSpectrumCard
   },
@@ -68,7 +68,7 @@ const CARDS = [
   {
     id: "purposes",
     title: "Wavelength Planning",
-    help: "Once it's on, every entry form asks which wavelength an entry's money is on: Needs, Wants, and Future to start, or up to 10 of your own (Add Or Change Wavelengths makes them), and Undefined, which is always there. It's that entry's alone, unless Per Title is on: then every entry with its title is on it (except one given a wavelength of its own). The spectrum adds up what each cost in its Days (the past so many days, weeks, or months; since your last paycheck; or from one day to another, which each card keeps on each device), long wavelengths at the left to short at the right; tap a stretch to see its titles. A wavelength can have a goal, like $300 per 2 weeks, or 20% (of what your Regular gains come to) per month, and Bob warns you once one is 85% used: a way to hold back spending you want less of, like fast food or gambling.",
+    help: "What your money is for: Needs, Wants, and Future to start, or up to 10 of your own. Once it's on, every entry form asks for the entry's wavelength, and the spectrum shows what each one cost.",
     setup: setupPurposesCard,
     render: renderPurposesCard
   },
@@ -456,6 +456,9 @@ function buildCard(def) {
 }
 
 // A card's title, with its help button (a "?" in a circle) right after it, and the note that shows under the title
+// (A card with more to say has a topic of its own in Bob's Help: its note ends with a link to it)
+const CARD_TOPICS = { bobCards: "bits", spectrum: "spectrum", balances: "equityAhead", spending: "data", bills: "tracker", goals: "goals", purposes: "wavelengths" };
+
 function cardHead(text, helpText, id) {
   const head = BudgetUI.element("div", "sectionHead");
   const title = BudgetUI.element("h2", "sectionTitle", text);
@@ -463,6 +466,13 @@ function cardHead(text, helpText, id) {
   const help = BudgetUI.element("p", "sectionHelp", helpText);
   help.id = `${id}Help`;
   help.hidden = true;
+  if (window.Help?.has(CARD_TOPICS[id])) {
+    const more = BudgetUI.element("button", "helpLink", "More");
+    more.type = "button";
+    more.dataset.help = CARD_TOPICS[id];
+    more.setAttribute("aria-label", `More about ${text}`);
+    help.append(" ", more);
+  }
   const button = BudgetUI.element("button", "fieldHelpButton sectionHelpButton", "?");
   button.type = "button";
   button.title = `What ${text} is for`;
@@ -569,11 +579,11 @@ function bobWarnings() {
   return found;
 }
 
-// The top card: a line from the Spectrum Graph, Data, and each card that's on (red-orange for one that needs a look), and
+// The top card: a line from the Spectrum Graph, In Bank And Equity, and each card that's on (red-orange for one that needs a look), and
 // how many are off
 function renderHighlights() {
   const items = [];
-  const lines = [[spectrumCard.def.title, spectrumCard.highlight], ["Data", dataHighlight], ...pageCards.map(card => [card.def.title, card.highlight])];
+  const lines = [[spectrumCard.def.title, spectrumCard.highlight], [DATA_GROUPS.find(group => group.id === "balances").title, dataHighlight], ...pageCards.map(card => [card.def.title, card.highlight])];
   for (const [title, highlight] of lines) {
     if (!highlight) continue;
     const item = BudgetUI.element("li", highlight.warn ? "bobHighlight isWarning" : "bobHighlight");
@@ -1360,6 +1370,7 @@ function openEquityWindow(origin) {
     origin,
     size: "large",
     title: "Equity",
+    help: "equityAhead",
     build(form, panel) {
       form.addEventListener("submit", (event) => event.preventDefault()); // (Enter in the date box: nothing to send)
       const table = BudgetUI.element("table", "dataTable bobAccounts");
@@ -1809,6 +1820,7 @@ function openTrackerWindow(origin) {
     origin,
     size: "large",
     title: "Tracker",
+    help: "tracker",
     build(form, panel) {
       form.addEventListener("submit", (event) => event.preventDefault()); // (Enter in a box: nothing to send)
       const boxes = trackerDateBoxes();
@@ -1980,6 +1992,7 @@ function openTrackerPanel(origin, index) {
     size: "large",
     stacked: true,
     title: existing ? "Change Tracker Row" : "New Tracker Row",
+    help: "tracker",
     build(form, panel) {
       const existingTitle = existing ? String(existing[0]).replace("⭕️", "") : "";
       const title = BudgetUI.textField({ label: "Title", value: existingTitle, placeholder: "Groceries, car stuff...", maxLength: MAX_TITLE });
@@ -2790,6 +2803,7 @@ function openGoalPanel(origin, index = null, link = {}) {
     origin,
     size: "small",
     title: existing ? "Change Goal" : "New Goal",
+    help: "goals",
     build(form, panel) {
       const intro = BudgetUI.element("p", "panelHint", "An amount for In Bank, the Total, or an Equity account to reach, like $2000.00 in Savings, or a credit card at $0.00 (a blank amount), or one following an Accrual Calculator gem. Bob works out what reaching it takes.");
       // The gem it follows (Accrual Calculator gems), and what following it means. (From Add To Goals, the title starts as the
@@ -3902,6 +3916,7 @@ function openWavelengthsWindow(origin) {
     origin,
     size: "large",
     title: "Wavelengths",
+    help: "waveGoals",
     build(form, panel) {
       const goals = waveGoals();
       const maxes = waveMaxes();

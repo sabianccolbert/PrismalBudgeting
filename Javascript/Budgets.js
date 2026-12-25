@@ -360,6 +360,7 @@ window.Budgets = (() => {
       origin: picker,
       size: "small",
       title: "Budgets",
+      help: "budgets",
       build(form, panel) {
         panel.panel.classList.add("budgetsPanel");
         const box = el("div", "budgetLists");

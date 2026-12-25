@@ -202,12 +202,12 @@ function foldRecurringSections() {
   try { open = JSON.parse(sessionStorage.getItem(RECURRING_OPEN_KEY) || "[]"); } catch (e) {}
   if (!Array.isArray(open)) open = [];
   const sections = [
-    { key: "budget", heading: document.getElementById("pageTitle"), boxes: [document.querySelector(".recurringControls"), document.getElementById("recurringBudgetCard")], controls: "pageToolbar recurringBudgetCard" },
-    { key: "calendar", heading: document.getElementById("calendarRepeatsHeading"), boxes: [document.getElementById("calendarRepeatsCard")], controls: "calendarRepeatsView" },
-    { key: "meals", heading: document.getElementById("mealsHeading"), boxes: [document.getElementById("mealsCard")], controls: "mealsView" },
-    { key: "lists", heading: document.getElementById("listsRepeatsHeading"), boxes: [document.getElementById("listsRepeatsCard")], controls: "listsRepeatsView" }
+    { key: "budget", help: "recurring", heading: document.getElementById("pageTitle"), boxes: [document.querySelector(".recurringControls"), document.getElementById("recurringBudgetCard")], controls: "pageToolbar recurringBudgetCard" },
+    { key: "calendar", help: "repeats", heading: document.getElementById("calendarRepeatsHeading"), boxes: [document.getElementById("calendarRepeatsCard")], controls: "calendarRepeatsView" },
+    { key: "meals", help: "repeats", heading: document.getElementById("mealsHeading"), boxes: [document.getElementById("mealsCard")], controls: "mealsView" },
+    { key: "lists", help: "repeats", heading: document.getElementById("listsRepeatsHeading"), boxes: [document.getElementById("listsRepeatsCard")], controls: "listsRepeatsView" }
   ];
-  for (const { key, heading, boxes, controls } of sections) {
+  for (const { key, help, heading, boxes, controls } of sections) {
     if (!heading) continue;
     const toggle = BudgetUI.element("button", "foldToggle");
     toggle.type = "button";
@@ -216,12 +216,13 @@ function foldRecurringSections() {
     chevron.setAttribute("aria-hidden", "true");
     toggle.append(BudgetUI.element("span", "foldTitle", heading.textContent), chevron);
     heading.replaceChildren(toggle);
+    window.Help.beside(heading, help);
     const show = (shown) => {
       toggle.setAttribute("aria-expanded", String(shown));
       boxes.forEach(box => box?.classList.toggle("isFolded", !shown));
       if (shown) boxes.forEach(box => box?.querySelectorAll("table").forEach(markClipped));
     };
-    show(open.includes(key));
+    show(open.includes(key) || boxes.some(box => box && box.id === addressSpotId())); // (A link to a section opens it)
     toggle.addEventListener("click", () => {
       const shown = toggle.getAttribute("aria-expanded") !== "true";
       show(shown);
@@ -418,7 +419,7 @@ function markClipped(table) {
 // and Cash can't be deleted. Sections (Edit's + Section, like Recurring's) group the accounts under them, and each
 // section's heading has their totals, today and in 6 months (sectionTotals).
 function renderAccountsPage(view) {
-  renderToolbar("accounts", (origin) => openAccountPanel(origin, null), { newLabel: "New Account", newInEditMode: true });
+  renderToolbar("accounts", (origin) => openAccountPanel(origin, null), { newLabel: "New Account" });
   view.replaceChildren();
   const summaries = new Map(accountSummaries().map(summary => [summary.index, summary]));
   const ahead = budgetAhead([...summaries.values()]);
@@ -783,6 +784,7 @@ function openLogWindow(row, origin) {
     origin,
     size: "large",
     title: String(row[2] ?? "").trim() || "A Change",
+    help: "logUndo",
     build(form, panel) {
       form.addEventListener("submit", (event) => event.preventDefault());
       const facts = noTranslate(BudgetUI.element("ul", "logFacts"));
@@ -1469,12 +1471,7 @@ function crystalShelf(form) {
     store: "crystals",
     noun: "Crystal",
     form,
-    help: [
-      "Crystals are paychecks you calculate often, like a regular week and one with overtime, saved so you don't have to type them each time. A crystal keeps the boxes that are filled in when it's saved.",
-      "Add Crystal turns the calculator into a new crystal: fill in only what it should keep (what's already filled in counts too), give it a name if you like, then tap Save Crystal.",
-      "Tap a crystal to put what it keeps into the calculator, then fill in the rest, or just tap Calculate. Change any box, then tap Save Changes To it to keep the new boxes in that crystal.",
-      "Edit Crystals lets you drag crystals into order by their ≡, or delete them with ×. They're saved with your budget, so every device has the same ones."
-    ],
+    help: "crystals",
     read: () => calculatorBoxes(form),
     fill(values) {
       for (const [key, value] of Object.entries(values)) {
@@ -1642,13 +1639,7 @@ function paymentCalculator() {
     store: "gems",
     noun: "Gem",
     form,
-    help: [
-      "Gems are balances you look at often, like a car loan, a credit card's payoff, or savings for a trip, saved so you don't have to type them each time. A gem keeps the boxes that are filled in when it's saved (never the days).",
-      "Add Gem turns the calculator into a new gem: fill in only what it should keep (what's already filled in counts too), give it a name if you like, then tap Save Gem. With In Bank or an Equity account picked, it keeps that, and its balance and interest come from it each time.",
-      "Tap a gem to put what it keeps into the calculator. Change any box, then tap Save Changes To it to keep the new boxes in that gem (a goal following it changes too).",
-      "Edit Gems lets you drag gems into order by their ≡, or delete them with ×. They're saved with your budget, so every device has the same ones.",
-      "A goal on Bob's page can follow a gem: Add To Goals, under the results, starts one."
-    ],
+    help: "gems",
     read: () => ({ values: debtBoxes(true) }),
     fill: (values) => fillDebt(values),
     describe: describeDebt
@@ -2185,7 +2176,7 @@ function paymentsEntries(summary, projection) {
 const presetEditing = { crystals: false, gems: false }; // Edit is on (kept while the page draws again)
 
 // store: "crystals" or "gems"; noun: "Crystal" or "Gem"; form: the calculator's form (it glows while one is being made);
-// help: the lines its ? shows; read(): { values } (the boxes filled in now) or { error }; fill(values): puts a preset's
+// help: the topic its ? opens; read(): { values } (the boxes filled in now) or { error }; fill(values): puts a preset's
 // boxes in; describe(values): words for each box it keeps, for one without a name. Returns the shelf (a card) with
 // refresh() (its presets as the budget has them now).
 function presetShelf({ store, noun, form, help, read, fill, describe }) {
@@ -2194,24 +2185,9 @@ function presetShelf({ store, noun, form, help, read, fill, describe }) {
   shelf.id = `${noun.toLowerCase()}Card`;
   shelf.setAttribute("aria-label", plural);
   const title = BudgetUI.element("h3", "", plural);
+  window.Help.beside(title, help);
   const add = BudgetUI.element("button", "budgetButton primary", `Add ${noun}`);
   add.type = "button";
-  const helpBox = BudgetUI.element("div", "fieldHelp prismHelp");
-  helpBox.id = `${store}Help`;
-  helpBox.hidden = true;
-  const helpList = BudgetUI.element("ul");
-  helpList.append(...help.map(line => BudgetUI.element("li", "", line)));
-  helpBox.append(helpList);
-  const helpButton = BudgetUI.element("button", "fieldHelpButton", "?");
-  helpButton.type = "button";
-  helpButton.title = `What are ${plural.toLowerCase()}?`;
-  helpButton.setAttribute("aria-label", helpButton.title);
-  helpButton.setAttribute("aria-controls", helpBox.id);
-  helpButton.setAttribute("aria-expanded", "false");
-  helpButton.addEventListener("click", () => {
-    helpBox.hidden = !helpBox.hidden;
-    helpButton.setAttribute("aria-expanded", String(!helpBox.hidden));
-  });
   const edit = BudgetUI.element("button", "budgetButton presetEdit", `Edit ${plural}`);
   edit.type = "button";
   // Save Changes To (the one put in last), shown once one's been put in
@@ -2220,7 +2196,7 @@ function presetShelf({ store, noun, form, help, read, fill, describe }) {
   change.hidden = true;
   let applied = null; // The id of the one put in last
   const toolbar = BudgetUI.element("div", "prismToolbar");
-  toolbar.append(add, helpButton, change, edit);
+  toolbar.append(add, change, edit);
 
   // Making one: its name, what to do, and Save or Cancel (the form glows meanwhile)
   const draft = BudgetUI.element("div", "presetDraftBox");
@@ -2232,7 +2208,7 @@ function presetShelf({ store, noun, form, help, read, fill, describe }) {
     BudgetUI.buttonRow([{ label: `Save ${noun}`, kind: "primary", onClick: () => saveDraft() }, { label: "Cancel", onClick: () => endDraft() }]));
   const list = BudgetUI.element("ul", "prismList");
   const empty = BudgetUI.element("p", "panelHint prismEmpty", `No ${plural.toLowerCase()} yet. Fill in the calculator, then tap Add ${noun} to keep it.`);
-  shelf.append(title, toolbar, helpBox, draft, list, empty);
+  shelf.append(title, toolbar, draft, list, empty);
 
   // A preset's words: its name, or what it keeps
   const label = (preset) => {
@@ -2601,19 +2577,16 @@ function renderPageSearch() {
 // #region TOOLBAR + EDIT MODE TABLE
 // =====================================================================
 
-// New Entry + Edit normally; Delete Selected + Done in edit mode. Equity adds accounts in edit
-// mode instead (newLabel: the add button's label, newInEditMode: show it in edit mode). search: a Search
-// button too, outside edit mode (see PAGE SEARCH). inWindow: the toolbar is in a window (Bob's Tracker window),
-// which starting or ending Edit leaves open (closing the rest of the open windows is for a page's own toolbar).
-function renderToolbar(tableName, openNew, { newLabel = "New Entry", newInEditMode = false, search = false, inWindow = false } = {}) {
+// New Entry + Edit normally; Delete Selected + Done in edit mode. newLabel: the add button's label. search: a Search button
+// too, outside edit mode (see PAGE SEARCH). inWindow: the toolbar is in a window (Bob's Tracker window), which starting or
+// ending Edit leaves open (closing the rest of the open windows is for a page's own toolbar).
+function renderToolbar(tableName, openNew, { newLabel = "New Entry", search = false, inWindow = false } = {}) {
   const bar = document.getElementById("pageToolbar");
   if (!bar) return;
   bar.replaceChildren();
-  const newButton = (kind) => toolbarButton(newLabel, kind, (event) => openNew(event.currentTarget));
 
   if (!editMode) {
-    if (!newInEditMode) bar.append(newButton("primary"));
-    bar.append(toolbarButton("Edit", newInEditMode ? "primary" : "", () => {
+    bar.append(toolbarButton(newLabel, "primary", (event) => openNew(event.currentTarget)), toolbarButton("Edit", "", () => {
       editMode = true;
       selectedRows.clear();
       if (!inWindow) BudgetUI.closeAllPanels(true);
@@ -2626,7 +2599,6 @@ function renderToolbar(tableName, openNew, { newLabel = "New Entry", newInEditMo
 
   const deleteButton = toolbarButton("Delete Selected", "danger", () => deleteSelected(tableName));
   deleteButton.id = "deleteSelectedButton";
-  if (newInEditMode) bar.append(newButton(""));
   bar.append(deleteButton, toolbarButton("Done", "primary", () => {
     editMode = false;
     selectedRows.clear();
@@ -3044,6 +3016,7 @@ function openRecurringPanel(origin, index, fill = null) {
     origin,
     size: "large",
     title: existing ? "Change Recurring Entry" : "New Recurring Entry",
+    help: "recurring",
     build(form, panel) {
       // Stored dates are always MM/DD/YYYY (the boxes show them in this device's date format)
       const existingEnd = existing && String(existing[4]).trim().toLowerCase() !== "none" ? createSafeMidnight(existing[4], true) : null;
@@ -3357,6 +3330,7 @@ function openAccountPanel(origin, index) {
     origin,
     size: "large",
     title: existing ? "Change Account" : "New Account",
+    help: existing ? "balances" : "kinds",
     build(form, panel) {
       const OTHER_NAME = "Investments, HSA, a loan...";
       const BALANCE_HINT = "What's in the account today (Negative for money owed, like a credit card's or a loan's). Hidden and Transfer entries with this account picked add to it from here.";

@@ -244,6 +244,7 @@ function openSheetPanel(id, origin) {
     origin,
     size: "large",
     title: existing ? existing.name : "Add Spreadsheet",
+    help: existing ? "sheetCells" : "sheets",
     build(form, panel) {
       const draft = {
         workbook: null,

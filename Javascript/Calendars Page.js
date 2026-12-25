@@ -415,6 +415,7 @@ function openCalendarPanel(id, origin) {
     origin,
     size: "large",
     title: existing ? existing.name : "Add Calendar",
+    help: existing ? "payRules" : "calendars",
     build(form, panel) {
       // What it's added as (three buttons at the top, like Home's): its shifts as paychecks in the budget ("budget"), its
       // events on the calendar as a linked Calendar Fractal ("calendar"), or both. One that's here already is paychecks,
@@ -1418,6 +1419,7 @@ function openPaychecks(id, origin) {
     origin,
     size: "large",
     title: `${connection().name}: Paychecks`,
+    help: "paychecks",
     build(form, panel) {
       const content = BudgetUI.element("div", "calendarPayView");
       let weekOffset = 0;

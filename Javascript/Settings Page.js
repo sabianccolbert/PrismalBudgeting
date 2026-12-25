@@ -138,7 +138,7 @@ async function loadBudgets() {
   renderOutsideBudgets();
 }
 
-// Signed-In Devices' line about Quick Calendar icons. It needs the server, so it shows once the calendar is in.
+// Home Screen Icons' line about Quick Calendar icons. It needs the server, so it shows once the calendar is in.
 async function showQuickCalendarIcons() {
   const calendar = await window.Fractals.load();
   if (!calendar) return;
@@ -155,7 +155,7 @@ function renderQuickCalendarIcons() {
   status.hidden = false;
   buttons.replaceChildren();
   if (count === 0) {
-    status.textContent = "Quick Calendar icons: none right now. The Quick Calendar button on Home makes one for a phone's home screen.";
+    status.textContent = "Quick Calendar icons: none right now.";
     return;
   }
   status.textContent = `Quick Calendar icons: ${count} on home screens. Each one can see your calendar's entries and add new ones without signing in.`;
@@ -804,6 +804,7 @@ function openCustomTheme(origin, editing) {
   BudgetUI.openPanel({
     origin,
     title: editing ? "Change Custom Theme" : "New Custom Theme",
+    help: "theme",
     build(form, panel) {
       form.append(BudgetUI.element("p", "panelHint", "Start from any theme, then make it your own. It shows behind this window as you change it. Save keeps it with your account, so any of your devices can pick it, and puts it on in this browser."));
 
@@ -1747,7 +1748,7 @@ function renderQuickIcons() {
   buttons.replaceChildren();
   const count = account.quickIcons || 0;
   if (count === 0) {
-    status.textContent = "Quick Budget icons: none right now. The Quick Budget button on Home makes one for a phone's home screen.";
+    status.textContent = "Quick Budget icons: none right now.";
     return;
   }
   status.textContent = `Quick Budget icons: ${count} on home screens. Each one can add entries without signing in, see your Equity accounts (for its account picker) and, unless they're off below, In Bank today, the lowest it gets, and the accounts' balances, and keep your prisms, but nothing else.`;
@@ -1757,7 +1758,7 @@ function renderQuickIcons() {
 // Turn Off Icons (after asking): every Quick Budget icon stops working
 async function turnOffQuickIcons(event) {
   const count = account.quickIcons;
-  if (!window.confirm(`Turn off ${count === 1 ? "your Quick Budget icon" : `all ${count} of your Quick Budget icons`}? ${count === 1 ? "It stops" : "They stop"} working right away (entries already made with ${count === 1 ? "it" : "them"} still get added). You can make a new one on Home.`)) return;
+  if (!window.confirm(`Turn off ${count === 1 ? "your Quick Budget icon" : `all ${count} of your Quick Budget icons`}? ${count === 1 ? "It stops" : "They stop"} working right away (entries already made with ${count === 1 ? "it" : "them"} still get added). You can make a new one here.`)) return;
   const focused = document.activeElement === event.currentTarget;
   event.currentTarget.disabled = true;
   const result = await budgetApi("/api/quick/off", {});
@@ -1778,7 +1779,7 @@ function renderSnapshotIcons() {
   buttons.replaceChildren();
   const count = account.snapshotIcons || 0;
   if (count === 0) {
-    status.textContent = "Snapshot icons: none right now. Snapshot's Add To Home Screen can make one that opens with no login.";
+    status.textContent = "Snapshot icons: none right now.";
     return;
   }
   status.textContent = `Snapshot icons: ${count} on home screens. Each one shows a budget's Snapshot, and what its cards are worked out from (its entries, History, accounts, and the rest), to anyone who has it, with no login. They can't change anything.`;
@@ -1788,7 +1789,7 @@ function renderSnapshotIcons() {
 // Turn Off Snapshot Icons (after asking): every Snapshot icon stops working
 async function turnOffSnapshotIcons(event) {
   const count = account.snapshotIcons;
-  if (!window.confirm(`Turn off ${count === 1 ? "your Snapshot icon" : `all ${count} of your Snapshot icons`}? ${count === 1 ? "It stops" : "They stop"} working right away. Snapshot can make a new one.`)) return;
+  if (!window.confirm(`Turn off ${count === 1 ? "your Snapshot icon" : `all ${count} of your Snapshot icons`}? ${count === 1 ? "It stops" : "They stop"} working right away. You can make a new one here.`)) return;
   const focused = document.activeElement === event.currentTarget;
   event.currentTarget.disabled = true;
   const result = await budgetApi("/api/snapshot/off", {});
@@ -1810,7 +1811,7 @@ function renderListIcons() {
   buttons.replaceChildren();
   const count = account.listIcons || 0;
   if (count === 0) {
-    status.textContent = "Quick Lists icons: none right now. The Lists page's Quick Lists button can make one that opens with no login.";
+    status.textContent = "Quick Lists icons: none right now.";
     return;
   }
   status.textContent = `Quick Lists icons: ${count} on home screens. Each one shows a budget's lists, and changes them, for anyone who has it, with no login.`;
@@ -1820,7 +1821,7 @@ function renderListIcons() {
 // Turn Off Quick Lists Icons (after asking): every Quick Lists icon stops working
 async function turnOffListIcons(event) {
   const count = account.listIcons;
-  if (!window.confirm(`Turn off ${count === 1 ? "your Quick Lists icon" : `all ${count} of your Quick Lists icons`}? ${count === 1 ? "It stops" : "They stop"} working right away. The Lists page can make a new one.`)) return;
+  if (!window.confirm(`Turn off ${count === 1 ? "your Quick Lists icon" : `all ${count} of your Quick Lists icons`}? ${count === 1 ? "It stops" : "They stop"} working right away. You can make a new one here.`)) return;
   const focused = document.activeElement === event.currentTarget;
   event.currentTarget.disabled = true;
   const result = await budgetApi("/api/lists/off", {});
@@ -1922,6 +1923,7 @@ function openBackupPanel(origin, backup, reread) {
     origin,
     size: "large",
     title: "Upload A Backup",
+    help: "backup",
     build(form, panel) {
       const { username, downloaded } = backup.from;
       const when = downloaded ? ` from ${showDate(createSafeMidnight(downloaded))}` : "";

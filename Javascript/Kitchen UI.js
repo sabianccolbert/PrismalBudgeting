@@ -196,6 +196,7 @@ window.KitchenUI = (() => {
       size: "large",
       stacked: !!(origin && origin.closest && origin.closest(".budgetPanel")),
       title: recipe ? "Recipe" : "New Recipe",
+      help: "recipes",
       build(form, panel) {
         panel.panel.classList.add("kitchenPanel");
         const title = BudgetUI.textField({ label: "Title", value: recipe ? recipe.title : "", placeholder: "Like Pancakes or Chili", maxLength: MAX_TITLE });
@@ -299,6 +300,7 @@ window.KitchenUI = (() => {
       size: "large",
       stacked: !!(origin && origin.closest && origin.closest(".budgetPanel")),
       title: kinds ? "New Entry" : meal ? "Meal Entry" : "New Meal Entry",
+      help: "meal",
       build(form, panel) {
         panel.panel.classList.add("kitchenPanel", "mealPanel");
         if (meal) {

@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=5b0291cc9c">
     <title>Prismal Planning - Paycheck Calculator</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -65,41 +65,51 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Paycheck Calculator Help</h3>
-          <p>The Paycheck Calculator figures out a paycheck's take home pay. Setting it up takes some work the first time, but after that it's fast: the boxes keep your last numbers, so next time you only change your hours and tap Calculate.</p>
-
-          <h4>Setting It Up</h4>
-          <ul>
-            <li>Get your last two or three paychecks.</li>
-            <li>Anything that's the same on every paycheck is a fixed amount: put it in a box marked $.</li>
-            <li>Anything that changes along with your pay is a percentage: put it in a box marked %. To find it, divide the amount by the pay it comes out of (see How The Math Works below), then multiply by 100.</li>
-            <li>Tap Calculate, then compare the results with a real paycheck. How It Adds Up shows each step, so you can see which number is off.</li>
-            <li>A blank box counts as 0.</li>
-            <li>Boxes marked $ fill in from the cents as you type, like a cash register, so there's no decimal point to type: 2550 is $25.50. Hours, multipliers, and percentages are typed as they are, like 40 or 7.65.</li>
-            <li>Tip: you can send an AI assistant a few of your paychecks and a screenshot of this page, and ask it what to put in each box. Cover up personal details, like your Social Security number, first.</li>
-          </ul>
-
-          <h4>Crystals</h4>
-          <ul>
-            <li><strong>Crystals</strong> are paychecks you calculate often, like a regular week and one with overtime, saved over the calculator so you don't have to type them each time. A crystal keeps the boxes that are filled in when it's saved.</li>
-            <li><strong>Add Crystal</strong> makes the calculator glow: fill in only what it should keep (what's already filled in counts), give it a name if you like, then tap <strong>Save Crystal</strong>. Tap a crystal to put what it keeps back in, then change the rest, or just tap Calculate. Change any box and tap <strong>Save Changes To</strong> it to keep the new boxes in that crystal.</li>
-            <li><strong>Edit Crystals</strong> drags crystals into order by their ≡, or deletes them with ×. They're saved with your budget, so every device has the same ones.</li>
-          </ul>
-
-          <h4>In Bank With This Paycheck</h4>
-          <ul>
-            <li>Once a paycheck is calculated, a graph under the results shows In Bank from today on, as it is and with this paycheck on the <strong>Payday</strong> you pick.</li>
-            <li>If the paycheck is already in your budget (like a recurring paycheck), pick it under <strong>In place of</strong> (search the list by its title), so it isn't counted twice: its amount comes off on its day, and its day becomes the payday. None takes off nothing.</li>
-            <li><strong>How often</strong> is how often you're paid (Just this one, every week, every 2 weeks, twice a month on the 1st and 15th, or every month): the graph lands this paycheck on each payday from the one picked, taking off every paycheck with the picked one's title, and <strong>Over A Year</strong> adds up a year of paychecks like it, and about a month's.</li>
-          </ul>
-
-          <h4>How The Math Works</h4>
-          <ul>
-            <li><strong>Gross</strong>: regular hours × base pay, plus overtime and premium hours (paid at base pay × their multipliers), plus taxable allowances.</li>
-            <li>Pre-tax medical, pre-tax retirement, and post-tax deduction percentages come out of gross.</li>
-            <li><strong>FICA</strong> comes out of gross minus pre-tax medical.</li>
-            <li><strong>Federal</strong> and <strong>state</strong> taxes come out of gross minus pre-tax medical and pre-tax retirement.</li>
-            <li><strong>Take Home</strong>: gross, minus pre-tax deductions, taxes, and post-tax deductions, plus non-taxable reimbursements.</li>
-          </ul>
+          <p>The Paycheck Calculator works out a paycheck's take home pay. Setting it up takes a little work once. After that, change your hours and tap Calculate.</p>
+          <p class="helpHint">Tap a line below to read about it. The same help is behind the small ? beside things.</p>
+          <details class="helpTopic" data-topic="payStart">
+            <summary>Setting It Up</summary>
+            <ol>
+              <li>Get your last two or three paychecks.</li>
+              <li><strong>The same on every paycheck?</strong> Put it in a box marked <strong>$</strong>.</li>
+              <li><strong>Changes along with your pay?</strong> Put it in a box marked <strong>%</strong>. To find the percent, divide the amount by the pay it comes out of (<button type="button" class="helpLink" data-help="payMath">how the math works</button> says which), then multiply by 100.</li>
+              <li>Tap <strong>Calculate</strong>, and compare it with a real paycheck. <strong>How It Adds Up</strong> shows each step, so you can see which number is off.</li>
+            </ol>
+            <ul>
+              <li>A blank box counts as 0.</li>
+              <li>Boxes marked $ fill in from the cents: 2550 is $25.50. Hours and percentages are typed as they are, like 40 or 7.65.</li>
+              <li><strong>Stuck?</strong> You can send an AI assistant a few paychecks and a picture of this page, and ask what goes in each box. Cover up personal details first, like your Social Security number.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="crystals">
+            <summary>Crystals</summary>
+            <p>Crystals are paychecks you calculate often, like a regular week and one with overtime, saved so you don't have to type them each time.</p>
+            <ul>
+              <li><strong>Tap one</strong> to put what it keeps back in, then change the rest or tap Calculate.</li>
+              <li><strong>Add Crystal</strong> makes the calculator glow: fill in only what it should keep, name it if you like, then tap <strong>Save Crystal</strong>.</li>
+              <li><strong>Save Changes To</strong> keeps the boxes you changed in the crystal you tapped.</li>
+              <li><strong>Edit Crystals</strong> puts them in order (≡) or deletes them (×). They're saved with your budget, on every device.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="payBank">
+            <summary>In Bank With This Paycheck</summary>
+            <p>Once a paycheck is calculated, a graph shows In Bank as it is, and with this paycheck on the <strong>Payday</strong> you pick.</p>
+            <ul>
+              <li><strong>In place of:</strong> if the paycheck is already in your budget, pick it here, so it isn't counted twice.</li>
+              <li><strong>How often</strong> repeats it on each payday, and <strong>Over A Year</strong> adds up a year of paychecks like it.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="payMath">
+            <summary>How The Math Works</summary>
+            <ul>
+              <li><strong>Gross:</strong> regular hours × base pay, plus overtime and premium hours (base pay × their multipliers), plus taxable allowances.</li>
+              <li><strong>Medical, retirement, and post-tax deductions</strong> in percent come out of gross.</li>
+              <li><strong>FICA</strong> comes out of gross, less pre-tax medical.</li>
+              <li><strong>Federal and state taxes</strong> come out of gross, less pre-tax medical and pre-tax retirement.</li>
+              <li><strong>Take Home:</strong> gross, less all of those, plus reimbursements that aren't taxed.</li>
+            </ul>
+          </details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>

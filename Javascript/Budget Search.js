@@ -10,7 +10,7 @@
 const SEARCH_BOX = `
     <section id="searchBox" class="searchBar searchBox" role="dialog" aria-labelledby="searchTitle" hidden>
       <header class="panelHeader">
-        <h3 id="searchTitle">Search</h3>
+        <h3><span id="searchTitle">Search</span> <button type="button" class="fieldHelpButton" data-help="search" aria-label="Help: Search" title="Help: Search" aria-haspopup="dialog">?</button></h3>
         <button id="searchClose" type="button" class="panelClose" aria-label="Close search">×</button>
       </header>
       <form id="searchForm" autocomplete="off">

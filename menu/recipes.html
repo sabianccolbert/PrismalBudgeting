@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=5b0291cc9c">
     <title>Prismal Planning - Kitchen</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -122,49 +122,51 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Kitchen Help</h3>
-          <p>The Kitchen tab has the <strong>Pantry</strong> (the food you have), your <strong>Recipes</strong>, and <strong>Your Foods</strong>. Meals go on your calendar, in its <strong>Meals</strong> fractal. Everyone this budget is shared with sees them and can change them. Use any part by itself: only the Pantry, only recipes, or only meals on the calendar. Tap a card's title to open or close it.</p>
-
-          <h4>The Pantry</h4>
-          <ul>
-            <li>Each food has its name, an amount, a unit (like lbs, g, or cups), and an expiration day. Only the name has to be filled in. Tap + Food to add one, or tap one to change it or delete it.</li>
-            <li>A food can be in the Pantry more than once (two cartons of milk, say); they count together.</li>
-            <li>The expiration day only matters for its reminder (Settings' Kitchen Settings card). Nothing else goes by it.</li>
-            <li><strong>Low At</strong>, the box at a food's left, is for buying more in time: type an amount, and once the food is at or below it, it glows red and goes on the Lists page's Shopping list. Leave it blank for none. It's kept with the budget, so everyone it's shared with sees the same.</li>
-            <li><strong>Edit</strong> adds sections (+ Section, like Recurring Entries'), moves foods by their ≡ bar, and deletes the ones you check (Select All checks them all). In Edit, tap a section's name to change it; out of Edit, a tap on a section's heading folds its foods away or opens them.</li>
-          </ul>
-
-          <h4>Recipes</h4>
-          <ul>
-            <li>The search box at the top of the list finds recipes by their title. Tap a recipe to open it: its title, its foods (each with its amount and unit), and its notes at the bottom. Only the title has to be filled in.</li>
-            <li>The <strong>+</strong> at a recipe's right puts it on your calendar as a meal entry, once or as a recurring meal entry.</li>
-          </ul>
-
-          <h4>Meal Entries</h4>
-          <ul>
-            <li>New Entry on Home (and on a Quick Calendar icon's page) has <strong>Meal</strong> beside Budget Entry and Calendar Entry. A meal has a title, its day, its <strong>Amount</strong> (how many times its foods it makes: 3 for three servings, and the Pantry uses its foods three times), its foods, and a note, and it can repeat. Only the title has to be filled in.</li>
-            <li><strong>Recipes</strong>, at the top of a meal's window, opens a window of your recipes over it (a search box is its first line): tap one to fill the meal in. Left as the recipe has it, the meal follows the recipe: change the recipe, and the meal shows the change. Change the meal's title, foods, or notes, and they're its own from then on.</li>
-            <li>Recurring meal entries are on the Recurring Entries page (in the Menu) too. Tap a meal on <span data-style="modern">an open day</span><template data-style="classic">a zoomed day</template> to change it: for a repeating one, that changes that day alone (Go To Recurring opens it to change every time).</li>
-          </ul>
-
-          <h4>How The Pantry Counts</h4>
-          <ul>
-            <li>Foods go by name: capitals, a plural ("eggs" and "egg"), and a food's other names (in Your Foods) don't matter.</li>
-            <li>Units of weight (g, kg, oz, lbs) count together, and so do units of volume (tsp, tbsp, cups, ml, liters, quarts, gallons) and plain counts (blank, each, or a dozen). Any other unit only counts with the same unit, like cans with cans.</li>
-            <li>A meal's food without an amount only has to be in the Pantry. A Pantry food without an amount never runs out.</li>
-            <li>The meals from today on use the Pantry up in order, the soonest first (and the Pantry's foods from the top). So once something runs out, only the later days that need it come up short.</li>
-            <li>With Settings' switches on: days on Home whose meals the Pantry doesn't have enough for <span data-style="modern">have an orange corner while Meals shows</span><template data-style="classic">glow orange while Meals shows (a day that's also below $0 is red at the top and orange at the bottom)</template>, recipes the Pantry can't make now glow orange, and the Pantry's foods the meals on your calendar's five weeks run short of glow orange (one that's also on the shopping list is red on the left and orange on the right).</li>
-            <li><strong>Use Meals From The Pantry</strong> (Settings, on each device): on a meal's day, its foods come out of the Pantry (never below 0), each meal once, from the day it was turned on. It's in Change Logs, which can undo it.</li>
-          </ul>
-
-          <h4>Your Foods</h4>
-          <ul>
-            <li>Every food you use (in the Pantry, a recipe, or a meal) is kept here, with the unit you used it with last. A food's box offers these names as you type, and picking one fills in its unit.</li>
-            <li>Tap one to change its name or unit, or give it other names that count as the same food (like "chicken breast" for Chicken).</li>
-            <li><strong>Edit</strong> moves them by their ≡ bar and deletes the ones you check, with Select All at the top. Deleting one from the list never changes a recipe, a meal, or the Pantry.</li>
-          </ul>
-
-          <h4>Undo And Redo</h4>
-          <p><span data-style="modern">The arrow with a number, at the top right of every page, has both. Undo takes back the newest change from any page</span><template data-style="classic">They're Home's: either page's Undo takes back the newest change from either one</template>, whether it's a recipe, the Pantry, a meal, your foods, one of your budget's entries, or one of your calendar's.</p>
+          <p>The Kitchen has the <strong>Pantry</strong> (the food you have), your <strong>Recipes</strong>, and <strong>Your Foods</strong>. Meals go on your calendar. Use any part by itself, and tap a card's title to open or close it. Everyone this budget is shared with sees the same Kitchen.</p>
+          <p class="helpHint">Tap a line below to read about it. The same help is behind the small ? beside things.</p>
+          <details class="helpTopic" data-topic="pantry">
+            <summary>The Pantry</summary>
+            <p>The Pantry is the food you have on hand.</p>
+            <ul>
+              <li><strong>+ Food</strong> adds one, and tapping one changes or deletes it. Only the name has to be filled in.</li>
+              <li><strong>Low At</strong> (the box at a food's left) helps you buy more in time: once the food is at or below that amount, it turns red and goes on the Lists page's Shopping list.</li>
+              <li><strong>The expiration day</strong> is only for its reminder, in Settings' Kitchen Settings.</li>
+              <li><strong>The same food twice</strong>, like two cartons of milk, counts together.</li>
+              <li><strong>Meals use it up:</strong> on a meal's day, its foods come out of the Pantry. Kitchen Settings can turn that off.</li>
+            </ul>
+            <p><button type="button" class="helpLink" data-help="counts">How the Pantry counts</button> has the details, and <button type="button" class="helpLink" data-help="tables">Edit</button> moves foods, groups them, and deletes them.</p>
+          </details>
+          <details class="helpTopic" data-topic="recipes">
+            <summary>Recipes</summary>
+            <ul>
+              <li><strong>Tap a recipe</strong> to open it: its title, its foods with how much of each, and its notes. Only the title has to be filled in.</li>
+              <li><strong>The + at its right</strong> puts it on your calendar as a meal, once or again and again.</li>
+              <li><strong>The search box</strong> finds recipes by title.</li>
+              <li><strong>An orange one</strong> needs something the Pantry doesn't have enough of now. Kitchen Settings can turn that off.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="foods">
+            <summary>Your Foods</summary>
+            <p>Every food you've used, in the Pantry, a recipe, or a meal, is kept here with the unit you used last. As you type a food's name anywhere, this list fills it in.</p>
+            <ul>
+              <li><strong>Tap one</strong> to change its name or unit, or to give it other names that count as the same food, like "chicken breast" for Chicken.</li>
+              <li><strong>Deleting one</strong> never changes a recipe, a meal, or the Pantry.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="counts">
+            <summary>How The Pantry Counts</summary>
+            <ul>
+              <li><strong>Names:</strong> capitals, plurals ("eggs" and "egg"), and a food's other names don't matter.</li>
+              <li><strong>Units:</strong> weights count together (g, kg, oz, lbs), and so do volumes (tsp, tbsp, cups, ml, liters, quarts, gallons) and plain counts (blank, each, or a dozen). Any other unit only counts with itself, like cans with cans.</li>
+              <li><strong>No amount:</strong> a meal's food without one only has to be in the Pantry, and a Pantry food without one never runs out.</li>
+              <li><strong>In order:</strong> the soonest meals use the Pantry first. Once something runs out, only the later days that need it come up short.</li>
+              <li><strong>What's short shows in orange:</strong> the day on Home, the recipe, and the Pantry's food. Each has a switch in Kitchen Settings.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="meal"></details>
+          <details class="helpTopic" data-topic="tables"></details>
+          <details class="helpTopic" data-topic="changes"></details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>
