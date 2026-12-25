@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -76,6 +76,7 @@
             <li><a href="#ageHeading">Birth Date</a></li>
             <li><a href="#passwordHeading">Password</a></li>
             <li><a href="#passkeyHeading">Passkeys</a></li>
+            <li><a href="#iconsHeading">Home Screen Icons</a></li>
             <li><a href="#devicesHeading">Signed-In Devices</a></li>
             <li><a href="#outsideHeading">Outside Apps</a></li>
             <li><a href="#privacyHeading">Your Data And Privacy</a></li>
@@ -158,7 +159,7 @@
                    button for each, and Custom's window) -->
               <section id="themeView" class="budgetCard settingsCard" data-fold aria-labelledby="themeHeading">
                 <h3 id="themeHeading">Style And Theme</h3>
-                <p>How Prismal Planning looks in this browser. Each browser keeps its own picks, even on the same device or budget, and your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons made here follow them.</p>
+                <p>How Prismal Planning looks in this browser. Each browser keeps its own picks, even on the same device or budget, and your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons made here follow them. Which pages <span data-style="modern">the dock at the bottom</span><template data-style="classic">Home's tabs</template> can open are in <a href="#tabsHeading">Front Page Tabs</a>.</p>
                 <div id="styleField">
                   <span class="fieldLabel">Style: where everything is on the page</span>
                 </div>
@@ -256,7 +257,7 @@
                 <p>The <span data-style="modern">pages in the dock at the bottom</span><template data-style="classic">tabs at the top of Home</template>. Home is always the first; pick the three beside it. A page you take off goes back to the Menu, and one you put on leaves it. They're kept with your account, so every device shows the same ones.</p>
                 <div id="tabChoices" class="tabChoices"></div>
                 <div class="panelButtons">
-                  <button id="tabsReset" type="button" class="budgetButton">Back To Kitchen, Lists, And Bob</button>
+                  <button id="tabsReset" type="button" class="budgetButton" disabled>Back To Kitchen, Lists, And Bob</button>
                 </div>
               </section>
 
@@ -358,12 +359,13 @@
                 <ul id="signInWithList" class="passkeyList"></ul>
               </section> -->
 
-              <section id="devicesCard" class="budgetCard settingsCard" data-fold aria-labelledby="devicesHeading">
-                <h3 id="devicesHeading">Signed-In Devices</h3>
-                <h4 class="settingsSubheading">Home Screen Icons</h4>
+              <!-- The home screen icons: where each is made, how many work, and what they can do -->
+              <section id="iconsCard" class="budgetCard settingsCard" data-fold aria-labelledby="iconsHeading">
+                <h3 id="iconsHeading">Home Screen Icons</h3>
+                <p>An icon on your phone's home screen opens one part of Prismal Planning with no login. Make one for <a href="/#quickEntryButton">Quick Budget</a>, <a href="/#quickCalendarButton">Quick Calendar</a>, <a href="/menu/lists.html#quickListsButton">Quick Lists</a>, or <a href="/snapshot.html#snapshotHomeScreen">Snapshot</a>.</p>
                 <p id="quickIconStatus" tabindex="-1"></p>
                 <div id="quickIconButtons" class="panelButtons"></div>
-                <!-- Quick Calendar icons (Home's Quick Calendar button makes them): how many work, and Turn Off (Settings Page.js) -->
+                <!-- Quick Calendar icons (the Menu's Quick Calendar makes them, and Classic's button on Home): how many work, and Turn Off (Settings Page.js) -->
                 <p id="quickCalendarStatus" hidden></p>
                 <div id="quickCalendarButtons" class="panelButtons"></div>
                 <!-- Snapshot icons (Snapshot's Add To Home Screen makes them): how many work, and Turn Off (Settings Page.js) -->
@@ -384,7 +386,10 @@
                   <span>Full Editing on Quick Calendar icons</span>
                 </label>
                 <p id="quickcalEditNote" class="panelHint"></p>
-                <h4 class="settingsSubheading">Sign Out Everywhere</h4>
+              </section>
+
+              <section id="devicesCard" class="budgetCard settingsCard" data-fold aria-labelledby="devicesHeading">
+                <h3 id="devicesHeading">Signed-In Devices</h3>
                 <p>Lost a phone, or signed in on a computer that isn't yours? This signs out every device and browser, this one too, and turns off your Quick Budget, Quick Calendar, Quick Lists, and Snapshot icons and your outside apps' keys. Your budget stays just as it is.</p>
                 <div class="panelButtons">
                   <button id="signOutEverywhereButton" type="button" class="budgetButton danger">Sign Out Everywhere</button>
@@ -475,6 +480,27 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261225">
+                  <h4 id="update20261225">12.25.2026.A</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>Help is in short topics now. A page's Help lists them, and each opens where it is, instead of one long screen to read through.</li>
+                    <li>More things have a small ? of their own: New Entry, Search, your budgets, the changes, and most windows and cards. It opens just the help for that, right over what you were doing.</li>
+                    <li>Settings has a Home Screen Icons card, with a link to make each kind, how many work, and what they can do. It was inside Signed-In Devices.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>In Modern, zooming in on a phone leaves the dock at its own size at the bottom, so it doesn't cover the page.</li>
+                    <li>In Modern, Quick Budget and Quick Calendar are in the Menu with the other home screen icons, instead of in View.</li>
+                    <li>Equity shows New Account right away. It was only in Edit.</li>
+                    <li>Getting Started's buttons go straight to where you add recurring entries and set up reminders.</li>
+                    <li>On Lists, the way to Kitchen Settings shows only with the Shopping group, and says what it's for.</li>
+                    <li>In Modern, a Snapshot icon's page has its Help at the top.</li>
+                    <li>A page you scroll while a window is open stays there when the window closes. It jumped back to where it was when the window opened.</li>
+                    <li>Back closes a window opened just as another one closed, instead of leaving the page.</li>
+                    <li>In Firefox, one Back after opening another budget goes to the page before, instead of staying where you are.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261224b">
                   <h4 id="update20261224b">12.24.2026.B</h4>
                   <p class="updatesKind">Bigger changes</p>
@@ -620,7 +646,7 @@
                     <li>A calendar entry's location opens in your maps app: tap it, or Open In Maps under its Location box.</li>
                     <li>In the tracker, a row whose entries pay into an Equity account with interest, like a credit card payment, has an Add Their Interest switch: on to start, the row adds the card's interest too, and off leaves it to the Interest row. Transfers has it in its window, under its graph.</li>
                     <li>Every email of yours is in one list in Settings, your Default first (where password reset links go). Make Default turns a confirmed email into your Default, and your Default can be removed once another email is confirmed.</li>
-                    <li>Quick Calendar icons work like a calendar app: what you add goes straight on your calendar, and tapping an entry changes it or deletes it. It's Full Editing, on to start, in Settings' Signed-In Devices; turn it off, and what an icon adds waits to join your calendar, as before. Meals added on an icon still wait.</li>
+                    <li>Quick Calendar icons work like a calendar app: what you add goes straight on your calendar, and tapping an entry changes it or deletes it. It's Full Editing, on to start, in Settings' Home Screen Icons; turn it off, and what an icon adds waits to join your calendar, as before. Meals added on an icon still wait.</li>
                     <li>Quick Lists: a home screen icon for your lists. Tap Quick Lists at the bottom of the Lists page to set one up, and it opens that budget's lists with no login, to check items off, add them, and change your lists and groups, like the Lists page. Settings' Signed-In Devices turns them off.</li>
                     <li>A new time picker in place of your device's: the hour at the top left and the minutes at the top right, with a wheel of numbers under each. Tap or slide anywhere on a wheel to pick, or slide up or down on the hour or the minutes to move it one at a time.</li>
                   </ul>
@@ -1094,38 +1120,57 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Settings Help</h3>
-          <p><strong>Go to</strong>, at the top, has a button for every card: tap one to jump straight to it. The cards are in three groups that fold open and shut (tap a group's title, then a card's: each starts shut, and Go To opens the ones around the card it goes to): <strong>Budget And Calendar</strong> (reminders and Kitchen), <strong>This Device</strong> (its theme, dates, sounds, and motion, which each device keeps for itself), and <strong>Your Account</strong> (your email, password, sign-in, devices, outside apps, and data), then Updates.</p>
-
-          <h4>Reminders And Your Calendar</h4>
-          <ul>
-            <li><strong>Your budgets</strong> are on their own page now: open the menu, then Budgets, Calendars &amp; Spreadsheets. The name above the buttons at the top of every page switches between them too.</li>
-            <li><strong>Calendar Fractals' Links:</strong> a private link to your calendar's entries (every Calendar Fractal together, or one of them) that Apple Calendar, Google Calendar, Outlook, and spreadsheets can subscribe to. Make A Link shows it, with Copy, Share, and buttons that add it to Apple or Google Calendar (each fractal's Edit window on Home has it too, under Share); New Link makes a new one (the old one stops working), and Turn Off ends it. The other calendar shows your entries, and changes made there don't come back.</li>
-            <li><strong>Reminders</strong> is one card. First, how they reach you: <strong>Notifications On This Device</strong> (turned on one device at a time, from that device; right after a sign-in, each device gets one alert about them, and Not Now stops it there), and the <strong>Calendar Link</strong> (a private link your calendar app subscribes to, where each reminder is a 30-minute event). Once either is on, <strong>What Gets A Reminder</strong> shows: a switch for each kind, 🔔 entry reminders (an entry you set Remind me on, that many days before it; on to start), and ⛔️ In Bank below $0, ✔️ uncommon recurring payments, ❗️ days with a cost, 🍽️ days the Pantry doesn't have enough for their meals, and 🥫 the Pantry's foods that expire (off to start), then the reminder time, and with more than one budget, which one they're about. On a device with neither on, that part stays hidden there.</li>
-            <li><strong>Kitchen</strong> is for the Kitchen tab and the calendar's Meals fractal. Its six switches are this device's own, each on to start: days on Home the Pantry is short glow orange (while Meals shows; red at the top and orange at the bottom when the day is below $0 too), recipes the Pantry can't make glow orange, the Pantry's foods the meals on your calendar's five weeks run short of glow orange, and Use Meals From The Pantry takes each meal's foods out of the Pantry on its day (from the day it's turned on; Change Logs can undo it), and the Lists tab's Shopping list shows the Pantry's low foods and the foods your meals need. Its two reminders are the Reminders card's 🍽️ and 🥫 switches, shown here too: turning one on or off in either card changes both.</li>
-          </ul>
-
-          <h4>Your Account</h4>
-          <ul>
-            <li><strong>Email:</strong> every email of yours is listed here, your Default first. Password reset links go to your Default. Change Your Default swaps it for a new one (with your password), which gets a link to verify it, and until it's verified, spreadsheets and calendars can't be connected or read. Send Verification Email sends a new link.</li>
-            <li><strong>Other emails:</strong> Add Email adds another email of yours (up to 5), and we send it a link (it works for 24 hours). Once it's confirmed, you can sign in with it too (and use it for Forgot Password), and spreadsheets its Google account shares with admin@prismalplanning.org can be connected. Remove one to stop both. Adding one needs your Default verified first.</li>
-            <li><strong>Make Default:</strong> a confirmed email's button makes it your Default (with your password), and your old Default stays as another email (one that wasn't verified is removed). Your Default has Remove once another email is confirmed: pick which one takes its place. The old one gets a note either way.</li>
-            <li><strong>Quick Budget icons:</strong> turn off Show balances on Quick Budget icons, and they stop showing In Bank, the lowest it gets, and your Equity accounts' balances (just their names), on every icon.</li>
-            <li><strong>Shared Users</strong> (in Sharing) lists everyone each of your budgets and Calendar Fractals is shared with. Turn each person's <strong>Can Edit</strong> on or off (off, they can look but not change anything), take someone off, or Share it with someone new.</li>
-            <li><strong>Quick Calendar icons:</strong> Signed-In Devices says how many work. Turning them off stops every one, and deletes the entries still waiting from them.</li>
-            <li><strong>Full Editing on Quick Calendar icons</strong> (on to start) makes them work like a calendar app: what they add goes straight on your calendar, and the entries there can be changed and deleted, like on Home. Turn it off, and what they add waits to join your calendar until Prismal Planning opens, and the entries already on it only show there. Anyone with an icon's link can do what the icon can, so keep it to your own devices.</li>
-            <li><strong>Birth Date:</strong> Prismal Planning is for people 18 and older. If you typed the wrong birth date when you signed up, fix it here: type it, or pick it with the calendar button.</li>
-            <li>Change your password, add passkeys, turn off Quick Budget icons, sign out everywhere, download your data, or delete your account.</li>
-            <li><strong>Outside Apps:</strong> make a key for another app, a script, or an agent you set up, so it can use your budget, calendar, and lists. Name it, pick its budget (with more than one) and what it can do: only read, read and add, or read, add, change, and delete. Then copy the key into the app: it's shown only once. Budget entries it adds wait on Home under Quick Budget Entries To Add, for you to add or delete, and its calendar entries and list items are saved right away. Revoke stops a key at once, and so do a new password and Sign Out Everywhere. You can have up to 10, and we email you when one is made. How It Works: Outside Apps has what the app needs.</li>
-            <li><strong>Upload A Backup:</strong> pick a file Download My Data saved (one with more than one budget asks which), and it goes into the budget that's open: for each part of the budget it has (History, Home's Calendar, Upcoming, Recurring Entries, Equity, Goals, Bob's Page, Business, Snapshot, Tracker, Connected Spreadsheets And Calendars, Linked Calendar Fractals, Paycheck Calculator, Notes, and Change Logs), pick one: <strong>Prefer Current Data</strong> keeps yours where the two clash (like an entry with the same title and type on the same day) and adds the rest from the backup; <strong>Prefer Uploaded Data</strong> does the same, but the backup's wins where they clash; <strong>Remove Current Data</strong> puts the backup's in place of yours. Parts the backup doesn't have stay as they are. Undo can't take it back, so the window offers Download My Data first.</li>
-            <li><strong>Sounds:</strong> turn Music (a quiet bed of far-off twinkles, with a clearer few now and then) and Sound effects (a soft crystal sound for what you tap) on or off for this device. They mix with your own audio instead of stopping it.</li>
-            <li><strong>Home screen icons' pictures</strong> aren't in Settings: each Quick Budget, Quick Calendar, Quick Lists, and Snapshot icon has its own, picked when it's made. Customize, at the bottom of its page, gives that page a theme of its own, and picks its style where the icon's app keeps its own (like on an iPhone).</li>
-            <li><strong>Theme:</strong> how Prismal Planning looks in this browser. Other browsers, and apps on a home screen (Prismal Planning added there, and each Quick Budget and Quick Calendar icon), keep their own: once you pick one, the card lists where to pick it again. Tap one to switch, or Custom (at the end) to make your own: start from any theme, pick five colors (the background, the cards, the words, the glow, and what's chosen) and the corners, font, stars, and icons, and watch it change behind the window; Save Theme keeps it. The login page and the front page always look like Prismal.</li>
-            <li><strong>Reduced Motion:</strong> Hold the starfield still keeps the stars where they are, and Turn off other animations stops pages sliding, windows growing out of their buttons, and days zooming, on this device. If your device asks for less motion in its own settings, both are on already.</li>
-            <li><strong>Snapshot icons:</strong> Signed-In Devices says how many no-login Snapshot icons work (Snapshot's Add To Home Screen makes them). Turning them off stops every one right away.</li>
-            <li><strong>Quick Lists icons:</strong> Signed-In Devices says how many no-login Quick Lists icons work (the Lists page's Quick Lists button makes them). Turning them off stops every one right away.</li>
-            <li><strong>Updates</strong> (at the bottom): the version you're on, and what each update changed, newest first, the bigger changes before the smaller ones. Its list scrolls.</li>
-            <li>Connected spreadsheets and calendars have their own page: open the menu, then Budgets, Calendars &amp; Spreadsheets.</li>
-          </ul>
+          <p><strong>Go to</strong>, at the top, jumps straight to any card. The cards are in three groups that open by their titles: <strong>Budget And Calendar</strong>, <strong>This Device</strong> (which each device keeps for itself), and <strong>Your Account</strong>. Each card says what it does.</p>
+          <p class="helpHint">A few have more to say:</p>
+          <details class="helpTopic" data-topic="reminders" data-beside="#reminderHeading">
+            <summary>Reminders</summary>
+            <ul>
+              <li><strong>How they reach you:</strong> as notifications on this device, as events in your calendar app (the <strong>Calendar Link</strong>), or both. Turn on at least one.</li>
+              <li><strong>What Gets A Reminder</strong> then shows: entries you set Remind Me on, days below $0, bills that rarely come, days with a cost, days the Pantry is short, and foods that expire.</li>
+              <li><strong>Reminder time</strong> is when they come. With more than one budget, pick which one they're about.</li>
+              <li><strong>Notifications are turned on one device at a time,</strong> from that device.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="theme" data-beside="#themeHeading">
+            <summary>Styles And Themes</summary>
+            <ul>
+              <li><strong>Style</strong> is where everything is on the page: <strong>Modern</strong> has a bar and a dock, and <strong>Classic</strong> has a header with buttons and tabs.</li>
+              <li><strong>Theme</strong> is the colors, corners, background, and icons. <strong>New Custom Theme</strong> makes your own, starting from any of them.</li>
+              <li><strong>Each browser keeps its own,</strong> so your phone and your computer can look different. Your Custom themes are kept with your account.</li>
+              <li><strong>An icon's page</strong> has Customize at its bottom, for a theme of its own.</li>
+              <li><strong>Too much movement?</strong> Reduced Motion, further down, holds it still.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="icons" data-beside="#iconsHeading"></details>
+          <details class="helpTopic" data-topic="emails" data-beside="#emailHeading">
+            <summary>Your Emails</summary>
+            <ul>
+              <li><strong>Your Default</strong> is where password reset links go. It has to be verified before spreadsheets and calendars can be connected.</li>
+              <li><strong>Add Email</strong> adds up to 5 more. Once one is confirmed, you can sign in with it, and connect spreadsheets its Google account shares.</li>
+              <li><strong>Make Default</strong> (a confirmed one's button) swaps them, with your password.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="outside" data-beside="#outsideHeading">
+            <summary>Outside Apps</summary>
+            <p>A key lets another app, a script, or an agent you set up use your budget, calendar, and lists.</p>
+            <ul>
+              <li><strong>Make A Key:</strong> name it, and pick what it can do: only read; read and add; or read, add, change, and delete. It's shown only once, so copy it right away.</li>
+              <li><strong>Budget entries it adds</strong> wait on Home for you to add or delete. Calendar entries and list items are saved right away.</li>
+              <li><strong>Revoke</strong> stops a key at once, and so do a new password and Sign Out Everywhere.</li>
+            </ul>
+            <p><a href="/how-it-works.html#outside-apps">What the app needs</a> is in How It Works, under Outside Apps.</p>
+          </details>
+          <details class="helpTopic" data-topic="backup">
+            <summary>Upload A Backup</summary>
+            <p>A backup is the file <strong>Download My Data</strong> saves. It goes into the budget that's open, and for each part of it, you pick one:</p>
+            <ul>
+              <li><strong>Prefer Current Data</strong> keeps yours where the two clash, and adds the rest from the backup.</li>
+              <li><strong>Prefer Uploaded Data</strong> does the same, but the backup's wins where they clash.</li>
+              <li><strong>Remove Current Data</strong> puts the backup's in place of yours.</li>
+            </ul>
+            <p>Parts the backup doesn't have stay as they are. <strong>Undo can't take an upload back,</strong> so download your data first.</p>
+          </details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>

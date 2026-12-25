@@ -7,9 +7,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Quick Budget</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
     <meta name="robots" content="noindex, nofollow">
@@ -143,73 +143,98 @@
         <button id="customizeIcon" class="helpButton customizeIcon" type="button" hidden>Customize</button>
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Quick Budget Help</h3>
-          <p>This page adds entries to your budget with no login (to the budget that was open when the icon was made; with more than one, the top of the page says which): the next time Prismal Planning opens on the device that made this icon, they're added, and opened on another device first (like by someone you share it with), they wait on its Home, where whoever has it open adds them or deletes them. Until then, Undo here can take one back, and <strong>Waiting</strong> (next to Undo) lists the ones you added here, to change or delete. At the top, <strong>In Bank today</strong> and the <strong>lowest</strong> it gets (and on what day) count the entries added here too; the lowest looks as far as this device's Look Ahead (on Home's Lowest card). <strong>Placeholder</strong> (for a day from today on) adds one as a placeholder: a stand-in for an entry you expect, like an estimate, shown in yellow. It counts like any entry until its day passes, then your budget deletes it (or, with a day picked under <strong>Delete it after</strong>, once that day passes). A Transfer with an account picked can come <strong>From</strong> another of your Equity accounts instead of In Bank. With Hidden or Transfer and an Equity account picked, the $ / % switch makes the amount a percent of that account's balance, which your budget works out for its day. Once Wavelength Planning is on (on Bob's page), the form asks for its Wavelength at the bottom, with a button for each of your wavelengths; this page can't see which one a title has, so nothing's picked to start, which keeps the title's as it is. <strong>Add A Note</strong>, under the buttons, gives the entry a note (up to 20,000 characters) that joins your budget with it (in Waiting, an entry with one is underlined). The login page keeps this page's theme when Home goes there. <strong>Customize</strong> (at the bottom) changes this icon's picture and colors; it's kept with this icon, and an icon already on your home screen shows the new look once it's added again. Opened from your home screen, <strong>Home</strong> goes to Prismal Planning in the icon's own app (signing in there first when it isn't signed in), and the app stays on whatever page you leave it on for 15 minutes; after that, it comes back here by itself, and then <strong>Back</strong> (next to Home) goes to that page. Settings (Signed-In Devices) can turn those, and the Equity accounts' balances, off for every icon. This page can't see the rest of your budget. If your password changes, or icons are turned off in Settings, it stops working.</p>
-
-          <p><strong>Customize</strong> (at the bottom) picks this page's theme and style. Only this icon's theme changes, and Automatic follows the theme in Settings. The style, Modern or Classic, is for everything opened in this browser, or in this icon's app. Its picture on your home screen is picked when the icon is made.</p>
-
-          <h4>On Your Home Screen</h4>
-          <div class="deviceGuide">
-            <div data-device="iphone">
-              <p class="deviceName">iPhone or iPad</p>
-              <p>In Safari, tap Share (on newer iPhones it can be under ⋯ first), then Add to Home Screen, then Add.</p>
+          <p>This page adds entries to your budget with no login. It can't change anything else, and all it sees is In Bank today, the lowest it gets, and your Equity accounts.</p>
+          <p class="helpHint">Tap a line below to read about it.</p>
+          <details class="helpTopic" data-topic="quickAdding">
+            <summary>Adding An Entry</summary>
+            <ul>
+              <li><strong>Fill it in like New Entry,</strong> or tap a prism, then tap Add Entry.</li>
+              <li><strong>When it joins your budget:</strong> the next time Prismal Planning opens on the device that made this icon. On anyone else's, it waits at the top of Home for them to add or delete.</li>
+              <li><strong>Waiting</strong> (beside Undo) lists the ones that haven't joined yet, to change or delete.</li>
+              <li><strong>In Bank today</strong> and the <strong>lowest</strong> at the top count them too. The lowest looks as far as this device's Look Ahead, on Home.</li>
+              <li><strong>Placeholder</strong> makes it a guess: it shows in yellow, counts until its day passes, then your budget deletes it.</li>
+              <li><strong>An Equity account</strong> can be picked with Hidden or Transfer, and the amount can be a <strong>%</strong> of its balance.</li>
+              <li><strong>The wavelength,</strong> once Wavelength Planning is on, is at the bottom. Leave it alone to keep the title's own.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="quickPrisms">
+            <summary>Prisms</summary>
+            <p>Prisms are entries you add often, saved with your budget so every icon has them. Tap one, and it fills in what it keeps.</p>
+            <p><strong>Edit Prisms</strong> puts them in order and deletes them. Tap a prism's name there to change it, or to give it a color.</p>
+          </details>
+          <details class="helpTopic" data-topic="quickAdd">
+            <summary>On Your Home Screen</summary>
+            <div class="deviceGuide">
+              <div data-device="iphone">
+                <p class="deviceName">iPhone or iPad</p>
+                <p>In Safari, tap Share (on newer iPhones it can be under ⋯ first), then Add to Home Screen, then Add.</p>
+              </div>
+              <div data-device="samsung">
+                <p class="deviceName">Samsung Galaxy</p>
+                <p>In Samsung Internet, tap ☰, then Add page to, then Home screen. In Chrome, tap ⋮, then Add to Home screen.</p>
+              </div>
+              <div data-device="pixel oneplus motorola android other">
+                <p class="deviceName">Google Pixel, OnePlus, Motorola, or another Android phone</p>
+                <p>In Chrome, tap ⋮, then Add to Home screen, then Add.</p>
+              </div>
+              <div data-device="xiaomi">
+                <p class="deviceName">Xiaomi, Redmi, or POCO</p>
+                <p>In Chrome, tap ⋮, then Add to Home screen. If no icon shows up, allow it in Settings, Apps, Manage apps, Chrome, Other permissions, Home screen shortcuts.</p>
+              </div>
+              <div data-device="computer">
+                <p class="deviceName">A computer</p>
+                <p>Bookmark this page (Ctrl+D, or ⌘D on a Mac).</p>
+              </div>
             </div>
-            <div data-device="samsung">
-              <p class="deviceName">Samsung Galaxy</p>
-              <p>In Samsung Internet, tap ☰, then Add page to, then Home screen. In Chrome, tap ⋮, then Add to Home screen.</p>
+          </details>
+          <details class="helpTopic" data-topic="quickLock">
+            <summary>One Tap From Your Lock Screen</summary>
+            <div class="deviceGuide">
+              <div data-device="iphone">
+                <p class="deviceName">iPhone</p>
+                <ol>
+                  <li>Copy this page's link: <button id="copyQuickLink" class="budgetButton" type="button">Copy Link</button></li>
+                  <li>In the Shortcuts app, tap +, add the <strong>Open URLs</strong> action, paste the link into it, and name the shortcut (like Quick Budget).</li>
+                  <li>Touch and hold your Lock Screen, tap Customize, then Lock Screen. Tap one of the two buttons at the bottom (like the flashlight), remove it, tap + and pick <strong>Shortcut</strong>, then your shortcut (iOS 18 or newer). A Shortcuts widget under the clock works too.</li>
+                  <li>More ways to run it: an iPhone with an Action button (Settings, Action Button, Shortcut), or Back Tap, a double or triple tap on the back of the phone (Settings, Accessibility, Touch, Back Tap).</li>
+                </ol>
+              </div>
+              <div data-device="samsung">
+                <p class="deviceName">Samsung Galaxy</p>
+                <p>Samsung lets you pick the two Lock Screen shortcuts (Settings, Lock screen and AOD, Shortcuts), but they can only open apps, not a web page. Keep the Quick Budget icon in the row at the bottom of your home screen instead, for one tap right after unlocking.</p>
+              </div>
+              <div data-device="pixel oneplus motorola xiaomi android other">
+                <p class="deviceName">Google Pixel, OnePlus, Motorola, Xiaomi, or another Android phone</p>
+                <p>Android's Lock Screen shortcuts are for things like the camera and flashlight, so they can't open a web page. Keep the Quick Budget icon in the row at the bottom of your home screen instead, for one tap right after unlocking.</p>
+              </div>
+              <div data-device="computer">
+                <p class="deviceName">A computer</p>
+                <p>Keep this page in your bookmarks bar for one click.</p>
+              </div>
             </div>
-            <div data-device="pixel oneplus motorola android other">
-              <p class="deviceName">Google Pixel, OnePlus, Motorola, or another Android phone</p>
-              <p>In Chrome, tap ⋮, then Add to Home screen, then Add.</p>
+          </details>
+          <details class="helpTopic" data-topic="quickWatch">
+            <summary>In Bank On Your Watch</summary>
+            <div class="deviceGuide">
+              <div data-device="iphone">
+                <p class="deviceName">Apple Watch</p>
+                <p>Send this page's link to yourself in Messages (or email it to yourself), then open that message on your Apple Watch and tap the link: the watch shows In Bank today and the lowest it gets, with its day. Pin the conversation to find it fast next time.</p>
+              </div>
+              <div data-device="samsung pixel oneplus motorola xiaomi android other computer">
+                <p class="deviceName">Other watches</p>
+                <p>Most Wear OS watches (like Galaxy Watch and Pixel Watch) open links on the phone instead. If your watch has a browser app (like Samsung Internet for Galaxy Watch), open this page's link in it and it shows In Bank today and the lowest it gets.</p>
+              </div>
             </div>
-            <div data-device="xiaomi">
-              <p class="deviceName">Xiaomi, Redmi, or POCO</p>
-              <p>In Chrome, tap ⋮, then Add to Home screen. If no icon shows up, allow it in Settings, Apps, Manage apps, Chrome, Other permissions, Home screen shortcuts.</p>
-            </div>
-            <div data-device="computer">
-              <p class="deviceName">A computer</p>
-              <p>Bookmark this page (Ctrl+D, or ⌘D on a Mac).</p>
-            </div>
-          </div>
-
-          <h4>One Tap From Your Lock Screen</h4>
-          <div class="deviceGuide">
-            <div data-device="iphone">
-              <p class="deviceName">iPhone</p>
-              <ol>
-                <li>Copy this page's link: <button id="copyQuickLink" class="budgetButton" type="button">Copy Link</button></li>
-                <li>In the Shortcuts app, tap +, add the <strong>Open URLs</strong> action, paste the link into it, and name the shortcut (like Quick Budget).</li>
-                <li>Touch and hold your Lock Screen, tap Customize, then Lock Screen. Tap one of the two buttons at the bottom (like the flashlight), remove it, tap + and pick <strong>Shortcut</strong>, then your shortcut (iOS 18 or newer). A Shortcuts widget under the clock works too.</li>
-                <li>More ways to run it: an iPhone with an Action button (Settings, Action Button, Shortcut), or Back Tap, a double or triple tap on the back of the phone (Settings, Accessibility, Touch, Back Tap).</li>
-              </ol>
-            </div>
-            <div data-device="samsung">
-              <p class="deviceName">Samsung Galaxy</p>
-              <p>Samsung lets you pick the two Lock Screen shortcuts (Settings, Lock screen and AOD, Shortcuts), but they can only open apps, not a web page. Keep the Quick Budget icon in the row at the bottom of your home screen instead, for one tap right after unlocking.</p>
-            </div>
-            <div data-device="pixel oneplus motorola xiaomi android other">
-              <p class="deviceName">Google Pixel, OnePlus, Motorola, Xiaomi, or another Android phone</p>
-              <p>Android's Lock Screen shortcuts are for things like the camera and flashlight, so they can't open a web page. Keep the Quick Budget icon in the row at the bottom of your home screen instead, for one tap right after unlocking.</p>
-            </div>
-            <div data-device="computer">
-              <p class="deviceName">A computer</p>
-              <p>Keep this page in your bookmarks bar for one click.</p>
-            </div>
-          </div>
-
-          <h4>In Bank On Your Watch</h4>
-          <div class="deviceGuide">
-            <div data-device="iphone">
-              <p class="deviceName">Apple Watch</p>
-              <p>Send this page's link to yourself in Messages (or email it to yourself), then open that message on your Apple Watch and tap the link: the watch shows In Bank today and the lowest it gets, with its day. Pin the conversation to find it fast next time.</p>
-            </div>
-            <div data-device="samsung pixel oneplus motorola xiaomi android other computer">
-              <p class="deviceName">Other watches</p>
-              <p>Most Wear OS watches (like Galaxy Watch and Pixel Watch) open links on the phone instead. If your watch has a browser app (like Samsung Internet for Galaxy Watch), open this page's link in it and it shows In Bank today and the lowest it gets.</p>
-            </div>
-          </div>
-
-          <h4>Prisms</h4>
-          <p>Prisms are entries you add often, saved with your budget so every icon has them. The ? next to Add Prism says how they work. In Edit Prisms, tap a prism's name to change it, or to give its button a card color.</p>
+          </details>
+          <details class="helpTopic" data-topic="quickPage">
+            <summary>Home, Customize, And Turning It Off</summary>
+            <ul>
+              <li><strong>Home</strong> goes to Prismal Planning, signing in there first when it needs to. Opened from your home screen, the app stays on the page you left it on for 15 minutes, then comes back here, and <strong>Back</strong>, beside Home, goes to that page.</li>
+              <li><strong>Customize</strong> (at the bottom) picks this page's theme, for this icon alone, and its style, Modern or Classic. The icon's picture is picked when it's made.</li>
+              <li><strong>It stops working</strong> when your password changes, on Sign Out Everywhere, or when these icons are turned off in Settings' Home Screen Icons.</li>
+              <li><strong>Show balances</strong> (in the same place) keeps In Bank and your accounts' balances off this page.</li>
+            </ul>
+          </details>
         </section>
       </main>
     </div>

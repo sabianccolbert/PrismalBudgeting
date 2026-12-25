@@ -7,9 +7,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Quick Calendar</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
     <meta name="robots" content="noindex, nofollow">
@@ -218,21 +218,39 @@
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Quick Calendar Help</h3>
           <p>This page shows your calendar with no login, and changes it like Home's calendar. It never shows your budget's money or its Pantry.</p>
-          <ul>
-            <li><strong>Calendar Fractals</strong> (above the calendar) lists your calendars, the ones your budget links from elsewhere (like one someone shares with you), and Holidays: check the ones to show.</li>
-            <li><strong>Today</strong>, the month's ‹ and ›, and the month and year lists move the calendar, which shows five weeks. Days that passed are duller.</li>
-            <li><strong>List Mode</strong> shows the five weeks as one list, each day with its entries and a + for a new one. This device remembers it for this icon.</li>
-            <li><strong>Tap a day</strong> to <span data-style="modern">open it under the five weeks</span><template data-style="classic">zoom in on it</template>: its entries show beside the hours, or as a list with its List switch on. Swipe it left or right for the next day or the day before. Its <strong>?</strong> shows what you can tap, swipe, and hold on it.</li>
-            <li><strong>More Start Days</strong> (in New Entry) puts an entry or a meal on other days too: tap <strong>Tap To Add</strong>, tap each day on the calendar, then <strong>Done</strong>. A calendar entry keeps its length on each.</li>
-            <li><strong>New Entry</strong> (or <span data-style="modern">an open day's</span><template data-style="classic">a zoomed day's</template> +) adds an entry: its title, Calendar Fractal, when it starts and ends (or All day), travel time, where it is, whether it repeats, alerts (before or after it starts, each one an alarm if you like), and a note. Its <strong>Meal</strong> button adds a meal instead, to the Meals fractal of the budget this icon was made in: its title, day, foods, and a note, whether it repeats, and Recipes (a window of that budget's recipes to fill it in from).</li>
-            <li><strong>Tap an entry</strong> to change it or delete it (a repeating one asks Just this day or Every time), or Copy it to another day. Entries shared with you and a linked calendar's only show.</li>
-            <li><strong>Hold an entry down</strong> (on a day<template data-style="classic">, zoomed or not,</template> or in a list), or right-click it, for <strong>Edit</strong>, <strong>Move</strong>, <strong>Copy</strong>, and <strong>Delete</strong>, with Full Editing on. A repeating one's Move and Delete are for that day alone (to change every one, use Edit and pick Every time), and a Delete can't be undone.</li>
-            <li><strong>Full Editing</strong> (in Settings' Signed-In Devices, on to start) lets this page change your calendar. With it off, what you add waits to join your calendar, and the entries already on it only show here.</li>
-            <li><strong>Waiting entries</strong> (with a dashed edge) are the ones this icon added that haven't joined your calendar yet: a meal always waits, and an entry waits while Full Editing is off. They join the next time Prismal Planning opens on the device that made this icon (a meal, once its budget is open there; on any other device, they wait on Home to be added). Until then, tap one here to change it or delete it.</li>
-            <li><strong>Home</strong> goes to Prismal Planning (its login page, in this page's theme, when this browser isn't signed in). Opened from your home screen, Home goes to Prismal Planning in the icon's own app (signing in there first when it isn't signed in), and the app stays on whatever page you leave it on for 15 minutes; after that, it comes back here by itself.</li>
-            <li><strong>Customize</strong> (at the bottom) picks this page's theme and style. Only this icon's theme changes, and Automatic follows the theme in Settings. The style, Modern or Classic, is for everything opened in this browser, or in this icon's app. Its picture on your home screen is picked when the icon is made.</li>
-            <li>The icon stops working when your password changes, on Sign Out Everywhere, or when Quick Calendar icons are turned off in Settings.</li>
-          </ul>
+          <p class="helpHint">Tap a line below to read about it.</p>
+          <details class="helpTopic" data-topic="shows">
+            <summary>Moving Around The Calendar</summary>
+            <ul>
+              <li><strong>Calendar Fractals</strong> picks which of your calendars show, with the ones shared with you and Holidays.</li>
+              <li><strong>Today</strong>, ‹ and ›, the month, and the year move it. It shows five weeks at a time, and days that passed are duller.</li>
+              <li><strong>List Mode</strong> shows the days as one list.</li>
+              <li><strong>Tap a day</strong> to <span data-style="modern">open it under the weeks</span><template data-style="classic">zoom in on it</template>. Swipe it for the next day or the day before. Its <strong>?</strong> says what you can do there.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="calendarEntry"></details>
+          <details class="helpTopic" data-topic="meal"></details>
+          <details class="helpTopic" data-topic="quickcalEdit">
+            <summary>Changing Entries</summary>
+            <ul>
+              <li><strong>Tap an entry</strong> to change it, delete it, or copy it to another day. A repeating one asks <strong>Just this day</strong> or <strong>Every time</strong>.</li>
+              <li><strong>Hold it down</strong> for Edit, Move, Copy, and Delete. There's no Undo here.</li>
+              <li><strong>Entries shared with you,</strong> and a linked calendar's, only show.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="quickcalWaiting">
+            <summary>Entries With A Dashed Edge</summary>
+            <p>These are ones this icon added that haven't joined your calendar yet. Meals always wait, and so do entries while <strong>Full Editing</strong> is off in Settings' Home Screen Icons.</p>
+            <p>They join the next time Prismal Planning opens on the device that made this icon. On any other, they wait on Home to be added. Until then, tap one here to change or delete it.</p>
+          </details>
+          <details class="helpTopic" data-topic="quickPage">
+            <summary>Home, Customize, And Turning It Off</summary>
+            <ul>
+              <li><strong>Home</strong> goes to Prismal Planning, signing in there first when it needs to. Opened from your home screen, the app stays on the page you left it on for 15 minutes, then comes back here.</li>
+              <li><strong>Customize</strong> (at the bottom) picks this page's theme, for this icon alone, and its style, Modern or Classic. The icon's picture is picked when it's made.</li>
+              <li><strong>It stops working</strong> when your password changes, on Sign Out Everywhere, or when these icons are turned off in Settings' Home Screen Icons.</li>
+            </ul>
+          </details>
         </section>
       </main>
     </div>

@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Budgets, Calendars &amp; Spreadsheets</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -150,81 +150,132 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Budgets, Calendars &amp; Spreadsheets Help</h3>
+          <p>Your budgets and calendars, who they're shared with, and what fills them in from somewhere else: a spreadsheet you keep, or the calendar your work shifts are on.</p>
+          <p class="helpHint">Tap a line below to read about it. The same help is behind the small ? beside things.</p>
 
-          <h4>Budgets</h4>
-          <p>Every budget you have, your own and the ones shared with you, with invitations to Join or Decline. <strong>Open</strong> switches to one, <strong>Share</strong> invites someone to one of yours (by their username or email; once they join, they can open it, and change anything in it while their <strong>Can Edit</strong> is on, and Stop Sharing takes it back), <strong>Rename</strong> and <strong>Delete</strong> are for your own (your first budget can't be deleted), and <strong>Leave</strong> is for one shared with you. Only a budget's owner can share it. The name above the buttons at the top of every page switches between them too.</p>
+          <h4>Yours, And Shared With You</h4>
+          <details class="helpTopic" data-topic="yourBudgets" data-beside="#budgetsHeading">
+            <summary>Budgets</summary>
+            <ul>
+              <li><strong>Open</strong> switches to one, and so does <span data-style="modern">the name at the top left of every page</span><template data-style="classic">the name above the buttons at the top of every page</template>.</li>
+              <li><strong>Share</strong> invites someone by their username or email. Once they join, they can open it, and change it while their <strong>Can Edit</strong> is on. <strong>Stop Sharing</strong> takes it back.</li>
+              <li><strong>Rename</strong> and <strong>Delete</strong> are for your own. Your first budget can't be deleted.</li>
+              <li><strong>Leave</strong> is for one shared with you.</li>
+              <li><strong>Business Mode</strong> gives a budget a Business page: revenue, expenses, profit, and what each owner put in and took out.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="fractals"></details>
+          <details class="helpTopic" data-topic="fractalSettings" data-beside="#fractalsHeading">
+            <summary>Changing A Calendar Fractal</summary>
+            <ul>
+              <li><strong>Default</strong> is the one new calendar entries start in.</li>
+              <li><strong>Per Budget:</strong> on, it's this budget's, and everyone the budget is shared with sees it. Off, it's yours alone, in every budget you open.</li>
+              <li><strong>Edit</strong> changes its name and color, or deletes it with its entries. Your last one can't be deleted.</li>
+              <li><strong>Share</strong> shares it with other accounts, or gives its link for a calendar app. <strong>Can Edit</strong> lets the other person add to it.</li>
+              <li><strong>A linked one</strong> comes from another calendar, so its entries only show. Its Edit has Read Again and Unlink.</li>
+              <li><strong>≡</strong> moves it in the order.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="fractalLinks" data-beside="#fractalLinksHeading">
+            <summary>Calendar Fractals' Links</summary>
+            <p>A private link to your calendar's entries, for Apple Calendar, Google Calendar, Outlook, or a spreadsheet to subscribe to.</p>
+            <ul>
+              <li><strong>Make A Link</strong> shows it, with buttons that add it to Apple or Google Calendar.</li>
+              <li><strong>It only goes one way:</strong> the other calendar shows your entries, and changes made there don't come back.</li>
+              <li><strong>New Link</strong> makes a new one and stops the old one, and <strong>Turn Off</strong> ends it. Anyone with the link can see the entries.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="sharing" data-beside="#sharingHeading">
+            <summary>Shared Users</summary>
+            <p><strong>Shared Users</strong> lists everyone each of your budgets and Calendar Fractals is shared with.</p>
+            <ul>
+              <li><strong>Can Edit</strong> (each person's switch): off, they can look but not change anything.</li>
+              <li>Take someone off there, or share it with someone new.</li>
+            </ul>
+          </details>
 
-          <h4>Calendar Fractals</h4>
-          <p>Your calendars and this budget's, each with a name and a color. Their entries show on Home's calendar in that color while they're checked in the Calendar Fractals list there. <strong>Per Budget</strong> (each one's switch, with its ?): on, it's this budget's (it shows only while this budget is open, and everyone the budget is shared with sees it, and can change it with their Can Edit on); off, it's yours alone, in every budget you open, unless you share it. A new one is the budget's to start. <strong>Default</strong> makes one the fractal new calendar entries start in (on every device and Quick Calendar icon). <strong>Edit</strong> changes one's name or color (or deletes it, with its entries; your last one can't be deleted), and its <strong>Share</strong> shares one of yours with other Prismal Planning accounts (each with or without <strong>Can Edit</strong>, which lets them add to it and change its entries), and gives its link for other calendar apps (it's in Settings too). <strong>New Calendar Fractal</strong> makes another. A linked one (a calendar added under Automated Calendars &amp; Paychecks to show on your calendar) shows its entries on Home in its color but can't be changed here (or get alerts); its Edit has Read Again, Share, and Unlink. Deleting a calendar added for paychecks and the calendar unlinks the fractal showing it. <strong>Holidays</strong> is the year's holidays, all day: its Edit changes its color, and its days can't be changed. The ≡ at each one's left moves it in the order (drag it, or use the arrow keys). Add entries with New Entry on Home (its Calendar Entry button), or with a Quick Calendar icon.</p>
-
-          <h4>Spreadsheets</h4>
-          <p>Connect a spreadsheet you already keep, like a list of bills or paychecks, and its entries land on your calendar by themselves, from today on, like recurring entries. They start with a ➕: ➕❗️ Regular, ➕✖️ Hidden, or ➕⭕️ Transfer. Help on the home page explains what each refraction type does.</p>
-          <ol>
-            <li>Verify your email first. We email a link when you make your account (it works for 24 hours), and Send Verification Email (on this page, or in Settings under Email) sends a new one. If it isn't in your inbox, check your spam folder.</li>
-            <li>Share the spreadsheet one of two ways: "Anyone with the link" can view it, or add admin@prismalplanning.org as a viewer (Google Sheets and Google Drive). For the second, share it from the Google account that uses your Prismal Planning email, or one whose email you added in Settings (under Email, with Add Email), so only you can connect it.</li>
-            <li>Tap Add Spreadsheet, paste its link, and tap Open Spreadsheet.</li>
-            <li>For each part of an entry, tap the yellow ➕ to pick its cells: a tab (from the list, or type its name), then column and row, like column B row 2 to column B row 50 (that's B2:B50). Leave "to" empty for just one cell.</li>
-            <li>Only the dates have to come from the spreadsheet. The title, amount, refraction type, and Equity account can come from cells too, or be typed in once for all of them. One cell works for all of them as well.</li>
-            <li>The title and the Equity account are separate, like on the calendar: an entry reads "Rent → Savings", or "→ Savings" with no title. Each can come from its own cells, be typed in, or be left out (but not both).</li>
-            <li>Check what it found under Entries, then tap Save.</li>
-          </ol>
-          <ul>
-            <li>Pick more rows than you use: empty rows are skipped, so entries you add later are picked up.</li>
-            <li>Amounts in cells: As Written reads -25 as a cost and 25 as a gain. Most bill lists write costs without a minus sign, so pick All Costs for those (or All Gains for paychecks). A cell that's a percent (like 3%) makes the entry a percent of its Equity account's balance as its day starts, so its entry needs an Equity account; a typed amount can be a % too, with the $ / % switch, once an account is picked.</li>
-            <li>Refraction types in cells: Regular, Hidden, or Transfer (an empty cell is Regular). Equity accounts in cells: the account's name, like Savings (an empty cell is none). If you rename an account, a spreadsheet with its name typed in follows it, but cells that name it need the new name.</li>
-            <li>Amounts can be up to $1,000,000,000, and titles up to 100 characters.</li>
-            <li>To keep the rest of a spreadsheet private, make a separate spreadsheet with only what Prismal Planning needs, filled from the first one (in Google Sheets, with =IMPORTRANGE), and connect that one instead.</li>
-          </ul>
-
-          <h4>Staying Up To Date</h4>
-          <ul>
-            <li>Your spreadsheets are read again each time you open Home or this page, so changes, new rows, and deleted rows show on your calendar from today on.</li>
-            <li>To change one entry for one day, tap that day on the calendar, then tap the entry. That keeps your change for that day (like ❗️➕) even when the spreadsheet changes.</li>
-            <li>Once a day passes, its spreadsheet entries stay as they were (like ❗️➕), even if the spreadsheet changes later or you delete it.</li>
-            <li>An entry with the same title and refraction type as a recurring entry on the same day is left out (a day has one of each), and the spreadsheet's box says so.</li>
-            <li>They count everywhere your budget looks ahead: In Bank, Lowest (through its last day), Search, reminders, and Bob's page.</li>
-            <li>In a budget shared with others, everyone it's shared with sees its spreadsheets and calendars (their links and a calendar's pay settings too), and they're read again on their devices as well. A spreadsheet shared only with admin@prismalplanning.org is read again just for the account that connected it.</li>
-            <li>Turn on <strong>Placeholder</strong> (under the parts) to make every entry it adds a placeholder, like for a list of estimates: they show in yellow, count like any entry until their day passes, then they're deleted instead of staying.</li>
-          </ul>
-
-          <h4>Other Emails</h4>
-          <p>Keep your spreadsheets in a Google account with another email than your Prismal Planning account's? Add that email in Settings, under Email (Add Email), and we email it a link (it works for 24 hours). Once you open it, spreadsheets that Google account shares with admin@prismalplanning.org can be connected to your account, and the email signs in to it too. You can add up to 5, and removing one stops both.</p>
-
-          <h4>On, Off, And Delete</h4>
-          <p>Tap a spreadsheet's name to change it. Turning one off takes its entries off your calendar until you turn it back on (days you changed keep their changes). Deleting one takes its entries off from today on; days you changed become plain entries, and days that passed stay as they were.</p>
-
-          <h4>Problems</h4>
-          <p>When a cell can't be read (like a date that isn't a date, or an Equity account you don't have), the box under that spreadsheet says which cell and how to fix it. The other entries still land.</p>
-
-          <h4>Automated Calendars &amp; Paychecks</h4>
-          <p>Tap Add Calendar. The three buttons at the top of its window pick what the calendar becomes: <strong>$</strong> paychecks in your budget (its shifts, worked out with your pay), <strong>$ with the calendar</strong> both, or <strong>the calendar</strong> alone (its events show on your calendar in a color you pick, as a linked Calendar Fractal, and nothing is added to your budget). A calendar already added for paychecks can be put on your calendar too, or taken off it, from its window; to keep only its events on your calendar, delete it and add it again with the calendar button.</p>
-          <p>Another Prismal Planning account can share one of its Calendar Fractals with you: its link (from that fractal's Share) works here like any calendar's link.</p>
-          <p>The calendar can be one of your own Calendar Fractals (pick it under Calendar when you add one): then the shifts are the entries you add to it on Home, its color and name show beside it, and since it's on your calendar already, it's added as paychecks only (the three buttons hide). One of your own can be read only by your account, so in a budget you share, its paychecks are worked out on your devices; a budget's (Per Budget) can be read by everyone in that budget.</p>
-          <p><strong>Who Is Paid:</strong> Gain (the usual) is your own pay. Cost is for someone you pay by the shifts on the calendar, like a sitter or an employee: each paycheck is a cost on its payday, at what it comes to after the deductions and taxes under Pay (leave those blank for someone paid all of it).</p>
-          <p>Connect the calendar your work shifts are on and fill in your pay, and each paycheck lands on your calendar on its payday, behind a ➕ (like ➕❗️ $950.00 Paycheck), at what it comes to after deductions and taxes.</p>
-          <ol>
-            <li>Verify your email first, like for a spreadsheet.</li>
-            <li>Copy the calendar's subscription link. The ? next to Calendar link says where each calendar app keeps it: Apple's starts with webcal://, Google's is the Secret address in iCal format, and Outlook's is a published calendar's ICS link. Most work scheduling apps have one too.</li>
-            <li>Tap Add Calendar, paste the link, and tap Open Calendar.</li>
-            <li>Under Pay, pick the first paycheck to count and how often you're paid, then fill in your pay, deductions, and taxes. A crystal from the Paycheck Calculator fills in the boxes it has.</li>
-            <li>Check the paychecks it finds under the form, then tap Save Calendar.</li>
-          </ol>
-          <ul>
-            <li><strong>Shifts:</strong> every event with a time is a shift (all-day events aren't, except bonuses), unless Only events with or Leave out events with says otherwise. Events that overlap count once. A shift counts on the day it starts, and one over 24 hours is a piece on each day (so each can be in a different paycheck). Or a shift past midnight can be split at midnight instead, so it can be in two paychecks.</li>
-            <li><strong>Paydays:</strong> every week, every other week, or on days of the month (as many as you're paid on, like the 1st, the 10th, and the 20th: + Add A Payday adds one, and × takes one off), and a payday on a weekend can be paid the Friday before or the Monday after. Each paycheck pays the full workweeks before its payday's week, or the days up to a few days before its payday.</li>
-            <li><strong>Overtime:</strong> hours past the weekly limit (and a daily limit and double time, for places that have them), paid on the week's blended rate (the law's regular rate) or on each hour's own rate.</li>
-            <li><strong>Pay By Event Title:</strong> a shift whose title has a rule's words in it is paid the rule's way: its own hourly and night rates, an extra per hour, a multiplier, a stipend for each shift (taxed, or tax-free like a per diem), its own unpaid break, or as paid time off (paid, but not counted toward overtime), on the days you pick.</li>
-            <li><strong>Pay By Time Or Day:</strong> the hours inside a rule's days and hours are paid its way, like $2.00 more an hour on weekends, or 1.1 times from 10:00 PM to 6:00 AM (Add Weekend Rule and Add Night Rule start one). Each has its days, its hours (blank: all day; an end earlier than the start runs past midnight), and an hourly rate, an extra per hour, or a multiplier. It goes on top of base pay (or a title rule's rate), and when more than one is on at once, like a Saturday night, each counts, in order.</li>
-            <li><strong>Unpaid breaks</strong> come out of each shift that's long enough, and <strong>night pay</strong> is paid in the night hours you pick.</li>
-            <li><strong>Bonuses:</strong> an all-day event with the bonus word and an amount, like Bonus $25, is paid in that week's paycheck.</li>
-            <li><strong>Pay changes:</strong> a raise, a new deduction, or anything else that changes from one paycheck on. Tap Pay Change, pick the day it starts, and fill in only what's new. Paychecks before it stay as they were.</li>
-            <li><strong>Taxes:</strong> FICA (Social Security stops at its 2026 wage base, and Medicare adds 0.9% past $200,000 in a year), then federal and state tax as a percentage, or worked out from your W-4 (federal) and from any state's 2026 rates (pick your state; Oklahoma's come from its own withholding tables, and Arizona's from your A-4 share), with a city or county tax on top if you have one. The ? beside the trickier settings explains them. Overtime can be left out of federal or state tax, all of it or just its extra over straight time. These are estimates: your employer's payroll decides your real paycheck.</li>
-            <li><strong>Look ahead:</strong> paychecks paid further past today aren't added yet, since a schedule that far out may not be done.</li>
-            <li><strong>Paychecks And Shifts</strong> (under each calendar) shows this year's take home, gross, taxes, and hours, the next paycheck, four weeks of shifts with their paydays, and every paycheck with hours. Tap a paycheck to see how it adds up, shift by shift.</li>
-            <li>Calendars are read again when you open Home (at most every 15 minutes on each device) or this page, so added, moved, or deleted shifts change your paychecks from today on. Like a spreadsheet's entries, a paycheck stays as it was once its day passes, one you change for its day keeps your change, and Placeholder makes them all placeholders.</li>
-            <li>Anyone with a calendar's link can see its events, so a calendar with just your shifts keeps the rest of your days private.</li>
-          </ul>
-
+          <h4>From Somewhere Else</h4>
+          <details class="helpTopic" data-topic="sheets" data-beside="#sheetsHeading">
+            <summary>Connecting A Spreadsheet</summary>
+            <p>A spreadsheet you already keep, like a list of bills, can put its entries on your calendar by itself, from today on. They start with a ➕.</p>
+            <ol>
+              <li><strong>Verify your email</strong> first. Send Verification Email, on this page, sends a link that works for 24 hours.</li>
+              <li><strong>Share the spreadsheet:</strong> let anyone with the link view it, or add admin@prismalplanning.org as a viewer, so only you can connect it. The ? beside its link says more.</li>
+              <li><strong>Tap Add Spreadsheet,</strong> paste its link, and tap Open Spreadsheet.</li>
+              <li><strong>For each part of an entry, tap the yellow ➕</strong> to pick its cells: a tab, then from one cell through another. Leave "to" empty for just one cell.</li>
+              <li><strong>Check what it found</strong> under Entries, then tap Save.</li>
+            </ol>
+            <p><button type="button" class="helpLink" data-help="sheetCells">What to put in each part</button>, and <button type="button" class="helpLink" data-help="sheetDaily">how it stays up to date</button>.</p>
+          </details>
+          <details class="helpTopic" data-topic="sheetCells">
+            <summary>A Spreadsheet's Cells</summary>
+            <ul>
+              <li><strong>Only the dates</strong> have to come from the spreadsheet. The title, amount, type, and account can come from cells, or be typed once for all of them.</li>
+              <li><strong>Pick more rows than you use.</strong> Empty ones are skipped, so entries you add later are picked up.</li>
+              <li><strong>Amounts:</strong> <strong>As Written</strong> reads -25 as a cost and 25 as a gain. Most bill lists have no minus signs, so pick <strong>All Costs</strong> for those, or <strong>All Gains</strong> for paychecks. A percent is of the entry's Equity account.</li>
+              <li><strong>Types</strong> in cells are Regular, Hidden, or Transfer. An empty cell is Regular.</li>
+              <li><strong>Accounts</strong> in cells are the account's name, like Savings.</li>
+              <li><strong>Something can't be read?</strong> The box under the spreadsheet says which cell, and how to fix it. The other entries still land.</li>
+              <li><strong>Keep the rest private:</strong> make a second spreadsheet with only what Prismal Planning needs, filled from the first (in Google Sheets, with =IMPORTRANGE), and connect that one.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="sheetDaily">
+            <summary>How It Stays Up To Date</summary>
+            <ul>
+              <li><strong>It's read again</strong> each time you open Home or this page, so changes, new rows, and deleted rows show from today on.</li>
+              <li><strong>Change one entry for its day</strong> on the calendar, and your change stays, even when the spreadsheet changes.</li>
+              <li><strong>Days that passed</strong> stay as they were.</li>
+              <li><strong>The same as a recurring entry?</strong> One with the same title and type on the same day is left out, and the spreadsheet's box says so.</li>
+              <li><strong>Placeholder</strong> makes every entry it adds a guess that goes away once its day passes.</li>
+              <li><strong>Turning it off</strong> takes its entries off until it's back on. <strong>Deleting it</strong> takes them off from today on, and days you changed become plain entries.</li>
+              <li><strong>In a shared budget,</strong> everyone sees its spreadsheets and calendars, their links and pay settings too.</li>
+              <li><strong>A Google account with another email?</strong> Add that email in Settings, under Email, and what it shares with admin@prismalplanning.org can be connected too.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="calendars" data-beside="#calendarsHeading">
+            <summary>Connecting A Calendar</summary>
+            <p>A calendar from somewhere else can do two things, and the three buttons at the top of <strong>Add Calendar</strong> pick which:</p>
+            <ul>
+              <li><strong>$</strong> works your paychecks out from the shifts on it, and puts each one on its payday, behind a ➕.</li>
+              <li><strong>The calendar</strong> shows its events on your calendar, in a color you pick.</li>
+              <li><strong>Both together</strong> does the two.</li>
+            </ul>
+            <h5>How To</h5>
+            <ol>
+              <li><strong>Verify your email</strong> first, like for a spreadsheet.</li>
+              <li><strong>Copy the calendar's subscription link.</strong> The ? beside Calendar link says where each app keeps it.</li>
+              <li><strong>Tap Add Calendar,</strong> paste the link, and tap Open Calendar.</li>
+              <li><strong>For paychecks, fill in Pay:</strong> the first paycheck to count, how often you're paid, your pay, and your deductions and taxes. A crystal from the Paycheck Calculator can fill most of it in.</li>
+              <li><strong>Check the paychecks</strong> it finds under the form, then tap Save Calendar.</li>
+            </ol>
+            <p>Your own Calendar Fractal works too: pick it under Calendar, and the shifts are the entries you add on Home. So does a link another Prismal Planning account shares with you.</p>
+          </details>
+          <details class="helpTopic" data-topic="payRules">
+            <summary>How Your Shifts Are Paid</summary>
+            <ul>
+              <li><strong>Shifts</strong> are the events with a time, unless <strong>Only events with</strong> or <strong>Leave out events with</strong> says otherwise. Ones that overlap count once.</li>
+              <li><strong>Paydays</strong> are every week, every other week, or on days of the month, and one on a weekend can move to the Friday before or the Monday after.</li>
+              <li><strong>Overtime</strong> starts past the weekly limit (or a daily one), on the week's blended rate or each hour's own.</li>
+              <li><strong>Pay By Event Title</strong> gives a shift with certain words its own rate, extra, break, or stipend.</li>
+              <li><strong>Pay By Time Or Day</strong> gives certain hours or days their own pay, like $2.00 more an hour on weekends.</li>
+              <li><strong>Unpaid breaks, night pay, and bonuses</strong> (an all-day event like "Bonus $25") are counted too.</li>
+              <li><strong>Pay Change</strong> is for a raise, or anything else that's new from one paycheck on. Paychecks before it stay as they were.</li>
+              <li><strong>Who Is Paid:</strong> Gain is your own pay. Cost is for someone you pay, like a sitter.</li>
+              <li><strong>Taxes</strong> can be a percent, or worked out from your W-4 and your state's rates. They're estimates: your employer's payroll decides your real paycheck.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="paychecks">
+            <summary>Paychecks And Shifts</summary>
+            <p><strong>Paychecks And Shifts</strong>, under each calendar, shows this year's take home, taxes, and hours, the next paycheck, and four weeks of shifts.</p>
+            <ul>
+              <li><strong>Tap a paycheck</strong> to see how it adds up, shift by shift.</li>
+              <li><strong>The calendar is read again</strong> when you open Home or this page, at most every 15 minutes, so a changed shift changes the paycheck.</li>
+              <li><strong>A paycheck stays as it was</strong> once its day passes, and one you changed for its day keeps your change.</li>
+              <li><strong>Look ahead</strong> limits how far ahead paychecks are added, since a schedule that far out may not be done.</li>
+              <li><strong>Keep it private:</strong> anyone with a calendar's link can see its events, so one with just your shifts is best.</li>
+            </ul>
+          </details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>

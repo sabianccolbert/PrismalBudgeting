@@ -2206,6 +2206,7 @@ window.Fractals = (() => {
       origin: picker,
       size: "small",
       title: "Calendar Fractals",
+      help: "fractals",
       build(form, panel) {
         panel.panel.classList.add("budgetsPanel", "fractalsPanel");
         const box = el("div", "budgetLists");
@@ -2764,6 +2765,7 @@ window.Fractals = (() => {
       origin,
       size: "large",
       title: "New Entry",
+      help: "calendarEntry",
       build(form, panel) {
         panel.panel.classList.add("eventPanel");
         const fields = draft
@@ -2881,6 +2883,7 @@ window.Fractals = (() => {
       origin,
       size: "large",
       title: "Calendar Entry",
+      help: "calendarEntry",
       build(form, panel) {
         panel.panel.classList.add("eventPanel");
         const fractal = data.fractals.find(item => item.id === event.fractal);

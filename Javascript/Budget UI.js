@@ -38,7 +38,7 @@ const BudgetUI = (() => {
   // that is just the panel (Quick Budget). build(form, panel) adds the fields and buttons.
   // closable: false leaves out the × and Escape. stacked: true opens it over the open panel (which waits
   // under it, and comes back when it closes) instead of closing that one.
-  function openPanel({ origin, size = "large", title, build, closable = true, inline = false, stacked = false }) {
+  function openPanel({ origin, size = "large", title, help = "", build, closable = true, inline = false, stacked = false }) {
     // (From a button in a window of the page's own, like Home's View: it takes that window's place, out of the same button)
     const from = origin?.closest?.(".toolBox");
     if (from) {
@@ -64,6 +64,7 @@ const BudgetUI = (() => {
     const header = element("header", "panelHeader");
     header.setAttribute("role", "none");
     header.appendChild(element("h2", "", title));
+    if (help && window.Help?.has(help)) header.appendChild(window.Help.button(help));
     // (The × sits in the window's top right corner, and follows down a long one as the page scrolls, like Help's)
     const corner = element("div", "panelCorner");
     const closeButton = element("button", "panelClose", "×");
@@ -2452,6 +2453,7 @@ const BudgetUI = (() => {
       size: "small",
       stacked,
       title: `${inHistory ? showDate(date) : showDay(date)} Entry`,
+      help: "editing",
       build(form, panel) {
         const display = renderEntryLine(line, lineIndex, date);
         display.classList.add("panelEntry");
@@ -2652,15 +2654,7 @@ const BudgetUI = (() => {
     if (!stacked) document.dispatchEvent(new CustomEvent("entry:opened", { detail: { panel: opened, kind: "budget", date, line } }));
   }
 
-  // What the "?" in the window that asks about moving an entry off a day before today explains
-  const CATCHUP_HELP = [
-    ["What makes one: ", `tapping In Bank on ${OPENED_DAY} and typing what your bank says adds a Regular entry titled Catchup on that day for the difference, so In Bank matches your bank.`],
-    ["What it does: ", "that day's In Bank is then what your bank said. A change to a day before today, on or before your last Catchup, leaves In Bank as it is, since your bank already counted whatever really happened."],
-    ["After it: ", "a change to a day after your last Catchup changes In Bank from that day on, and so does a change to today or a later day. With no Catchup yet, every change does."],
-    ["An entry moved: ", "it leaves In Bank as it is on its old day when that day is on or before your last Catchup, and it counts on its new day when that day is after your last Catchup, or today or later."]
-  ];
-
-  // An entry is about to move off a day before today: a window over the form says what happens to In Bank (with a "?" on
+  // An entry is about to move off a day before today: a window over the form says what happens to In Bank (its ? is on
   // Catchup entries), and Okay (only) goes on with the move
   function confirmPastMove(origin, okay) {
     openPanel({
@@ -2668,9 +2662,9 @@ const BudgetUI = (() => {
       size: "small",
       stacked: true,
       title: "Moving This Entry",
+      help: "catchup",
       build(form, panel) {
         const note = field("In Bank", element("p", "panelText", 'The "In Bank" amount for any day before the last "Catchup" entry will not be changed.'));
-        addFieldHelp(note, "What a Catchup entry is, and how it works", helpList(CATCHUP_HELP));
         form.append(note, buttonRow([
           { label: "Okay", kind: "primary", type: "submit" },
           { label: "Cancel", onClick: () => panel.close() }
@@ -2871,6 +2865,7 @@ const BudgetUI = (() => {
       origin,
       size: "large",
       title: "New Entry",
+      help: "entry",
       build(form, panel) {
         const fields = newEntryFields({ date, accounts: otherAccounts(), autoType: autoTypeOn });
         // More Start Days (with the calendar on the page): the same entry on other days too, in one change
@@ -2986,6 +2981,7 @@ const BudgetUI = (() => {
         origin: lineEl,
         size: "small",
         title: `${showDay(date)} In Bank`,
+        help: "catchup",
         build(form, panel) {
           form.append(element("p", "panelText", `Your last Catchup is on ${showDate(catchup)}, so In Bank on the days before it stays as it is. To match your bank, tap In Bank on that day or a later one.`), buttonRow([{ label: "Okay", kind: "primary", onClick: () => panel.close() }]));
         }
@@ -2996,6 +2992,7 @@ const BudgetUI = (() => {
       origin: lineEl,
       size: "small",
       title: `${showDay(date)} In Bank`,
+      help: "catchup",
       build(form, panel) {
         // (Negative is for a bank account that's below zero)
         const balance = amountField({

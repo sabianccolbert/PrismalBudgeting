@@ -350,6 +350,8 @@ window.Lists = (() => {
     editGroups.id = "editGroupsButton";
     top.replaceChildren(groups.el, buttons);
     top.hidden = false;
+    const settings = document.getElementById("shoppingSettings"); // (Not on a Quick Lists icon's page)
+    if (settings) settings.hidden = group.id !== LISTS_SHOPPING;
     const newItem = document.getElementById("newItemButton");
     if (newItem) newItem.disabled = false;
 
@@ -385,6 +387,7 @@ window.Lists = (() => {
     heading.id = `listHeading-${list.id}`;
     card.setAttribute("aria-labelledby", heading.id);
     card.append(heading);
+    if (group.id === LISTS_SHOPPING && list.id === LISTS_SHOPPING) window.Help.beside(heading, "shopping");
     if (editingLists) {
       card.classList.add("isEditing");
       const shopping = group.id === LISTS_SHOPPING && list.id === LISTS_SHOPPING;
@@ -600,6 +603,7 @@ window.Lists = (() => {
       origin,
       size: "large",
       title: item ? "List Item" : "New Item",
+      help: "items",
       build(form, panel) {
         const groupPick = BudgetUI.selectField({ label: "Group", options: data().groups.map(one => ({ value: one.id, label: one.name })), value: group });
         const listPick = BudgetUI.selectField({ label: "List", options: [], value: "" });
@@ -653,6 +657,7 @@ window.Lists = (() => {
       origin,
       size: "small",
       title: "Edit Groups",
+      help: "groups",
       build(form, panel) {
         const box = el("div", "listGroups");
         const draw = () => {

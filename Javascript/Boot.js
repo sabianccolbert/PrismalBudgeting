@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.24.2026.B";
+  const SITE_VERSION = "12.25.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,47 +26,48 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "8f6ab1ca51",
-    "/Javascript/Budget Pages.js": "8310780f2a",
-    "/Javascript/Budget Search.js": "37864917c7",
-    "/Javascript/Budget UI.js": "bf5dd8b99e",
-    "/Javascript/Budgets.js": "41b12c2d63",
+    "/Javascript/Bob Page.js": "27fd056b03",
+    "/Javascript/Budget Pages.js": "a8c4db137a",
+    "/Javascript/Budget Search.js": "3bbc43ab5c",
+    "/Javascript/Budget UI.js": "5cf29b4666",
+    "/Javascript/Budgets.js": "7d6514b5ab",
     "/Javascript/Calendar Look.js": "b44d2c9baa",
-    "/Javascript/Calendar Page.js": "9f8a4bd8ca",
-    "/Javascript/Calendars Page.js": "9fca52a3d5",
+    "/Javascript/Calendar Page.js": "5def48ba36",
+    "/Javascript/Calendars Page.js": "1021b543f1",
     "/Javascript/Calendars.js": "089529d964",
     "/Javascript/Classic Days.js": "2f73a198d5",
     "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "374a164f00",
     "/Javascript/Debug.js": "8ebdd719db",
     "/Javascript/Dock.js": "40689b0655",
-    "/Javascript/Fractals.js": "02143cdf43",
-    "/Javascript/Frame.js": "bc4ee057e3",
+    "/Javascript/Fractals.js": "2f0122b5ad",
+    "/Javascript/Frame.js": "ed42741c18",
+    "/Javascript/Help.js": "3292b89419",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Icons.js": "e0f0f5c704",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
-    "/Javascript/Kitchen UI.js": "f69756b172",
+    "/Javascript/Kitchen UI.js": "f274b97957",
     "/Javascript/Kitchen.js": "d339b9dfe7",
-    "/Javascript/Layout.js": "4bb8f4a213",
+    "/Javascript/Layout.js": "b53aee1874",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "6d82de57dd",
-    "/Javascript/Lists.js": "b22827ff02",
-    "/Javascript/Login.js": "e8482074c7",
+    "/Javascript/Lists.js": "a8f74044e7",
+    "/Javascript/Login.js": "edcaa36241",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "07503eea2d",
     "/Javascript/Passkeys.js": "5bb712fb48",
     "/Javascript/Process Budget.js": "2694f598b7",
-    "/Javascript/Quick Calendar.js": "6a3be87c66",
-    "/Javascript/Quick Entry.js": "becfc07377",
+    "/Javascript/Quick Calendar.js": "08c738fb89",
+    "/Javascript/Quick Entry.js": "d3b50a0200",
     "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
-    "/Javascript/Recipes Page.js": "1e4d556753",
+    "/Javascript/Recipes Page.js": "552c32adab",
     "/Javascript/Session.js": "db2dcab759",
-    "/Javascript/Settings Page.js": "f7af5ecf94",
+    "/Javascript/Settings Page.js": "b319534b51",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "0cb3bd147a",
+    "/Javascript/Snapshot Page.js": "24f27c3a63",
     "/Javascript/Sounds.js": "8bfdf488a6",
-    "/Javascript/Spreadsheets Page.js": "246f0c1a7a",
+    "/Javascript/Spreadsheets Page.js": "c4bd2f7b78",
     "/Javascript/Spreadsheets.js": "796342cd5c",
     "/Javascript/Sprites.js": "09b7f6c93b",
     "/Javascript/Starfield Setup.js": "01d4122a3f",
@@ -116,8 +117,8 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "32293d5597",
-    "/classic.css": "27d1f10b86",
+    "/budgetStyle.css": "6ea4c3f6f2",
+    "/classic.css": "0ac09cf4ca",
     "/stylesheet.css": "33582bac18",
     "/themes.css": "74b5299476"
   };
@@ -1203,6 +1204,7 @@
       scripts.push(...STYLE_SCRIPTS.weeks.filter(() => page === "home" || page === "quickcal"));
       scripts.push("/Javascript/Process Budget.js");
       scripts.push(...STYLE_SCRIPTS.days);
+      scripts.push("/Javascript/Help.js"); // What the ? beside things opens (before the scripts that draw them)
       scripts.push("/Javascript/Budget UI.js");
       // The budget's recipes, Pantry, and meals: every signed-in budget page (a meal's day uses the Pantry, and the
       // reminders' plan counts them), and the Quick Calendar page, which shows the Meals fractal

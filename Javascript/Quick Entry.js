@@ -1,5 +1,5 @@
 // Quick Budget: the page a home screen icon opens (quick.html?key=...). It's the calendar's New Entry
-// form with no login. The key in the link comes from Home's Quick Budget button (made
+// form with no login. The key in the link comes from Home's Quick Budget Icon window (made
 // while signed in) and can only queue entries, which the budget adds the next time it opens on the device that made
 // the icon, or which wait on its Home to be added or deleted on another device (see holdQuickEntries in Process
 // Budget.js), and change or delete the ones it queued until a budget has
@@ -86,7 +86,7 @@ document.getElementById("copyQuickLink")?.addEventListener("click", async () => 
 // =====================================================================
 
 async function checkQuickKey() {
-  // Without a key there's nothing this page can do: sign in instead (Home's Quick Budget button makes one)
+  // Without a key there's nothing this page can do: sign in instead (Settings' Home Screen Icons makes one)
   if (!quickKey) {
     transitionTo("/login.html", true);
     return;

@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Business</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -67,30 +67,37 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Business Help</h3>
-          <p>The Business page is for a budget its owner turned Business Mode on for (Budgets, Calendars &amp; Spreadsheets, in the Menu, under Budgets). Only that budget has it; your other budgets stay as they are.</p>
-
-          <h4>How Entries Count</h4>
-          <ul>
-            <li>The entry's refraction type decides it: a <strong>❗️ Regular</strong> or <strong>✖️ Hidden</strong> gain is revenue, and a cost is an expense. A <strong>⭕️ Transfer</strong> counts nowhere: money moving between the business's own accounts, a loan borrowed or paid back, or sales tax collected or paid.</li>
-            <li>In Business Mode, the refraction types have three more: <strong>🏷️ Asset</strong> (something the business owns, bought or sold with its money), <strong>📥 Contribution</strong> (an owner putting money in), and <strong>📤 Distribution</strong> (an owner taking money out). Each changes In Bank like a Transfer, or with <strong>No money went through the business's account</strong> on, In Bank stays the same (something an owner gave, a cost an owner paid themselves, or a write-off). With more than one owner, pick whose it is under <strong>Owner</strong>.</li>
-            <li>An Asset, Contribution, or Distribution goes by its title: every entry with that title is the same type, for the same owner, and typing that title in New Entry picks it again, the way its last entry went.</li>
-            <li>An entry counts once its day has passed (days before today), from History and the calendar, each year on its own.</li>
-            <li><strong>Help With Business Entries</strong>, beside Help at the bottom of Home, says how to enter each kind of business money: assets bought or given by an owner, contributions, distributions, loans, sales tax, owners' taxes, and write-offs.</li>
-          </ul>
-
-          <h4>What It Shows</h4>
-          <ul>
-            <li><strong>Revenue</strong> and <strong>Expenses</strong> add up their entries, and <strong>Profit</strong> is the two together.</li>
-            <li><strong>Assets</strong> adds up its entries, and each owner shows what they put in (gains), took out (costs), and the two together.</li>
-            <li>A budget with titles kept in <strong>Loans</strong>, <strong>Sales Tax</strong>, <strong>Tax Payments</strong>, or <strong>Asset Purchases</strong> from before shows those too (and their rows on Taxes): those titles still count there, whatever their type.</li>
-            <li><strong>Taxes</strong> has the year's figures whoever does the business's taxes asks for: revenue, expenses, and profit; what was paid for assets, and their value at the year's end; and each owner's contributions, distributions, and capital at the year's end (what they put in, less what they took out, with an equal share of the profit since the budget's first day). <strong>Download For An Accountant</strong> saves the year's entries and those figures as a .csv file.</li>
-            <li>Each category's entries are listed under it, newest first: tap its name to open or close the list.</li>
-            <li>Pick another year at the top to see that one.</li>
-          </ul>
-
-          <h4>Owners</h4>
-          <p>Tap <strong>Edit Owners</strong> under Owners to add the business's owners by name (or change one's name), then enter what each puts in or takes out as their Contributions and Distributions. An owner whose Contributions or Distributions still have entries can't be taken out until those are another owner's: rename one instead.</p>
-          <p>These are estimates from your entries, not tax or legal advice.</p>
+          <p>The Business page adds up a business's year from its budget's entries. Its owner turned Business Mode on for this budget, and your other budgets stay as they are. These are estimates from your entries, not tax or legal advice.</p>
+          <p class="helpHint">Tap a line below to read about it.</p>
+          <details class="helpTopic" data-topic="businessCounts">
+            <summary>How Entries Count</summary>
+            <ul>
+              <li><strong>❗️ Regular or ✖️ Hidden:</strong> a gain is revenue, and a cost is an expense.</li>
+              <li><strong>⭕️ Transfer</strong> counts nowhere: money between the business's own accounts, a loan borrowed or paid back, or sales tax.</li>
+              <li><strong>🏷️ Asset</strong> is something the business owns, bought or sold.</li>
+              <li><strong>📥 Contribution</strong> is an owner putting money in, and <strong>📤 Distribution</strong> is one taking money out. With more than one owner, pick whose it is.</li>
+              <li><strong>No money went through the business's account:</strong> turn it on for something an owner gave the business, a cost an owner paid themselves, or a write-off. In Bank stays the same.</li>
+              <li><strong>The last three go by their title:</strong> every entry with that title is the same type, for the same owner.</li>
+              <li><strong>When:</strong> an entry counts once its day has passed.</li>
+            </ul>
+            <p><strong>Help With Business Entries</strong>, at the bottom of Home, says how to enter each kind of business money.</p>
+          </details>
+          <details class="helpTopic" data-topic="businessShows">
+            <summary>What It Shows</summary>
+            <ul>
+              <li><strong>Profit</strong> is Revenue less Expenses.</li>
+              <li><strong>Assets</strong> adds up what the business bought and sold, and each owner shows what they put in and took out.</li>
+              <li><strong>Taxes</strong> has the figures whoever does the business's taxes asks for, and <strong>Download For An Accountant</strong> saves them with the year's entries as a .csv file.</li>
+              <li><strong>Tap a category</strong> to see its entries, newest first, and pick another year at the top.</li>
+              <li><strong>Loans, Sales Tax, Tax Payments, or Asset Purchases</strong> show too when a title was put in one before.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="businessOwners">
+            <summary>Owners</summary>
+            <p><strong>Edit Owners</strong> adds the business's owners by name, or changes one's name. What each puts in or takes out is entered as a Contribution or a Distribution.</p>
+            <p>An owner who still has those entries can't be taken out: rename them instead.</p>
+          </details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>

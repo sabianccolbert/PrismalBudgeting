@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Bob</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -73,77 +73,112 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Bob Help</h3>
-          <p>Bob looks over your budget for you. His card on Home keeps to the basics (days below $0, uncommon recurring entries, Upcoming entries, and the day's affirmation), and tapping it opens this page, where he works out the rest. It's also in the Menu.</p>
-
-          <h4>The Cards</h4>
-          <ul>
-            <li><strong>Bob's Highlights</strong>, at the top, has a line from each card that's on. A line that needs a look is red-orange.</li>
-            <li><strong>Bob's Bits</strong> has a row for each of his cards (Goals, his tips, and Business, for a budget with Business Mode on), with what it says right now and whether it's On or Off. Tap a row to open that card in a window: its switch is there, it starts off, and turning one on or off is saved with your budget, so every device you use (and anyone you share it with) sees the same cards. What a card opens goes over its window, and closing that brings the card back.</li>
-            <li>Under it, the <strong>Spectrum Graph</strong> and <strong>Data</strong>'s four cards fold open and shut: tap a title. A shut one shows its first figure by its title, and this browser remembers which are open. <strong>Wavelength Planning</strong> is a card of its own under Bob's Bits: tap its title to open or shut it, and its switches are beside it. On a wide screen, Bob's Bits and Wavelength Planning are at the left and these at the right.</li>
-            <li>The little <strong>?</strong> after each card's title says what the card is for.</li>
-            <li><strong>Warnings:</strong> a card that's on has a Warnings switch beside its own, at the card's top right in its window. With it on, when that card needs a look (its line in Bob's Highlights is red-orange), Bob says so on his card on Home, with <strong>See it ›</strong> to open the card here, and his card moves up over the calendar. <strong>Okay</strong> there puts those warnings away, and his card back down, for the rest of the day, on that device (each device gets them once); one that says something new shows again.</li>
-            <li><strong>In Bank And Equity</strong> has a list for what Lowest counts: In Bank (Default), or one of your Equity accounts (the same choice as on Home).</li>
-            <li>Tapping a row with a ›, a button, or a stretch of the spectrum opens what's behind it in a window over the page.</li>
-          </ul>
-
-          <h4>Spectrum Graph</h4>
-          <p>One graph to compare anything on this page: In Bank, the Total, your Equity accounts, tracker rows (a whole row, or one of its aliases in the second list), each wavelength's costs week by week, and Bob's own figures, like purchases added up or what's spent each week. Pick a line and tap <strong>Add</strong> (up to 12); the × beside a line takes it off. It starts on In Bank, and the lines are kept with your budget, so every device shows the same ones.</p>
-
-          <h4>Data</h4>
-          <p>What Bob works everything out from, in three cards: <strong>In Bank And Equity</strong> (In Bank today with the lowest it gets, and your Equity accounts today, each one's balance, Max, and interest), <strong>Paydays And Spending</strong> (your paydays, where a payday is a Regular gain from a recurring entry or a connected spreadsheet, with what usually goes out between them; what you spent besides recurring bills in the last 7 days and in a usual week; your <strong>Purchases</strong>, the last 30 days' with the ones still to come before the lowest day and your Catchup entries, in one window; and when your History starts), and <strong>Bills And The Tracker</strong> (the tracker, with what your recurring entries come to each month, and big bills ahead). Money going out shows below $0, in red. Tap a row with a › to see what's behind it. Payday and Spending Pace need 4 months of History. Your goals' graph is under Goals (Goals Over Time), and each wavelength's week by week is under Wavelength Planning.</p>
-
-          <h4>Tracker</h4>
-          <p>The <strong>Tracker</strong> row (in Bills And The Tracker) opens the tracker: what each row came to from <strong>From</strong> through <strong>To</strong> (the last 3 months to start; pick any other days, and a day after today counts what's planned). This device keeps the days you pick, and <strong>Last 3 Months</strong> goes back to the usual.</p>
-          <ul>
-            <li>Each row counts the entries its aliases point to. An alias is an entry title, set to count <strong>All</strong> of its amounts, only its <strong>Costs</strong>, or only its <strong>Gains</strong>. If more than one row has the same alias, each of those rows counts it.</li>
-            <li>Tap a row to see what each of its aliases came to, with a line graph of the row's Total and each alias, added up day by day. <strong>Change Row</strong> there changes its title and aliases, or deletes it.</li>
-            <li><strong>New Row</strong> adds a row. <strong>Edit</strong> moves rows (hold a row's ≡ and drag it), adds sections (+ Section), and deletes the rows you check. In Edit, tap a section's name to change it; out of Edit, a tap on a section's heading folds its rows away or opens them.</li>
-            <li>The search box shows only the rows with what you type in their title or aliases, like "food" or "gas".</li>
-            <li>Rows leave out ⭕️ Transfers, since most transfers aren't real costs or gains. Turn on a row's "Count ⭕️ Transfers in this row" switch (in Change Row) for one that should count them (its title then starts with ⭕️). ✖️ Hidden entries always count.</li>
-            <li>A row whose entries pay into an Equity account with interest (like a credit card payment) gets an <strong>Add Their Interest</strong> switch (in Change Row, and for Transfers in its window). On to start, the row adds that account's interest too; off leaves it to the <strong>Interest</strong> row, which has it either way.</li>
-            <li><strong>Costs</strong>, <strong>Gains</strong>, <strong>Transfers</strong>, <strong>Interest</strong>, and <strong>Undefined</strong> fill in by themselves, so they can't be changed or deleted (the ? beside each says what it counts). Undefined lists the titles no row counts yet: add one as an alias to a row to move it out.</li>
-            <li>To see the entries behind a row, search for its title with the Tracker button in Home's Search.</li>
-            <li><strong>Recurring Entries Each Month</strong> (at the bottom of the Tracker's window) lists each recurring entry, how often it lands, and what it comes to in a month, with the bills and gains added up.</li>
-          </ul>
-
-          <h4>Line Graphs</h4>
-          <p>A row that can have one has a line graph at the bottom of its window. <strong>Start date</strong> is the first day it draws, and <strong>Show through</strong> starts on today; pick a later day to see what your budget expects, drawn dashed. Point at it (or tap it) to read a day, and <strong>See the numbers</strong> shows the same figures as a table.</p>
-          <p>Tap a name under it to change how that line is drawn, one step at a time: <strong>Separate</strong> (its own line), <strong>Red</strong>, <strong>Blue</strong>, then <strong>Hidden</strong>. Every line set to Red is added together into one thicker red line, and every line set to Blue into one blue line, so you can see a few as one, like Coffee, Coffees, and Drinks. <strong>All</strong>, after the <strong>?</strong> at the start of the list, sets every line the same way at once; it turns grey while the lines are set differently (tap it then to set them all back to Separate).</p>
-
-          <h4>Equity</h4>
-          <p>The Equity row (in In Bank And Equity) opens In Bank, each Equity account, and the Total, with what each holds now (and the most it can hold), and what your budget says it will hold on the day in the box at the top of the third column (counting recurring entries, connected spreadsheets' and calendars' entries, Upcoming, and interest). Pick any day from tomorrow to 10 years ahead; this device remembers it, and starts on 6 months ahead. When an account has interest, an Interest column shows what it gets (or, below $0, pays) from today through that day, and a line under the account says how it's worked out. A car loan, mortgage, or credit card below $0 says the day it's <strong>paid off</strong> with everything planned, and the graph runs through that day. When a recurring payment into it keeps going after that (taking money from In Bank and putting the account above $0), a note says so, with what its last payment needs when that's less than the others, and <strong>End It Then</strong> sets that payment's End Date to the payoff day.</p>
-
-          <h4>Goals</h4>
-          <ul>
-            <li>Tap <strong>New Goal</strong> to set one: what it's for (In Bank, the Total, or an Equity account), its amount (or a % of what that holds today, which stays that amount), and if you like, a title and a day to reach it by. A credit card's goal can be $0.00, for paid off.</li>
-            <li>Each goal shows what it's for now, how far along it is, and what Bob says: <strong>On track</strong> when your budget gets it there by itself; otherwise how much to set aside from each payday until its day (or, for In Bank and the Total, how much less to spend), counting a credit card's interest as it shrinks. It's helpful to put those payments in as a recurring entry, so your budget counts them.</li>
-            <li><strong>In danger</strong> means it's at risk: setting that much aside would take In Bank below $0, it's more than usually goes out between paychecks, no paycheck lands before its day, or its day passed. A goal with no day says when your budget gets it there, or what reaching it in a year would take.</li>
-            <li><strong>How You'll Get There</strong> (at the bottom of a goal's window): fill in any two of how often (every so many days, weeks, or months), how much each time, and By, and Bob works out the third (in grey slanted letters). With only one, how often starts as every month (and with only how often, By starts a year from now). Filling in a third clears the one you filled in first. Payments start tomorrow. Once one is worked out, <strong>Add Recurring</strong> (for a goal for an Equity account) opens a new recurring Transfer with all of it filled in: the title, the account, the amount, how often, the first day, and the last.</li>
-            <li>A goal can follow an Accrual Calculator gem (pick it in <strong>Gem</strong>, or tap Add To Goals in the calculator). A gem with In Bank or an Equity account sets what the goal is for and its amount, and when the gem changes, so does the goal. The goal also says when the gem's payments get it there.</li>
-            <li>Tap a goal to change or delete it.</li>
-          </ul>
-
-          <h4>Wavelength Planning</h4>
-          <ul>
-            <li>Your wavelengths are what your money is for. They start as <strong>Needs</strong> (like rent and groceries), <strong>Wants</strong> (like eating out), and <strong>Future</strong> (like savings, or paying down a card), but they're yours: tap <strong>Add Or Change Wavelengths</strong> to add your own, rename them, put them in order (the first is the longest wavelength, red, and the last the shortest, violet), take some out, or add more, from 1 to 10.</li>
-            <li>Once this card is on, every form that adds or changes an entry (New Entry, an entry's options, Recurring Entries, and the Quick Budget icon) asks at the bottom for its <strong>Wavelength</strong>, with a button for each of yours and <strong>Undefined</strong> (always there).</li>
-            <li>It's that entry's own (a recurring entry's is every day it lands on). Turn on <strong>Per Title</strong> under it (its ? explains it) to put the title on it instead: every entry with that title, on every day, past and future, except one given a wavelength of its own. Turning the card off hides the question but keeps what each entry and title has. Taking a wavelength out leaves its entries and titles on Undefined.</li>
-            <li><strong>Goals:</strong> in Add Or Change Wavelengths, each wavelength (and Undefined) can have a goal: an amount (like 300) or a percent of your Regular gains (like 20%), per a number of days, weeks, or months. The card shows how much of each is used, and once one is 85% used, it needs a look (and with Warnings on, Bob says so on Home). A goal can hold back spending you want less of, like fast food or gambling: give it a wavelength of its own with a goal (the ? beside Goals in that window says how).</li>
-            <li><strong>Max:</strong> each wavelength (and Undefined) can have a max too, in Add Or Change Wavelengths: an amount it shouldn't pass, the biggest share of your spending it should be, or both. Wherever it shows, it says where it stands, like $250.00/$300.00 and 45%/50%, orange once it's 85% of the way there and red past it.</li>
-            <li><strong>Days</strong> picks what the spectrum adds up: the <strong>Past</strong> number of days, weeks, or months (it starts on the last 30 days), <strong>Since Last Paycheck</strong>, or <strong>From And To</strong>, from one day through another. A line under it says which days they are. This device remembers each card's own: this one, and each Wavelength Planning card on the Snapshot page.</li>
-            <li>The spectrum adds up what each wavelength cost in those days, as one bar with a wave along it, long at the left and shorter toward the right, like light. Each wavelength's stretch is as wide as its share. Each title counts by what its entries come to together, so a refund takes off what it cost. Point at a stretch to see its amount, or tap it (or its name under the bar) to see its titles, biggest first, with each one's share.</li>
-            <li>What's Undefined shows under the spectrum: tap it for a list of those titles, with a button for each wavelength under each one, to put the title on one from there (Per Title).</li>
-          </ul>
-
-          <h4>Bob's Tips</h4>
-          <ul>
-            <li><strong>Payday:</strong> about how much usually goes out between paychecks besides your recurring bills, from your last 4 months, and on a payday, a heads-up to spend carefully.</li>
-            <li><strong>Spending Pace:</strong> the last 7 days' spending besides recurring bills, next to a usual week. When it's $50 and 25% over, Bob says so.</li>
-            <li><strong>Big Bills:</strong> bills of $200 or more in the next 60 days that don't come every month (like a yearly bill, or a one-time cost added for a later day), and how much to set aside from each paycheck until the next one. Never a bill that comes every month or more often, like rent.</li>
-            <li><strong>Weekly Check:</strong> on Sundays, a reminder to compare In Bank with your bank, add what's missing, or tap that day's In Bank on Home and type what your bank says for a Catchup entry.</li>
-            <li><strong>Catchup Entries:</strong> your Catchup entries from the last 30 days added up. At $100 or more, purchases are slipping by, so try adding each one as it happens.</li>
-            <li><strong>Refunds:</strong> when Lowest in bank after today goes below $0, the purchases from the last 30 days (or still to come by that day) that a refund, or skipping one, would cover it with.</li>
-          </ul>
+          <p>Bob looks over your budget for you. His card on Home keeps to the basics, and here he works out the rest: goals, where your money goes, and tips.</p>
+          <p class="helpHint">Tap a line below to read about it. The same help is behind the small ? beside things.</p>
+          <details class="helpTopic" data-topic="bits">
+            <summary>Bob's Cards And Warnings</summary>
+            <ul>
+              <li><strong>Bob's Highlights</strong> has a line from each card that's on. A red-orange line needs a look.</li>
+              <li><strong>Bob's Bits</strong> has a row for each of his cards. Tap one to open it, and turn it on or off with its switch. They start off, and everyone the budget is shared with sees the same ones.</li>
+              <li><strong>Warnings</strong> (a switch beside a card's own) lets that card speak up on Home when it needs a look. Bob's card there moves over the calendar until you tap <strong>Okay</strong>, which puts it away for the day on that device.</li>
+              <li><strong>The other cards</strong> open and shut by their titles, and this browser remembers which are open.</li>
+              <li><strong>The ? after a title</strong> says what that card is for.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="goals">
+            <summary>Goals</summary>
+            <ul>
+              <li><strong>New Goal</strong> sets one: what it's for (In Bank, the Total, or an Equity account), its amount, and if you like, a day to reach it by. A credit card's goal can be $0.00, for paid off.</li>
+              <li><strong>On track</strong> means your budget gets it there by itself. If it doesn't, Bob says how much to set aside from each payday.</li>
+              <li><strong>In danger</strong> means it's at risk, like when setting that much aside would take In Bank below $0, or its day has passed.</li>
+              <li><strong>How You'll Get There</strong> (in a goal's window): fill in any two of how often, how much, and by when, and Bob works out the third. <strong>Add Recurring</strong> makes the payment for you.</li>
+              <li><strong>A goal can follow a gem</strong> from the Accrual Calculator, and it changes when the gem does.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="wavelengths">
+            <summary>Wavelength Planning</summary>
+            <p>Wavelengths are what your money is for. They start as <strong>Needs</strong>, <strong>Wants</strong>, and <strong>Future</strong>, and you can have up to 10 of your own.</p>
+            <ul>
+              <li><strong>Add Or Change Wavelengths</strong> names them, orders them, and gives each a goal or a max.</li>
+              <li><strong>Once it's on</strong>, every entry form asks for the entry's wavelength. <strong>Per Title</strong> puts every entry with that title on it.</li>
+              <li><strong>The spectrum</strong> shows what each one cost, as wide as its share. Tap a stretch to see its titles.</li>
+              <li><strong>Days</strong> picks which days it adds up, on this device.</li>
+              <li><strong>Undefined</strong> is what you haven't picked one for. Tap it to give those titles one.</li>
+              <li><strong>Turning it off</strong> hides the question, and keeps everything you picked.</li>
+            </ul>
+            <p><button type="button" class="helpLink" data-help="waveGoals">Goals and maxes</button> keep a wavelength in check.</p>
+          </details>
+          <details class="helpTopic" data-topic="waveGoals">
+            <summary>A Wavelength's Goal And Max</summary>
+            <p>Both are set in <strong>Add Or Change Wavelengths</strong>.</p>
+            <ul>
+              <li><strong>A goal</strong> is an amount, or a percent of your Regular gains, for each so many days, weeks, or months. The card shows how much of it is used, and at 85%, it needs a look.</li>
+              <li><strong>A max</strong> is an amount it shouldn't pass, the biggest share of your spending it should be, or both. It turns orange at 85% of the way there, and red past it.</li>
+              <li><strong>To spend less on something</strong>, like fast food, give it a wavelength of its own with a goal.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="spectrum">
+            <summary>Spectrum Graph</summary>
+            <p>One graph to compare anything on this page: In Bank, the Total, your Equity accounts, tracker rows, each wavelength, and Bob's own figures.</p>
+            <ul>
+              <li><strong>Add</strong> puts the line you picked on it, up to 12, and the × beside a line takes it off.</li>
+              <li>The lines are kept with your budget, so every device shows the same ones.</li>
+            </ul>
+            <p><button type="button" class="helpLink" data-help="graphs">How line graphs work</button></p>
+          </details>
+          <details class="helpTopic" data-topic="data">
+            <summary>Bob's Data</summary>
+            <p>What Bob works everything out from, in three cards. Tap a row with a › to see what's behind it.</p>
+            <ul>
+              <li><strong>In Bank And Equity:</strong> In Bank today, the lowest it gets, and your Equity accounts. Its list picks whose balance Lowest counts.</li>
+              <li><strong>Paydays And Spending:</strong> your paydays, what usually goes out between them, and your purchases. Payday and Spending Pace need 4 months of History.</li>
+              <li><strong>Bills And The Tracker:</strong> what your recurring entries come to each month, big bills ahead, and the tracker.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="tracker">
+            <summary>The Tracker</summary>
+            <p>The tracker adds up what you spend and earn on the things you pick, like Food or Gas, from one day through another.</p>
+            <ul>
+              <li><strong>New Row</strong> adds one. Its <strong>aliases</strong> are the entry titles it counts, and each can count all of a title's amounts, only its costs, or only its gains.</li>
+              <li><strong>Tap a row</strong> to see what each alias came to, with a graph. <strong>Change Row</strong> changes it.</li>
+              <li><strong>Costs, Gains, Transfers, Interest, and Undefined</strong> fill in by themselves. Undefined lists the titles no row counts yet.</li>
+              <li><strong>Transfers</strong> aren't counted, unless a row's <strong>Count ⭕️ Transfers</strong> switch is on. Hidden entries always are.</li>
+              <li><strong>Add Their Interest</strong> counts the interest of the account a row pays into, like a credit card's.</li>
+              <li><strong>To see the entries behind a row</strong>, search for its title with the Tracker button in Search.</li>
+            </ul>
+            <p><button type="button" class="helpLink" data-help="tables">Edit</button> moves rows, groups them, and deletes them.</p>
+          </details>
+          <details class="helpTopic" data-topic="equityAhead">
+            <summary>Equity, Looking Ahead</summary>
+            <p>The Equity row (in In Bank And Equity) shows what In Bank and each account hold now, and what your budget says they'll hold on a day you pick, up to 10 years ahead.</p>
+            <ul>
+              <li><strong>Interest</strong> shows what each account gets, or pays, through that day.</li>
+              <li><strong>Paid off:</strong> a loan or card says the day it gets there with everything planned.</li>
+              <li><strong>End It Then</strong> stops a payment that would keep going after that.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="graphs">
+            <summary>Line Graphs</summary>
+            <ul>
+              <li><strong>Start date</strong> is the first day it draws, and <strong>Show through</strong> is the last. Days after today are dashed: they're what your budget expects.</li>
+              <li><strong>Point at it, or tap it,</strong> to read a day. <strong>See the numbers</strong> shows them as a table.</li>
+              <li><strong>Tap a name under it</strong> to change its line: its own line, then added in with the others set to Red, then with the ones set to Blue, then hidden. That way a few can be seen as one, like Coffee and Drinks.</li>
+              <li><strong>All</strong> sets every line the same way at once.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="tips">
+            <summary>Bob's Tips</summary>
+            <ul>
+              <li><strong>Payday:</strong> about how much usually goes out between paychecks besides your bills, and a heads-up on payday.</li>
+              <li><strong>Spending Pace:</strong> the last 7 days next to a usual week. Bob speaks up at $50 and 25% over.</li>
+              <li><strong>Big Bills:</strong> bills of $200 or more in the next 60 days that don't come every month, and what to set aside for the next one.</li>
+              <li><strong>Weekly Check:</strong> a Sunday reminder to compare In Bank with your bank.</li>
+              <li><strong>Catchup Entries:</strong> what slipped by in the last 30 days. $100 or more is a lot.</li>
+              <li><strong>Refunds:</strong> when In Bank is headed below $0, the purchases that a refund, or skipping one, would cover it with.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="tables"></details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>

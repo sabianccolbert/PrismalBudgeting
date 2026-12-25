@@ -144,12 +144,29 @@ function readScreen() {
     : { x: 0, y: 0, width: document.documentElement.clientWidth, height: window.innerHeight, scale: 1 };
 }
 
+// Modern's dock (the bar of pages at the bottom) keeps its size, and its place at the bottom of the screen, however far in
+// the page is pinched: while it's zoomed in, the dock is placed over the visual viewport in the screen's own pixels, like
+// the notes. Not zoomed, it's the stylesheet's alone, fixed to the window. A phone's keyboard comes up over it either way.
+const DOCK = document.getElementById("dock");
+const KEYBOARD_UP = 0.75; // The screen's height is under this much of the window's: a keyboard has the rest
+function holdDock() {
+  if (!DOCK) return;
+  const HELD = SCREEN.scale > 1.01;
+  if (!HELD && !DOCK.classList.contains("isHeld")) return;
+  DOCK.classList.toggle("isHeld", HELD);
+  const WINDOW_HEIGHT = document.documentElement.clientHeight;
+  const HEIGHT = SCREEN.height < WINDOW_HEIGHT * KEYBOARD_UP ? WINDOW_HEIGHT : SCREEN.height;
+  DOCK.style.width = HELD ? `${SCREEN.width}px` : "";
+  DOCK.style.transform = HELD ? `translate(${SCREEN.x}px, ${SCREEN.y + HEIGHT / SCREEN.scale}px) scale(${1 / SCREEN.scale}) translateY(-100%)` : "";
+}
+
 // Follow the visual viewport (and tell what's in the screen layer that the screen moved, unless it's pinned)
 function placeScreenLayer(FORCE = false) {
   SCREEN_FRAME = 0;
   const NEXT = readScreen();
   if (!FORCE && Object.keys(NEXT).every(KEY => Math.abs(NEXT[KEY] - SCREEN[KEY]) < 0.01)) return;
   SCREEN = NEXT;
+  holdDock();
   coverScreen(NOTE_LAYER);
   if (!SCREEN_PINNED) coverScreen(SCREEN_LAYER);
   else if (!turnPinnedLayer()) return;
@@ -216,6 +233,7 @@ function pinScreenLayer(PIN = windowOpen()) {
   }
   // (In its place before anything in it is measured)
   SCREEN = readScreen();
+  holdDock();
   PINNED = { left: window.visualViewport ? window.visualViewport.pageLeft : window.scrollX, top: screenTop(), width: SCREEN.width, scale: SCREEN.scale, across: document.documentElement.clientWidth };
   coverScreen(SCREEN_LAYER, true);
   coverScreen(NOTE_LAYER);
@@ -1771,7 +1789,9 @@ function onDOMReady(fn) {
 // page's #transitionContainer, which is transformed and would make a fixed-position section scroll with the page. The
 // dimmed backdrop under it stays in <body>, fixed over the whole window, so it still covers the page wherever the page is
 // scrolled while the help is open (in the screen layer, pinned to the page, it would only cover where the help opened).
-let OPEN_HELP = null;
+// One can open over another window (a ? in New Entry, in View, or in a page's Help): the window its button is in waits
+// under it, dimmed and out of reach, and comes back as it closes.
+let OPEN_HELP = null; // The one on top (its helpUnder: the help window it opened over, if it did)
 const HELP_BACKDROP = document.createElement("div");
 HELP_BACKDROP.className = "overlayBackdrop helpBackdrop";
 HELP_BACKDROP.hidden = true;
@@ -1802,8 +1822,25 @@ function openMadeHelp(HELP, BUTTON) {
 }
 window.openMadeHelp = openMadeHelp;
 
+// The window a help's button is in waits under it, or comes back
+function coverWindow(EL, COVERED) {
+  if (!EL) return;
+  EL.inert = COVERED;
+  EL.classList.toggle("isUnder", COVERED);
+}
+
 // Open a page's Help: it zooms out of its button, over a dimmed page
 function openHelp(HELP) {
+  // (One that's open already, asked for again by the keyboard from the page behind: any over it close first)
+  let AGAIN = OPEN_HELP;
+  while (AGAIN && AGAIN !== HELP) AGAIN = AGAIN.helpUnder;
+  while (AGAIN && OPEN_HELP !== HELP) closeHelp();
+  if (AGAIN) coverWindow(HELP.helpOver, false);
+  else HELP.helpUnder = OPEN_HELP;
+  const OVER = HELP.helpButton.closest(".helpView, .budgetPanel, .searchBox");
+  HELP.helpOver = OVER && OVER !== HELP && SCREEN_LAYER.contains(OVER) ? OVER : null;
+  coverWindow(HELP.helpOver, true);
+  if (HELP.helpOver) SCREEN_LAYER.append(HELP); // (Over it: the last one is on top)
   OPEN_HELP = HELP;
   pinScreenLayer(true);
   HELP.hidden = false;
@@ -1815,12 +1852,14 @@ function openHelp(HELP) {
   window.BackLayers.opened(HELP, () => closeHelp()); // (Back closes it: BACK)
 }
 
-// IMMEDIATE: no zoom back into the button (leaving the page)
+// Close the help on top. IMMEDIATE: every one, with no zoom back into its button (leaving the page)
 function closeHelp(IMMEDIATE = false) {
   if (!OPEN_HELP) return;
   const HELP = OPEN_HELP;
-  OPEN_HELP = null;
-  HELP_BACKDROP.hidden = true;
+  OPEN_HELP = HELP.helpUnder || null;
+  HELP_BACKDROP.hidden = !OPEN_HELP;
+  coverWindow(HELP.helpOver, false);
+  HELP.helpUnder = HELP.helpOver = null;
   HELP.helpButton.setAttribute("aria-expanded", "false");
   const HIDE = () => { HELP.hidden = true; };
   // (A button drawn again while it was open is gone: there's nothing to go back into)
@@ -1828,6 +1867,7 @@ function closeHelp(IMMEDIATE = false) {
     if (HELP.zoomAnimation) HELP.zoomAnimation.cancel();
     HELP.zoomAnimation = null;
     HIDE();
+    if (IMMEDIATE) closeHelp(true);
     return;
   }
   HELP.helpButton.focus({ preventScroll: true });
@@ -1970,7 +2010,7 @@ function cardName(CARD) {
   const HEADING = CARD.querySelector(":scope > h2, :scope > h3, :scope > .sectionHead .sectionTitle, .sectionTitle, h2, h3");
   if (!HEADING) return "This card";
   const COPY = HEADING.cloneNode(true);
-  COPY.querySelectorAll('[aria-hidden="true"], .foldSummary').forEach(PART => PART.remove());
+  COPY.querySelectorAll('[aria-hidden="true"], .foldSummary, .fieldHelpButton').forEach(PART => PART.remove());
   return COPY.textContent.replace(/\s+/g, " ").trim() || "This card";
 }
 
@@ -2358,13 +2398,40 @@ function siteEntryBehind() {
   return history.length > 1 && getReferrerInfo().IS_INTERNAL_REFERRER;
 }
 
-// A new entry, one deeper
+// Whether the browser scrolls the page back to where the entry showing was left, as it does when a page is gone back to
+function browserKeepsScroll(KEEPS) {
+  try { history.scrollRestoration = KEEPS ? "auto" : "manual"; } catch {}
+}
+
+// A new entry, one deeper. The one it covers won't scroll the page when it shows again: the page scrolls behind an open
+// window (to a day on the calendar, for a new entry), and stays there as the window closes. Once it shows, it's as it
+// was, so Back from another page still finds the page where it was left.
 function pushBackEntry() {
+  browserKeepsScroll(false);
   try {
     history.pushState({ [BACK_KEY]: true, depth: BACK_DEPTH + 1 }, "", location.href);
     BACK_DEPTH++;
     BACK_HREF = location.href;
   } catch {}
+  browserKeepsScroll(true);
+}
+
+// A phone's keyboard can scroll the page behind a window as one of its boxes takes the focus: with no finger having
+// scrolled it, the page goes back to where it was as the first window opened, once they're all closed
+let OPENED_AT = 0;      // Where the page was scrolled to then
+let PAGE_MOVED = "";    // What has scrolled it since: "finger", "keyboard", or nothing
+let FINGER_AT = -Infinity;
+window.addEventListener("touchmove", () => { FINGER_AT = performance.now(); }, { capture: true, passive: true });
+window.addEventListener("scroll", () => {
+  if (BACK_LAYERS.length === 0) return;
+  if (performance.now() - FINGER_AT < 2000) PAGE_MOVED = "finger"; // (It goes on a moment after the finger lifts)
+  else if (!PAGE_MOVED && window.matchMedia("(pointer: coarse)").matches && document.activeElement?.matches("input, textarea")) PAGE_MOVED = "keyboard";
+}, { passive: true });
+
+function undoKeyboardScroll() {
+  if (BACK_LAYERS.length > 0) return;
+  if (PAGE_MOVED === "keyboard") window.scrollTo(0, OPENED_AT);
+  PAGE_MOVED = "";
 }
 
 // The page's own way back (Back went past every window and the guard). An icon's page with its Back showing goes where
@@ -2404,12 +2471,28 @@ window.BackLayers = {
   // EL (a floating window) just opened: Back closes it with CLOSE()
   opened(EL, CLOSE) {
     if (!EL || BACK_LAYERS.some(LAYER => LAYER.el === EL)) return;
+    if (BACK_LAYERS.length === 0) { OPENED_AT = window.scrollY; PAGE_MOVED = ""; }
     const LAYER = { el: EL, close: CLOSE };
     LAYER.observer = new MutationObserver(() => { if (layerGone(EL)) layerClosed(LAYER); });
     LAYER.observer.observe(EL, { attributes: true, attributeFilter: ["class", "hidden"] });
     if (EL.parentNode) LAYER.observer.observe(EL.parentNode, { childList: true });
     BACK_LAYERS.push(LAYER);
     pushBackEntry();
+  },
+  // Every entry this page added comes off (its windows' and the guard), so a page that opens in its place is one step from
+  // the page before it (Budgets.js reopenPage). Resolves once they're off, or after a moment if the browser never says so.
+  async takeOff() {
+    BACK_LAYERS.splice(0).forEach(LAYER => LAYER.observer.disconnect());
+    BACK_OWED = 0;
+    const settled = () => new Promise((DONE) => {
+      const TIMER = setTimeout(DONE, 500);
+      window.addEventListener("popstate", () => { clearTimeout(TIMER); DONE(); }, { once: true });
+    });
+    if (BACK_IGNORE > 0) await settled(); // (Some are on their way off already)
+    if (BACK_DEPTH <= 0) return;
+    BACK_IGNORE++;
+    history.go(-BACK_DEPTH);
+    await settled();
   },
   // The page is being left: its windows' entries stay (the next page takes the top one's place). Says whether a window
   // had an entry.
@@ -2431,12 +2514,18 @@ window.addEventListener("popstate", (EVENT) => {
     return;
   }
   BACK_HREF = location.href;
+  setTimeout(() => browserKeepsScroll(true), 0); // (Once this step is over: pushBackEntry)
   const DEPTH = depthOf(EVENT.state);
   const STEPS = BACK_DEPTH - DEPTH;
   BACK_DEPTH = DEPTH;
   if (BACK_GUARD && DEPTH === 0) BACK_GUARD = false;
   if (BACK_IGNORE > 0) {
     BACK_IGNORE--;
+    // (A window opened while the move was on its way can lose its own entry to it, and Back would leave the page with it
+    // open: it gets another)
+    const MISSING = BACK_IGNORE > 0 ? 0 : (BACK_GUARD ? 1 : 0) + BACK_LAYERS.length - BACK_DEPTH;
+    for (let ADDED = 0; ADDED < MISSING; ADDED++) pushBackEntry();
+    undoKeyboardScroll();
     return;
   }
   // (Forward is the browser's own)
@@ -2445,6 +2534,7 @@ window.addEventListener("popstate", (EVENT) => {
     if (TOP) {
       TOP.observer.disconnect();
       try { TOP.close(); } catch (ERROR) { console.warn("Couldn't close a window for Back:", ERROR); }
+      undoKeyboardScroll();
       continue;
     }
     goBackFromPage();
@@ -2465,6 +2555,7 @@ for (const TYPE of ["pointerup", "keydown"]) document.addEventListener(TYPE, add
 // Shown (loaded, or brought back by Back or Forward): where the entry showing is, and an entry deeper than the page has
 // open (its windows closed as the page was left) goes back to the one it needs
 function placeBackEntry() {
+  browserKeepsScroll(true); // (One left with a window open)
   BACK_HREF = location.href;
   BACK_DEPTH = depthOf(history.state);
   BACK_GUARD = BACK_DEPTH >= 1 && !!(backTarget() || document.getElementById("menuBack"));

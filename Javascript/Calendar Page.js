@@ -577,13 +577,6 @@ function wireCalendarHeader() {
   view.id = "calendarView";
   viewBox.replaceWith(view);
   window.Fractals.wirePicker(document.getElementById("fractalPicker"));
-  // (Its ?: what the header's buttons do, under it)
-  const helpButton = document.getElementById("calendarHelpButton");
-  helpButton?.addEventListener("click", () => {
-    const help = document.getElementById("calendarHeaderHelp");
-    help.hidden = !help.hidden;
-    helpButton.setAttribute("aria-expanded", String(!help.hidden));
-  });
 
   const range = calendarRange();
   // (‹ from partway through a month goes to that month's first week before the month before it)
@@ -1034,13 +1027,14 @@ function wireFigures() {
   });
 }
 
-// The Menu's Quick Budget and Quick Calendar links (/#quickEntryButton, #quickCalendarButton) open those buttons'
-// window, where the icons are made
+// The Menu's and Settings' Quick Budget and Quick Calendar links (/#quickEntryButton, #quickCalendarButton) open the
+// windows that make the icons (Classic has a button for each on Home too)
 function openLinkedSetup() {
-  const button = ["#quickEntryButton", "#quickCalendarButton"].includes(location.hash) ? document.querySelector(location.hash) : null;
-  if (!button) return;
+  const setup = { "#quickEntryButton": openQuickEntrySetup, "#quickCalendarButton": openQuickCalendarSetup }[location.hash];
+  if (!setup) return;
+  const button = document.querySelector(location.hash);
   try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {}
-  whenPageIn(() => button.click());
+  whenPageIn(() => setup(button || document.getElementById("viewButton")));
 }
 
 // What In Bank shows (SHOWN ACCOUNT in Process Budget.js): Default, or one of the Equity accounts, picked over the calendar
@@ -1074,6 +1068,7 @@ function openLookAheadPanel(origin) {
     origin,
     size: "small",
     title: "Look Ahead",
+    help: "lowest",
     build(form, panel) {
       const ahead = lookAhead();
       const count = BudgetUI.element("input", "frequencyCount");

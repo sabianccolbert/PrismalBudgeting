@@ -7,9 +7,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Quick Lists</title>
     <!-- Not linked anywhere on the site, and kept out of search engines: its link carries a key -->
     <meta name="robots" content="noindex, nofollow">
@@ -104,21 +104,43 @@
         <button id="customizeIcon" class="helpButton customizeIcon" type="button" hidden>Customize</button>
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Quick Lists Help</h3>
-          <p>This page shows the lists of the budget this icon was made in, with no login, and changes them like the Lists page. It never shows that budget's money, calendar, or Kitchen.</p>
-          <ul>
-            <li><strong>Groups</strong>, the first card, picks which group shows. Each of its lists is a card under it. <strong>Edit Lists</strong> and <strong>Edit Groups</strong> add, rename, move, and delete them, as on the Lists page.</li>
-            <li>Type in the box at the bottom of a list and tap Add (or press Enter) to put something on it. <strong>New Item</strong> adds one to any list in any group.</li>
-            <li>Tap an item to change it: its title, the list it's on, a <strong>Day</strong> it's for, <strong>Repeat</strong>, and <strong>Remind me</strong>. Its reminders start once Prismal Planning opens on a device with them turned on.</li>
-            <li>Check one off and it stays on the list, checked and struck through. <strong>Remove</strong> takes the checked items off (one that repeats comes back on its next day).</li>
-            <li>Each change is saved right away. If the lists changed somewhere else first, it's made on the newest ones. There's no Undo here, and the Lists page's Undo takes back only what was changed there.</li>
-            <li>The Shopping list shows only what's on it here: the Pantry's low foods and what your meals need show on the Lists page.</li>
-            <li>The lists are read again every so often while this page is open, so changes made elsewhere show up here.</li>
-            <li>With no connection, it shows the lists as they were the last time it opened, and they can be changed once it's back in touch.</li>
-            <li>An icon made by someone who later loses Can Edit for the budget shows the lists but can't change them.</li>
-            <li><strong>Home</strong> goes to Prismal Planning (its login page, in this page's theme, when this browser isn't signed in). Opened from your home screen, Home goes to Prismal Planning in the icon's own app (signing in there first when it isn't signed in), and the app stays on whatever page you leave it on for 15 minutes; after that, it comes back here by itself.</li>
-            <li><strong>Customize</strong> (at the bottom) picks this page's theme and style. Only this icon's theme changes, and Automatic follows the theme in Settings. The style, Modern or Classic, is for everything opened in this browser, or in this icon's app. Its picture on your home screen is picked when the icon is made.</li>
-            <li>The icon stops working when your password changes, on Sign Out Everywhere, or when Quick Lists icons are turned off in Settings.</li>
-          </ul>
+          <p>This page shows your budget's lists with no login, and changes them like the Lists page. It never shows that budget's money, calendar, or Kitchen.</p>
+          <p class="helpHint">Tap a line below to read about it.</p>
+          <details class="helpTopic" data-topic="groups">
+            <summary>Groups And Lists</summary>
+            <ul>
+              <li><strong>A group</strong> is a set of lists. The first card picks which group shows, and each of its lists is a card under it.</li>
+              <li><strong>Edit Lists</strong> and <strong>Edit Groups</strong> add, rename, move, and delete them.</li>
+              <li><strong>The Shopping list</strong> shows only what's on it here. What your Kitchen needs shows on the Lists page.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="items">
+            <summary>Items</summary>
+            <ul>
+              <li><strong>Add one:</strong> type in the box at the bottom of a list and tap Add. <strong>New Item</strong> adds one to any list.</li>
+              <li><strong>Check it off</strong> and it stays there, struck through. <strong>Remove</strong> takes the checked ones off.</li>
+              <li><strong>Tap it</strong> to change its title or its list, or to give it a <strong>Day</strong>.</li>
+              <li><strong>Repeat</strong> brings it back every so often: checked off and removed, it waits for its next day.</li>
+              <li><strong>Remind me</strong> sends a notification that many days before its day, on a device with them turned on.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="quicklistsSaving">
+            <summary>Saving, And No Connection</summary>
+            <ul>
+              <li><strong>Each change is saved right away,</strong> onto the newest lists. There's no Undo here.</li>
+              <li><strong>Changes made elsewhere</strong> show up here every so often.</li>
+              <li><strong>With no connection,</strong> it shows the lists as they were, and they can be changed once it's back.</li>
+              <li><strong>Can Edit</strong> turned off for the person who made this icon means it only shows the lists.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="quickPage">
+            <summary>Home, Customize, And Turning It Off</summary>
+            <ul>
+              <li><strong>Home</strong> goes to Prismal Planning, signing in there first when it needs to. Opened from your home screen, the app stays on the page you left it on for 15 minutes, then comes back here.</li>
+              <li><strong>Customize</strong> (at the bottom) picks this page's theme, for this icon alone, and its style, Modern or Classic. The icon's picture is picked when it's made.</li>
+              <li><strong>It stops working</strong> when your password changes, on Sign Out Everywhere, or when these icons are turned off in Settings' Home Screen Icons.</li>
+            </ul>
+          </details>
         </section>
       </main>
     </div>

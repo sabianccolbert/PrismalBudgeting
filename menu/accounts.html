@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=33582bac18">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=32293d5597">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=6ea4c3f6f2">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=3a23d02743">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=057bf7c15f">
     <title>Prismal Planning - Equity</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -69,63 +69,55 @@
 
         <section id="helpView" class="budgetCard helpView" aria-labelledby="helpTitle" hidden>
           <h3 id="helpTitle">Equity Help</h3>
-          <p>Equity keeps track of your money outside your budget's account, like savings, cash, investments, or a credit card. Balance is what's in each account today. In 6 Months is what it will have six months from today, counting what's still coming: entries on your calendar and in Upcoming, and the ones your recurring entries and connected spreadsheets will add. At the top, the total adds them all up with In Bank (your budget's own account), today and in 6 months.</p>
-
-          <h4>Kinds Of Accounts</h4>
-          <ul>
-            <li>New Account (in Edit) starts by asking which kind it is: <strong>Car</strong>, <strong>Mortgage</strong>, <strong>Credit Card</strong>, <strong>Debit</strong>, or <strong>Other</strong>. Other has every box. The rest show tips on what each one is and how to fill it in, use its own words, show only the boxes it needs, and set up its interest the way that kind works. You can change an account's kind later from its window.</li>
-            <li>Got an Accrual Calculator gem for it? <strong>Fill in from a gem</strong>, at the top, puts in what the gem keeps.</li>
-            <li>Once it's made, <strong>Add Recurring Entry?</strong> can set up its payment for you, with the amount you typed, on its next due day.</li>
-            <li>Car, Mortgage, and Credit Card are money owed: a balance paid past $0.00 earns no interest.</li>
-          </ul>
-
-          <h4>Moving Money In And Out</h4>
-          <ul>
-            <li>When you add a Hidden or Transfer entry (on the calendar, in Recurring Entries, or with the Quick Budget icon), pick the account under Equity Account (before the amount): tap its box for the list, where each account has its balance today under its name. The entry keeps its own title, and the account shows after it, like "Payday → Savings".</li>
-            <li>⭕️ <strong>Transfer</strong> moves money between your budget's account and this one, so In Bank changes and the account gets the opposite amount. Moving $100 into savings is a $100 Transfer cost: In Bank goes down $100, and Savings goes up $100.</li>
-            <li>A ⭕️ Transfer can also come <strong>From</strong> another Equity account instead of In Bank (the box under Equity Account, In Bank to start): moving $100 from Savings into an HSA takes $100 out of Savings, puts it in the HSA, and leaves In Bank as it is. It shows like "Move ← Savings → HSA", and each account lists it in its entries.</li>
-            <li>✖️ <strong>Hidden</strong> happens in the account itself, so In Bank stays the same and the account changes by the same amount. Putting $50 in cash into savings is a $50 Hidden gain (Savings goes up $50); paying $30 straight out of savings is a $30 Hidden cost (Savings goes down $30).</li>
-            <li>Only entries with the account picked under Equity Account count. An entry titled with an account's name, with no account picked, is an ordinary entry and doesn't change the account. Changing, moving, or deleting an entry for an account changes the account too.</li>
-            <li><strong>% amounts:</strong> with an account picked, tap % next to the amount to make the entry a percent of the account's balance as its day starts, like paying 10% of a credit card's balance. It's worked out again whenever your budget changes (one % entry counts in the balance the next one starts from), and once its day passes it stays what it came to.</li>
-            <li>Entries for an account keep their type everywhere else: a ⭕️ Transfer is still a transfer (it isn't a cost or gain, and only a tracker row set to count transfers counts it), and a ✖️ Hidden one is a cost or gain like any Hidden entry (the day's Gains and Costs show it, and the tracker counts it).</li>
-          </ul>
-
-          <h4>Balances</h4>
-          <ul>
-            <li>Tap an account to type in what's in it today, like the $3,000 already in your savings. That doesn't add an entry, so your calendar, tracker, and Search stay the same. Money owed, like on a credit card, is a Negative balance: tap Negative before or after typing it.</li>
-            <li>From there, its entries add to it, so changing, moving, or deleting one changes the balance too. The panel also shows its latest entries and the ones coming up.</li>
-            <li>Tap an account, and under its name, balance, Max, interest, and escrow, <strong>Entries</strong> lists every entry made on it (on the calendar, in History, and in Upcoming), newest first, with what each put in or took out, in a box that scrolls (one with a note is underlined). Tap one to change it, like an entry on <span data-style="modern">an open day</span><template data-style="classic">a zoomed day</template>, and the list follows. Its balance follows too, unless you typed a new one (Save only sets the balance when you did).</li>
-            <li><strong>Max</strong> (optional, right under the balance in the account's panel): the most it can hold, like a credit card's limit. Its balance then shows over it, like $500.00/$2000.00. A line sets the balance and Max apart from the interest under them, and another line the interest from the escrow.</li>
-            <li>If an account ever drifts from the real one, tap it and type in the real balance.</li>
-          </ul>
-
-          <h4>Interest</h4>
-          <ul>
-            <li>For a credit card, a loan, or savings that earn interest, tap the account, turn on <strong>Add interest</strong>, and type its yearly rate (its APR, like 24.99 or 6.125, decimals and all; for savings, its interest rate, not its APY, which already counts the compounding). The ? beside Interest says how to set it up for a credit card, a mortgage, a car or student loan, or savings.</li>
-            <li><strong>Compounds</strong> is how often interest starts earning interest of its own: <strong>Daily</strong> (most credit cards and savings: each day earns a 365th of the rate on the balance and the interest so far), <strong>Monthly</strong>, <strong>Every 3 months</strong>, or <strong>Yearly</strong> (on its day of the month, that often: a twelfth of the rate for each month since), or <strong>Doesn't compound</strong> (only the balance earns it, never the interest added to it). Your statement or loan papers say which.</li>
-            <li><strong>Added</strong> is how often it's added to the balance (every month, every 3 months, every 6 months, or every year), and <strong>On day</strong> the day of the month (a shorter month uses its last day), like a statement's closing day.</li>
-            <li>A balance below $0 goes further below, and one above $0 grows. Each time it's added shows in the account's entries as % Interest, and counts in its balance and In 6 Months.</li>
-            <li><strong>Separate Interest</strong> (a switch under the interest's choices): off, interest is added to the balance, like a credit card's. On, it's a balance of its own, like a mortgage's: the panel shows <strong>Interest today</strong> right under the switch (type it in, or the balance; its ? says what it's for and how to use it), Equity shows it under the balance, only the balance earns interest, and a payment toward the account pays the interest first, then the balance. Everything that adds balances up (the totals, In 6 Months, Bob, Goals) counts the two together.</li>
-            <li>Typing a new balance (or interest balance), or changing the rate, any of its choices, or the escrow, starts the count again from that day, with the interest so far kept in the balance (or in the interest balance). The interest added next still counts from the last time it was added, the way a bank adds a month's interest at its end, so typing a balance partway through a month loses none of it, and neither does an account added partway through one. Turn the switch off to stop it. Interest set up before these choices keeps working as it did: monthly, on the day of the month it started.</li>
-            <li>To see when a balance owed is paid off, and what paying extra saves, open the <strong>Accrual Calculator</strong> (in the Menu) and pick the account. It does savings too: when one reaches a goal amount.</li>
-          </ul>
-
-          <h4>Escrow</h4>
-          <ul>
-            <li>For a mortgage (or another loan that collects for taxes and insurance), turn on <strong>Take out escrow</strong>, right above Entries, and type the escrow part of the monthly payment and the day the payment is due. Its ? says what escrow is.</li>
-            <li>Each month on that day, the escrow comes due. A payment toward the account (a Transfer or Hidden entry with it picked) pays the interest owed first (with Separate Interest), then the escrow due, and only what's left lowers the balance, so the balance follows just the principal. The escrow part leaves the account for the home's taxes and insurance, and shows in its entries as Escrow.</li>
-            <li>A payment short of the interest and escrow due pays what it can, in that order, and the escrow still due shows in the panel until a payment covers it. The amount usually changes once a year, after the lender's escrow review: change it here when it does.</li>
-            <li>A mortgage, all together: its rate, Compounds Monthly, added every month on the payment's due day, Separate Interest on, and its escrow.</li>
-          </ul>
-
-          <h4>Edit</h4>
-          <ul>
-            <li>Tap Edit to add an account (New Account), drag accounts by their ≡ bar, or check accounts and delete them. Every budget has Savings and Cash: they can be renamed, but not deleted (they show a 🔒 in Edit).</li>
-            <li>Savings is always there, so it can't be deleted (🔒), but you can rename it.</li>
-            <li><strong>+ Section</strong> (in Edit) puts a heading between accounts, like Recurring Entries' sections, and each heading shows its accounts' totals, today and in 6 months. In Edit, drag it by its ≡ like an account, tap its name to change it, or check it to delete it; out of Edit, a tap on it folds its accounts away or opens them.</li>
-            <li>In an account's entries, hold an entry down (or right-click it) for a quick menu: Edit, Move, Copy, and Delete.</li>
-            <li>Tap an account to rename it. Its entries (and tracker aliases, connected spreadsheets and calendars set up with its name, and goals for it) get the new name too. If that would make two recurring entries the same (the same title, refraction type, and account), it says which, so you can change one first. Deleting an account leaves its entries on your calendar, but they stop changing an account.</li>
-          </ul>
+          <p>Equity keeps track of your money outside your budget's bank account, like savings, cash, a car loan, or a credit card. The total at the top adds them all up with In Bank, today and in 6 months.</p>
+          <p class="helpHint">Tap a line below to read about it. The same help is behind the small ? beside things.</p>
+          <details class="helpTopic" data-topic="kinds">
+            <summary>Adding An Account</summary>
+            <p><strong>New Account</strong> starts by asking what kind it is, and then shows only the boxes that kind needs, with tips on filling them in.</p>
+            <ul>
+              <li><strong>Car, Mortgage, and Credit Card</strong> are money you owe, so their balances are below $0.00.</li>
+              <li><strong>Debit</strong> is another bank account of yours, and <strong>Other</strong> has every box.</li>
+              <li><strong>Fill in from a gem</strong> uses what an Accrual Calculator gem keeps.</li>
+              <li><strong>Its payment:</strong> once it's made, <strong>Add Recurring Entry?</strong> can set up the payment for you, on its next due day.</li>
+              <li><strong>Savings</strong> and <strong>Cash</strong> are always there. They can be renamed, but not deleted.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="balances">
+            <summary>An Account And Its Balance</summary>
+            <ul>
+              <li><strong>Tap an account</strong> to type what's in it today. For money owed, tap <strong>Negative</strong>. Once it has something in it, the difference goes on today as a ✖️ Hidden entry titled Catchup, and In Bank stays the same.</li>
+              <li><strong>From there, its entries change it:</strong> every Hidden or Transfer entry with this account picked. If it ever drifts from the real one, type the real balance in.</li>
+              <li><strong>In 6 Months</strong> counts everything still to come: your calendar, your recurring entries, and connected spreadsheets.</li>
+              <li><strong>Max</strong> is the most it can hold, like a credit card's limit. The balance shows over it, like $500.00/$2000.00.</li>
+              <li><strong>Entries</strong> lists every entry made on it, newest first. Tap one to change it, or hold it down for Edit, Move, Copy, and Delete.</li>
+              <li><strong>Renaming it</strong> renames it everywhere. Deleting it leaves its entries on your calendar, but they stop changing an account.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="equity"></details>
+          <details class="helpTopic" data-topic="interest">
+            <summary>Interest</summary>
+            <p>Turn on <strong>Add interest</strong> in an account's window for a credit card, a loan, or savings. The ? beside Interest says how to set up each kind.</p>
+            <ul>
+              <li><strong>Yearly rate:</strong> its APR, like 24.99. For savings, its interest rate, not its APY.</li>
+              <li><strong>Compounds</strong> is how often interest earns interest of its own. Most cards and savings are Daily, and most loans are Monthly or Doesn't compound. Your statement says which.</li>
+              <li><strong>Added</strong> and <strong>On day</strong> are how often it's added to the balance, and when, like a statement's closing day. It shows in the account's entries as % Interest.</li>
+              <li><strong>Separate Interest</strong> keeps the interest as a balance of its own, like a mortgage's. A payment pays it first, then the balance.</li>
+              <li><strong>Typing a new balance</strong> or rate starts the count again from that day, and keeps the interest so far.</li>
+            </ul>
+            <p>To see when a balance is paid off, and what paying extra saves, use the <a href="/menu/payments.html">Accrual Calculator</a>.</p>
+          </details>
+          <details class="helpTopic" data-topic="escrow">
+            <summary>Escrow</summary>
+            <p>Escrow is the part of a mortgage payment that goes to the home's taxes and insurance. Turn on <strong>Take out escrow</strong> and type that part, and the day the payment is due.</p>
+            <ul>
+              <li><strong>Each payment</strong> pays the interest owed first, then the escrow, and only what's left lowers the balance.</li>
+              <li><strong>A payment that's short</strong> pays what it can in that order, and the escrow still due shows in the account's window.</li>
+              <li><strong>It usually changes once a year</strong>, after the lender's review. Change it here when it does.</li>
+              <li><strong>A mortgage, all together:</strong> its rate, Compounds Monthly, added every month on the due day, Separate Interest on, and its escrow.</li>
+            </ul>
+          </details>
+          <details class="helpTopic" data-topic="tables"></details>
+          <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
         </section>
       </main>
     </div>
