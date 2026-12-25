@@ -349,14 +349,15 @@
     }
   };
 
-  // What lights up under the pointer is for a mouse (html.hasMouse, which every :hover in the sheets asks for): a finger
+  // What lights up under the pointer is for a mouse (body.hasMouse, which every :hover in the sheets asks for): a finger
   // that touches a row to scroll would leave it lit. The last pointer used says which, on a computer with both. While a
-  // mouse's wheel scrolls, nothing it passes over lights up, until the page has stopped.
+  // mouse's wheel scrolls, nothing it passes over lights up, until the page has stopped. (On the body: a change on html
+  // has Chrome and Edge work out the screen's width again)
   let mouse = !!(window.matchMedia && window.matchMedia("(hover: hover)").matches);
   let wheeledAt = -Infinity;
   let passing = 0; // The wait for the page to stop
-  const showLights = () => document.documentElement.classList.toggle("hasMouse", mouse && !passing);
-  showLights();
+  const showLights = () => { if (document.body) document.body.classList.toggle("hasMouse", mouse && !passing); };
+  if (document.body) showLights(); else document.addEventListener("DOMContentLoaded", showLights);
   const quietly = { capture: true, passive: true };
   for (const type of ["pointerdown", "pointermove"]) {
     window.addEventListener(type, (event) => {
