@@ -747,7 +747,7 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
 .elastic-table.guestDays td, .elastic-table.guestDays td.isToday { background: none; }
 /* (On a dark theme's red, words and marks are lighter. A light theme's red is pale, and its own dark words read on it.) */
 :root:not(.lightCards) :is(.elastic-table:not(.guestDays) td, .listDay, .dayGlass).isNegative {
-  --orangeGlow: rgba(255, 132, 20, 0.52); --yellowGlow: rgba(255, 214, 40, 0.44);
+  --orangeGlow: rgba(255, 132, 20, 0.52); --yellowGlow: rgba(255, 214, 40, 0.36);
   --bg: #4a0a22; --text: #ffe3e7; --soft: #ffd3d9; --bright: #ffffff; --low: #ffd0d6; --cost: #ffd0c8; --gain: #a4f3ca; --down: #ffa9a9; --up: #74efa9;
   --meal: #ffd9ad; --yellow: #ffe76a; --waterEdge: #c3ccff; --NEGATIVE_TEXT: var(--cost); --POSITIVE_TEXT: var(--gain); --ZERO_TEXT: var(--soft); --PLACEHOLDER_TEXT: var(--yellow);
   color: var(--text);
