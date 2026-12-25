@@ -222,7 +222,7 @@ html.lessMotion.tabSlide #transitionContainer:not(.ready) > footer {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .elastic-table td:hover {
+  .elastic-table td:hover:where(.hasMouse *) {
     z-index: 10;
   }
 }
@@ -443,7 +443,7 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   font-size: calc(var(--DAY_BUTTON_SIZE) * 0.85 / var(--zoom, 1));
 }
 
-.cell-action-btn:hover,
+.cell-action-btn:hover:where(.hasMouse *),
 .cell-action-btn:focus-visible {
   transform: scale(1.08);
   border-color: var(--GLOW_EDGE);
@@ -656,7 +656,7 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   transition: transform var(--SLOW_TRANSFORM), box-shadow var(--SLOW_SHADOW), border-color var(--SLOW_BORDER);
 }
 
-.menuLinks a.menuLink:hover,
+.menuLinks a.menuLink:hover:where(.hasMouse *),
 .menuLinks a.menuLink:focus-visible {
   transform: scale(1.03);
   text-shadow: none;
@@ -799,7 +799,7 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   -webkit-tap-highlight-color: transparent;
 }
 
-.reminderSquare:hover {
+.reminderSquare:hover:where(.hasMouse *) {
   transform: scale(1.12);
   border: none;
   box-shadow: none;
@@ -881,8 +881,8 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   margin: 0 -0.2em;
 }
 
-.elastic-table td.is-editing .lineEntry:hover,
-.elastic-table td.is-editing .lineInBank:hover {
+.elastic-table td.is-editing .lineEntry:hover:where(.hasMouse *),
+.elastic-table td.is-editing .lineInBank:hover:where(.hasMouse *) {
   background: rgba(var(--TINT_RGB), 0.1);
 }
 
@@ -956,7 +956,7 @@ body.tapAdding .calendarList .listDay {
   transition: transform var(--SLOW_TRANSFORM), box-shadow var(--SLOW_SHADOW), border-color var(--SLOW_BORDER), color var(--SLOW_COLOR);
 }
 
-.pageTabs a.pageTab:hover,
+.pageTabs a.pageTab:hover:where(.hasMouse *),
 .pageTabs a.pageTab:focus-visible {
   transform: none;
   color: var(--TEXT_BRIGHT);
@@ -1119,8 +1119,8 @@ body.tapAdding .calendarList .listDay {
   box-shadow: var(--GLOW_SHADOW);
 }
 
-.budgetButton.homeQuick:not(:disabled):hover,
-.budgetButton.listsQuick:not(:disabled):hover {
+.budgetButton.homeQuick:not(:disabled):hover:where(.hasMouse *),
+.budgetButton.listsQuick:not(:disabled):hover:where(.hasMouse *) {
   box-shadow: var(--GLOW_SHADOW), 0 0 22px rgba(var(--GLOW_RGB), 0.6);
 }
 
@@ -1165,12 +1165,12 @@ body.tapAdding .calendarList .listDay {
   transition: opacity var(--SLOW_SHADOW);
 }
 
-.newEntryButton:hover .newEntryPrism::before,
+.newEntryButton:hover:where(.hasMouse *) .newEntryPrism::before,
 .newEntryButton:focus-visible .newEntryPrism::before {
   box-shadow: 0 0 20px 4px rgba(var(--PICK_RGB), 0.6), inset 0 0 16px 2px rgba(var(--PICK_RGB), 0.6);
 }
 
-.newEntryButton:hover .newEntryPrism::after,
+.newEntryButton:hover:where(.hasMouse *) .newEntryPrism::after,
 .newEntryButton:focus-visible .newEntryPrism::after {
   opacity: 1;
 }
@@ -1385,7 +1385,7 @@ button.listDayAdd {
   cursor: pointer;
 }
 
-button.listDayAdd:hover,
+button.listDayAdd:hover:where(.hasMouse *),
 button.listDayAdd:focus-visible {
   border-color: var(--GLOW_EDGE);
   box-shadow: var(--HOVER_SHADOW);
@@ -1515,7 +1515,7 @@ button.listDayAdd:focus-visible {
   cursor: pointer;
 }
 
-.elastic-table td.is-editing .fractalEvent:hover,
+.elastic-table td.is-editing .fractalEvent:hover:where(.hasMouse *),
 .elastic-table td.is-editing .fractalEvent:focus-visible {
   filter: brightness(1.15);
   outline: none;
@@ -2387,7 +2387,7 @@ html[data-theme="elements"] .logoutButton span {
 
 /* New Entry is matte too: no glow around it, hovered or not */
 html[data-theme="elements"] .newEntryPrism::before,
-html[data-theme="elements"] .newEntryButton:is(:hover, :focus-visible) .newEntryPrism::before {
+html[data-theme="elements"] .newEntryButton:is(:hover:where(.hasMouse *), :focus-visible) .newEntryPrism::before {
   box-shadow: none;
 }
 

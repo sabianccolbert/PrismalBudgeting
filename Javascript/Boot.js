@@ -117,9 +117,9 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "2fdfd717e7",
-    "/classic.css": "0ac09cf4ca",
-    "/stylesheet.css": "33582bac18",
+    "/budgetStyle.css": "41561a3e3b",
+    "/classic.css": "ef7e4b0cd3",
+    "/stylesheet.css": "0ce4356169",
     "/themes.css": "74b5299476"
   };
   // </stamp:files>
@@ -348,6 +348,31 @@
       return true;
     }
   };
+
+  // What lights up under the pointer is for a mouse (html.hasMouse, which every :hover in the sheets asks for): a finger
+  // that touches a row to scroll would leave it lit. The last pointer used says which, on a computer with both. While a
+  // mouse's wheel scrolls, nothing it passes over lights up, until the page has stopped.
+  let mouse = !!(window.matchMedia && window.matchMedia("(hover: hover)").matches);
+  let wheeledAt = -Infinity;
+  let passing = 0; // The wait for the page to stop
+  const showLights = () => document.documentElement.classList.toggle("hasMouse", mouse && !passing);
+  showLights();
+  const quietly = { capture: true, passive: true };
+  for (const type of ["pointerdown", "pointermove"]) {
+    window.addEventListener(type, (event) => {
+      if ((event.pointerType === "mouse") === mouse) return;
+      mouse = !mouse;
+      showLights();
+    }, quietly);
+  }
+  window.addEventListener("wheel", () => { wheeledAt = performance.now(); }, quietly);
+  window.addEventListener("scroll", () => {
+    if (!mouse || performance.now() - wheeledAt > 400) return;
+    const already = passing;
+    clearTimeout(passing);
+    passing = setTimeout(() => { passing = 0; showLights(); }, 150);
+    if (!already) showLights();
+  }, quietly);
 
   const isLoggedIn = !!(storage && storage.getItem("prismal_jwt"));
   // A sign-in that's over but not signed out yet: left 15 minutes without activity (idleOver: Session.js signs it out once
