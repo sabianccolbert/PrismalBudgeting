@@ -88,10 +88,12 @@ window.Budgets = (() => {
   // This page opens again, with the budget this tab has now (writeTab): fresh from its top, sliding down into view, like
   // a page opened from the header. (A reload puts the page back where it was scrolled to while the new budget draws,
   // which jumps around until it settles; and with a #spot in its address, the same address only scrolls to it.) Nothing
-  // more saves to the budget that was open.
-  function reopenPage() {
+  // more saves to the budget that was open. What this page added to the tab's history comes off first, or Back from the
+  // new page would show this one again (Firefox).
+  async function reopenPage() {
     if (typeof workspaceLoaded !== "undefined") workspaceLoaded = false;
     if (typeof leaveNote === "function") leaveNote(window.PAGE, "down");
+    await window.BackLayers?.takeOff();
     window.location.replace(window.location.pathname + window.location.search);
   }
 

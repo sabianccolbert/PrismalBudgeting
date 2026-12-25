@@ -2451,6 +2451,21 @@ window.BackLayers = {
     BACK_LAYERS.push(LAYER);
     pushBackEntry();
   },
+  // Every entry this page added comes off (its windows' and the guard), so a page that opens in its place is one step from
+  // the page before it (Budgets.js reopenPage). Resolves once they're off, or after a moment if the browser never says so.
+  async takeOff() {
+    BACK_LAYERS.splice(0).forEach(LAYER => LAYER.observer.disconnect());
+    BACK_OWED = 0;
+    const settled = () => new Promise((DONE) => {
+      const TIMER = setTimeout(DONE, 500);
+      window.addEventListener("popstate", () => { clearTimeout(TIMER); DONE(); }, { once: true });
+    });
+    if (BACK_IGNORE > 0) await settled(); // (Some are on their way off already)
+    if (BACK_DEPTH <= 0) return;
+    BACK_IGNORE++;
+    history.go(-BACK_DEPTH);
+    await settled();
+  },
   // The page is being left: its windows' entries stay (the next page takes the top one's place). Says whether a window
   // had an entry.
   leaving() {
