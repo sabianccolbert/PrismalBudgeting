@@ -754,7 +754,7 @@ function dayLinesHeight(content) {
 
 // A computer's zoomed day too narrow for its date beside its view buttons (cellViewButtons: the date line would end in
 // "...", in a window under about 1,250 pixels wide, or a tall one) gives them a row of their own, the round buttons'
-// row, with the date under them (budgetStyle.css .cellViewOwnRow)
+// row, with the date under them (classic.css .cellViewOwnRow)
 function placeCellView(cell) {
   cell.classList.remove('cellViewOwnRow');
   const date = cell.querySelector('.cell-content > .lineDate');
@@ -859,12 +859,13 @@ function fitZoomedDay(animate = false) {
   cell.classList.remove('dayDateShort', 'cellViewOwnRow');
   placeDay();
   // (A date that doesn't fit beside the day's buttons with its day of the week in full has it short, "Thu":
-  // budgetStyle.css .dayDateShort. On the narrowest phones that doesn't fit beside the view buttons either: they get the
-  // left of the round buttons' row, and the date the row under it, as on a narrow computer window's day, placeCellView)
+  // classic.css .dayDateShort. On the narrowest phones that doesn't fit beside the buttons either: the view buttons, on a
+  // day that has them, get the left of the round buttons' row, and the date the row under it, as on a narrow computer
+  // window's day, placeCellView)
   const date = content.querySelector(':scope > .lineDate');
   const tooWide = () => !!date && date.scrollWidth > date.clientWidth + 1;
   if (tooWide()) cell.classList.add('dayDateShort');
-  if (tooWide() && cell.querySelector('.cellView')) {
+  if (tooWide()) {
     cell.classList.remove('dayDateShort');
     cell.classList.add('cellViewOwnRow');
     if (tooWide()) cell.classList.add('dayDateShort');

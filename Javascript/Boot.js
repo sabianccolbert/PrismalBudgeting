@@ -35,7 +35,7 @@
     "/Javascript/Calendar Page.js": "6fac32ff1a",
     "/Javascript/Calendars Page.js": "1021b543f1",
     "/Javascript/Calendars.js": "089529d964",
-    "/Javascript/Classic Days.js": "2f73a198d5",
+    "/Javascript/Classic Days.js": "153083edf4",
     "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "c375e60e4e",
     "/Javascript/Debug.js": "8ebdd719db",
@@ -119,7 +119,7 @@
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
     "/budgetStyle.css": "f40ff91bbd",
-    "/classic.css": "ef7e4b0cd3",
+    "/classic.css": "4473062514",
     "/stylesheet.css": "4bae8791ed",
     "/themes.css": "74b5299476"
   };
