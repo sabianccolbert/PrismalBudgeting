@@ -658,8 +658,10 @@ function playClassOnce(ELEMENT, CLASS_NAME, { subtree = false } = {}) {
   const PLAYS = CLASS_PLAYS.get(ELEMENT);
   const PLAY = (PLAYS.get(CLASS_NAME) || 0) + 1;
   PLAYS.set(CLASS_NAME, PLAY);
-  ELEMENT.classList.remove(CLASS_NAME);
-  void ELEMENT.offsetWidth; // (Its start again)
+  if (ELEMENT.classList.contains(CLASS_NAME)) {
+    ELEMENT.classList.remove(CLASS_NAME);
+    void ELEMENT.offsetWidth; // (Its start again. It has the whole page laid out, so only when it's playing)
+  }
   ELEMENT.classList.add(CLASS_NAME);
   return whenAnimationsDone(ELEMENT, { subtree }).then(() => {
     if (PLAYS.get(CLASS_NAME) === PLAY) ELEMENT.classList.remove(CLASS_NAME);

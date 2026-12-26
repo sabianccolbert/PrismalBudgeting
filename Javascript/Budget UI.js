@@ -3460,7 +3460,8 @@ const BudgetUI = (() => {
     days.changed = null;
     days.stepAt = -Infinity;
     if (!changed || !Moves.allowed()) return;
-    if (historyBusy) return changed.forEach(({ td }) => playClassOnce(td, "pickedFlash", { subtree: true }));
+    // (Once they're drawn: a glow reads the page's styles as it starts, which has it all laid out in the middle of the change)
+    if (historyBusy) return afterNextPaint().then(() => changed.forEach(({ td }) => playClassOnce(td, "pickedFlash", { subtree: true })));
     changed.forEach(({ td, fresh }, order) => {
       const lines = [...td.querySelector(".cell-content").querySelectorAll(LANDS)];
       for (const i of fresh) Moves.play(lines[i], [{ transform: "scale(0.4)", opacity: 0 }, { transform: "scale(1.18)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 420, delay: Math.min(order, 12) * 30, fill: "backwards" });
