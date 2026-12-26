@@ -428,7 +428,7 @@ window.Lists = (() => {
     remove.hidden = true;
     remove.addEventListener("click", async () => {
       remove.disabled = true;
-      const result = await Moves.leave(card.querySelectorAll(".listItem.isChecked"), () => removeChecked(group.id, list.id));
+      const result = await removeChecked(group.id, list.id);
       remove.disabled = false;
       if (!result.ok) return toast(result.message || "That didn't work. Please try again.", true);
       BudgetUI.warnIfUnsaved(result);
@@ -478,9 +478,9 @@ window.Lists = (() => {
     const active = document.activeElement;
     const was = active && body.contains(active) && active.closest(".listItem[data-id]")
       ? { id: active.closest(".listItem").dataset.id, part: active.classList.contains("listCheck") ? ".listCheck" : ".listItemTitle" } : null;
-    // (The box to add one and the lists after this one follow its items up or down)
+    // (Checked ones that were removed slide off, and the box to add one and the lists after this one follow the rest up)
     const after = [card.querySelector(".listAdd"), ...(card.parentElement?.children || [])].filter(other => other && other !== card);
-    Moves.glide(() => [...body.querySelectorAll(".listItem"), ...after], () => body.replaceChildren(...parts), { key: (row) => row.dataset.id || row.id || row.textContent, fresh: true });
+    Moves.glide(() => [...body.querySelectorAll(".listItem"), ...after], () => body.replaceChildren(...parts), { key: (row) => row.dataset.id || row.id || row.textContent, fresh: true, leaving: (row) => (row.classList.contains("isChecked") ? card : null) });
     if (was) body.querySelector(`.listItem[data-id="${CSS.escape(was.id)}"] ${was.part}`)?.focus({ preventScroll: true });
     const checked = shown.filter(item => item.checked).length;
     const remove = card.querySelector(".listRemove");

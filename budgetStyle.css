@@ -8286,6 +8286,17 @@ button.foodRemove {
   display: block !important;
 }
 
+/* Something taken off a list, on its way off to the side over what's left (Moves.js slideOff) */
+.listCard {
+  position: relative;
+}
+
+.isSlidingOff {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+
 /* A number on its way to a new amount (Moves.js count): the new one is there already, out of sight, with the way there
    drawn over it, green going up and red going down */
 .isCounting {
@@ -8296,6 +8307,7 @@ button.foodRemove {
 
 .isCounting::after {
   content: attr(data-counting);
+  content: attr(data-counting) / ""; /* (A screen reader reads only the number itself) */
   position: absolute;
   top: 0;
   left: 0;

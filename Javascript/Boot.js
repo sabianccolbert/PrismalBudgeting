@@ -29,7 +29,7 @@
     "/Javascript/Bob Page.js": "ae0848a068",
     "/Javascript/Budget Pages.js": "0205e1112c",
     "/Javascript/Budget Search.js": "3bbc43ab5c",
-    "/Javascript/Budget UI.js": "535758e6e7",
+    "/Javascript/Budget UI.js": "1916a1731a",
     "/Javascript/Budgets.js": "7d6514b5ab",
     "/Javascript/Calendar Look.js": "5f3d3fabbc",
     "/Javascript/Calendar Page.js": "6fac32ff1a",
@@ -51,9 +51,9 @@
     "/Javascript/Layout.js": "b3d849c740",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "6d82de57dd",
-    "/Javascript/Lists.js": "5c32100a9e",
+    "/Javascript/Lists.js": "9255afd982",
     "/Javascript/Login.js": "edcaa36241",
-    "/Javascript/Moves.js": "7282f29b8f",
+    "/Javascript/Moves.js": "4a163f8768",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "07503eea2d",
     "/Javascript/Passkeys.js": "5bb712fb48",
@@ -118,7 +118,7 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "66db5746aa",
+    "/budgetStyle.css": "f40ff91bbd",
     "/classic.css": "ef7e4b0cd3",
     "/stylesheet.css": "4bae8791ed",
     "/themes.css": "74b5299476"
@@ -1155,8 +1155,8 @@
   // above), and it has to come before Keyboard and Layout, which use window.STARFIELD. Limits next: every limit,
   // which the scripts after it name theirs from. Then Icons (the line drawings), and Sprites, so the emoji's images (the
   // entry types, and In Bank, Gains, Costs, and Transfers) are in before the page slides in. Moves is the small animations
-  // the scripts after it use. The style's frame goes just
-  // before Layout, which asks it how pages slide and where their tabs go (Classic's is in already: section 2b). Sounds plays the site's sound effects and music.
+  // the scripts after it use. The style's frame goes just before Layout, which asks it how pages slide and where their tabs
+  // go (Classic's is in already: section 2b). Sounds plays the site's sound effects and music.
   // STYLE_SCRIPTS: the ones only this style has. Its frame; how the weeks look (before Process Budget.js, which wires
   // them); and a day's cell and the day that's open (after it).
   const STYLE_SCRIPTS = CLASSIC

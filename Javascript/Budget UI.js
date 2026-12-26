@@ -3378,7 +3378,7 @@ const BudgetUI = (() => {
     if (firstOne) {
       firstToastWords = words;
       requestAnimationFrame(() => {
-        stack.appendChild(toast);
+        stack.prepend(toast); // (Over any said right after it)
         firstToastWords = null;
       });
     } else {

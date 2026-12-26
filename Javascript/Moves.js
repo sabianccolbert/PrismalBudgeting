@@ -97,14 +97,16 @@ window.Moves = (() => {
 
   // change() puts things in new places, and each glides there from where it was. items(): the things, asked for before the
   // change and after it. key(el): what makes one the same thing when the change draws them all again. One that wasn't there
-  // before fades in (fresh: false leaves it be). Returns what change() does.
-  function glide(items, change, { key = (el) => el, ms = 260, fresh = false } = {}) {
+  // before fades in (fresh: false leaves it be). One the change took away is just gone, or slides off to the side, over
+  // what's there now, when leaving(el) gives the box to lay it over. Returns what change() does.
+  function glide(items, change, { key = (el) => el, ms = 260, fresh = false, leaving = null } = {}) {
     if (!allowed()) return change();
-    const was = new Map([...items()].map(el => [key(el), el.getBoundingClientRect()]));
+    const was = new Map([...items()].map(el => [key(el), { el, box: el.getBoundingClientRect() }]));
     const result = change();
-    for (const el of items()) {
+    const now = [...items()];
+    for (const el of now) {
       glides.get(el)?.cancel();
-      const from = was.get(key(el));
+      const from = was.get(key(el))?.box;
       if (!from) {
         if (fresh && was.size > 0) play(el, [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: ms });
         continue;
@@ -115,19 +117,34 @@ window.Moves = (() => {
       if ((Math.abs(across) < 1 && Math.abs(down) < 1) || !to.height || !from.height) continue;
       glides.set(el, play(el, [{ transform: `translate(${across}px, ${down}px)` }, { transform: "none" }], { duration: ms }));
     }
+    if (leaving) {
+      const still = new Set(now.map(key));
+      [...was].filter(([name, { el, box }]) => !still.has(name) && !el.isConnected && box.height > 0).forEach(([, { el, box }], at) => {
+        const over = leaving(el);
+        if (over) slideOff(el, box, over, Math.min(at, 6) * 25);
+      });
+    }
     return result;
   }
 
-  // Things leave to the side before change() takes them off the page. Resolves to what change() does; they come back when
-  // they're still there after it (it couldn't be done).
-  async function leave(items, change) {
-    const going = [...items].map((el, at) => play(el, [{ transform: "none", opacity: 1 }, { transform: "translateX(48px)", opacity: 0 }], { duration: 180, delay: Math.min(at, 6) * 25, easing: "ease-in", fill: "forwards" })).filter(Boolean);
-    if (going.length > 0) await Promise.all(going.map(one => one.finished.catch(() => null)));
-    try {
-      return await change();
-    } finally {
-      going.forEach(one => one.cancel());
-    }
+  // What's off the page already slides off to the side from where it was (box), laid over the card it was on. It's only for
+  // the eye: nothing can press it, and a screen reader doesn't have it.
+  function slideOff(el, box, over, delay) {
+    const place = over.getBoundingClientRect();
+    const holder = el.parentElement ? el.parentElement.cloneNode(false) : document.createElement("div");
+    holder.removeAttribute("id");
+    holder.classList.add("isSlidingOff"); // (budgetStyle.css)
+    holder.inert = true;
+    holder.setAttribute("aria-hidden", "true");
+    holder.style.left = `${box.left - place.left - over.clientLeft}px`;
+    holder.style.top = `${box.top - place.top - over.clientTop}px`;
+    holder.style.width = `${box.width}px`;
+    holder.append(el);
+    over.append(holder);
+    const moving = play(el, [{ transform: "none", opacity: 1 }, { transform: "translateX(48px)", opacity: 0 }], { duration: 200, delay, easing: "ease-in", fill: "forwards" });
+    const end = () => holder.remove();
+    if (moving) moving.finished.then(end, end);
+    else end();
   }
 
   const GLOW = 20; // How far a glow around something can reach, in pixels
@@ -241,5 +258,5 @@ window.Moves = (() => {
     window.STARFIELD.sendPointer("POINTER_DOWN", box.left + box.width / 2, box.top + box.height / 2, performance.now());
   }
 
-  return { allowed, play, run, easeOut, whenSeen, count, tick, glide, restingBox, leave, slideIn, whenSettled, fold, fill, strike, crossFade, burst };
+  return { allowed, play, run, easeOut, whenSeen, count, tick, glide, restingBox, slideIn, whenSettled, fold, fill, strike, crossFade, burst };
 })();
