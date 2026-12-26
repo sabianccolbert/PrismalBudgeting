@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.25.2026.B";
+  const SITE_VERSION = "12.26.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -29,7 +29,7 @@
     "/Javascript/Bob Page.js": "ae0848a068",
     "/Javascript/Budget Pages.js": "0205e1112c",
     "/Javascript/Budget Search.js": "3bbc43ab5c",
-    "/Javascript/Budget UI.js": "1916a1731a",
+    "/Javascript/Budget UI.js": "cd005d6372",
     "/Javascript/Budgets.js": "7d6514b5ab",
     "/Javascript/Calendar Look.js": "5f3d3fabbc",
     "/Javascript/Calendar Page.js": "6fac32ff1a",

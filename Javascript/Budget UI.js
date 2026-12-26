@@ -133,7 +133,10 @@ const BudgetUI = (() => {
     }
     // It grows out of what opened it (the same zoom as Help and Search: FloatingWindows in Layout.js)
     window.FloatingWindows?.zoomOpen(panel, origin);
-    if (inline) panel.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    // (One that's part of the page leaves it at its top as it opens, with its bar in sight. Only one put in its place
+    // later, like New Prism, is scrolled to)
+    if (inline && inlineShown) panel.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    if (inline) inlineShown = true;
 
     // Date fields fill from calendar taps right away (no keyboard needed on phones)
     const firstDate = form.querySelector("input.dateInput");
@@ -284,6 +287,7 @@ const BudgetUI = (() => {
     return result;
   }
 
+  let inlineShown = false; // Whether the page's own form (inline) has been there yet
   let asking = null; // The window whose change is being made (submit)
   // The window asking for the change about to be made (null for none), so Process Budget.js's runBudgetAction can say
   // whose the change is
