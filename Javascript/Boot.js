@@ -321,17 +321,25 @@
   const STILL_STARS_KEY = "prismal_still_stars";
   const LESS_MOTION_KEY = "prismal_less_motion";
   const deviceAsksLessMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // (A switch is read once and kept here, since every animation asks, many times a change. applyMotion has it read again)
+  let motionSwitches = {};
   const motionSwitch = (key) => {
-    try { return !!storage && storage.getItem(key) === "1"; } catch (e) { return false; }
+    if (!(key in motionSwitches)) {
+      try { motionSwitches[key] = !!storage && storage.getItem(key) === "1"; } catch (e) { return false; }
+    }
+    return motionSwitches[key];
   };
   window.lessMotion = () => deviceAsksLessMotion() || motionSwitch(LESS_MOTION_KEY);
   window.stillStars = () => deviceAsksLessMotion() || motionSwitch(STILL_STARS_KEY);
   // The page as Reduced Motion has it: html.lessMotion, and the starfield moving or held still
   function applyMotion() {
+    motionSwitches = {};
     document.documentElement.classList.toggle("lessMotion", window.lessMotion());
     if (window.STARFIELD && typeof window.STARFIELD.setStill === "function") window.STARFIELD.setStill(window.stillStars());
   }
   applyMotion();
+  // (A page the browser kept, shown again after a switch changed)
+  window.addEventListener("pageshow", (event) => { if (event.persisted) applyMotion(); });
   window.Motion = {
     deviceAsks: deviceAsksLessMotion,
     // Whether a switch is on: the starfield's ("stars") or the other animations' ("animations")
