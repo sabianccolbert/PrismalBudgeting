@@ -412,11 +412,13 @@ button.plainButton:hover:where(.hasMouse *) { background: var(--raised); transfo
 .dock { position: fixed; z-index: 11; inset: auto 0 0; display: flex; justify-content: center; padding: 0 12px max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
 /* (While the page is pinched in: Layout.js holdDock keeps it at its own size, at the bottom of the screen) */
 .dock.isHeld { inset: 0 auto auto 0; box-sizing: border-box; transform-origin: 0 0; }
-.dockIn { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid var(--line); border-radius: calc(26px * var(--round)); background: var(--raised); box-shadow: var(--lift); pointer-events: auto; }
-.dock a.dockTab { display: grid; justify-items: center; align-content: center; gap: 2px; box-sizing: border-box; width: 82px; height: 52px; margin: 0; padding: 0 2px; border-radius: calc(18px * var(--round)); color: var(--text); font-size: 12px; line-height: 1.1; text-align: center; text-decoration: none; transition: background 0.2s; }
+.dockIn { isolation: isolate; display: flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid var(--line); border-radius: calc(26px * var(--round)); background: var(--raised); box-shadow: var(--lift); pointer-events: auto; }
+.dock a.dockTab { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; box-sizing: border-box; width: 82px; height: 52px; margin: 0; padding: 0 2px; border-radius: calc(18px * var(--round)); color: var(--text); font-size: 12px; line-height: 1.1; text-align: center; text-decoration: none; transition: background 0.2s; }
 .dockTab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock a.dockTab:hover:where(.hasMouse *) { background: color-mix(in srgb, var(--picked) 55%, transparent); color: var(--bright); transform: none; text-shadow: none; }
-.dock a.dockTab[aria-current] { background: var(--picked); color: var(--bright); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
+.dock a.dockTab[aria-current] { color: var(--bright); font-weight: 700; }
+/* (The mark is a layer of its own under every tab, so it can slide from one to the next: Dock.js) */
+.dock a.dockTab[aria-current]::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--picked); box-shadow: inset 0 -3px 0 var(--accent); }
 .dockTab .icon { filter: var(--iconGlow, none); }
 .dockTab:not([aria-current]) .icon { color: var(--icons, inherit); }
 .dockPicture { width: 22px; height: 22px; border-radius: 50%; }
@@ -749,6 +751,7 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
 .water { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .water .shallow { stop-color: var(--water); }
 .water .bottom { stop-color: var(--deep); }
+.water.isFlowing { will-change: transform; } /* (A layer of its own while it moves, so the days over it aren't drawn again) */
 .waterEdge { fill: none; stroke: var(--surf, var(--waterEdge)); stroke-width: 2; vector-effect: non-scaling-stroke; }
 
 .elastic-table td { position: relative; display: block; min-width: 0; padding: 0; border: 0; vertical-align: top; color: var(--text); text-align: left; }
@@ -764,6 +767,7 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
 .elastic-table td, .listDay, .dayGlass, .dayKey { --reach: 92px; background-image: var(--fromLeft, none), var(--fromRight, none), var(--fromBottom, none); }
 :is(.elastic-table td, .listDay, .dayGlass).isToday { background-color: color-mix(in srgb, var(--act) var(--tint, 18%), transparent); }
 .elastic-table:not(.guestDays) td:is(.isPicked, .isTapAdded) { background-color: var(--picked); box-shadow: inset 0 0 0 2px var(--waterEdge); }
+:root.lightCards :is(.elastic-table td, .listDay, .dayGlass).isToday.isNegative { --tint: 5%; } /* (Fainter under a light theme's red, so the words at the day's bottom still read) */
 .isNegative:is(td, .listDay, .dayGlass, .dayKey) { --fromBottom: linear-gradient(to top, var(--redGlow), transparent 88%); }
 .isMealShort:is(td, .listDay, .dayGlass, .dayKey) { --fromLeft: radial-gradient(circle at 0 0, var(--orangeGlow), transparent var(--reach)); }
 .isUnsure:is(td, .listDay, .dayGlass, .dayKey) { --fromRight: radial-gradient(circle at 100% 0, var(--yellowGlow), transparent var(--reach)); }
@@ -809,14 +813,13 @@ td.isReminded.isToday .dayTop .dayNumber { color: var(--onAct); }
 .markMore { color: var(--bright); }
 /* (Its lines show only closer in) */
 .elastic-table:not(.guestDays) .cell-content > :not(.dayTop, .dayMarks) { display: none; }
-.calendarCard:is(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :not(.dayTop, .dayMarks, .lineDate) { display: block; overflow: hidden; text-overflow: ellipsis; }
-.calendarCard:is(.isZoomed, .isPinched) .cell-content :is(.dayMarks, .dayBank) { display: none; }
+.calendarCard:is(.isZoomed, .showsLines) .elastic-table:not(.guestDays) .cell-content > :not(.dayTop, .dayMarks, .lineDate) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.calendarCard:is(.isZoomed, .showsLines) .cell-content :is(.dayMarks, .dayBank) { display: none; }
 .calendarCard.isZoomed .cell-content { gap: 3px; }
-/* (View's Always Visible: all the way out, the entries themselves in place of the marks, a line each. The day's number and In
-   Bank stay at the top, and a week is as tall as its fullest day.) */
-.calendarCard.showsEntries .cell-content > .dayMarks { display: none; }
-.calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { gap: 2px; }
-.calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :is(.lineEntry, .lineRow, .lineEvent) { display: block; flex: none; overflow: hidden; text-overflow: ellipsis; }
+/* (View's Always Visible: the days as they are pinched in, a line each, without pinching. A week is as tall as it is with
+   marks, and a day with more than fits is cut off at its bottom, like Classic's.) */
+.calendarCard.showsEntries:not(.isZoomed) .elastic-table:not(.guestDays) .cell-content { max-height: var(--row); overflow: hidden; }
+.calendarCard.showsEntries:not(.isZoomed) .elastic-table:not(.guestDays) .cell-content > * { flex: none; }
 .calendarCard.isZoomed .elastic-table { width: max(100%, 1080px); }
 .calendarCard.isZoomedMost .elastic-table { width: max(150%, 1700px); }
 .calendarCard.isZoomedMost .elastic-table:not(.guestDays) .cell-content { font-size: 16px; }
@@ -824,8 +827,6 @@ td.isReminded.isToday .dayTop .dayNumber { color: var(--onAct); }
 .calendarCard.hasOpenDay .elastic-table { --row: max(76px, calc((100dvh - 212px) / 9)); }
 .calendarCard.hasOpenDay .dayMarks { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 11px; }
 .calendarCard.hasOpenDay :is(.markNames, .markTotal) { display: none; }
-.calendarCard.hasOpenDay.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { max-height: var(--row); overflow: hidden; }
-.calendarCard.showsEntries .cell-content > .dayTop { flex: none; }
 
 /* A day's lines, wherever they show */
 .lineEntry, .lineSystem, .lineEvent { min-width: 0; }
@@ -1021,17 +1022,9 @@ button.listDayAdd:hover:where(.hasMouse *) { background: var(--raised); }
   .calendarCard.hasOpenDay .markCount.isOne { display: none; }
   .calendarCard.isZoomed .elastic-table:not(.guestDays) .cell-content { padding: 6px 7px 8px; font-size: 13px; }
   .calendarCard.isZoomedMost .elastic-table:not(.guestDays) .cell-content { padding: 8px 10px 10px; font-size: 16px; }
-  .calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content { gap: 1px; padding: 5px 2px 4px 3px; }
-  .calendarCard.showsEntries:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) .cell-content > :is(.lineEntry, .lineRow, .lineEvent) { font-size: 9px; line-height: 1.25; }
-  /* (Always Visible on a phone: an entry's amount, or its time, then its name under it, so both can be read, and a long
-     amount under its mark. While a day is open, only the name) */
-  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .lineEntry { white-space: normal; }
-  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .lineName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .calendarCard.showsEntries:not(.isZoomed, .isPinched, .hasOpenDay) .elastic-table:not(.guestDays) .eventTime::after { content: "\A"; white-space: pre; }
-  .calendarCard.showsEntries.hasOpenDay:not(.isZoomed, .isPinched) .elastic-table:not(.guestDays) :is(.lineAmount, .eventTime) { display: none; }
-  .calendarCard.isPinched .elastic-table:not(.guestDays) .cell-content { gap: 2px; padding: 3px 2px; font-size: 5px; line-height: 1.2; }
-  .calendarCard.isPinched .dayNumber { font-size: 9px; }
-  .calendarCard.isPinched .dayTop { min-height: 12px; }
+  .calendarCard.showsLines .elastic-table:not(.guestDays) .cell-content { gap: 2px; padding: 3px 2px; font-size: 5px; line-height: 1.2; }
+  .calendarCard.showsLines .dayNumber { font-size: 9px; }
+  .calendarCard.showsLines .dayTop { min-height: 12px; }
   .openDay { padding: 12px 12px 20px; }
   .openHead { gap: 4px; }
   .openName, .openTools { flex: 1 1 100%; justify-content: space-between; }

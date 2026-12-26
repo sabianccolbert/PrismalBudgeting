@@ -353,7 +353,7 @@ function wireFoldToggle(id, fold) {
   show(openFolds().includes(id));
   toggle.addEventListener("click", () => {
     const open = !el.classList.contains("isOpen");
-    show(open);
+    Moves.fold(el, () => show(open));
     const kept = openFolds().filter(other => other !== id);
     try { localStorage.setItem(OPEN_KEY, JSON.stringify(open ? [...kept, id] : kept)); } catch (e) {}
   });
@@ -2715,6 +2715,16 @@ function goalDanger(goal, per, paydays, until, projection, shared) {
   return "";
 }
 
+// A reached goal's bar is full: a shine goes along it, and on Bob's page the stars burst out from the first one, once each
+// time the page is opened (which goals it was for isn't kept anywhere)
+let starsBurst = false;
+function celebrateGoal(bar) {
+  playClassOnce(bar, "isShining", { subtree: true });
+  if (starsBurst || window.PAGE !== "bob") return;
+  starsBurst = true;
+  Moves.burst(bar);
+}
+
 // A goal: its name and status, what it's for and its amount ("Savings: $1200.00 of $2000.00 by 06/01/2027"), how far
 // along it is (a bar), and what Bob says. Tapping it opens it to change or delete.
 function goalRow(goal, index, plan) {
@@ -2737,9 +2747,9 @@ function goalRow(goal, index, plan) {
   if (share !== null) {
     const bar = BudgetUI.element("span", "goalBar");
     const fill = BudgetUI.element("span", "goalFill");
-    fill.style.width = `${share}%`;
     bar.append(fill);
     button.append(bar);
+    Moves.fill(fill, share, `goal ${index} ${goalName(goal)}`, plan.tone === "reached" ? () => celebrateGoal(bar) : null);
   }
   if (plan.note) button.append(BudgetUI.element("span", "goalPlan", plan.note));
   const gemWords = plan.tone === "reached" ? "" : gemPlanWords(goal, plan);
@@ -3261,8 +3271,8 @@ function waveGoalList(goals) {
     top.append(BudgetUI.noTranslate(BudgetUI.element("span", "goalName", goal.name)), BudgetUI.element("span", "goalAmount", `${percent}% used`));
     const bar = BudgetUI.element("span", "goalBar");
     const fill = BudgetUI.element("span", "goalFill");
-    fill.style.width = `${Math.min(100, percent)}%`;
     bar.append(fill);
+    Moves.fill(fill, Math.min(100, percent), `wavelength ${goal.name}`);
     const status = BudgetUI.element("span", "goalStatus", `${formatMoney(goal.used)} of ${formatMoney(goal.limit)} ${goalWindowWords(goal.goal)} (${goalWords(goal.goal)})`);
     item.append(top, bar, status);
     list.append(item);
@@ -3366,12 +3376,14 @@ function wavelengthColor(index, count) {
 }
 
 let spectrumCount = 0; // (Each spectrum's own ids)
+const shownWaves = new Map(); // Whose days (card.waveKey) -> each wavelength's share of the bar when it was last drawn
 
 // The spectrum and its legend. Each wavelength with something in it gets a stretch of the bar as wide as its share, in
 // the wavelengths' order, with a small gap between stretches; the wave along the bar gets shorter all the way across.
 // Pointing at a stretch (or tabbing to it) says its amount and share under the bar, and tapping it (or Enter) opens its
-// titles. The legend says each one's name, amount, and share (so the colors never have to), and opens the same. card: the
-// Wavelength Planning card it's on (its windows share its days); range: those days, { from, to }.
+// titles. The legend says each one's name, amount, and share (so the colors never have to), and opens the same. The wave
+// draws in from the left the first time it's on the screen, and after that each stretch goes to its new width from its last.
+// card: the Wavelength Planning card it's on (its windows share its days); range: those days, { from, to }.
 function wavelengthSpectrum(totals, sum, card, range) {
   const WIDTH = 1000;
   const HEIGHT = 120;
@@ -3418,13 +3430,23 @@ function wavelengthSpectrum(totals, sum, card, range) {
   const change = (SHORTEST - LONGEST) / WIDTH;
   const waveAt = (x) => middle - reach * Math.sin(2 * Math.PI * Math.log(1 + change * x / LONGEST) / change);
   const slices = totals.slices.filter(slice => slice.total > 0);
-  let left = 0;
-  for (const slice of slices) {
-    const width = slice.total / sum * WIDTH;
-    const from = left + (left > 0 ? GAP / 2 : 0);
-    const to = left + width - (left + width < WIDTH - 0.5 ? GAP / 2 : 0);
-    left += width;
-    if (to <= from) continue;
+  // Where each stretch goes, with these shares of the bar: [from, to]
+  const spots = (shares) => {
+    let left = 0;
+    return shares.map(share => {
+      const width = share * WIDTH;
+      const from = left + (left > 0 ? GAP / 2 : 0);
+      const to = left + width - (left + width < WIDTH - 0.5 ? GAP / 2 : 0);
+      left += width;
+      return [from, to];
+    });
+  };
+  const shares = slices.map(slice => slice.total / sum);
+  const ends = spots(shares);
+  const waves = document.createElementNS(SVG_NS, "g");
+  const stretches = []; // Each stretch's place among the slices, and what puts it from one x to another
+  for (const [index, slice] of slices.entries()) {
+    if (ends[index][1] <= ends[index][0]) continue;
     const standing = waveMaxStanding(slice.key, slice.total, sum);
     const stretch = document.createElementNS(SVG_NS, "g");
     stretch.setAttribute("class", "spectrumStretch");
@@ -3433,20 +3455,25 @@ function wavelengthSpectrum(totals, sum, card, range) {
     stretch.setAttribute("aria-label", `${slice.name}: ${standing.words}. Open its titles.`);
     const hit = document.createElementNS(SVG_NS, "rect");
     hit.setAttribute("class", "spectrumHit");
-    hit.setAttribute("x", from.toFixed(2));
     hit.setAttribute("y", "0");
-    hit.setAttribute("width", (to - from).toFixed(2));
     hit.setAttribute("height", String(HEIGHT));
     hit.setAttribute("fill", slice.color);
-    const points = [];
-    const steps = Math.max(8, Math.ceil((to - from) / 2));
-    for (let i = 0; i <= steps; i++) {
-      const x = from + (to - from) * i / steps;
-      points.push(`${x.toFixed(2)},${waveAt(x).toFixed(2)}`);
-    }
     const wave = document.createElementNS(SVG_NS, "polyline");
     wave.setAttribute("class", "spectrumWave");
-    wave.setAttribute("points", points.join(" "));
+    const lay = ([from, to]) => {
+      const wide = Math.max(0, to - from);
+      hit.setAttribute("x", from.toFixed(2));
+      hit.setAttribute("width", wide.toFixed(2));
+      const points = [];
+      const steps = Math.max(8, Math.ceil(wide / 2));
+      for (let i = 0; i <= steps; i++) {
+        const x = from + wide * i / steps;
+        points.push(`${x.toFixed(2)},${waveAt(x).toFixed(2)}`);
+      }
+      wave.setAttribute("points", points.join(" "));
+    };
+    lay(ends[index]);
+    stretches.push({ index, lay });
     wave.setAttribute("stroke", slice.color);
     wave.setAttribute("color", slice.color); // (Its glow's color, budgetStyle.css .spectrumWave)
     wave.setAttribute("vector-effect", "non-scaling-stroke");
@@ -3462,7 +3489,21 @@ function wavelengthSpectrum(totals, sum, card, range) {
       event.preventDefault();
       openPurposeWindow(stretch, slice.key, card);
     });
-    svg.append(stretch);
+    waves.append(stretch);
+  }
+  svg.append(waves);
+  const last = shownWaves.get(card.waveKey);
+  const shown = () => shownWaves.set(card.waveKey, new Map(slices.map((slice, index) => [slice.key, shares[index]])));
+  if (!Moves.allowed()) shown();
+  else if (!last) drawWaveIn(svg, defs, waves, id, WIDTH, HEIGHT, shown);
+  else {
+    shown();
+    if (slices.some((slice, index) => Math.abs((last.get(slice.key) ?? 0) - shares[index]) > 0.0005)) {
+      const was = slices.map(slice => last.get(slice.key) ?? 0);
+      const at = (t) => { const now = spots(shares.map((share, index) => was[index] + (share - was[index]) * t)); stretches.forEach(({ index, lay }) => lay(t < 1 ? now[index] : ends[index])); };
+      at(0);
+      Moves.run(520, (t) => at(Moves.easeOut(t)));
+    }
   }
 
   const legend = BudgetUI.element("ul", "purposeLegend");
@@ -3488,6 +3529,27 @@ function wavelengthSpectrum(totals, sum, card, range) {
   }
   box.append(svg, caption, legend);
   return box;
+}
+
+// The wave draws in from the left once it's on the screen (seen(), as it starts): a clip that widens, like a graph's lines
+function drawWaveIn(svg, defs, waves, id, width, height, seen) {
+  const clip = document.createElementNS(SVG_NS, "clipPath");
+  clip.id = `${id}Reveal`;
+  const edge = document.createElementNS(SVG_NS, "rect");
+  edge.setAttribute("width", "0");
+  edge.setAttribute("height", String(height));
+  clip.append(edge);
+  defs.append(clip);
+  waves.setAttribute("clip-path", `url(#${clip.id})`);
+  Moves.whenSeen(svg, () => {
+    seen();
+    Moves.run(900, (t) => {
+      edge.setAttribute("width", String(width * Moves.easeOut(t)));
+      if (t < 1) return;
+      waves.removeAttribute("clip-path");
+      clip.remove();
+    });
+  });
 }
 
 // ---------- WAVELENGTH DAYS ----------

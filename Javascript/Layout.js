@@ -658,8 +658,10 @@ function playClassOnce(ELEMENT, CLASS_NAME, { subtree = false } = {}) {
   const PLAYS = CLASS_PLAYS.get(ELEMENT);
   const PLAY = (PLAYS.get(CLASS_NAME) || 0) + 1;
   PLAYS.set(CLASS_NAME, PLAY);
-  ELEMENT.classList.remove(CLASS_NAME);
-  void ELEMENT.offsetWidth; // (Its start again)
+  if (ELEMENT.classList.contains(CLASS_NAME)) {
+    ELEMENT.classList.remove(CLASS_NAME);
+    void ELEMENT.offsetWidth; // (Its start again. It has the whole page laid out, so only when it's playing)
+  }
   ELEMENT.classList.add(CLASS_NAME);
   return whenAnimationsDone(ELEMENT, { subtree }).then(() => {
     if (PLAYS.get(CLASS_NAME) === PLAY) ELEMENT.classList.remove(CLASS_NAME);
@@ -901,6 +903,7 @@ window.addEventListener("scroll", () => {
 function settlePage() {
   if (PAGE_SETTLED) return;
   PAGE_SETTLED = true;
+  document.dispatchEvent(new CustomEvent("page:settled")); // (What waits for the page to be still: Moves.js whenSettled)
   document.documentElement.classList.remove(...SLIDE_IN_CLASSES);
   // (On Classic's tabs, the cards under the top one may still be catching up: their slide ends a moment after the page's,
   // and they stop following once it has)
@@ -2182,7 +2185,7 @@ function wireFold(FOLD) {
   CHEVRON.setAttribute("aria-hidden", "true");
   TOGGLE.append(TITLE, CHEVRON);
   HEADING.replaceChildren(TOGGLE);
-  TOGGLE.addEventListener("click", () => showFold(FOLD, FOLD.classList.contains("isFolded")));
+  TOGGLE.addEventListener("click", () => window.Moves.fold(FOLD, () => showFold(FOLD, FOLD.classList.contains("isFolded"))));
   showFold(FOLD, FOLD.dataset.fold === "open" || openFoldIds().includes(FOLD.id), false);
 }
 // Every data-fold card and group in ROOT (the page, to start)

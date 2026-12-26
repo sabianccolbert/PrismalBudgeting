@@ -133,7 +133,10 @@ const BudgetUI = (() => {
     }
     // It grows out of what opened it (the same zoom as Help and Search: FloatingWindows in Layout.js)
     window.FloatingWindows?.zoomOpen(panel, origin);
-    if (inline) panel.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    // (One that's part of the page leaves it at its top as it opens, with its bar in sight. Only one put in its place
+    // later, like New Prism, is scrolled to)
+    if (inline && inlineShown) panel.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    if (inline) inlineShown = true;
 
     // Date fields fill from calendar taps right away (no keyboard needed on phones)
     const firstDate = form.querySelector("input.dateInput");
@@ -284,6 +287,7 @@ const BudgetUI = (() => {
     return result;
   }
 
+  let inlineShown = false; // Whether the page's own form (inline) has been there yet
   let asking = null; // The window whose change is being made (submit)
   // The window asking for the change about to be made (null for none), so Process Budget.js's runBudgetAction can say
   // whose the change is
@@ -3378,19 +3382,103 @@ const BudgetUI = (() => {
     if (firstOne) {
       firstToastWords = words;
       requestAnimationFrame(() => {
-        stack.appendChild(toast);
+        stack.prepend(toast); // (Over any said right after it)
         firstToastWords = null;
       });
     } else {
-      stack.appendChild(toast);
+      Moves.glide(() => stack.children, () => stack.appendChild(toast));
     }
-    // (Long enough to read, then it fades, and goes once its fade says it's done)
+    // (Long enough to read, then it fades, and goes once its fade says it's done; the ones over it come down)
     const shownMs = Math.min(12000, Math.max(4500, String(message).length * 60));
     setTimeout(() => {
       toast.classList.add("leaving");
-      whenAnimationsDone(toast).then(() => toast.remove());
+      whenAnimationsDone(toast).then(() => Moves.glide(() => stack.children, () => toast.remove()));
     }, shownMs);
   }
+
+  //#endregion
+
+  // =====================================================================
+  // #region THE WEEKS MOVING, AND WHAT LANDED ON THEM (Home's and the Quick Calendar page's)
+  // =====================================================================
+
+  // The calendar went to other weeks: they slide in from the side they come from. by: how much later (or, below 0,
+  // earlier) they start than the ones that showed.
+  function slideWeeks(by) {
+    if (!by) return;
+    const list = document.getElementById("calendarList");
+    if (list && !list.hidden) return Moves.slideIn(list, Math.sign(by), { within: true });
+    const table = pageDayTable();
+    // (Modern's card cuts its weeks off at its edges)
+    if (table) Moves.slideIn(CLASSIC_STYLE ? table : table.tBodies[0], Math.sign(by), { within: CLASSIC_STYLE });
+  }
+
+  // A change made here lands on its days: each new line or mark pops into place, and the water ripples under it. Undo and
+  // Redo light up the days they change instead, wherever something came back, changed, or went. Which days those are comes
+  // from the days themselves, as they were last drawn: the same weeks showing the same things (the calendar's entries come
+  // in after the budget's, and View's checks change them all, which is no change of anyone's). The days can be drawn before
+  // the change is one of Undo's steps or after it, so the two wait for each other, for LAND_MS at most.
+  const LAND_MS = 4000;
+  const LANDS = ":scope > .dayMarks > .dayMark, :scope > .lineEntry, :scope > .lineRow, :scope > .lineEvent";
+  const days = { seen: null, first: 0, view: "", changed: null, changedAt: -Infinity, stepAt: -Infinity, steps: null };
+
+  // The weeks were just drawn, starting with first (a time)
+  function daysDrawn(first) {
+    const cells = [...(pageDayTable()?.tBodies[0].querySelectorAll("td") || [])];
+    const seen = cells.map(td => {
+      const content = td.querySelector(".cell-content");
+      return content ? [...content.querySelectorAll(LANDS)].map(el => `${el.className} ${el.textContent}`) : [];
+    });
+    const view = JSON.stringify([!!window.Fractals?.data(), window.Fractals?.view?.(), typeof shownAccountName === "function" ? shownAccountName() : ""]);
+    const before = days.seen;
+    const same = before && days.first === first && days.view === view;
+    Object.assign(days, { seen, first, view });
+    if (days.steps === null) days.steps = newestStep();
+    if (!same) {
+      days.changed = null;
+      return;
+    }
+    const changed = [];
+    cells.forEach((td, at) => {
+      const left = [...before[at]];
+      const fresh = seen[at].map((key, i) => ({ key, i })).filter(({ key }) => {
+        const known = left.indexOf(key);
+        if (known >= 0) left.splice(known, 1);
+        return known < 0;
+      }).map(({ i }) => i);
+      if (fresh.length > 0 || left.length > 0) changed.push({ at, td, fresh });
+    });
+    if (changed.length === 0) return;
+    days.changed = changed;
+    days.changedAt = performance.now();
+    // (A Quick Calendar icon's page has no Undo: what's new there just lands)
+    if (historyBusy || days.changedAt - days.stepAt < LAND_MS || window.Fractals?.isQuick()) landDays();
+  }
+
+  function landDays() {
+    const changed = days.changed;
+    days.changed = null;
+    days.stepAt = -Infinity;
+    if (!changed || !Moves.allowed()) return;
+    // (Once they're drawn: a glow reads the page's styles as it starts, which has it all laid out in the middle of the change)
+    if (historyBusy) return afterNextPaint().then(() => changed.forEach(({ td }) => playClassOnce(td, "pickedFlash", { subtree: true })));
+    changed.forEach(({ td, fresh }, order) => {
+      const lines = [...td.querySelector(".cell-content").querySelectorAll(LANDS)];
+      for (const i of fresh) Moves.play(lines[i], [{ transform: "scale(0.4)", opacity: 0 }, { transform: "scale(1.18)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 420, delay: Math.min(order, 12) * 30, fill: "backwards" });
+    });
+    window.CalendarLook?.ripple(changed.filter(({ fresh }) => fresh.length > 0).map(({ at }) => at));
+  }
+
+  // Undo has one more step to take back: something was changed here
+  const newestStep = () => JSON.stringify(readUndoHistory().undo.at(-1) ?? "");
+  document.addEventListener("history:changed", () => {
+    const newest = newestStep();
+    const isNew = days.steps !== null && newest !== '""' && newest !== days.steps;
+    days.steps = newest;
+    if (!isNew || historyBusy) return;
+    days.stepAt = performance.now();
+    if (days.changed && days.stepAt - days.changedAt < LAND_MS) landDays();
+  });
 
   //#endregion
 
@@ -3494,6 +3582,8 @@ const BudgetUI = (() => {
   return {
     goToRecurring,
     recurringOf,
+    slideWeeks,
+    daysDrawn,
     renderUndoButtons,
     wireUndoButtons,
     openCopyTo,

@@ -1323,6 +1323,17 @@ button.dropdownBox:focus-visible {
   transition: opacity 0.5s ease;
 }
 
+/* (It comes up into place, unless there's to be less motion) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.lessMotion) .budgetToast {
+    animation: toastIn 0.28s ease-out;
+  }
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(18px); }
+}
+
 .budgetToast.warning {
   border-color: var(--NEGATIVE_TEXT);
 }
@@ -2344,6 +2355,7 @@ main > [data-page-info] {
 }
 
 .goalBar {
+  position: relative;
   display: block;
   height: 4px;
   overflow: hidden;
@@ -2360,6 +2372,20 @@ main > [data-page-info] {
 
 .goalItem.isReached .goalFill {
   background: linear-gradient(90deg, #2fd88a, #7dffb0);
+}
+
+/* A reached goal's bar once it's full: a shine goes along it (Bob Page.js celebrateGoal) */
+.goalBar.isShining::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.95) 50%, transparent 70%);
+  animation: barShine 0.9s ease-out both;
+}
+
+@keyframes barShine {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
 }
 
 /* What Bob says about it; one in danger gets the red-orange edge */
@@ -8240,14 +8266,57 @@ button.foodRemove {
 
 /* Recurring's sections shut (Budget Pages.js foldRecurringSections): only their headings show, and the budget's
    Monthly and Yearly */
-.recurringControls.isFolded .tableToolbar,
-#recurringBudgetCard.isFolded,
-.repeatsCard.isFolded > :not(.repeatsHeading) {
+.recurringControls.isFolded:not(.isFolding) .tableToolbar,
+#recurringBudgetCard.isFolded:not(.isFolding),
+.repeatsCard.isFolded:not(.isFolding) > :not(.repeatsHeading) {
   display: none;
 }
 
 .foldToggle[aria-expanded="true"] .foldChevron {
   transform: rotate(90deg);
+}
+
+/* A card opening or shutting (Moves.js fold): its height moves, padding and all, and what it holds stays in sight until
+   it's shut */
+.isFolding {
+  box-sizing: border-box;
+}
+
+.isFolding > :is(.foldBody, .sectionBody, .kitchenBody, .businessEntries)[hidden] {
+  display: block !important;
+}
+
+/* Something taken off a list, on its way off to the side over what's left (Moves.js slideOff) */
+.listCard {
+  position: relative;
+}
+
+.isSlidingOff {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* A number on its way to a new amount (Moves.js count): the new one is there already, out of sight, with the way there
+   drawn over it, green going up and red going down */
+.isCounting {
+  position: relative;
+  text-shadow: none !important;
+  -webkit-text-fill-color: transparent;
+}
+
+.isCounting::after {
+  content: attr(data-counting);
+  content: attr(data-counting) / ""; /* (A screen reader reads only the number itself) */
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  -webkit-text-fill-color: var(--POSITIVE_TEXT);
+}
+
+.isCounting.isFalling::after {
+  -webkit-text-fill-color: var(--NEGATIVE_TEXT);
 }
 
 /* A card being held for its Share window (Layout.js CARDS): its words aren't selected, and the browser's own menu (an
@@ -8265,7 +8334,7 @@ button.foodRemove {
 
 /* A card, or a group of cards, that folds (Layout.js CARDS, data-fold): its heading's words are the button, and only
    the heading shows while it's shut */
-[data-fold].isFolded > :not(.foldHeading) {
+[data-fold].isFolded:not(.isFolding) > :not(.foldHeading) {
   display: none !important;
 }
 

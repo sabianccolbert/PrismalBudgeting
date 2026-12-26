@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.25.2026.B";
+  const SITE_VERSION = "12.26.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,52 +26,53 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "fdc9d1ebc6",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "27fd056b03",
-    "/Javascript/Budget Pages.js": "a8c4db137a",
+    "/Javascript/Bob Page.js": "ae0848a068",
+    "/Javascript/Budget Pages.js": "0205e1112c",
     "/Javascript/Budget Search.js": "3bbc43ab5c",
-    "/Javascript/Budget UI.js": "5cf29b4666",
+    "/Javascript/Budget UI.js": "c1ca00b024",
     "/Javascript/Budgets.js": "7d6514b5ab",
-    "/Javascript/Calendar Look.js": "3b0f6f2195",
-    "/Javascript/Calendar Page.js": "5def48ba36",
+    "/Javascript/Calendar Look.js": "5f3d3fabbc",
+    "/Javascript/Calendar Page.js": "6fac32ff1a",
     "/Javascript/Calendars Page.js": "1021b543f1",
     "/Javascript/Calendars.js": "089529d964",
-    "/Javascript/Classic Days.js": "2f73a198d5",
+    "/Javascript/Classic Days.js": "153083edf4",
     "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "c375e60e4e",
     "/Javascript/Debug.js": "8ebdd719db",
-    "/Javascript/Dock.js": "b5361c4a0f",
-    "/Javascript/Fractals.js": "2f0122b5ad",
-    "/Javascript/Frame.js": "ed42741c18",
+    "/Javascript/Dock.js": "54494429b4",
+    "/Javascript/Fractals.js": "67165ee996",
+    "/Javascript/Frame.js": "ed7c28130e",
     "/Javascript/Help.js": "3292b89419",
     "/Javascript/Holidays.js": "eba1fab331",
     "/Javascript/Icons.js": "e0f0f5c704",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f274b97957",
     "/Javascript/Kitchen.js": "d339b9dfe7",
-    "/Javascript/Layout.js": "24eab6f7fb",
+    "/Javascript/Layout.js": "a7a28d9e0e",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "6d82de57dd",
-    "/Javascript/Lists.js": "a8f74044e7",
+    "/Javascript/Lists.js": "9255afd982",
     "/Javascript/Login.js": "edcaa36241",
+    "/Javascript/Moves.js": "4a163f8768",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "07503eea2d",
     "/Javascript/Passkeys.js": "5bb712fb48",
     "/Javascript/Process Budget.js": "3c2f9b8934",
-    "/Javascript/Quick Calendar.js": "08c738fb89",
-    "/Javascript/Quick Entry.js": "d3b50a0200",
+    "/Javascript/Quick Calendar.js": "31aeb0f844",
+    "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
-    "/Javascript/Recipes Page.js": "552c32adab",
+    "/Javascript/Recipes Page.js": "0995229c33",
     "/Javascript/Session.js": "db2dcab759",
-    "/Javascript/Settings Page.js": "d5179022b8",
+    "/Javascript/Settings Page.js": "b0bb49b9c9",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
-    "/Javascript/Snapshot Page.js": "a760f9dd18",
+    "/Javascript/Snapshot Page.js": "b87649da3a",
     "/Javascript/Sounds.js": "8bfdf488a6",
     "/Javascript/Spreadsheets Page.js": "c4bd2f7b78",
     "/Javascript/Spreadsheets.js": "796342cd5c",
     "/Javascript/Sprites.js": "09b7f6c93b",
     "/Javascript/Starfield Setup.js": "215845dfa2",
-    "/Javascript/Taxes.js": "710533db57",
+    "/Javascript/Taxes.js": "ba409353ef",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",
@@ -117,9 +118,9 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "41561a3e3b",
-    "/classic.css": "ef7e4b0cd3",
-    "/stylesheet.css": "0ce4356169",
+    "/budgetStyle.css": "f40ff91bbd",
+    "/classic.css": "4473062514",
+    "/stylesheet.css": "4bae8791ed",
     "/themes.css": "74b5299476"
   };
   // </stamp:files>
@@ -320,17 +321,25 @@
   const STILL_STARS_KEY = "prismal_still_stars";
   const LESS_MOTION_KEY = "prismal_less_motion";
   const deviceAsksLessMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // (A switch is read once and kept here, since every animation asks, many times a change. applyMotion has it read again)
+  let motionSwitches = {};
   const motionSwitch = (key) => {
-    try { return !!storage && storage.getItem(key) === "1"; } catch (e) { return false; }
+    if (!(key in motionSwitches)) {
+      try { motionSwitches[key] = !!storage && storage.getItem(key) === "1"; } catch (e) { return false; }
+    }
+    return motionSwitches[key];
   };
   window.lessMotion = () => deviceAsksLessMotion() || motionSwitch(LESS_MOTION_KEY);
   window.stillStars = () => deviceAsksLessMotion() || motionSwitch(STILL_STARS_KEY);
   // The page as Reduced Motion has it: html.lessMotion, and the starfield moving or held still
   function applyMotion() {
+    motionSwitches = {};
     document.documentElement.classList.toggle("lessMotion", window.lessMotion());
     if (window.STARFIELD && typeof window.STARFIELD.setStill === "function") window.STARFIELD.setStill(window.stillStars());
   }
   applyMotion();
+  // (A page the browser kept, shown again after a switch changed)
+  window.addEventListener("pageshow", (event) => { if (event.persisted) applyMotion(); });
   window.Motion = {
     deviceAsks: deviceAsksLessMotion,
     // Whether a switch is on: the starfield's ("stars") or the other animations' ("animations")
@@ -1153,8 +1162,9 @@
   // Starfield Setup goes first, so the stars start right away (Boot.js has already started its worker, see
   // above), and it has to come before Keyboard and Layout, which use window.STARFIELD. Limits next: every limit,
   // which the scripts after it name theirs from. Then Icons (the line drawings), and Sprites, so the emoji's images (the
-  // entry types, and In Bank, Gains, Costs, and Transfers) are in before the page slides in. The style's frame goes just
-  // before Layout, which asks it how pages slide and where their tabs go (Classic's is in already: section 2b). Sounds plays the site's sound effects and music.
+  // entry types, and In Bank, Gains, Costs, and Transfers) are in before the page slides in. Moves is the small animations
+  // the scripts after it use. The style's frame goes just before Layout, which asks it how pages slide and where their tabs
+  // go (Classic's is in already: section 2b). Sounds plays the site's sound effects and music.
   // STYLE_SCRIPTS: the ones only this style has. Its frame; how the weeks look (before Process Budget.js, which wires
   // them); and a day's cell and the day that's open (after it).
   const STYLE_SCRIPTS = CLASSIC
@@ -1165,6 +1175,7 @@
     "/Javascript/Limits.js",
     "/Javascript/Icons.js",
     "/Javascript/Sprites.js",
+    "/Javascript/Moves.js",
     ...STYLE_SCRIPTS.frame,
     "/Javascript/Layout.js",
     "/Javascript/Sounds.js",

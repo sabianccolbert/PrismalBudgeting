@@ -258,8 +258,8 @@ function showWelcome() {
           label: "Theme",
           choices: BudgetUI.THEME_INFO.map(theme => ({ ...theme, swatch: theme.key })),
           picked: Themes.saved(),
-          onPick(theme) {
-            if (!Themes.set(theme)) BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
+          async onPick(theme) {
+            if (!(await Moves.crossFade(() => Themes.set(theme)))) BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
           }
         })),
         BudgetUI.buttonRow([{ label: "Start Planning", kind: "primary", onClick: () => panel.close() }])
@@ -462,6 +462,7 @@ function openRemindedEntry(day, title) {
 // Move the calendar so a day is in its first week (kept inside the calendar's range). An open day closes first, unless
 // keepDay (the calendar is moving to it: showWeeksOf).
 function moveCalendar(date, keepDay = false) {
+  const shown = gridDates[0] ? dayAt(0).getTime() : 0;
   const range = calendarRange();
   const anchor = date < range.first ? range.first : date > range.last ? range.last : createSafeMidnight(date);
   const latest = addDays(range.last, -(CALENDAR_DAYS - 1));
@@ -472,6 +473,7 @@ function moveCalendar(date, keepDay = false) {
   listScrollTo = "today";
   renderCalendar();
   renderLowestCard(); // (It follows the five weeks showing)
+  if (!keepDay && gridDates[0]) BudgetUI.slideWeeks(dayAt(0).getTime() - shown);
 }
 
 // The weeks with a day in them, for one that's opening (Process Budget.js openDayOf): the budget's own five weeks when it's
@@ -515,6 +517,7 @@ function renderCalendar() {
   renderCalendarNav();
   renderCalendarList();
   BudgetUI.markTapAdded();
+  BudgetUI.daysDrawn(dayAt(0).getTime());
 }
 
 // A day opened or closed: the weeks' heights change, and their water with them
@@ -976,7 +979,7 @@ function renderLowestCard() {
   const after = lowestBetween(afterStart, afterEnd);
   const shown = lowestBetween(from, last);
   const lowestAmount = shown.lowest ? shown.lowest.amount : 0;
-  lowest.textContent = shown.lowest ? formatMoney(lowestAmount) : "---";
+  Moves.count(lowest, shown.lowest ? lowestAmount : null, moneyOrNone);
   lowest.classList.toggle("negative", lowestAmount < 0);
   // (The day it's lowest on, under it)
   const lowestDay = document.getElementById("lowestDay");
@@ -1004,6 +1007,8 @@ function renderLowestCard() {
   renderFigures(shown.lowest, name);
 }
 
+const moneyOrNone = (amount) => (amount === null ? "---" : formatMoney(amount));
+
 // The bar's two figures: In Bank at the end of today, and the lowest it gets on the days showing with the day it's on (or
 // the picked account's). A tap on the first one sets In Bank, and on the second opens the Lowest window.
 function renderFigures(lowest, account) {
@@ -1011,7 +1016,7 @@ function renderFigures(lowest, account) {
     const button = document.getElementById(id);
     if (!button) return;
     document.getElementById(`${id}Label`).textContent = label;
-    document.getElementById(`${id}Amount`).textContent = amount === null ? "---" : formatMoney(amount);
+    Moves.count(document.getElementById(`${id}Amount`), amount, moneyOrNone);
     button.classList.toggle("low", isLow);
   };
   const day = budgetDayAt(today);

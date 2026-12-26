@@ -372,7 +372,8 @@ window.Lists = (() => {
       cards.push(add);
     }
     if (group.lists.length === 0) cards.unshift(el("p", "panelHint", "This group has no lists yet. Tap Edit Lists, then + List."));
-    view.replaceChildren(...cards);
+    // (A list moved up or down passes the one it trades places with)
+    Moves.glide(() => view.querySelectorAll(":scope > .listCard"), () => view.replaceChildren(...cards), { key: (card) => card.id });
     BudgetUI.renderUndoButtons();
     keyboardBack();
   }
@@ -477,7 +478,9 @@ window.Lists = (() => {
     const active = document.activeElement;
     const was = active && body.contains(active) && active.closest(".listItem[data-id]")
       ? { id: active.closest(".listItem").dataset.id, part: active.classList.contains("listCheck") ? ".listCheck" : ".listItemTitle" } : null;
-    body.replaceChildren(...parts);
+    // (Checked ones that were removed slide off, and the box to add one and the lists after this one follow the rest up)
+    const after = [card.querySelector(".listAdd"), ...(card.parentElement?.children || [])].filter(other => other && other !== card);
+    Moves.glide(() => [...body.querySelectorAll(".listItem"), ...after], () => body.replaceChildren(...parts), { key: (row) => row.dataset.id || row.id || row.textContent, fresh: true, leaving: (row) => (row.classList.contains("isChecked") ? card : null) });
     if (was) body.querySelector(`.listItem[data-id="${CSS.escape(was.id)}"] ${was.part}`)?.focus({ preventScroll: true });
     const checked = shown.filter(item => item.checked).length;
     const remove = card.querySelector(".listRemove");
@@ -500,6 +503,7 @@ window.Lists = (() => {
       const focused = document.activeElement === box;
       box.disabled = true;
       li.classList.toggle("isChecked", checked);
+      if (checked) Moves.strike(words, item.id, true);
       const result = await setChecked(group.id, list.id, item.id, checked);
       box.disabled = false;
       // (Its box let go of the keyboard while it waited, or was drawn again: the keyboard goes back to this item's)
@@ -515,7 +519,9 @@ window.Lists = (() => {
     });
     const open = el("button", "listItemTitle");
     open.type = "button";
-    open.append(BudgetUI.noTranslate(el("span", "", item.title)));
+    const words = BudgetUI.noTranslate(el("span", "", item.title));
+    if (item.checked) Moves.strike(words, item.id);
+    open.append(words);
     const about = [item.day ? showDate(createSafeMidnight(item.day, true)) : "", item.repeat ? `every ${item.repeat.count > 1 ? `${item.repeat.count} ` : ""}${item.repeat.count > 1 ? item.repeat.unit : item.repeat.unit.slice(0, -1)}` : "", item.reminder !== null ? "🔔" : ""].filter(Boolean).join(" • ");
     if (about) open.append(el("span", "listItemAbout", about));
     open.addEventListener("click", () => openItem(open, { group: group.id, list: list.id, item }));
@@ -663,8 +669,9 @@ window.Lists = (() => {
         const draw = () => {
           const groups = data().groups;
           const keyboardBack = keyboardPlace([box], () => document.getElementById("newGroupButton"));
-          box.replaceChildren(...groups.map((group, index) => {
+          const rows = groups.map((group, index) => {
             const row = el("div", "listGroupRow");
+            row.dataset.id = group.id;
             row.append(BudgetUI.noTranslate(el("span", "listGroupName", group.name)));
             const buttons = BudgetUI.buttonRow([
               { label: "↑", onClick: () => act(() => moveGroup(group.id, -1)) },
@@ -685,7 +692,8 @@ window.Lists = (() => {
             if (remove) remove.id = `groupDelete-${group.id}`;
             row.append(buttons);
             return row;
-          }));
+          });
+          Moves.glide(() => box.children, () => box.replaceChildren(...rows), { key: (row) => row.dataset.id, fresh: true });
           keyboardBack();
         };
         draw();

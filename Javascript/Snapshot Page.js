@@ -1195,17 +1195,20 @@
     const place = () => {
       const over = [...view.querySelectorAll(".snapshotCard")].find(item => {
         if (item === section || item.hidden) return false;
-        const box = item.getBoundingClientRect();
+        const box = Moves.restingBox(item);
         return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
       });
       if (over) {
-        const box = over.getBoundingClientRect();
+        const box = Moves.restingBox(over);
         const middle = combines && over.dataset.kind !== "section" && x >= box.left + box.width / 4 && x <= box.right - box.width / 4 && y >= box.top + box.height / 4 && y <= box.bottom - box.height / 4;
         if (middle) light(over);
         else {
           light(null);
-          if (y > box.top + box.height / 2) over.after(section);
-          else over.before(section);
+          const after = y > box.top + box.height / 2;
+          // (Dropped where it is already, nothing moves)
+          if ((after ? over.nextElementSibling : over.previousElementSibling) !== section) {
+            Moves.glide(() => [...view.querySelectorAll(".snapshotCard")].filter(item => item !== section), () => (after ? over.after(section) : over.before(section)), { ms: 200 });
+          }
         }
       } else light(null);
       follow();
@@ -1301,13 +1304,15 @@
       row.style.transform = "";
       const over = [...lines.children].find(line => {
         if (line === row) return false;
-        const box = line.getBoundingClientRect();
+        const box = Moves.restingBox(line);
         return y >= box.top && y <= box.bottom;
       });
       if (over) {
-        const box = over.getBoundingClientRect();
-        if (y > box.top + box.height / 2) over.after(row);
-        else over.before(row);
+        const box = Moves.restingBox(over);
+        const after = y > box.top + box.height / 2;
+        if ((after ? over.nextElementSibling : over.previousElementSibling) !== row) {
+          Moves.glide(() => [...lines.children].filter(line => line !== row), () => (after ? over.after(row) : over.before(row)), { ms: 160 });
+        }
       }
       follow();
     };

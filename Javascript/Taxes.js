@@ -1385,7 +1385,16 @@ const Taxes = (() => {
       A.at = list[to].key;
     }
     save();
+    const answered = view.querySelector(".taxesProgress");
+    const was = answered ? answered.value / answered.max : 0;
     draw();
+    // (The next card comes in from the right, the last one from the left, and the bar goes on from where it was)
+    Moves.slideIn(view.querySelector(".taxesCard"), Math.sign(step));
+    const bar = view.querySelector(".taxesProgress");
+    if (!bar || !answered || !Moves.allowed()) return;
+    const now = bar.value;
+    bar.value = was * bar.max;
+    Moves.run(320, (t) => { bar.value = t < 1 ? was * bar.max + (now - was * bar.max) * Moves.easeOut(t) : now; });
   }
 
   // A question's control: { el, store() (keeps the answer, or says what's wrong), unsure() (for Not Sure) }

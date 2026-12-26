@@ -996,6 +996,20 @@ html.lessMotion.fromTop #transitionContainer {
 
 /* #endregion 11) REDUCED-MOTION ACCESSIBILITY */
 
+/* A theme picked (Moves.js crossFade): a picture of the page as it was fades out over the page as it is. The page itself
+   is no part of the picture (html.isFading), or every tap would be lost until the fade is done. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  animation-duration: 0.35s;
+}
+
+html.isFading {
+  view-transition-name: none;
+}
+
 /* An image that couldn't load (Layout.js) shows its words instead, in the same spot and size */
 .missingImage {
   display: inline-flex;

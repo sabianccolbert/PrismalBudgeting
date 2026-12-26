@@ -566,7 +566,7 @@ function wireMotion() {
   stars.disabled = animations.disabled = deviceAsks;
   document.getElementById("motionNote").textContent = deviceAsks
     ? "This device asks for less motion in its own settings, so the starfield is off, and so are the other animations."
-    : `Other animations are pages sliding in, windows growing out of their buttons, and days ${CLASSIC_STYLE ? "zooming in" : "opening"}.`;
+    : `Other animations are pages sliding in, windows growing out of their buttons, and days ${CLASSIC_STYLE ? "zooming in" : "opening"}. Small ones too, like amounts counting and cards unfolding.`;
   for (const [input, which] of [[stars, "stars"], [animations, "animations"]]) {
     input.addEventListener("change", () => {
       if (Motion.set(which, input.checked)) return;
@@ -651,9 +651,9 @@ function renderThemes() {
 }
 
 // A theme's button tapped: it shows right away, this browser keeps it, and the icons this device made follow it
-function pickTheme(theme) {
+async function pickTheme(theme) {
   const before = Themes.saved();
-  if (!Themes.set(theme.key)) {
+  if (!(await Moves.crossFade(() => Themes.set(theme.key)))) {
     BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
     return;
   }
@@ -662,8 +662,8 @@ function pickTheme(theme) {
 }
 
 // A Custom theme's button tapped while another is on
-function pickCustomTheme(theme) {
-  if (!Themes.saveCustom(theme)) {
+async function pickCustomTheme(theme) {
+  if (!(await Moves.crossFade(() => Themes.saveCustom(theme)))) {
     BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
     return;
   }

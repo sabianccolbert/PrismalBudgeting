@@ -558,9 +558,9 @@ function startPrismDrag(event, item) {
 
   const onMove = (moveEvent) => {
     if (moveEvent.pointerId !== pointerId) return;
-    const before = [...list.children].find(row => row !== item && moveEvent.clientY < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2);
-    if (before && item.nextElementSibling !== before) list.insertBefore(item, before);
-    if (!before && list.lastElementChild !== item) list.appendChild(item);
+    const before = [...list.children].find(row => row !== item && moveEvent.clientY < Moves.restingBox(row).top + Moves.restingBox(row).height / 2);
+    if (before && item.nextElementSibling !== before) Moves.glide(() => list.children, () => list.insertBefore(item, before), { ms: 160 });
+    if (!before && list.lastElementChild !== item) Moves.glide(() => list.children, () => list.appendChild(item), { ms: 160 });
   };
   const onEnd = (endEvent) => {
     if (endEvent.pointerId !== pointerId) return;

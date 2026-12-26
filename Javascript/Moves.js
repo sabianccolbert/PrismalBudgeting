@@ -1,0 +1,262 @@
+// Moves: the site's small animations, for any page (window.Moves). A number counting to its new amount, things gliding to
+// a new place in a list, a card unfolding, something sliding in from a side, a bar filling, a line drawn through words, one
+// theme fading into another, and a burst of the stars. Whatever they show is already so before they start: the page has
+// the new amount, order, or answer at once, and the animation only catches the eye up. Reduced Motion (and a page in the
+// background) skips every one. The ones made of keyframes are the browser's own animations, so what waits for a page to be
+// still (Layout.js whenAnimationsDone) waits for them too; the ones drawn a frame at a time (run) aren't waited for.
+
+window.Moves = (() => {
+  "use strict";
+
+  const EASE = "cubic-bezier(0.2, 0.7, 0.3, 1)";
+  const allowed = () => !window.lessMotion() && document.visibilityState === "visible" && typeof Element.prototype.animate === "function";
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+  // Keyframes on an element (null when nothing may move)
+  function play(el, frames, options = {}) {
+    if (!el || !allowed()) return null;
+    return el.animate(frames, { duration: 260, easing: EASE, ...options });
+  }
+
+  // draw(how far along, 0 to 1) each frame for ms, then once at 1. It goes by the clock, so a slow device shows fewer steps
+  // of it, never a longer one. Returns what stops it where it is.
+  function run(ms, draw) {
+    let frame = 0;
+    let start = null;
+    const step = (now) => {
+      if (start === null) start = now;
+      const done = Math.min(1, (now - start) / ms);
+      frame = done < 1 ? requestAnimationFrame(step) : 0;
+      draw(done);
+    };
+    frame = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(frame); frame = 0; };
+  }
+
+  // Run something once an element is on the screen (scrolled to, or its card opened)
+  function whenSeen(el, then) {
+    if (typeof IntersectionObserver !== "function") return then();
+    const watcher = new IntersectionObserver((seen) => {
+      if (!seen.some(one => one.isIntersecting)) return;
+      watcher.disconnect();
+      then();
+    });
+    watcher.observe(el);
+  }
+
+  // ---------- Numbers ----------
+
+  // An amount counts to its new one, green on its way up and red on its way down. The element has the new amount's words
+  // from the start (for screen readers, and anything that reads the page); what's on the way is only drawn over them
+  // (budgetStyle.css .isCounting). The first amount an element gets is just shown. value: a number, or null for none.
+  const COUNT_MS = 650;
+  const counts = new WeakMap(); // An element -> { value, at (what it shows on the way), stop }
+  function count(el, value, words) {
+    if (!el) return;
+    const was = counts.get(el);
+    el.textContent = words(value);
+    if (was && was.value === value) return; // (On its way there already, or there)
+    was?.stop?.();
+    const now = { value, at: value, stop: null };
+    counts.set(el, now);
+    const from = was ? was.at : null;
+    const end = () => {
+      el.classList.remove("isCounting", "isRising", "isFalling");
+      delete el.dataset.counting;
+      now.stop = null;
+      now.at = value;
+    };
+    end();
+    if (typeof from !== "number" || typeof value !== "number" || from === value || !allowed()) return;
+    const show = (t) => {
+      now.at = Math.round((from + (value - from) * easeOut(t)) * 100) / 100;
+      el.dataset.counting = words(now.at);
+    };
+    show(0);
+    el.classList.add("isCounting", value > from ? "isRising" : "isFalling");
+    const stop = run(COUNT_MS, (t) => (t < 1 ? show(t) : end()));
+    now.stop = () => { stop(); el.classList.remove("isCounting", "isRising", "isFalling"); delete el.dataset.counting; };
+  }
+
+  // A small count that changed: the new number comes up into place, or down when there are fewer
+  function tick(el, up = true) {
+    play(el, [{ transform: `translateY(${up ? 70 : -70}%)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240 });
+  }
+
+  // ---------- Places ----------
+
+  const glides = new WeakMap(); // An element -> its glide, while it's on its way
+
+  // Where an element's own place is, whatever glide it's in (what a drag measures the others by)
+  function restingBox(el) {
+    const box = el.getBoundingClientRect();
+    if (glides.get(el)?.playState !== "running") return box;
+    const moved = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    return new DOMRect(box.x - moved.e, box.y - moved.f, box.width, box.height);
+  }
+
+  // change() puts things in new places, and each glides there from where it was. items(): the things, asked for before the
+  // change and after it. key(el): what makes one the same thing when the change draws them all again. One that wasn't there
+  // before fades in (fresh: false leaves it be). One the change took away is just gone, or slides off to the side, over
+  // what's there now, when leaving(el) gives the box to lay it over. Returns what change() does.
+  function glide(items, change, { key = (el) => el, ms = 260, fresh = false, leaving = null } = {}) {
+    if (!allowed()) return change();
+    const was = new Map([...items()].map(el => [key(el), { el, box: el.getBoundingClientRect() }]));
+    const result = change();
+    const now = [...items()];
+    for (const el of now) {
+      glides.get(el)?.cancel();
+      const from = was.get(key(el))?.box;
+      if (!from) {
+        if (fresh && was.size > 0) play(el, [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: ms });
+        continue;
+      }
+      const to = el.getBoundingClientRect();
+      const across = from.left - to.left;
+      const down = from.top - to.top;
+      if ((Math.abs(across) < 1 && Math.abs(down) < 1) || !to.height || !from.height) continue;
+      glides.set(el, play(el, [{ transform: `translate(${across}px, ${down}px)` }, { transform: "none" }], { duration: ms }));
+    }
+    if (leaving) {
+      const still = new Set(now.map(key));
+      [...was].filter(([name, { el, box }]) => !still.has(name) && !el.isConnected && box.height > 0).forEach(([, { el, box }], at) => {
+        const over = leaving(el);
+        if (over) slideOff(el, box, over, Math.min(at, 6) * 25);
+      });
+    }
+    return result;
+  }
+
+  // What's off the page already slides off to the side from where it was (box), laid over the card it was on. It's only for
+  // the eye: nothing can press it, and a screen reader doesn't have it.
+  function slideOff(el, box, over, delay) {
+    const place = over.getBoundingClientRect();
+    const holder = el.parentElement ? el.parentElement.cloneNode(false) : document.createElement("div");
+    holder.removeAttribute("id");
+    holder.classList.add("isSlidingOff"); // (budgetStyle.css)
+    holder.inert = true;
+    holder.setAttribute("aria-hidden", "true");
+    holder.style.left = `${box.left - place.left - over.clientLeft}px`;
+    holder.style.top = `${box.top - place.top - over.clientTop}px`;
+    holder.style.width = `${box.width}px`;
+    holder.append(el);
+    over.append(holder);
+    const moving = play(el, [{ transform: "none", opacity: 1 }, { transform: "translateX(48px)", opacity: 0 }], { duration: 200, delay, easing: "ease-in", fill: "forwards" });
+    const end = () => holder.remove();
+    if (moving) moving.finished.then(end, end);
+    else end();
+  }
+
+  const GLOW = 20; // How far a glow around something can reach, in pixels
+
+  // Something new slides in from the side it comes from (step 1: the right, going forward; -1: the left).
+  // within: nothing of it shows past where it's going, for something whose box doesn't cut it off (its glow still does)
+  function slideIn(el, step, { from = 70, ms = 260, within = false } = {}) {
+    if (!el || !allowed()) return;
+    glides.get(el)?.cancel();
+    const cut = (right, left) => (within ? { clipPath: `inset(${-GLOW}px ${right}px ${-GLOW}px ${left}px)` } : {});
+    glides.set(el, play(el, [{ transform: `translateX(${step * from}px)`, opacity: 0.15, ...cut(step > 0 ? from : -GLOW, step > 0 ? -GLOW : from) }, { transform: "none", opacity: 1, ...cut(-GLOW, -GLOW) }], { duration: ms }));
+  }
+
+  // ---------- Cards ----------
+
+  // Runs something once the page has slid in (Layout.js settlePage), or right away when it has
+  function whenSettled(then) {
+    if (PAGE_SETTLED) then();
+    else document.addEventListener("page:settled", then, { once: true });
+  }
+
+  // A card opens or shuts (change() does it, all at once), and its height follows: what's under it slides instead of
+  // jumping. What it holds stays in sight while it shuts (budgetStyle.css .isFolding).
+  const folds = new WeakMap(); // A card -> its fold, while it moves
+  function fold(card, change) {
+    if (!allowed() || !PAGE_SETTLED) return change();
+    const from = card.getBoundingClientRect().height; // (0 while all of it is hidden)
+    folds.get(card)?.cancel();
+    card.classList.remove("isFolding");
+    change();
+    const to = card.getBoundingClientRect().height;
+    if (Math.abs(to - from) < 2) return;
+    card.classList.add("isFolding");
+    const at = (height) => ({ height: `${height}px`, overflow: "clip", ...(height ? {} : { paddingBlock: "0px" }) });
+    const moving = play(card, [at(from), at(to)], { duration: Math.min(420, 220 + Math.abs(to - from) / 6) });
+    folds.set(card, moving);
+    const end = () => {
+      if (folds.get(card) !== moving) return; // (Tapped again on the way)
+      folds.delete(card);
+      card.classList.remove("isFolding");
+    };
+    moving.finished.then(end, end);
+  }
+
+  // ---------- Bars and words ----------
+
+  // A bar fills to its share of the way (0 to 100) once it's on the screen: from empty the first time (key says which bar
+  // it is, however often its card is drawn again), and after that from where it last was. then(): once it's there.
+  const FILL_MS = 800;
+  const filled = new Map(); // A bar's key -> the share it last showed
+  function fill(el, share, key, then = null) {
+    el.style.width = `${share}%`;
+    const from = filled.get(key) ?? 0;
+    if (from === share || !allowed()) {
+      filled.set(key, share);
+      return;
+    }
+    const empty = play(el, [{ width: `${from}%` }, { width: `${from}%` }], { duration: 1, fill: "forwards" });
+    whenSeen(el, () => {
+      filled.set(key, share);
+      const moving = play(el, [{ width: `${from}%` }, { width: `${share}%` }], { duration: FILL_MS });
+      empty.cancel();
+      if (moving && then) moving.finished.then(() => { if (el.isConnected) then(); }, () => {});
+    });
+  }
+
+  // A line is drawn through words, from their start to their end. Drawn again partway (their list redrawn as it saves), it
+  // goes on from there: key says whose words they are.
+  const STRIKE_MS = 320;
+  const strikes = new Map(); // A key -> when its line started
+  function strike(el, key, starting = false) {
+    if (starting) strikes.set(key, performance.now());
+    const gone = performance.now() - (strikes.get(key) ?? -Infinity);
+    if (gone >= STRIKE_MS) {
+      strikes.delete(key);
+      return;
+    }
+    // (The words' own line, which is there already, is hidden while this one is drawn over it)
+    const line = { textDecorationColor: "transparent", backgroundImage: "linear-gradient(currentColor, currentColor)", backgroundRepeat: "no-repeat", backgroundPosition: "0 55%" };
+    const drawing = play(el, [{ ...line, backgroundSize: "0% 1.5px" }, { ...line, backgroundSize: "100% 1.5px" }], { duration: STRIKE_MS, easing: "ease-out" });
+    if (drawing) drawing.currentTime = gone;
+  }
+
+  // ---------- The whole page ----------
+
+  // change() changes how the whole page looks (a theme), and the last look fades out over the new one (stylesheet.css
+  // ::view-transition), which can be used right away. Resolves to what change() does, which a browser that can't fade does
+  // at once.
+  let fading = null; // The newest fade: one that starts ends the one before it
+  async function crossFade(change) {
+    if (!allowed() || typeof document.startViewTransition !== "function") return change();
+    const page = document.documentElement;
+    page.classList.remove("isFading");
+    let result;
+    const fade = document.startViewTransition(() => {
+      result = change();
+      page.classList.add("isFading");
+    });
+    fading = fade;
+    const end = () => { if (fading === fade) page.classList.remove("isFading"); };
+    fade.finished.then(end, end);
+    fade.ready.catch(() => {}); // (Skipped: the change is made all the same)
+    await fade.updateCallbackDone;
+    return result;
+  }
+
+  // The stars burst outward from an element, as they do from a tap there
+  function burst(el) {
+    if (!allowed() || window.stillStars() || !window.STARFIELD?.isCanvasReady || !el?.getClientRects().length) return;
+    const box = el.getBoundingClientRect();
+    window.STARFIELD.sendPointer("POINTER_DOWN", box.left + box.width / 2, box.top + box.height / 2, performance.now());
+  }
+
+  return { allowed, play, run, easeOut, whenSeen, count, tick, glide, restingBox, slideIn, whenSettled, fold, fill, strike, crossFade, burst };
+})();
