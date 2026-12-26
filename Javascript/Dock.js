@@ -57,13 +57,20 @@ window.PageFrame = (() => {
     document.addEventListener("DOMContentLoaded", () => WATCHER.disconnect(), { once: true });
   }
 
-  function mark(PAGE) {
+  // leaving: the page is on its way to that one, so the mark slides there from the tab it's on
+  function mark(PAGE, leaving = false) {
     const TABS = [...document.querySelectorAll("#dock a.dockTab")];
+    const WAS = leaving ? TABS.find(TAB => TAB.hasAttribute("aria-current")) : null;
     const OWN = TABS.find(TAB => TAB.dataset.page === PAGE) || (!tabs().includes(PAGE) && window.TAB_CHOICES.includes(PAGE) ? TABS.find(TAB => TAB.dataset.page === "menu") : null);
     for (const TAB of TABS) {
       if (TAB === OWN) TAB.setAttribute("aria-current", TAB.dataset.page === PAGE ? "page" : "true");
       else TAB.removeAttribute("aria-current");
     }
+    if (!WAS || !OWN || WAS === OWN) return;
+    const FROM = WAS.getBoundingClientRect();
+    const TO = OWN.getBoundingClientRect();
+    // (The mark is the tab's ::before: tide.css)
+    window.Moves.play(OWN, [{ transform: `translateX(${FROM.left - TO.left}px)` }, { transform: "none" }], { duration: 320, pseudoElement: "::before" });
   }
 
   // A page's icon, or its picture (Bob's and Taxes')
@@ -89,7 +96,7 @@ window.PageFrame = (() => {
     // While a page slides out, the dock marks the one it's going to
     leave(CONTAINER, WAY, TO) {
       CONTAINER.classList.add("frame-slide-out", WAYS[WAY]);
-      mark(TO);
+      mark(TO, true);
     },
     stay: arrange, // (The page it was leaving stays after all, so the dock marks it again)
     arrange,

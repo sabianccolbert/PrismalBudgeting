@@ -145,6 +145,15 @@ window.Frame = (() => {
 
   const shown = (count) => (count > 99 ? "99+" : String(count));
 
+  // A count's number, which ticks up (or down) when it changes. The first one is just shown.
+  const lastCounts = new WeakMap();
+  function setCount(el, count) {
+    const last = lastCounts.get(el);
+    lastCounts.set(el, count);
+    el.textContent = shown(count);
+    if (last !== undefined && shown(last) !== shown(count)) Moves.tick(el, count > last);
+  }
+
   // The counter: this tab's changes, and the ones other devices made since the Change Logs were last looked at in this
   // browser (by another device, or anyone the budget is shared with; the daily update doesn't count). Classic's Home has a
   // count of the other devices' alone, a grey 0 or a red count, which opens the Change Logs (that sets it back to 0). And
@@ -155,7 +164,7 @@ window.Frame = (() => {
     const button = byId("changesButton");
     if (button) {
       const count = readUndoHistory().undo.length + theirs;
-      byId("changesCount").textContent = shown(count);
+      setCount(byId("changesCount"), count);
       button.classList.toggle("some", count > 0);
       button.classList.toggle("hasEdits", theirs > 0);
       // (Its name starts with the number it shows, for voice control)
@@ -166,7 +175,8 @@ window.Frame = (() => {
     if (link) {
       const words = `${shown(theirs)} ${theirs === 1 ? "edit" : "edits"} from other devices since you last looked at the Change Logs`;
       link.classList.toggle("hasEdits", theirs > 0);
-      link.textContent = button ? words : shown(theirs);
+      if (button) link.textContent = words;
+      else setCount(link, theirs);
       if (!button) {
         link.title = words;
         link.setAttribute("aria-label", `${words}. Opens the Change Logs.`);

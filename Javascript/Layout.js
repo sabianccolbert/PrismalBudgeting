@@ -901,6 +901,7 @@ window.addEventListener("scroll", () => {
 function settlePage() {
   if (PAGE_SETTLED) return;
   PAGE_SETTLED = true;
+  document.dispatchEvent(new CustomEvent("page:settled")); // (What waits for the page to be still: Moves.js whenSettled)
   document.documentElement.classList.remove(...SLIDE_IN_CLASSES);
   // (On Classic's tabs, the cards under the top one may still be catching up: their slide ends a moment after the page's,
   // and they stop following once it has)
@@ -2182,7 +2183,7 @@ function wireFold(FOLD) {
   CHEVRON.setAttribute("aria-hidden", "true");
   TOGGLE.append(TITLE, CHEVRON);
   HEADING.replaceChildren(TOGGLE);
-  TOGGLE.addEventListener("click", () => showFold(FOLD, FOLD.classList.contains("isFolded")));
+  TOGGLE.addEventListener("click", () => window.Moves.fold(FOLD, () => showFold(FOLD, FOLD.classList.contains("isFolded"))));
   showFold(FOLD, FOLD.dataset.fold === "open" || openFoldIds().includes(FOLD.id), false);
 }
 // Every data-fold card and group in ROOT (the page, to start)

@@ -161,12 +161,17 @@ window.CalendarLook = (() => {
 
   // Draw each week's water: how high it is on each day is between the least and the most In Bank there is in the weeks
   // around it, so a small budget's ups and downs show as well as a big one's. A day below $0 is dry, and so is one there's
-  // nothing to know about. first: the first day showing. None while the calendar doesn't show the budget.
+  // nothing to know about. first: the first day showing. None while the calendar doesn't show the budget. It moves there
+  // from where it was (moveWater), and fills up from empty as the page opens.
   function drawWater(first) {
     const table = pageDayTable();
     const rows = table ? [...table.tBodies[0].rows] : [];
-    rows.forEach(row => row.querySelector(":scope > .water")?.remove());
-    if (rows.length === 0 || !first || (window.Fractals && window.Fractals.view() === "calendar") || window.Fractals?.isQuick()) return;
+    if (rows.length === 0 || !first || (window.Fractals && window.Fractals.view() === "calendar") || window.Fractals?.isQuick()) {
+      water.stop?.();
+      water.weeks = [];
+      rows.forEach(row => row.querySelector(":scope > .water")?.remove());
+      return;
+    }
     const known = new Map();
     const balance = (offset) => {
       if (!known.has(offset)) {
@@ -180,33 +185,139 @@ window.CalendarLook = (() => {
     const room = activeEditCell ? 30 : 52;
     const theme = document.documentElement.dataset.theme;
     const shape = WATER_SHAPES[theme === "custom" ? "" : theme];
-    rows.forEach((row, week) => {
+    const weeks = rows.map((row, week) => {
       const start = week * 7;
       const near = [];
       for (let day = start - NEAR_DAYS; day < start + 7 + NEAR_DAYS; day++) if (balance(day) !== null) near.push(balance(day));
-      if (near.length === 0) return;
+      if (near.length === 0) return null;
       const most = Math.max(...near);
       const least = Math.max(0, Math.min(...near));
       const height = (day) => {
         const holds = balance(day);
         const up = holds === null || holds < 0 ? -6 : 8 + (most > least ? (holds - least) / (most - least) : most > 0 ? 0.5 : 0) * room;
-        return (100 - up).toFixed(1);
+        return 100 - up;
       };
-      row.prepend(waterPicture((day) => height(start + day), shape));
-    });
+      // (The day before the week through the day after it)
+      return { row, shape, to: Array.from({ length: 9 }, (_, day) => height(start + day - 1)) };
+    }).filter(Boolean);
+    rows.filter(row => !weeks.some(week => week.row === row)).forEach(row => row.querySelector(":scope > .water")?.remove());
+    moveWater(weeks, first.getTime());
   }
 
-  // One week's water, its edge going from the middle of the day before the week to the middle of the day after it
-  function waterPicture(height, shape) {
-    let edge = `M-50 ${height(-1)}`;
+  // The edge of one week's water through its heights (from the day before the week's to the day after it's), going from the
+  // middle of the first to the middle of the last
+  function waterEdge(heights, shape) {
+    const at = heights.map(height => height.toFixed(1));
+    let edge = `M-50 ${at[0]}`;
     for (let day = 0; day <= 7; day++) {
-      const before = height(day - 1);
-      const now = height(day);
+      const before = at[day];
+      const now = at[day + 1];
       const middle = day * 100;
-      if (shape === "steps") edge += ` H${middle - 17} V${((Number(before) * 2 + Number(now)) / 3).toFixed(1)} H${middle + 17} V${now} H${middle + 50}`;
+      if (shape === "steps") edge += ` H${middle - 17} V${((heights[day] * 2 + heights[day + 1]) / 3).toFixed(1)} H${middle + 17} V${now} H${middle + 50}`;
       else if (shape === "straight") edge += ` L${middle + 50} ${now}`;
       else edge += ` C${middle} ${before} ${middle} ${now} ${middle + 50} ${now}`;
     }
+    return edge;
+  }
+
+  // The water on the page: its weeks ({ row, svg, body, edge, shape, now (its heights as they're drawn), from, to }), the
+  // first day showing, and the ripples on their way across it ({ at (a day's place among the 35), start })
+  // opened: it has filled up, or is filling (which waits for the page to be in place)
+  const water = { weeks: [], first: null, ripples: [], stop: null, opened: false };
+  const EMPTY = 108;          // Under a week's bottom
+  const FILL_MS = 1100;       // From empty, as the page opens, each week a little after the one over it
+  const LEVEL_MS = 700;       // To a new level
+  const RIPPLE_MS = 1000;
+  const NOTCHES = 7;          // Digital's water clicks to its level in this many
+  const RIPPLE_TALL = 9;      // How far a ripple lifts it where it starts, out of a week's 100
+
+  function drawWeek(week, heights) {
+    const edge = waterEdge(heights, week.shape);
+    week.now = heights;
+    week.body.setAttribute("d", `${edge} L750 112 L-50 112 Z`);
+    week.edge.setAttribute("d", edge);
+  }
+
+  // The weeks' water goes to its new heights: from where it is while the same days show, from empty the first time, and
+  // right away for other days (their weeks slide in with it: Calendar Page.js moveCalendar)
+  function moveWater(weeks, first) {
+    const opening = !water.opened;
+    const waiting = opening && water.first !== null;
+    const same = water.first === first;
+    const kept = new Map(water.weeks.map(week => [week.row, week]));
+    water.stop?.();
+    water.first = first;
+    if (!same) water.ripples = [];
+    water.weeks = weeks.map(({ row, shape, to }) => {
+      const was = kept.get(row);
+      const svg = was && was.svg.isConnected ? was : waterPicture(row);
+      const from = opening || (same && !was) ? to.map(() => EMPTY) : same && was.shape === shape ? was.now : to;
+      return { ...svg, row, shape, from, to, now: from };
+    });
+    if (!window.Moves.allowed()) {
+      water.ripples = [];
+      water.opened = true;
+      return water.weeks.forEach(week => drawWeek(week, week.to));
+    }
+    water.weeks.forEach(week => drawWeek(week, week.from));
+    if (!opening) flow(LEVEL_MS);
+    else if (!waiting) window.Moves.whenSettled(() => { water.opened = true; flow(FILL_MS, 90); });
+  }
+
+  // Draws the weeks a frame at a time until they're at their heights and still. later: how long after the week over it each
+  // one starts.
+  function flow(ms, later = 0) {
+    water.stop?.();
+    const start = performance.now();
+    const ripplesOver = Math.max(0, ...water.ripples.map(ripple => ripple.start + RIPPLE_MS - start));
+    const moving = water.weeks.filter((week, at) => week.from.some((height, day) => Math.abs(height - week.to[day]) > 0.05) || water.ripples.some(ripple => Math.abs(ripple.at - at * 7 - 3) < 8));
+    if (moving.length === 0) return;
+    const length = Math.max(ms + later * (water.weeks.length - 1), ripplesOver);
+    moving.forEach(week => week.svg.classList.add("isFlowing"));
+    const still = () => {
+      moving.forEach(week => { week.svg.classList.remove("isFlowing"); week.from = week.to; });
+      water.stop = null;
+    };
+    const stop = window.Moves.run(length, (done) => {
+      const now = performance.now();
+      if (done === 1) water.ripples = [];
+      for (const week of moving) {
+        const at = water.weeks.indexOf(week);
+        const along = Math.max(0, Math.min(1, (done * length - at * later) / ms));
+        const share = week.shape === "steps" ? Math.floor(along * NOTCHES) / NOTCHES : window.Moves.easeOut(along);
+        drawWeek(week, done === 1 ? week.to : week.to.map((to, day) => week.from[day] + (to - week.from[day]) * share + rippleOn(at * 7 + day - 1, to, now)));
+      }
+      if (done === 1) still();
+    });
+    // (Stopped partway, by a change that starts it again: it goes on from where it is)
+    water.stop = () => { stop(); still(); };
+  }
+
+  // How far the ripples lift (or lower) the water on a day: most where one started, later and less on the days beside it. A
+  // dry day has none.
+  function rippleOn(day, height, now) {
+    if (height > 100) return 0;
+    let lift = 0;
+    for (const { at, start } of water.ripples) {
+      const away = Math.abs(day - at);
+      const along = (now - start) / RIPPLE_MS - away * 0.07;
+      if (away < 5 && along > 0 && along < 1) lift += RIPPLE_TALL * Math.pow(0.55, away) * Math.pow(1 - along, 2) * Math.sin(along * Math.PI * 5);
+    }
+    return lift;
+  }
+
+  // Something landed on these days (their places among the 35): the water ripples out from each
+  function ripple(days) {
+    if (!window.Moves.allowed() || water.weeks.length === 0 || days.length === 0) return;
+    const start = performance.now();
+    water.stop?.();
+    water.ripples = [...water.ripples.filter(one => start - one.start < RIPPLE_MS), ...days.map(at => ({ at, start }))].slice(-35);
+    water.weeks.forEach(week => { week.from = week.now; });
+    flow(LEVEL_MS);
+  }
+
+  // A week's water, put under its days: the water, and its edge
+  function waterPicture(row) {
     const make = (name, attributes) => {
       const node = document.createElementNS(SVG, name);
       for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
@@ -218,8 +329,12 @@ window.CalendarLook = (() => {
     depth.append(make("stop", { class: "shallow" }), make("stop", { class: "bottom", offset: "1" }));
     const defs = make("defs", {});
     defs.append(depth);
-    svg.append(defs, make("path", { fill: `url(#${id})`, d: `${edge} L750 112 L-50 112 Z` }), make("path", { class: "waterEdge", d: edge }));
-    return svg;
+    const body = make("path", { fill: `url(#${id})` });
+    const edge = make("path", { class: "waterEdge" });
+    svg.append(defs, body, edge);
+    row.querySelector(":scope > .water")?.remove();
+    row.prepend(svg);
+    return { svg, body, edge };
   }
 
   //#endregion
@@ -264,7 +379,9 @@ window.CalendarLook = (() => {
     const pinched = (window.visualViewport?.scale ?? 1) > 1.08;
     card.classList.toggle("isPinched", zoom === 0 && pinched);
     card.classList.toggle("isScreenPinched", pinched);
+    // (Always Visible shows the days as they are pinched in)
     card.classList.toggle("showsEntries", alwaysVisible());
+    card.classList.toggle("showsLines", zoom === 0 && (pinched || alwaysVisible()));
     // (The screen can be pinched before Process Budget.js, which has the open day, is in)
     card.classList.toggle("hasOpenDay", typeof activeEditCell !== "undefined" && !!activeEditCell);
   }
@@ -396,5 +513,5 @@ window.CalendarLook = (() => {
 
   //#endregion
 
-  return { kindOf, marksKey, dress, drawWater, showZoom, setZoom, zoomPicker, wireGlass, glassOn };
+  return { kindOf, marksKey, dress, drawWater, ripple, showZoom, setZoom, zoomPicker, wireGlass, glassOn };
 })();

@@ -3464,9 +3464,10 @@ window.Fractals = (() => {
     const onMove = (moveEvent) => {
       if (moveEvent.pointerId !== pointerId) return;
       const others = [...list.querySelectorAll(`li[data-${key}]`)].filter(other => other !== item);
-      const before = others.find(other => moveEvent.clientY < other.getBoundingClientRect().top + other.getBoundingClientRect().height / 2);
-      if (before && item.nextElementSibling !== before) list.insertBefore(item, before);
-      if (!before && others.length > 0 && others[others.length - 1].nextElementSibling !== item) others[others.length - 1].after(item);
+      const before = others.find(other => moveEvent.clientY < Moves.restingBox(other).top + Moves.restingBox(other).height / 2);
+      const place = (put) => Moves.glide(() => list.querySelectorAll(`li[data-${key}]`), put, { ms: 160 });
+      if (before && item.nextElementSibling !== before) place(() => list.insertBefore(item, before));
+      if (!before && others.length > 0 && others[others.length - 1].nextElementSibling !== item) place(() => others[others.length - 1].after(item));
     };
     const onEnd = (endEvent) => {
       if (endEvent.pointerId !== pointerId) return;

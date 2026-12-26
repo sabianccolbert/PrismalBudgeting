@@ -346,7 +346,7 @@
 
   // Each card's heading opens and closes it
   for (const card of CARDS) {
-    document.getElementById(`${card}Toggle`).addEventListener("click", () => setOpen(card, !openCards()[card]));
+    document.getElementById(`${card}Toggle`).addEventListener("click", () => Moves.fold(document.getElementById(`${card}Card`), () => setOpen(card, !openCards()[card])));
   }
   // (Settings' switches, on this device or another tab, change what glows)
   document.addEventListener("kitchen:settings", () => { if (workspaceLoaded) renderRecipesPage(); });

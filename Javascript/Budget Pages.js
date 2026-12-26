@@ -225,7 +225,7 @@ function foldRecurringSections() {
     show(open.includes(key) || boxes.some(box => box && box.id === addressSpotId())); // (A link to a section opens it)
     toggle.addEventListener("click", () => {
       const shown = toggle.getAttribute("aria-expanded") !== "true";
-      show(shown);
+      boxes.filter(Boolean).reduce((change, box) => () => Moves.fold(box, change), () => show(shown))();
       open = open.filter(other => other !== key);
       if (shown) open.push(key);
       try { sessionStorage.setItem(RECURRING_OPEN_KEY, JSON.stringify(open)); } catch (e) {}
@@ -1103,7 +1103,7 @@ function renderBusinessPage(view) {
       body.append(wrapScroll(table));
     }
     toggle.addEventListener("click", () => {
-      body.hidden = !body.hidden;
+      Moves.fold(card, () => { body.hidden = !body.hidden; });
       toggle.setAttribute("aria-expanded", String(!body.hidden));
       if (body.hidden) openBusinessParts.delete(category.id);
       else openBusinessParts.add(category.id);
@@ -2376,9 +2376,9 @@ function startPresetDrag(event, item, save) {
   item.classList.add("dragging");
   const onMove = (moveEvent) => {
     if (moveEvent.pointerId !== pointerId) return;
-    const before = [...list.children].find(row => row !== item && moveEvent.clientY < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2);
-    if (before && item.nextElementSibling !== before) list.insertBefore(item, before);
-    if (!before && list.lastElementChild !== item) list.appendChild(item);
+    const before = [...list.children].find(row => row !== item && moveEvent.clientY < Moves.restingBox(row).top + Moves.restingBox(row).height / 2);
+    if (before && item.nextElementSibling !== before) Moves.glide(() => list.children, () => list.insertBefore(item, before), { ms: 160 });
+    if (!before && list.lastElementChild !== item) Moves.glide(() => list.children, () => list.appendChild(item), { ms: 160 });
   };
   const onEnd = (endEvent) => {
     if (endEvent.pointerId !== pointerId) return;
@@ -2897,21 +2897,23 @@ function startRowDrag(event, bar, tableEl, tableName) {
   tableEl.classList.add("isDragging");
   block.forEach(part => part.classList.add("dragRow"));
 
-  // Put the dragged row before the first row whose middle is below the pointer. A section goes only between sections:
-  // before the first other heading whose middle is below the pointer, or after the last row.
+  // Put the dragged row before the first row whose middle is below the pointer, and the ones it passes glide out of its way.
+  // A section goes only between sections: before the first other heading whose middle is below the pointer, or after the
+  // last row.
+  const rows = () => body.querySelectorAll("tr[data-index]");
   const placeRow = () => {
     const others = [...body.querySelectorAll("tr[data-index]")].filter(other => !block.includes(other));
     const targets = isSection ? others.filter(other => other.classList.contains("categoryRow")) : others;
     for (const other of targets) {
-      const rect = other.getBoundingClientRect();
+      const rect = Moves.restingBox(other);
       if (pointerY < rect.top + rect.height / 2) {
         const spot = isSection ? beforeSection(other) : other;
-        if (block[block.length - 1].nextElementSibling !== spot) spot.before(...block);
+        if (block[block.length - 1].nextElementSibling !== spot) Moves.glide(rows, () => spot.before(...block), { ms: 160 });
         return;
       }
     }
     const last = others[others.length - 1];
-    if (last && last.nextElementSibling !== block[0]) last.after(...block);
+    if (last && last.nextElementSibling !== block[0]) Moves.glide(rows, () => last.after(...block), { ms: 160 });
   };
 
   const autoScroll = () => {

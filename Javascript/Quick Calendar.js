@@ -180,11 +180,13 @@
     const anchor = date < range.first ? range.first : date > range.last ? range.last : createSafeMidnight(date);
     const latest = addDays(range.last, -(CALENDAR_DAYS - 1));
     const start = addDays(anchor, -anchor.getDay());
+    const shown = viewStart ? viewStart.getTime() : 0;
     viewAnchor = anchor;
     viewStart = start > latest ? latest : start;
     listScrollTo = "today";
     if (activeEditCell && !keepDay) closeZoomedDay(true);
     renderCalendar();
+    if (!keepDay) BudgetUI.slideWeeks(viewStart.getTime() - shown);
   }
   // The weeks with a day in them, for one that's opening (Process Budget.js openDayOf)
   window.showWeeksOf = (date) => moveCalendar(date, true);
@@ -205,6 +207,7 @@
     const waiting = window.Fractals.data().events.filter(event => event.waiting).length + window.Kitchen.data().meals.filter(window.Kitchen.isWaiting).length;
     renderList();
     BudgetUI.markTapAdded();
+    BudgetUI.daysDrawn(viewStart.getTime());
     const note = document.getElementById("waitingNote");
     note.hidden = waiting === 0;
     note.textContent = `${waiting} ${waiting === 1 ? "entry is" : "entries are"} waiting to join your calendar (the ${waiting === 1 ? "one" : "ones"} with a dashed edge). ${waiting === 1 ? "It joins" : "They join"} the next time Prismal Planning opens on the device that made this icon. Tap one to change it or delete it.`;
