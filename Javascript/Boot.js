@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.26.2026.A";
+  const SITE_VERSION = "12.27.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,16 +26,16 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "d7147212ef",
+    "/Javascript/Bob Page.js": "54fe62ae9f",
     "/Javascript/Budget Pages.js": "0205e1112c",
     "/Javascript/Budget Search.js": "3bbc43ab5c",
-    "/Javascript/Budget UI.js": "b8e93ccae5",
+    "/Javascript/Budget UI.js": "d74477d186",
     "/Javascript/Budgets.js": "7d6514b5ab",
-    "/Javascript/Calendar Look.js": "54bcae39dc",
-    "/Javascript/Calendar Page.js": "bf79a0f27d",
+    "/Javascript/Calendar Look.js": "d00c0ab29e",
+    "/Javascript/Calendar Page.js": "75bbdfb2ec",
     "/Javascript/Calendars Page.js": "1021b543f1",
     "/Javascript/Calendars.js": "089529d964",
-    "/Javascript/Classic Days.js": "153083edf4",
+    "/Javascript/Classic Days.js": "8eb19c51c4",
     "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "c375e60e4e",
     "/Javascript/Debug.js": "8ebdd719db",
@@ -53,9 +53,9 @@
     "/Javascript/Line Graph.js": "6d82de57dd",
     "/Javascript/Lists.js": "9255afd982",
     "/Javascript/Login.js": "edcaa36241",
-    "/Javascript/Moves.js": "0845853db4",
+    "/Javascript/Moves.js": "dc27cbb6ed",
     "/Javascript/Notifications.js": "0cad206366",
-    "/Javascript/Open Day.js": "46ba735805",
+    "/Javascript/Open Day.js": "847f350120",
     "/Javascript/Passkeys.js": "5bb712fb48",
     "/Javascript/Process Budget.js": "528a184bab",
     "/Javascript/Quick Calendar.js": "31aeb0f844",
@@ -118,7 +118,7 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "cd2b832985",
+    "/budgetStyle.css": "91606d5962",
     "/classic.css": "4473062514",
     "/stylesheet.css": "f2a3123250",
     "/themes.css": "74b5299476"

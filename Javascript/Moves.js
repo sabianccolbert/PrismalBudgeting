@@ -43,7 +43,10 @@ window.Moves = (() => {
 
   // Resolves once nothing's being drawn a frame at a time (the calendar's water, a number counting): what long work waits
   // for beside whenAnimationsDone, which only knows the browser's own animations
-  const whenStill = () => (running.size === 0 ? Promise.resolve() : new Promise(done => stillWaits.push(done)));
+  // (Asked again each time: one that's stopped to start another, like a second splash, isn't still yet)
+  async function whenStill() {
+    while (running.size > 0) await new Promise(done => stillWaits.push(done));
+  }
 
   // Run something once an element is on the screen (scrolled to, or its card opened)
   function whenSeen(el, then) {
@@ -301,12 +304,13 @@ window.Moves = (() => {
   // change() changes how the whole page looks (a theme), and the new look spreads over the last one in a circle from the tap,
   // with a ring at its edge that goes on through the stars. What's cut away is a picture of the page as it was (stylesheet.css
   // ::view-transition), so the page can be used right away. Resolves to what change() does, which a browser that has no such
-  // pictures does at once, and one that can't cut them so has the last look fade out.
+  // pictures does at once, and one that can't cut them so has the last look fade out. While the page is still sliding in,
+  // it's at once too: Safari can crash when it takes a picture of a page that is.
   const SPREAD_MS = 700;
   const SPREAD_EASE = "cubic-bezier(0.35, 0, 0.35, 1)";
   let spreading = null; // The newest one: one that starts ends the one before it
   async function spread(change) {
-    if (!allowed() || typeof document.startViewTransition !== "function") return change();
+    if (!allowed() || !PAGE_SETTLED || typeof document.startViewTransition !== "function") return change();
     const page = document.documentElement;
     const { x, y } = tapPoint();
     const far = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 20;

@@ -1118,6 +1118,7 @@ function openLookAheadPanel(origin) {
 // calendar never waits on them.
 
 let bobWarningsQueued = false;
+let bobWarningsDrawn = false; // (Once a page: the first time, nobody has seen the calendar where it was)
 let shownWarnings = []; // The warnings showing, for Okay
 
 // Okay on his card
@@ -1135,7 +1136,8 @@ function wireBobWarnings() {
 // Work them out once the page has drawn (again after each change), what a tap just started has said it's done (a window
 // closing, a day zooming: their animations' own finished messages, Layout.js; the water and In Bank's count: Moves.js),
 // and nothing else is happening: with goals and Equity accounts they work the budget out years ahead, which on a slow
-// device would hold those up. Changes made while they wait are worked out with them, once.
+// device would hold those up. Changes made while they wait are worked out with them, once. The first time they only wait for
+// the page to draw: a warning moves the calendar down, and it has to do that before anyone reaches for a day.
 function queueBobWarnings() {
   if (bobWarningsQueued) return;
   bobWarningsQueued = true;
@@ -1143,6 +1145,10 @@ function queueBobWarnings() {
     bobWarningsQueued = false;
     renderBobWarnings();
   };
+  if (!bobWarningsDrawn) {
+    afterNextPaint().then(run);
+    return;
+  }
   const settled = new Promise(done => Moves.whenSettled(done)); // (The water fills once the page is in place)
   settled.then(() => afterNextPaint()).then(() => whenAnimationsDone(document)).then(() => Moves.whenStill()).then(() => {
     if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 1500 });
@@ -1179,7 +1185,9 @@ function renderBobWarnings() {
     row.classList.toggle("bobAway", warnings.length > 0);
     if (card.parentElement !== place) place.appendChild(card);
   };
-  if (card.parentElement === place) return change();
+  const first = !bobWarningsDrawn;
+  bobWarningsDrawn = true;
+  if (first || card.parentElement === place) return change();
   Moves.glide(() => Moves.below(above), change);
   Moves.play(card, [{ opacity: 0 }, { opacity: 1 }]);
 }

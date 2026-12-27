@@ -3448,7 +3448,7 @@ const BudgetUI = (() => {
         if (known >= 0) left.splice(known, 1);
         return known < 0;
       }).map(({ i }) => i);
-      if (fresh.length > 0 || left.length > 0) changed.push({ at, td, fresh, added: fresh.length > 0 && left.length === 0 });
+      if (fresh.length > 0 || left.length > 0) changed.push({ at, td, fresh, added: fresh.length > 0 && left.length === 0, money: window.CalendarLook?.moneyOn(at) ?? 0 });
     });
     if (changed.length === 0) return;
     days.changed = changed;
@@ -3464,7 +3464,7 @@ const BudgetUI = (() => {
     if (!changed || !Moves.allowed()) return;
     // (Once they're drawn: a glow reads the page's styles as it starts, which has it all laid out in the middle of the change)
     const undone = historyBusy === "undo";
-    window.CalendarLook?.land(changed.map(({ at, added }) => ({ at, added })), { undone });
+    window.CalendarLook?.land(changed, { undone });
     afterNextPaint().then(() => Moves.ringStars(changed[0].td, undone));
     if (historyBusy) return afterNextPaint().then(() => changed.forEach(({ td }) => playClassOnce(td, "pickedFlash", { subtree: true })));
     changed.forEach(({ td, fresh }, order) => {

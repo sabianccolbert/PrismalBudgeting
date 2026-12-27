@@ -198,8 +198,7 @@ function pageGlide(table) {
   const root = document.documentElement;
   root.style.overflowAnchor = 'none';
   // (Nor does the calendar's edge cut off the weeks still on their way up to it)
-  const edge = card.classList.contains('isZoomed') ? null : table.parentElement;
-  if (edge) edge.style.overflow = 'visible';
+  table.parentElement.style.overflow = card.classList.contains('isZoomed') ? '' : 'visible';
   return () => {
     const now = places();
     const scrolled = was.page - now.page;
@@ -222,7 +221,7 @@ function pageGlide(table) {
     Promise.allSettled(ended.map(one => one.finished)).then(() => {
       if (gliding !== ended) return; // (Another's on its way)
       root.style.overflowAnchor = '';
-      if (edge) edge.style.overflow = '';
+      table.parentElement.style.overflow = '';
     });
   };
 }
@@ -338,7 +337,7 @@ function wireElasticTable(table) {
 // A tap on one of the weeks' days: it opens, or closes when it's the one that's open
 function zoomTappedDay(e) {
   const cell = e.target.closest('td');
-  if (!cell || window.CalendarLook?.glassOn() || !cell.querySelector('.cell-content')?.childElementCount) return;
+  if (!cell || window.CalendarLook?.glassOn() || !cell.querySelector('.cell-content > :not(.loading)')) return; // (Not one still loading)
   window.CalendarLook?.touch(e);
   if (openedDay && dayTime(cell) === openedDay.time) closeZoomedDay();
   else zoomDay(cell);

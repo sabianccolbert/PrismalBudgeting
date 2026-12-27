@@ -2365,7 +2365,7 @@ main > [data-page-info] {
 }
 
 /* A goal fills with water: two waves, one behind the other, each a little wider than the fill so it can roll along
-   (Bob Page.js pourGoal, or the whole time with Always-Gentle Waves) */
+   (Bob Page.js goalBar, or the whole time with Always-Gentle Waves) */
 .goalFill {
   --WATER: var(--BAR_FILL);
   position: relative;
@@ -2405,6 +2405,18 @@ html.gentleWaves .goalFill::after {
 @keyframes goalWave {
   from { transform: translateX(-32px); }
   to   { transform: none; }
+}
+
+/* (High contrast mode takes a background's color away, but for its own) */
+@media (forced-colors: active) {
+  .goalBar {
+    outline: 1px solid CanvasText;
+  }
+
+  .goalFill::before,
+  .goalFill::after {
+    background: Highlight;
+  }
 }
 
 .goalItem.isReached .goalFill {

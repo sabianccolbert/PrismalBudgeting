@@ -205,19 +205,20 @@ window.CalendarLook = (() => {
     moveWater(weeks, first.getTime());
   }
 
-  // What each day held before the last change, for how much one landed with (moneyOn). The days can be drawn again with
-  // nothing changed, which leaves it as it was.
+  // What each day holds as the weeks are drawn now, and as they were drawn before that, for how much a change landed with
+  // (moneyOn, asked as its days are drawn: Budget UI.js daysDrawn)
   const SMALL_RANGE = 100; // (A budget that hardly goes up or down: a coffee's still a coffee in it)
   const held = { first: null, now: new Map(), before: null, range: SMALL_RANGE };
   function keepBalances(first, known) {
     const same = held.first === first;
-    if (!same || [...known].some(([day, amount]) => held.now.has(day) && held.now.get(day) !== amount)) held.before = same ? held.now : null;
+    held.before = same ? held.now : null;
     held.first = first;
     held.now = known;
-    const showing = Array.from({ length: 35 }, (_, day) => known.get(day)).filter(amount => typeof amount === "number");
+    const showing = Array.from({ length: CALENDAR_DAYS }, (_, day) => known.get(day)).filter(amount => typeof amount === "number");
     held.range = Math.max(SMALL_RANGE, Math.max(...showing) - Math.min(...showing));
   }
-  // How much more (or less) a day itself brings in since the change: In Bank after it less In Bank before it, now and then
+  // How much more (or less) a day itself (its place among the ones showing) brings in than it did when the weeks were last
+  // drawn: In Bank after it less In Bank before it, now and then
   function moneyOn(day) {
     const own = (book) => (book.get(day) ?? 0) - (book.get(day - 1) ?? 0);
     return held.before && typeof held.now.get(day) === "number" ? Math.round((own(held.now) - own(held.before)) * 100) / 100 : 0;
@@ -457,7 +458,7 @@ window.CalendarLook = (() => {
   const ROLL_MS = 520; // At most, to the calendar's end
   const ROLL_A_DAY = 40;
   function rollFrom(day, size, start, backward) {
-    const last = 34.5;
+    const last = CALENDAR_DAYS - 0.5;
     // (Slower over dry days that fill again, for the water to be seen coming in)
     const pours = water.weeks.some(week => week.now.some((height, at) => height > DRY && week.to[at] <= DRY));
     const each = Math.min(pours ? POUR_MS : ROLL_A_DAY, (pours ? ROLL_MS * 1.4 : ROLL_MS) / Math.max(1, last - day));
@@ -487,9 +488,9 @@ window.CalendarLook = (() => {
     return Math.sign(money) * (2.5 + 11 * Math.sqrt(Math.min(1, Math.abs(money) / held.range)));
   }
 
-  // Something landed on these days ({ at (its place among the 35), added (it's new there: it falls in as a drop) }): the
-  // water rings out from each, and a wave goes on from the first. undone: Undo took something back, so both go the other
-  // way, and nothing falls.
+  // Something landed on these days ({ at (its place among the ones showing), money (moneyOn as it was drawn), added (it's
+  // new there: it falls in as a drop) }): the water rings out from each, and a wave goes on from the first. undone: Undo
+  // took something back, so both go the other way, and nothing falls.
   const DROP_MS = 230;
   const DROPS_MOST = 5;
   function land(days, { undone = false } = {}) {
@@ -498,13 +499,13 @@ window.CalendarLook = (() => {
     const drops = undone ? [] : days.filter(day => day.added).slice(0, DROPS_MOST).filter(({ at }) => dropInto(at));
     const start = now + (drops.length ? DROP_MS : 0);
     water.stop?.();
-    const first = days.reduce((least, { at }) => Math.min(least, at), 34);
-    const all = days.reduce((sum, { at }) => sum + moneyOn(at), 0);
+    const first = days.reduce((least, { at }) => Math.min(least, at), CALENDAR_DAYS - 1);
+    const all = Math.round(days.reduce((sum, { money }) => sum + money, 0) * 100) / 100;
     if (all) rollFrom(first, splashSize(all) * 0.6, start, undone);
-    for (const { at } of days.slice(0, 12)) {
+    for (const { at, money } of days.slice(0, 12)) {
       const week = water.weeks.find(one => one.week === Math.floor(at / 7));
       if (!week) continue;
-      ringFrom(at % 7, week.week + week.days[at % 7 + 1] / 100, splashSize(moneyOn(at)), { start, inward: undone });
+      ringFrom(at % 7, week.week + week.days[at % 7 + 1] / 100, splashSize(money), { start, inward: undone });
     }
     flow();
   }
@@ -780,5 +781,5 @@ window.CalendarLook = (() => {
 
   //#endregion
 
-  return { kindOf, marksKey, dress, drawWater, land, touch, slosh, showZoom, setZoom, zoomPicker, wireGlass, glassOn };
+  return { kindOf, marksKey, dress, drawWater, moneyOn, land, touch, slosh, showZoom, setZoom, zoomPicker, wireGlass, glassOn };
 })();

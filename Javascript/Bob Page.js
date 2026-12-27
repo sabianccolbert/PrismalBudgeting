@@ -547,8 +547,9 @@ async function switchCard(card, on) {
   switching = true;
   for (const other of pageCards) if (other.toggle) other.toggle.disabled = true;
   card.state.textContent = on ? "On" : "Off";
-  if (card.fold) keepFold(card.def.id, on ? true : null); // (Switched on, it opens)
+  if (card.fold && on) keepFold(card.def.id, true); // (Switched on, it opens)
   const result = await turnBobCard(card.def.id, on);
+  if (card.fold && !on && result.ok) keepFold(card.def.id, null);
   switching = false;
   for (const other of pageCards) showSwitch(other, bobCardOn(other.def.id));
   if (!result.ok) BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
