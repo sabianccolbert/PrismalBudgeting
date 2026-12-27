@@ -71,6 +71,12 @@
   color: var(--TEXT_DIM);
 }
 
+/* While a page's budget is on its way, its footer waits too (and Recipes' Kitchen Settings button): under a page with
+   nothing on it yet, they would be on the screen for a moment, then pushed off it as the page fills in */
+html:not(.noJs) #transitionContainer:has(#dataStatus:not([hidden]) .loading) :is(footer, .kitchenSettingsLink) {
+  visibility: hidden;
+}
+
 /* Status + empty states */
 .dataStatus,
 .dataEmpty {
@@ -84,6 +90,10 @@
   margin: -2vmin auto 3vmin;
   font-size: var(--UI_TEXT);
   opacity: 0.7;
+}
+
+:where(.budgetCard) .dataHint {
+  margin: 0; /* (A card's table has enough space under it) */
 }
 
 /* Horizontal scroll for wide tables (phones). Only sideways: a box that can scroll up and down too (overflow-x
@@ -3594,11 +3604,16 @@ button.fractalColor.noColor {
   text-shadow: var(--TITLE_GLOW);
 }
 
+/* (:where keeps these under any class's own space, like a window's below. Its size is every one's, hints too: a card's
+   words are all as big as each other.) */
+:where(.budgetCard, .snapshotWhole) p {
+  margin: 0 0 0.6em;
+  line-height: 1.4;
+}
+
 .budgetCard p,
 .snapshotWhole p {
-  margin: 0 0 0.6em;
   font-size: 1em;
-  line-height: 1.4;
 }
 
 /* A window's words are its own size: a paragraph, label, or heading with no size of its own sized for the window (the
@@ -3652,6 +3667,10 @@ button.fractalColor.noColor {
 
 .budgetCard .panelButtons {
   justify-content: flex-start;
+}
+
+.budgetCard .panelButtons + .panelHint {
+  margin-top: 8px;
 }
 
 /* Links that look like buttons (open calendar apps) */
@@ -3963,9 +3982,8 @@ a.budgetButton:hover:where(.hasMouse *) {
   align-self: flex-start;
 }
 
-.budgetCard .linkInput {
+.budgetCard input.linkInput {
   margin-bottom: 0.8em;
-  font-size: 0.85em;
 }
 
 /* Account forms (the global form centers everything) */
@@ -5752,6 +5770,7 @@ button.bobDataRow:focus-visible {
 /* A card of its own that folds (Wavelength Planning): its switches can go under its title on a phone */
 .budgetCard.bobOwnFold .sectionHead {
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .foldToggle {
@@ -7156,7 +7175,7 @@ html:not(.frontPage) .frontSignIn,
 }
 
 .frontHero {
-  padding: 1.6em 1.3em;
+  padding: 1em 1.3em;
   text-align: center;
 }
 
@@ -7165,6 +7184,7 @@ html:not(.frontPage) .frontSignIn,
   font-size: clamp(26px, 5.5vmin, 44px);
   font-weight: normal;
   line-height: 1.25;
+  text-wrap: balance; /* (No word left on a line by itself) */
   color: var(--TEXT_BRIGHT);
   text-shadow: var(--TITLE_GLOW);
 }
@@ -7192,7 +7212,7 @@ html:not(.frontPage) .frontSignIn,
 }
 
 /* Two columns that each run down the page (one on a phone), so a short feature doesn't leave a gap beside a long one */
-.frontFeatures {
+.frontView .frontFeatures {
   columns: 2 18em;
   column-gap: 0.8em;
   padding: 0;
@@ -8233,10 +8253,11 @@ button.foodRemove {
 
 /* New Entry's three buttons (a budget entry, a calendar entry, or a meal) */
 .entryKind.threeKinds {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex; /* (Each as wide as its words need, and the room left over shared) */
 }
 
 .entryKind.threeKinds .budgetButton {
+  flex: 1 1 auto;
   padding: 0.6em 0.3em;
   font-size: 0.95em;
 }

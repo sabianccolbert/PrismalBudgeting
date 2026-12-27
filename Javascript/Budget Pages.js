@@ -312,7 +312,7 @@ if (window.PAGE === "recurring") {
   // (The calendar loads by itself, before or after the budget: either way the cards are drawn once both are in)
   window.workspaceReady.then((loaded) => {
     if (!loaded || !window.Fractals) return;
-    window.Fractals.load().then(() => renderRecurringRepeats());
+    window.Fractals.load(); // (Which says fractals:changed)
   });
   document.addEventListener("fractals:changed", () => { if (workspaceLoaded) renderRecurringRepeats(); });
 }
@@ -1545,10 +1545,11 @@ function moneyField({ label, hint = "", optional = false }) {
   };
 }
 
-// "2 years, 3 months" from one day to another (whole months; "less than a month" under one)
+// "2 years, 3 months" from one day to another (whole months, the way addMonths counts them: August 31 to February 28 is 6;
+// "less than a month" under one)
 function howLong(from, to) {
   let months = (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
-  if (to.getDate() < from.getDate()) months--;
+  if (addMonths(from, months) > to) months--;
   if (months < 1) return "less than a month";
   const years = Math.floor(months / 12);
   const parts = [years ? `${years} ${years === 1 ? "year" : "years"}` : "", months % 12 ? `${months % 12} ${months % 12 === 1 ? "month" : "months"}` : ""];
@@ -1812,11 +1813,12 @@ function paymentCalculator() {
     if (goal !== null && options.balance >= goal) {
       results.append(line(`It has ${formatMoney(options.balance)}: it's at the goal of ${formatMoney(goal)} already.`, "positive"));
     }
-    // The way it goes with a deposit: to the goal amount, or without one, through GROW_YEARS
+    // The way it goes with a deposit: to the goal amount, or without one, through GROW_YEARS. (No deposit and no interest,
+    // with a day to reach it by: nothing grows, so only the deposit that takes is worked out)
     const runWith = (deposit) => growTo(goal !== null ? { ...options, payment: deposit } : { ...options, payment: deposit, target: null, until: addMonths(today, 12 * GROW_YEARS) });
     let base = null;
     let more = null;
-    if (goal === null || options.balance < goal) {
+    if (goal === null || (options.balance < goal && (options.payment > 0 || options.interest))) {
       base = runWith(options.payment);
       more = extraAmount > 0 ? runWith(options.payment + extraAmount) : null;
     }

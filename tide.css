@@ -595,7 +595,8 @@ button.pickDay .buttonIcon { width: 21px; height: 21px; }
   font: 400 16px/1.35 var(--font);
   text-align: left;
 }
-.budgetPanel select, .searchBar select, .budgetCard select, main select {
+/* (:not([multiple]) makes this as strong as the boxes' rule above, which counts as its strongest part) */
+:is(.budgetPanel, .searchBar, .budgetCard, main) select:not([multiple]) {
   appearance: none;
   padding-right: 34px;
   background-image: linear-gradient(45deg, transparent 50%, var(--edges) 50%), linear-gradient(-45deg, transparent 50%, var(--edges) 50%);
@@ -702,7 +703,7 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
 #versionBadge { position: static; padding-top: 6px; color: var(--text); font: 12px monospace; opacity: 1; }
 
 .historyButtons { display: flex; flex-wrap: wrap; gap: 8px; }
-.changesList { margin: 0; padding: 0; list-style: none; }
+ul.changesList { margin: 0; padding: 0; list-style: none; }
 .changesList li { margin: 0; padding: 8px 2px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); overflow-wrap: anywhere; }
 .changesBox a.otherEdits { display: inline; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--link); font-size: 15px; text-align: left; }
 .changesBox a.otherEdits.hasEdits { color: var(--bright); font-weight: 700; }
@@ -1062,25 +1063,24 @@ button.listDayAdd:hover:where(.hasMouse *) { background: var(--raised); }
 .foldToggle[aria-expanded="true"] .foldChevron, .bobFold.isOpen .foldChevron, .kitchenCard.isOpen .kitchenArrow { margin-top: 5px; transform: rotate(-135deg); }
 .foldSummary { font-size: 15px; font-weight: 700; }
 .foldSummary.negative { color: var(--low); }
+:is(#spendingCard, #billsCard) .foldSummary.negative { color: var(--cost); } /* (What went out, like their rows) */
 .kitchenCount { color: var(--soft); font-size: 15px; }
 .sectionHelp { margin: 0 0 12px; padding: 10px 14px; border: 0; border-left: 3px solid var(--waterEdge); border-radius: 0 calc(12px * var(--round)) calc(12px * var(--round)) 0; background: var(--raised); color: var(--text); font-size: 14px; }
 .sectionState { color: var(--soft); font-size: 13.5px; }
-.settingsSubheading { margin: 18px 0 6px; }
-.budgetCard .panelButtons + .panelHint { margin-top: 8px; }
 
 /* The buttons over a page's list, and a box to search it */
 .tableToolbar, .controlsCard .tableToolbar, .prismToolbar { justify-content: flex-start; align-items: center; gap: 8px; margin: 0 0 14px; }
 .controlsCard .tableToolbar .budgetButton { font-size: 15px; }
 .controlsCard.pageControls:not(:has(:not([hidden]))) { display: none; }
 .dataStatus, .dataEmpty { margin: 10px 0; color: var(--soft); font-size: 15px; opacity: 1; text-align: left; }
-.dataHint { margin: 12px 0 0; color: var(--soft); font-size: 13.5px; opacity: 1; text-align: left; }
+.dataHint { margin: 12px 0 9px; color: var(--soft); font-size: 13.5px; opacity: 1; text-align: left; }
 
 /* A row of figures over a page */
 .accountsTotal, .paycheckResults, .businessFigures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 24px; width: 100%; max-width: none; margin: 0 0 18px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; }
 :is(.accountsTotal, .paycheckResults) > * { display: grid; align-content: start; gap: 1px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; }
 .infoLabel { margin: 0; color: var(--soft); font-size: 13px; }
 .totalAmount, .paycheckAmount { color: var(--bright); font-size: 21px; font-weight: 700; line-height: 1.25; text-shadow: none; }
-:is(.totalAmount, .paycheckAmount).negative { color: var(--low); }
+:root :is(.totalAmount, .paycheckAmount).negative { color: var(--low); }
 :is(.totalFigure.main .totalAmount, .takeHome .paycheckAmount) { font-size: 26px; }
 
 /* Tables: a line under each row, and small headings */
@@ -1111,6 +1111,8 @@ button.listDayAdd:hover:where(.hasMouse *) { background: var(--raised); }
 .dataTable .categoryRow.withTotals td.sectionTotal.negative { color: var(--cost); }
 .dataTable .categoryRow.withTotals td.sectionTotal.positive { color: var(--gain); }
 .dataTable.accountsTable { width: 100%; max-width: 760px; margin: 0; }
+/* (Balances below $0, not costs; what an account's interest takes is a cost) */
+.dataTable.accountsTable :is(.amountCell, .categoryRow.withTotals td.sectionTotal).negative, .dataTable.bobAccounts tr:nth-child(n) td.amountCell.negative:not(.interestCell) { color: var(--low); }
 .logsTable td { vertical-align: top; }
 .dataTable :is(th, td) { overflow-wrap: break-word; }
 .budgetCard.pageCard, .budgetCard.calendarCard { padding-inline: 0; }
@@ -1124,6 +1126,7 @@ button.bobDataRow:is(:hover:where(.hasMouse *), :focus-visible) { background: va
 .bobDataValue { color: var(--bright); font-weight: 700; }
 .bobDataValue.isOffValue { color: var(--soft); font-weight: 400; }
 .bobDataValue.negative { color: var(--cost); }
+#balancesCard .bobDataValue.negative { color: var(--low); } /* (A balance below $0, not a cost) */
 .bobDataValue.positive { color: var(--gain); }
 .bobDataMore { color: var(--soft); font-size: 18px; }
 .budgetList, .sheetList, .recipeList { gap: 0; }
@@ -1163,9 +1166,9 @@ button.bobDataRow:is(:hover:where(.hasMouse *), :focus-visible) { background: va
 :root .lowestCard, :root .lowestCard.isNegative { display: block; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; }
 :root .lowestCard.isNegative .infoLabel { color: var(--soft); }
 .lowestCard .infoLabel { display: block; font-size: 14px; }
-.lowestAccount, .lowestAccount:is(:hover:where(.hasMouse *), :focus-visible) { display: block; width: auto; max-width: 100%; margin: 6px 0 10px; transform: none; box-shadow: none; }
+.budgetCard select.lowestAccount, .lowestAccount:is(:hover:where(.hasMouse *), :focus-visible) { display: block; width: auto; max-width: 100%; margin: 6px 0 10px; transform: none; box-shadow: none; }
 .lowestAmount { display: block; color: var(--bright); font-size: 38px; font-weight: 700; line-height: 1.15; text-shadow: none; }
-:root .lowestCard .negative { color: var(--low); text-shadow: none; }
+:root :is(.lowestCard, .lowestCard.isNegative) .negative { color: var(--low); text-shadow: none; }
 .afterCalendar { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
 .afterLine { margin: 4px 0 0; color: var(--text); font-size: 15px; }
 .afterAmount { color: var(--bright); font-weight: 700; }
@@ -1196,9 +1199,9 @@ button.recipeOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: va
 .budgetButton.recipeAdd { min-width: 40px; margin: 0; padding: 0; font-size: 20px; }
 button.foodRemove { width: 34px; height: 34px; border: 0; border-radius: calc(10px * var(--round)); background: none; color: var(--text); font-size: 18px; }
 button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); }
-.dataTable.pantryTable tr.isShopping td, .dataTable.pantryTable tr.isShort td { background: none; }
-.dataTable.pantryTable tr.isShopping td:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--low); }
-.dataTable.pantryTable tr.isShort:not(.isShopping) td:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--meal); }
+.dataTable.pantryTable tr:is(.isShopping, .isShort, .isShopping.isShort) td:nth-child(n) { background: none; }
+.dataTable.pantryTable tr:is(.isShopping, .isShopping.isShort) td:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--low); }
+.dataTable.pantryTable tr.isShort:not(.isShopping) td:first-child:nth-child(n) { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--meal); }
 
 /* Lists: as many across as fit */
 .listsTop .listsToolbar { margin: 0; }
@@ -1232,9 +1235,9 @@ button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: v
 p.snapshotStartNote { width: 100%; margin: 0 0 14px; color: var(--soft); font-size: 13.5px; text-align: left; }
 .snapshotGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 40px; width: 100%; margin: 0 0 20px; }
 .budgetCard h3.snapshotTitle { color: var(--soft); font-size: 15px; font-weight: 400; }
-.snapshotNumber { color: var(--bright); font-size: 38px; font-weight: 700; line-height: 1.15; }
-.snapshotNumber.negative { color: var(--low); }
-.snapshotNote { color: var(--soft); font-size: 13.5px; }
+.snapshotNumber { color: var(--bright); font-weight: 700; line-height: 1.15; }
+:is(.budgetCard, .snapshotWhole) p.snapshotNumber.negative { color: var(--low); }
+:is(.budgetCard, .snapshotWhole) p.snapshotNote { color: var(--soft); font-size: 13.5px; }
 .snapshotGrid.isEditing .budgetCard.snapshotCard { padding: 14px; border: 1px dashed var(--edges); border-radius: calc(16px * var(--round)); }
 .snapshotGrid.isEditing .budgetCard.snapshotCard::after { content: none; }
 .snapshotGrid.isEditing { gap: 16px; }
@@ -1268,7 +1271,6 @@ p.snapshotStartNote { width: 100%; margin: 0 0 14px; color: var(--soft); font-si
   .dataTable td, .dataTable .titleCell { padding: 10px 5px; }
   :is(.recurringTable, .repeatsTable, .pantryTable) { font-size: 13px; }
   :is(.recurringTable, .repeatsTable, .pantryTable) :is(th, td) { padding-inline: 4px; }
-  .snapshotNumber { font-size: 34px; }
   /* Change Logs' rows, a change each: what it was and its Undo, its details under them, then when, how long, and by whom */
   .dataTable.logsTable, .logsTable tbody { display: block; min-width: 0; }
   .logsTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -1334,7 +1336,7 @@ main.policyText h4 { margin: 20px 0 6px; color: var(--bright); font-size: 17px; 
 .guide :is(th, td) { padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
 .guide th { color: var(--soft); font-size: 13px; }
 @media (max-width: 560px) {
-  header.pageBar:has(.stacked) { flex-wrap: wrap; }
+  #transitionContainer > header.pageBar:has(.stacked) { flex-wrap: wrap; }
   header.pageBar:has(.stacked) .brand { flex: 1 1 230px; }
 }
 

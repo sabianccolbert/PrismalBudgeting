@@ -53,6 +53,7 @@ const PUSH_BLOCKED_TEXT = "Notifications are blocked for this site. Allow them i
 let budgetList = null;
 // The account's Custom themes ([{ id, name, base, colors..., choices... }]), null until it loads (THEMES, below)
 let accountThemes = null;
+let themesDrawn = null;       // The Custom themes the Theme card's buttons were last drawn with (drawThemeChoices)
 
 wireDateFormat(); // This device's choices, so they work before (and without) the server
 wireDeviceName();
@@ -611,10 +612,14 @@ function customThemeList() {
   return list;
 }
 
-// The Theme card's buttons: the site's themes, then each Custom theme (customThemeList), then New Custom Theme
+// The Theme card's buttons: the site's themes, then each Custom theme (customThemeList), then New Custom Theme. (The
+// account loading with the same Custom themes this browser had draws nothing again.)
 function drawThemeChoices() {
   const holder = document.getElementById("themeChoices");
   if (!holder) return;
+  const drawnWith = JSON.stringify(customThemeList());
+  if (drawnWith === themesDrawn) return renderThemes();
+  themesDrawn = drawnWith;
   const button = (key, words, onPick) => {
     const choice = BudgetUI.pictureChoice({ swatch: key, ...words }, onPick);
     choice.dataset.theme = key;

@@ -1329,9 +1329,10 @@ function hasChangesToSave() {
 /* GROUP: Saving before leaving */
 // A change still being made or saved (Process Budget.js changesInFlight: like a switch turned off a moment before a link
 // is tapped) goes first: left then, it could be left half done. The page waits for it, up to LEAVE_SAVE_WAIT_MS, with
-// "Saving..." over the stars (no animation, so it's there and gone at once), then THEN runs whether or not the save is
-// done (a save still on its way then has the browser ask before the page is left, as always). Nothing saving: THEN runs
-// right away. RUN: the slide out's number, so a page brought back meanwhile (Back, section 4) doesn't leave after all.
+// "Saving..." over the stars ("Loading..." for one nobody made, like the day's update: ownChangesInFlight; no animation, so
+// it's there and gone at once), then THEN runs whether or not the save is done (a save still on its way then has the
+// browser ask before the page is left, as always). Nothing saving: THEN runs right away. RUN: the slide out's number, so a
+// page brought back meanwhile (Back, section 4) doesn't leave after all.
 function savesInFlight() {
   return typeof window.whenChangesSaved === "function" && typeof window.changesInFlight === "function" && window.changesInFlight();
 }
@@ -1355,9 +1356,9 @@ function showSavingNote(SHOW) {
     NOTE.id = "savingNote";
     NOTE.className = "savingNote";
     NOTE.setAttribute("role", "status");
-    NOTE.textContent = "Saving...";
     NOTE_LIST.appendChild(NOTE);
   }
+  if (SHOW) NOTE.textContent = window.ownChangesInFlight?.() === false ? "Loading..." : "Saving...";
   NOTE.hidden = !SHOW;
 }
 

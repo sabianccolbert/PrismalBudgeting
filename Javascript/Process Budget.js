@@ -424,7 +424,8 @@ async function useLoadedBudget(data, requestedAt) {
   markChangedTables(loadSnapshot);
   isDailyUpdate = false;
 
-  const allSaved = await saveChanges(true);
+  savingLoad = true;
+  const allSaved = await saveChanges(true).finally(() => { savingLoad = false; });
   // (Another tab or device saved the day's update first: the page loads again with theirs. Nothing anyone did here is
   // lost by that, so it says nothing, and a note waiting to be shown waits for that load.)
   if (budgetConflict) {
@@ -1778,9 +1779,10 @@ function deleteSheetConnection(id) {
   return runBudgetAction("", () => removeSheet(id));
 }
 
-// What reading the connected spreadsheets again found (Spreadsheets.js)
+// What reading the connected spreadsheets again found (Spreadsheets.js), which nobody here changed (ownChangesInFlight)
 function updateSheetReads(reads) {
-  return runBudgetAction("", () => applySheetReads(reads));
+  quietChanges++;
+  return runBudgetAction("", () => applySheetReads(reads)).finally(() => { quietChanges--; });
 }
 
 /* ---------- Quick Budget (the home screen icon's page, quick.html) ---------- */
@@ -2049,6 +2051,14 @@ let changesRunning = 0;
 const changesSavedWaits = new Set();
 function changesInFlight() {
   return changesRunning > 0 || savingNow;
+}
+// Whether any of that is a change someone made here. What the page does by itself isn't: the day's update as it opens
+// (savingLoad), and what a connected calendar or spreadsheet has now (quietChanges). A page left meanwhile waits for
+// those too, but says "Loading..." instead of "Saving...".
+let savingLoad = false;
+let quietChanges = 0;
+function ownChangesInFlight() {
+  return changesRunning > quietChanges || (savingNow && !savingLoad && quietChanges === 0);
 }
 // A change or a save ended: once none is left, the waits for them (whenChangesSaved) are told
 function changesEnded() {
@@ -5593,17 +5603,21 @@ function saveBusinessOwners(list) {
 function pastBudgetDays(from, to) {
   const last = addDays(today, -1) < to ? addDays(today, -1) : to;
   const days = [];
+  const found = new Set(); // (History's days, by time: one still on the calendar too is History's)
   for (let r = 1; r < historyData.length; r++) {
     for (let c = 0; c < 7; c++) {
       const text = String(historyData[r][c] ?? "");
       const date = createSafeMidnight(text.split("\n")[0].trim(), true);
-      if (!isNaN(date.getTime()) && date >= from && date <= last) days.push({ date, text });
+      if (!isNaN(date.getTime()) && date >= from && date <= last) {
+        days.push({ date, text });
+        found.add(date.getTime());
+      }
     }
   }
   for (let r = 0; r < CALENDAR_ROWS; r++) {
     for (let c = 0; c < 7; c++) {
       const date = gridDates[r][c];
-      if (date >= from && date <= last && !days.some(day => day.date.getTime() === date.getTime())) days.push({ date, text: String(calendarData[r][c] ?? "") });
+      if (date >= from && date <= last && !found.has(date.getTime())) days.push({ date, text: String(calendarData[r][c] ?? "") });
     }
   }
   return days.sort((a, b) => a.date - b.date);

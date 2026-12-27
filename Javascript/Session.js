@@ -69,13 +69,13 @@ function openAsOtherAccount() {
   window.location.reload();
 }
 
-// The server refused a request's sign-in (refused, its token). When another tab signed in since it was asked, this
-// browser's sign-in is a newer one, which isn't ended with it: the page opens again as whoever that is, or, for the same
-// account with changes still to save, stays (they're sent again with it: Process Budget.js retryUnsavedChanges). false
-// when there's no newer one.
+// The server refused a request's sign-in (refused, its token; null for one asked with none, just after another tab signed
+// out). When another tab signed in since it was asked, this browser's sign-in is a newer one, which isn't ended with it:
+// the page opens again as whoever that is, or, for the same account with changes still to save, stays (they're sent again
+// with it: Process Budget.js retryUnsavedChanges). false when there's no newer one.
 function useNewerSignIn(refused) {
   const token = localStorage.getItem('prismal_jwt');
-  if (!refused || !token || token === refused) return false;
+  if (!token || token === refused) return false;
   if (localStorage.getItem('prismal_username') !== ACCOUNT_ON_LOAD) {
     openAsOtherAccount();
     return true;

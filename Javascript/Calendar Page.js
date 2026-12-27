@@ -582,14 +582,10 @@ function wireCalendarHeader() {
   window.Fractals.wirePicker(document.getElementById("fractalPicker"));
 
   const range = calendarRange();
-  // (‹ from partway through a month goes to that month's first week before the month before it)
-  const stepMonth = (step) => {
-    const anchor = viewAnchor || today;
-    const back = step < 0 && anchor.getDate() !== 1 ? 0 : step;
-    moveCalendar(new Date(anchor.getFullYear(), anchor.getMonth() + back, 1));
-  };
-  document.getElementById("calendarPrev").addEventListener("click", () => stepMonth(-1));
-  document.getElementById("calendarNext").addEventListener("click", () => stepMonth(1));
+  // (‹ goes to the month of the day before the first one showing, so partway through a month it's that month's first week,
+  // and it always moves)
+  document.getElementById("calendarPrev").addEventListener("click", () => moveCalendar(firstOfMonth(addDays(dayAt(0), -1))));
+  document.getElementById("calendarNext").addEventListener("click", () => moveCalendar(firstOfMonth(viewAnchor || today, 1)));
   document.getElementById("calendarToday").addEventListener("click", () => moveCalendar(today));
   // The month and the year: each a list, which moves the calendar to that month's first week
   const month = document.getElementById("calendarMonth");
