@@ -2246,6 +2246,47 @@ function catchUpStars(SAVED) {
 
 /* GROUP: Animation loop */
 // Main animation loop that runs physics + render each frame.
+/* GROUP: Rings through the stars */
+// A ring sent by the page (something landed on the calendar) goes out from its spot and the stars bob as it passes, or
+// closes in on it (Undo). It only moves where they're drawn: a star's own place and drift never change.
+const STAR_RINGS = [];                                                    // Each { x, y, inward, start }
+const RING_LASTS_MS = 1000;
+const RINGS_MOST = 4;
+
+function carryStars(NOW_MS) {
+  while (STAR_RINGS.length && NOW_MS - STAR_RINGS[0].start >= RING_LASTS_MS) STAR_RINGS.shift();
+  if (!STAR_RINGS.length) return null;
+  const MOVED = [];                                                       // Each star moved: { STAR, x, y }, its own place
+  const REACH = Math.min(S.canvasWidth + S.canvasHeight, 2600) * 0.5;     // How far a ring goes
+  const WIDE = REACH * 0.16;                                              // How wide it is
+  const FAR = REACH * 0.028;                                              // How far it moves a star
+  for (const RING of STAR_RINGS) {
+    RING.along = (NOW_MS - RING.start) / RING_LASTS_MS;
+    RING.radius = REACH * (RING.inward ? 1 - RING.along : 1 - Math.pow(1 - RING.along, 1.6));
+    RING.fade = RING.inward ? Math.sin(Math.PI * RING.along) : 1 - RING.along;
+  }
+  for (const STAR of S.starList) {
+    let ACROSS = 0;
+    let DOWN = 0;
+    for (const RING of STAR_RINGS) {
+      const DX = STAR.x - RING.x;
+      const DY = STAR.y - RING.y;
+      const AWAY = Math.sqrt(DX * DX + DY * DY) + 0.001;
+      const OFF = (AWAY - RING.radius) / WIDE;
+      if (OFF < -2 || OFF > 2) continue;
+      const PUSH = FAR * RING.fade * Math.exp(-OFF * OFF * 1.5) * Math.cos(OFF * 1.6);
+      ACROSS += DX / AWAY * PUSH;
+      DOWN += DY / AWAY * PUSH;
+    }
+    if (!ACROSS && !DOWN) continue;
+    MOVED.push({ STAR, x: STAR.x, y: STAR.y });
+    STAR.x += ACROSS;
+    STAR.y += DOWN;
+  }
+  LINKS_DIRTY = true;                                                     // Their lines go with them
+  return MOVED;
+}
+
 function runAnimationLoop() {
 
   if (!S.isCanvasReady) return;
@@ -2267,7 +2308,9 @@ function runAnimationLoop() {
   }
 
   S.updateStarPhysics();
+  const CARRIED = carryStars(S.getNowMs());
   S.renderStarsAndLinks();
+  if (CARRIED) CARRIED.forEach(ONE => { ONE.STAR.x = ONE.x; ONE.STAR.y = ONE.y; });
 
   // Periodically hand Setup a copy of the stars for saving.
   const NOW_MS = S.getNowMs();
@@ -2374,6 +2417,12 @@ function handleMainMessage(MESSAGE) {
 
     case "POINTER_MOVE":
       S.updatePointerSpeed(x, y, time);
+      break;
+
+    case "RING":
+      // Something landed on the calendar: a ring goes through the stars (Moves.js ringStars)
+      if (STAR_RINGS.length >= RINGS_MOST) STAR_RINGS.shift();
+      STAR_RINGS.push({ x: MESSAGE.x, y: MESSAGE.y, inward: !!MESSAGE.inward, start: S.getNowMs() });
       break;
 
     case "KEYBOARD":

@@ -369,10 +369,14 @@ window.FloatingWindows = {
     EL.style.setProperty("--SCREEN_DOWN", `${window.ScreenLayer.size().top}px`);
     if (EL.zoomAnimation) EL.zoomAnimation.cancel();
     EL.zoomAnimation = null;
+    EL.style.pointerEvents = "";
     if (!canZoom(EL, BUTTON)) return;
+    // (Only its place and how clear it is change as it moves, so the browser can move the picture it has of it. With
+    // anything else in the keyframes it draws the whole window again at each size on the way.)
+    EL.style.transformOrigin = "0 0";
     EL.zoomAnimation = EL.animate([
-      { transformOrigin: "0 0", transform: zoomedToButton(EL, BUTTON), opacity: 0.35 },
-      { transformOrigin: "0 0", transform: "none", opacity: 1 }
+      { transform: zoomedToButton(EL, BUTTON), opacity: 0.35 },
+      { transform: "none", opacity: 1 }
     ], { duration: 320, easing: "cubic-bezier(0.25, 0.8, 0.25, 1)" });
   },
   // EL shrinks back into BUTTON, then HIDE() hides it (right away when it can't zoom). A tap meanwhile goes to what's
@@ -384,15 +388,18 @@ window.FloatingWindows = {
       HIDE();
       return;
     }
+    EL.style.transformOrigin = "0 0";
+    EL.style.pointerEvents = "none";
     const ANIMATION = EL.animate([
-      { transformOrigin: "0 0", transform: "none", opacity: 1, pointerEvents: "none" },
-      { transformOrigin: "0 0", transform: zoomedToButton(EL, BUTTON), opacity: 0, pointerEvents: "none" }
+      { transform: "none", opacity: 1 },
+      { transform: zoomedToButton(EL, BUTTON), opacity: 0 }
     ], { duration: 200, easing: "ease-in", fill: "forwards" });
     EL.zoomAnimation = ANIMATION;
     ANIMATION.onfinish = () => {
       if (EL.zoomAnimation !== ANIMATION) return; // Opened again in the meantime
       EL.zoomAnimation = null;
       HIDE();
+      EL.style.pointerEvents = "";
       ANIMATION.cancel(); // Back to normal for the next time it opens
     };
   },
@@ -1491,7 +1498,7 @@ document.addEventListener("focusin", warmLink);
 // rows it has seen (Home's count of other devices' edits, see markLogsSeen in Process Budget.js), and the Snapshot and
 // Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
-  "prismal_theme", "prismal_custom_theme", "prismal_style", "prismal_look_seen", "prismal_still_stars", "prismal_less_motion", "prismal_push_off", "prismal_push_asked",
+  "prismal_theme", "prismal_custom_theme", "prismal_style", "prismal_look_seen", "prismal_still_stars", "prismal_less_motion", "prismal_gentle_waves", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_day_hours", "prismal_quickcal_icons", "prismal_list_mode", "prismal_always_visible", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
   "prismal_browser", "prismal_icon_theme", "prismal_icon_own_themes", "prismal_quicklists_icons"];

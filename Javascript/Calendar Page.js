@@ -259,7 +259,7 @@ function showWelcome() {
           choices: BudgetUI.THEME_INFO.map(theme => ({ ...theme, swatch: theme.key })),
           picked: Themes.saved(),
           async onPick(theme) {
-            if (!(await Moves.crossFade(() => Themes.set(theme)))) BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
+            if (!(await Moves.spread(() => Themes.set(theme)))) BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
           }
         })),
         BudgetUI.buttonRow([{ label: "Start Planning", kind: "primary", onClick: () => panel.close() }])
@@ -1118,6 +1118,7 @@ function openLookAheadPanel(origin) {
 // calendar never waits on them.
 
 let bobWarningsQueued = false;
+let bobWarningsDrawn = false; // (Once a page: the first time, nobody has seen the calendar where it was)
 let shownWarnings = []; // The warnings showing, for Okay
 
 // Okay on his card
@@ -1133,9 +1134,10 @@ function wireBobWarnings() {
 }
 
 // Work them out once the page has drawn (again after each change), what a tap just started has said it's done (a window
-// closing, a day zooming: their animations' own finished messages, Layout.js), and nothing else is happening: with goals
-// and Equity accounts they work the budget out years ahead, which on a slow device would hold those up. Changes made
-// while they wait are worked out with them, once.
+// closing, a day zooming: their animations' own finished messages, Layout.js; the water and In Bank's count: Moves.js),
+// and nothing else is happening: with goals and Equity accounts they work the budget out years ahead, which on a slow
+// device would hold those up. Changes made while they wait are worked out with them, once. The first time they only wait for
+// the page to draw: a warning moves the calendar down, and it has to do that before anyone reaches for a day.
 function queueBobWarnings() {
   if (bobWarningsQueued) return;
   bobWarningsQueued = true;
@@ -1143,7 +1145,12 @@ function queueBobWarnings() {
     bobWarningsQueued = false;
     renderBobWarnings();
   };
-  afterNextPaint().then(() => whenAnimationsDone(document)).then(() => {
+  if (!bobWarningsDrawn) {
+    afterNextPaint().then(run);
+    return;
+  }
+  const settled = new Promise(done => Moves.whenSettled(done)); // (The water fills once the page is in place)
+  settled.then(() => afterNextPaint()).then(() => whenAnimationsDone(document)).then(() => Moves.whenStill()).then(() => {
     if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 1500 });
     else run();
   });
@@ -1170,12 +1177,19 @@ function renderBobWarnings() {
     item.append(link);
     return item;
   }));
-  box.hidden = warnings.length === 0;
-  card.classList.toggle("isWarning", warnings.length > 0);
-  row.classList.toggle("bobAway", warnings.length > 0);
-  // Over the calendar while there's one, and back in its place (last in the row) after
-  if (warnings.length > 0 && card.parentElement !== above) above.appendChild(card);
-  if (warnings.length === 0 && card.parentElement !== row) row.appendChild(card);
+  // Over the calendar while there's one, and back in its place (last in the row) after: what's under it glides over
+  const place = warnings.length > 0 ? above : row;
+  const change = () => {
+    box.hidden = warnings.length === 0;
+    card.classList.toggle("isWarning", warnings.length > 0);
+    row.classList.toggle("bobAway", warnings.length > 0);
+    if (card.parentElement !== place) place.appendChild(card);
+  };
+  const first = !bobWarningsDrawn;
+  bobWarningsDrawn = true;
+  if (first || card.parentElement === place) return change();
+  Moves.glide(() => Moves.below(above), change);
+  Moves.play(card, [{ opacity: 0 }, { opacity: 1 }]);
 }
 
 //#endregion

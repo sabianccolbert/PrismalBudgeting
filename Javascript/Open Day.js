@@ -161,8 +161,8 @@ function openDayOf(date, animate = true) {
   const day = budgetDayAt(date);
   if (!day) return;
   const wasOpen = !!activeEditCell;
-  const tall = weekHeight();
   const { box, cell } = place;
+  const glide = animate ? pageGlide(table) : null;
   window.editingCell = true;
   activeEditCell = cell;
   openedDay = { cell, time: day.date.getTime() };
@@ -176,19 +176,57 @@ function openDayOf(date, animate = true) {
   if (!animate) return;
   if (!document.querySelector('.budgetPanel')) box.querySelector('.openDate').focus({ preventScroll: true });
   showOpenDay(box, table);
-  easeWeeks(tall);
+  glide();
 }
 
-// How tall a week is now, and the weeks easing from how tall they were (they're shorter over an open day), after anything
-// that measures the page
-const weekHeight = () => pageDayTable()?.tBodies[0].rows[0].offsetHeight || 0;
-function easeWeeks(from) {
-  const to = weekHeight();
-  if (!from || !to || Math.abs(from - to) < 8 || reducedMotion()) return;
-  for (const row of pageDayTable().tBodies[0].rows) row.animate?.([{ minHeight: `${from}px` }, { minHeight: `${to}px` }], { duration: 220, easing: 'ease-out' });
+// The weeks are shorter over an open day, and the page scrolls to show both. Both are done at once, and then everything
+// glides there from where it was, together: the page's scroll, each week, and what's under them, which goes with the
+// calendar's edge. (The weeks' heights easing while the browser scrolled by itself had the days going down and back up on
+// their way.) Called before the change, it gives what to call after it.
+const PAGE_GLIDE = { duration: 240, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' };
+let gliding = []; // What's gliding now
+function pageGlide(table) {
+  const page = document.getElementById('transitionContainer');
+  if (!page?.animate || reducedMotion() || document.visibilityState !== 'visible') return () => {};
+  const card = table.closest('.budgetCard') || table;
+  const weeks = [...table.tBodies[0].rows];
+  const places = () => ({ page: page.getBoundingClientRect().top, edge: card.getBoundingClientRect().bottom, weeks: weeks.map(row => row.getBoundingClientRect()) });
+  const was = places(); // (With any glide still on its way: it goes on from there)
+  gliding.forEach(one => one.cancel());
+  gliding = [];
+  // (The browser's own keeping of a page's place, as what's above it changes, would move it again a frame later)
+  const root = document.documentElement;
+  root.style.overflowAnchor = 'none';
+  // (Nor does the calendar's edge cut off the weeks still on their way up to it)
+  table.parentElement.style.overflow = card.classList.contains('isZoomed') ? '' : 'visible';
+  return () => {
+    const now = places();
+    const scrolled = was.page - now.page;
+    const move = (el, frames) => gliding.push(el.animate([frames, { transform: 'none' }], PAGE_GLIDE));
+    if (Math.abs(scrolled) >= 1) move(page, { transform: `translateY(${scrolled}px)` });
+    weeks.forEach((row, at) => {
+      const [from, to] = [was.weeks[at], now.weeks[at]];
+      if (!from.height || !to.height) return;
+      const by = from.top - to.top - scrolled;
+      if (Math.abs(by) >= 1) move(row, { transform: `translateY(${by}px)` });
+      const water = row.querySelector(':scope > .water');
+      if (water && Math.abs(from.height - to.height) >= 1) move(water, { transform: `scaleY(${from.height / to.height})` });
+    });
+    const by = was.edge - now.edge - scrolled;
+    if (Math.abs(by) >= 1) for (const el of Moves.below(card)) {
+      const place = el.getBoundingClientRect();
+      if (place.height && place.top < window.innerHeight + Math.abs(by) && place.bottom > 0) move(el, { transform: `translateY(${by}px)` });
+    }
+    const ended = gliding;
+    Promise.allSettled(ended.map(one => one.finished)).then(() => {
+      if (gliding !== ended) return; // (Another's on its way)
+      root.style.overflowAnchor = '';
+      table.parentElement.style.overflow = '';
+    });
+  };
 }
 
-// The page moves so the weeks are at the top of the screen with the open day under them, or further on a short screen
+// The page goes where the weeks are at the top of the screen with the open day under them, or further on a short screen
 // (never up past where they are already)
 const OPEN_DAY_SHOWS = 330; // Pixels of the open day to have on the screen, or a little under half of a short one
 function showOpenDay(box, table) {
@@ -196,7 +234,7 @@ function showOpenDay(box, table) {
   const weeks = (table.closest('.budgetCard') || table).getBoundingClientRect().top - above;
   const day = box.getBoundingClientRect().top - window.innerHeight + Math.min(OPEN_DAY_SHOWS, window.innerHeight * 0.45);
   const by = Math.max(weeks, day);
-  if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: 'instant' }); // (pageGlide moves it there)
 }
 
 // Which of the weeks' days is open, on the days
@@ -230,8 +268,9 @@ function closeZoomedDay(immediate = false) {
   activeEditCell = null;
   openedDay = null;
   if (!cell) return;
-  const tall = weekHeight();
   const box = cell.closest('.openDay');
+  const table = pageDayTable();
+  const glide = !immediate && table ? pageGlide(table) : null;
   const hadFocus = box.contains(document.activeElement) || document.activeElement === document.body;
   cell.classList.remove('is-editing');
   box.hidden = true;
@@ -240,13 +279,12 @@ function closeZoomedDay(immediate = false) {
   afterOpenChange();
   if (immediate) return;
   // (The Tab key carries on from its day in the weeks)
-  const table = pageDayTable();
   const own = table && time !== undefined ? dayCellOn(table, new Date(time)) : null;
   if (hadFocus && own) {
     own.querySelector('.cell-content').focus({ preventScroll: true });
-    own.scrollIntoView({ block: 'nearest' });
+    own.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
-  easeWeeks(tall);
+  glide?.();
 }
 
 // The day step days from a day (1: the next day, -1: the day before), or null past the calendar's first or last day
@@ -299,7 +337,8 @@ function wireElasticTable(table) {
 // A tap on one of the weeks' days: it opens, or closes when it's the one that's open
 function zoomTappedDay(e) {
   const cell = e.target.closest('td');
-  if (!cell || window.CalendarLook?.glassOn() || !cell.querySelector('.cell-content')?.childElementCount) return;
+  if (!cell || window.CalendarLook?.glassOn() || !cell.querySelector('.cell-content > :not(.loading)')) return; // (Not one still loading)
+  window.CalendarLook?.touch(e);
   if (openedDay && dayTime(cell) === openedDay.time) closeZoomedDay();
   else zoomDay(cell);
 }

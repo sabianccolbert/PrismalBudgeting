@@ -940,7 +940,7 @@ function zoomTappedDay(e) {
   }
 
   const cell = e.target.closest('td');
-  if (!cell || activeEditCell === cell || !cell.querySelector('.cell-content')?.childElementCount) return;
+  if (!cell || activeEditCell === cell || !cell.querySelector('.cell-content > :not(.loading)')) return; // (Not one still loading)
   // The tap that zooms a day (or zooms one back while it shrinks) doesn't also open the entry or In Bank under it
   // (Calendar Page.js listens on the same table)
   e.stopImmediatePropagation();

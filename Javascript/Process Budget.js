@@ -243,7 +243,10 @@ function showIconFreshness(card, state) {
     note.setAttribute("role", "status");
     card.prepend(note);
   }
-  note.textContent = state === "offline" ? "Viewing offline, may be out of date" : "Loading...";
+  const words = document.createElement("span");
+  words.textContent = state === "offline" ? "Viewing offline, may be out of date" : "Loading...";
+  if (state !== "offline") words.className = "loading"; // (stylesheet.css)
+  note.replaceChildren(words);
   card.setAttribute("aria-busy", "true");
 }
 
