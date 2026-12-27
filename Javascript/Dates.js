@@ -95,6 +95,11 @@ function addMonths(date, months = 1) {
   return new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), lastDay));
 }
 
+// The 1st of a day's month, or of the month this many after it
+function firstOfMonth(date, months = 0) {
+  return new Date(date.getFullYear(), date.getMonth() + months, 1);
+}
+
 //#endregion
 
 // =====================================================================

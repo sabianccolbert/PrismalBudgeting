@@ -13,16 +13,21 @@
 
 let account = null; // From the API: { username, email, emailVerified, canEmail (emails are set up) }
 
-showBudgets();
-showFractals();
+// Every card shows at once, when the budgets, the calendar, and the budget are all in (one that could not load stays out),
+// so none is pushed down by one drawn after it. A link to one of the first two (#budgets, #fractals) goes to it then.
+Promise.allSettled([showBudgets(), showFractals(), window.workspaceReady]).then(() => {
+  document.getElementById("yours").hidden = false;
+  if (workspaceLoaded) document.getElementById("dataStatus").hidden = true;
+  const linked = ["#budgets", "#fractals"].includes(location.hash) ? document.querySelector(location.hash) : null;
+  if (linked && !linked.hidden) window.showSpot(linked);
+});
 
-// The Budgets card (it needs the server, not the budget, so it shows once the list is in)
+// The Budgets card (it needs the server, not the budget)
 async function showBudgets() {
   await Budgets.list();
   Budgets.renderManager(document.getElementById("budgetManager"));
   document.getElementById("newBudgetButton").addEventListener("click", (event) => Budgets.openNewBudget(event.currentTarget));
   document.getElementById("budgets").hidden = false;
-  if (location.hash === "#budgets") window.showSpot(document.getElementById("budgets"));
 }
 
 // The Calendar Fractals card, once the calendar is in, and the budget too (Holidays, linked fractals, and their order are
@@ -32,7 +37,6 @@ async function showFractals() {
   window.Fractals.renderManager(document.getElementById("fractalManager"));
   document.getElementById("newFractalButton").addEventListener("click", (event) => window.Fractals.openFractal(event.currentTarget, null));
   document.getElementById("fractals").hidden = false;
-  if (location.hash === "#fractals") window.showSpot(document.getElementById("fractals"));
   // (The Calendar Fractals' Links card: a link for every calendar, and one for each fractal)
   window.Fractals.renderLinks(document.getElementById("fractalLinks"));
   document.getElementById("fractalLinksCard").hidden = false;
@@ -101,7 +105,6 @@ window.workspaceReady.then(async (loaded) => {
     status.textContent = "Couldn't load your budget data. Please refresh to try again.";
     return;
   }
-  status.hidden = true;
   wireSheets();
   renderSheets();
   // Whether the email is verified (until it's known, the server says so if it isn't)

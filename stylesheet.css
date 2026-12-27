@@ -1207,6 +1207,11 @@ img.sprite {
   z-index: 9999;
 }
 
+/* (Not over a window's words, while one is open there) */
+body:has(> #screenLayer.isPinned) .noteList > #versionBadge {
+  visibility: hidden;
+}
+
 /*========================================*
  *  12) FORM ELEMENTS (LOGIN/REGISTER)
  *========================================*/
@@ -1684,6 +1689,11 @@ button.pickDay[aria-expanded="true"]::before,
   color: var(--NEGATIVE_TEXT, #ff6b7a);
   border-color: rgba(255, 107, 122, 0.6);
   box-shadow: none;
+}
+
+/* A list whose choice is longer than its box says so (...) */
+select {
+  text-overflow: ellipsis;
 }
 
 /* Boxes: a little brighter edge under the pointer, and a bright one while it's being typed in. No glow. (A date box a tap

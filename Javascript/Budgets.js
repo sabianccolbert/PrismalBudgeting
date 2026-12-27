@@ -105,9 +105,10 @@ window.Budgets = (() => {
   });
 
   // The budget this page asked for isn't the account's to open anymore (it was deleted, or isn't shared with it): the page
-  // opens the account's last (or first) budget instead, and says why
+  // opens the account's last (or first) budget instead, and says why. (Another tab signed in to another account just
+  // before it asked: the budget is there, and only not theirs, so it opens again as them and says that: Session.js)
   function gone() {
-    if (leaving) return;
+    if (leaving || (typeof verifySession === "function" && !verifySession())) return;
     leaving = true;
     writeTab(null);
     try { sessionStorage.setItem("prismal_budget_notice", "gone"); } catch {}

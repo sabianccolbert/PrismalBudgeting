@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.27.2026.A";
+  const SITE_VERSION = "12.27.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,20 +27,20 @@
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "54fe62ae9f",
-    "/Javascript/Budget Pages.js": "0205e1112c",
+    "/Javascript/Budget Pages.js": "b61e28d997",
     "/Javascript/Budget Search.js": "3bbc43ab5c",
     "/Javascript/Budget UI.js": "d74477d186",
-    "/Javascript/Budgets.js": "7d6514b5ab",
+    "/Javascript/Budgets.js": "af85f81eca",
     "/Javascript/Calendar Look.js": "d00c0ab29e",
-    "/Javascript/Calendar Page.js": "75bbdfb2ec",
+    "/Javascript/Calendar Page.js": "7adcb4f3e8",
     "/Javascript/Calendars Page.js": "1021b543f1",
     "/Javascript/Calendars.js": "089529d964",
     "/Javascript/Classic Days.js": "8eb19c51c4",
     "/Javascript/Classic Page.js": "4a33b874a3",
-    "/Javascript/Dates.js": "c375e60e4e",
+    "/Javascript/Dates.js": "81ebc43540",
     "/Javascript/Debug.js": "8ebdd719db",
     "/Javascript/Dock.js": "54494429b4",
-    "/Javascript/Fractals.js": "67165ee996",
+    "/Javascript/Fractals.js": "213b022208",
     "/Javascript/Frame.js": "ed7c28130e",
     "/Javascript/Help.js": "3292b89419",
     "/Javascript/Holidays.js": "eba1fab331",
@@ -48,7 +48,7 @@
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f274b97957",
     "/Javascript/Kitchen.js": "d339b9dfe7",
-    "/Javascript/Layout.js": "23d6f20a55",
+    "/Javascript/Layout.js": "a008d07a41",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "6d82de57dd",
     "/Javascript/Lists.js": "9255afd982",
@@ -57,18 +57,18 @@
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "847f350120",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "528a184bab",
-    "/Javascript/Quick Calendar.js": "31aeb0f844",
+    "/Javascript/Process Budget.js": "264a114ff1",
+    "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
     "/Javascript/Recipes Page.js": "0995229c33",
-    "/Javascript/Session.js": "db2dcab759",
-    "/Javascript/Settings Page.js": "867a53f536",
+    "/Javascript/Session.js": "fb092c8a58",
+    "/Javascript/Settings Page.js": "bb93d82fab",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "b87649da3a",
     "/Javascript/Sounds.js": "8bfdf488a6",
-    "/Javascript/Spreadsheets Page.js": "c4bd2f7b78",
+    "/Javascript/Spreadsheets Page.js": "f1d1b54cfb",
     "/Javascript/Spreadsheets.js": "796342cd5c",
     "/Javascript/Sprites.js": "09b7f6c93b",
     "/Javascript/Starfield Setup.js": "9430fbc089",
@@ -118,9 +118,9 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "91606d5962",
+    "/budgetStyle.css": "23aea64e0c",
     "/classic.css": "4473062514",
-    "/stylesheet.css": "f2a3123250",
+    "/stylesheet.css": "a1fec524b3",
     "/themes.css": "74b5299476"
   };
   // </stamp:files>

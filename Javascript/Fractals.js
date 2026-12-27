@@ -1293,12 +1293,16 @@ window.Fractals = (() => {
     }
   }
 
-  // Read the linked fractals (each one read in the last 15 minutes keeps that, unless force), then draw again. A read that
-  // fails keeps the entries read before, and its fractal says what went wrong.
+  // Read the linked fractals (each one read in the last 15 minutes keeps that, unless force), all at once, drawing again as
+  // each is in, so a slow calendar holds up only its own entries. A read that fails keeps the entries read before, and its
+  // fractal says what went wrong. (Forced while one that isn't is going, it reads again after it: that one may leave out
+  // what was read lately.)
   let linkedReading = null;
+  let linkedForced = false;
   function readLinked({ force = false } = {}) {
     if (!canLink()) return Promise.resolve();
-    if (linkedReading) return linkedReading;
+    if (linkedReading) return force && !linkedForced ? linkedReading.then(() => readLinked({ force })) : linkedReading;
+    linkedForced = force;
     linkedReading = (async () => {
       // (What this device kept is read only when a fractal needs it, and written only when it changed: it can be large, and
       // this runs with every change to the budget)
@@ -1308,22 +1312,29 @@ window.Fractals = (() => {
       const fractals = linkedFractals();
       const ids = new Set(fractals.map(fractal => fractal.id));
       let changed = false;
-      for (const fractal of fractals) {
+      const drawAgain = () => {
+        if (!changed) return;
+        changed = false;
+        dayCache = new Map();
+        linkedEvents = new Map();
+        document.dispatchEvent(new CustomEvent("fractals:changed"));
+      };
+      const readOne = async (fractal) => {
         const link = linkedSource(fractal);
         const known = linkedReads.get(fractal.id);
         const now = Date.now();
         if (!link) {
           if (!known || known.problem !== "gone") changed = true;
           linkedReads.set(fractal.id, { calendar: null, at: now, link, problem: "gone" });
-          continue;
+          return;
         }
-        if (!force && known && known.link === link && now - known.at < LINKED_READ_MS) continue;
+        if (!force && known && known.link === link && now - known.at < LINKED_READ_MS) return;
         const kept = keptReads()[fractal.id];
         if (!force && !known && kept && kept.link === link && now - kept.at < LINKED_READ_MS && typeof kept.text === "string") {
           try {
             linkedReads.set(fractal.id, { calendar: Calendars.parseCalendar(kept.text), at: kept.at, link, problem: "" });
             changed = true;
-            continue;
+            return;
           } catch {}
         }
         try {
@@ -1339,7 +1350,12 @@ window.Fractals = (() => {
           linkedReads.set(fractal.id, { calendar: known && known.link === link ? known.calendar : null, at: lasting ? now : 0, link, problem: (err && err.message) || "Couldn't read that calendar just now." });
         }
         changed = true;
-      }
+        drawAgain();
+      };
+      const reads = fractals.map(readOne);
+      await null; // (Until linkedReading is set, for anything the draw starts)
+      drawAgain(); // What this device kept shows while the rest are read
+      await Promise.all(reads);
       // (One that's no longer linked goes, and so does what was kept of it)
       for (const id of [...linkedReads.keys()]) {
         if (ids.has(id)) continue;
@@ -1357,11 +1373,7 @@ window.Fractals = (() => {
       if (cacheChanged) {
         try { localStorage.setItem(LINKED_CACHE_KEY, JSON.stringify(cache)); } catch { try { localStorage.removeItem(LINKED_CACHE_KEY); } catch {} }
       }
-      if (changed) {
-        dayCache = new Map();
-        linkedEvents = new Map();
-        document.dispatchEvent(new CustomEvent("fractals:changed"));
-      }
+      drawAgain();
     })().finally(() => { linkedReading = null; });
     return linkedReading;
   }

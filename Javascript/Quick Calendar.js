@@ -312,10 +312,9 @@
   function wireHeader() {
     wireListMode();
     window.Fractals.wirePicker(document.getElementById("fractalPicker"));
-    // (‹ from partway through a month goes to that month's first week before the month before it, like Home's)
-    const stepMonth = (step) => moveCalendar(new Date(viewAnchor.getFullYear(), viewAnchor.getMonth() + (step < 0 && viewAnchor.getDate() !== 1 ? 0 : step), 1));
-    document.getElementById("calendarPrev").addEventListener("click", () => stepMonth(-1));
-    document.getElementById("calendarNext").addEventListener("click", () => stepMonth(1));
+    // (‹ goes to the month of the day before the first one showing, like Home's)
+    document.getElementById("calendarPrev").addEventListener("click", () => moveCalendar(firstOfMonth(addDays(viewStart, -1))));
+    document.getElementById("calendarNext").addEventListener("click", () => moveCalendar(firstOfMonth(viewAnchor, 1)));
     document.getElementById("calendarToday").addEventListener("click", () => moveCalendar(today));
     const month = document.getElementById("calendarMonth");
     MONTHS.forEach((name, index) => month.appendChild(new Option(name, String(index))));
