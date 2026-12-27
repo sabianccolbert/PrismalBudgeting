@@ -198,14 +198,33 @@ window.CalendarLook = (() => {
         return 100 - up;
       };
       // (The day before the week through the day after it)
-      return { row, shape, to: Array.from({ length: 9 }, (_, day) => height(start + day - 1)) };
+      return { row, week, shape, days: Array.from({ length: 9 }, (_, day) => height(start + day - 1)) };
     }).filter(Boolean);
     rows.filter(row => !weeks.some(week => week.row === row)).forEach(row => row.querySelector(":scope > .water")?.remove());
+    keepBalances(first.getTime(), known);
     moveWater(weeks, first.getTime());
   }
 
-  // The edge of one week's water through its heights (from the day before the week's to the day after it's), going from the
-  // middle of the first to the middle of the last
+  // What each day held before the last change, for how much one landed with (moneyOn). The days can be drawn again with
+  // nothing changed, which leaves it as it was.
+  const SMALL_RANGE = 100; // (A budget that hardly goes up or down: a coffee's still a coffee in it)
+  const held = { first: null, now: new Map(), before: null, range: SMALL_RANGE };
+  function keepBalances(first, known) {
+    const same = held.first === first;
+    if (!same || [...known].some(([day, amount]) => held.now.has(day) && held.now.get(day) !== amount)) held.before = same ? held.now : null;
+    held.first = first;
+    held.now = known;
+    const showing = Array.from({ length: 35 }, (_, day) => known.get(day)).filter(amount => typeof amount === "number");
+    held.range = Math.max(SMALL_RANGE, Math.max(...showing) - Math.min(...showing));
+  }
+  // How much more (or less) a day itself brings in since the change: In Bank after it less In Bank before it, now and then
+  function moneyOn(day) {
+    const own = (book) => (book.get(day) ?? 0) - (book.get(day - 1) ?? 0);
+    return held.before && typeof held.now.get(day) === "number" ? Math.round((own(held.now) - own(held.before)) * 100) / 100 : 0;
+  }
+
+  // The edge of one week's water through its days' heights (from the day before the week's to the day after it's), going
+  // from the middle of the first to the middle of the last
   function waterEdge(heights, shape) {
     const at = heights.map(height => height.toFixed(1));
     let edge = `M-50 ${at[0]}`;
@@ -220,20 +239,48 @@ window.CalendarLook = (() => {
     return edge;
   }
 
-  // The water on the page: its weeks ({ row, svg, body, edge, shape, now (its heights as they're drawn), from, to }), the
-  // first day showing, and the ripples on their way across it ({ at (a day's place among the 35), start })
+  // While it moves, smooth water is drawn through POINTS_A_DAY points on each stretch from one day's middle to the next
+  // (the same curve, so it's the same line once it's still), and the other shapes through their days' middles.
+  // Places are in days: 0 is the middle of the week's first day.
+  const POINTS_A_DAY = 4;
+  const SMOOTH = Array.from({ length: 8 * POINTS_A_DAY + 1 }, (_, point) => {
+    const day = Math.min(7, Math.floor(point / POINTS_A_DAY));
+    const t = point / POINTS_A_DAY - day;
+    return { day, place: day - 1 + 1.5 * t * (1 - t) + t * t * t, share: t * t * (3 - 2 * t) };
+  });
+  const STRAIGHT = Array.from({ length: 9 }, (_, day) => ({ day, place: day - 1, share: 0 }));
+  const pointsOf = (shape) => (shape ? STRAIGHT : SMOOTH);
+  const levelsOf = (days, shape) => pointsOf(shape).map(({ day, share }) => days[day] + (share ? (days[day + 1] - days[day]) * share : 0));
+
+  // A line through a week's points as they are now, each one's slope from the points beside it
+  function movingEdge(heights) {
+    const x = (at) => SMOOTH[at].place * 100 + 50;
+    const slope = (at) => {
+      const [a, b] = [Math.max(0, at - 1), Math.min(heights.length - 1, at + 1)];
+      return (heights[b] - heights[a]) / (x(b) - x(a));
+    };
+    let edge = `M${x(0)} ${heights[0].toFixed(1)}`;
+    for (let at = 1; at < heights.length; at++) {
+      const third = (x(at) - x(at - 1)) / 3;
+      edge += ` C${(x(at - 1) + third).toFixed(1)} ${(heights[at - 1] + slope(at - 1) * third).toFixed(1)} ${(x(at) - third).toFixed(1)} ${(heights[at] - slope(at) * third).toFixed(1)} ${x(at).toFixed(1)} ${heights[at].toFixed(1)}`;
+    }
+    return edge;
+  }
+
+  // The water on the page: its weeks ({ row, week (which of the five), svg, body, edge, shape, days (where it's going, by
+  // day), from, to, now (its points' heights, less any waves), wait, ms (when each point starts, and how long it takes) }),
+  // the first day showing, when its levels started moving, and the waves on it (each { start, ms, lift }).
   // opened: it has filled up, or is filling (which waits for the page to be in place)
-  const water = { weeks: [], first: null, ripples: [], stop: null, opened: false };
+  const water = { weeks: [], first: null, start: 0, waves: [], stop: null, opened: false };
   const EMPTY = 108;          // Under a week's bottom
-  const FILL_MS = 1100;       // From empty, as the page opens, each week a little after the one over it
+  const DRY = 100;            // At its bottom, or under it
+  const FILL_MS = 1000;       // From empty, as the page opens, each week a little after the one over it
   const LEVEL_MS = 700;       // To a new level
-  const RIPPLE_MS = 1000;
   const NOTCHES = 7;          // Digital's water clicks to its level in this many
-  const RIPPLE_TALL = 9;      // How far a ripple lifts it where it starts, out of a week's 100
+  const CLICK_MS = 140;       // ...and its waves click along, once each of these
 
   function drawWeek(week, heights) {
-    const edge = waterEdge(heights, week.shape);
-    week.now = heights;
+    const edge = week.shape || heights === week.days ? waterEdge(heights, week.shape) : movingEdge(heights);
     week.body.setAttribute("d", `${edge} L750 112 L-50 112 Z`);
     week.edge.setAttribute("d", edge);
   }
@@ -247,74 +294,294 @@ window.CalendarLook = (() => {
     const kept = new Map(water.weeks.map(week => [week.row, week]));
     water.stop?.();
     water.first = first;
-    if (!same) water.ripples = [];
-    water.weeks = weeks.map(({ row, shape, to }) => {
+    if (!same) water.waves = [];
+    water.weeks = weeks.map(({ row, week, shape, days }) => {
       const was = kept.get(row);
       const svg = was && was.svg.isConnected ? was : waterPicture(row);
+      const to = levelsOf(days, shape);
       const from = opening || (same && !was) ? to.map(() => EMPTY) : same && was.shape === shape ? was.now : to;
-      return { ...svg, row, shape, from, to, now: from };
+      return { row, week, svg: svg.svg, body: svg.body, edge: svg.edge, shape, days, from, to, now: from, wait: to.map(() => (opening ? week * 90 : 0)), ms: to.map(() => (opening ? FILL_MS : LEVEL_MS)) };
     });
     if (!window.Moves.allowed()) {
-      water.ripples = [];
+      water.waves = [];
       water.opened = true;
-      return water.weeks.forEach(week => drawWeek(week, week.to));
+      return water.weeks.forEach(week => { week.now = week.to; drawWeek(week, week.days); });
     }
-    water.weeks.forEach(week => drawWeek(week, week.from));
-    if (!opening) flow(LEVEL_MS);
-    else if (!waiting) window.Moves.whenSettled(() => { water.opened = true; flow(FILL_MS, 90); });
+    if (!opening) {
+      pourAndDrain();
+      return flow();
+    }
+    water.weeks.forEach(week => drawWeek(week, week.now));
+    if (waiting) return;
+    window.Moves.whenSettled(() => {
+      water.opened = true;
+      addWave(FILL_MS + 500, fillWave);
+      water.start = performance.now();
+      flow();
+    });
   }
 
-  // Draws the weeks a frame at a time until they're at their heights and still. later: how long after the week over it each
-  // one starts.
-  function flow(ms, later = 0) {
+  // A day that went below $0 drains, slowly and then all at once. One with money again fills from the day before it: the
+  // water comes in at its side, and goes on to the next.
+  const DRAIN_MS = 620;
+  const POUR_MS = 150; // Across one day
+  function pourAndDrain() {
+    let filled = 0;
+    water.start = performance.now();
+    for (const week of water.weeks) {
+      let last = null;
+      pointsOf(week.shape).forEach(({ place }, at) => {
+        const [from, to] = [week.from[at], week.to[at]];
+        const day = Math.round(place);
+        if (from <= DRY && to > DRY) week.ms[at] = DRAIN_MS;
+        else if (from > DRY && to <= DRY && place >= -0.5 && place < 6.5) {
+          if (day !== last) filled++;
+          last = day;
+          week.wait[at] = Math.min(520, (filled - 1 + place - day + 0.5) * POUR_MS);
+          week.ms[at] = 460;
+        }
+      });
+    }
+  }
+
+  // Draws the weeks a frame at a time until they're at their heights and still (and on from there, when the device has
+  // Always-Gentle Waves on)
+  function flow() {
     water.stop?.();
-    const start = performance.now();
-    const ripplesOver = Math.max(0, ...water.ripples.map(ripple => ripple.start + RIPPLE_MS - start));
-    const moving = water.weeks.filter((week, at) => week.from.some((height, day) => Math.abs(height - week.to[day]) > 0.05) || water.ripples.some(ripple => Math.abs(ripple.at - at * 7 - 3) < 8));
-    if (moving.length === 0) return;
-    const length = Math.max(ms + later * (water.weeks.length - 1), ripplesOver);
-    moving.forEach(week => week.svg.classList.add("isFlowing"));
+    const began = performance.now();
+    const moves = (week) => week.from.some((height, at) => Math.abs(height - week.to[at]) > 0.05);
+    const ends = water.weeks.filter(moves).flatMap(week => week.wait.map((wait, at) => water.start + wait + week.ms[at]));
+    const length = Math.max(0, ...ends, ...water.waves.map(wave => wave.start + wave.ms)) - began;
     const still = () => {
-      moving.forEach(week => { week.svg.classList.remove("isFlowing"); week.from = week.to; });
+      water.waves = [];
+      water.weeks.forEach(week => { week.now = week.from = week.to; });
       water.stop = null;
     };
+    if (length <= 0) {
+      still();
+      water.weeks.forEach(week => drawWeek(week, week.days));
+      return beGentle();
+    }
+    gentle.stop?.();
+    water.weeks.forEach(week => week.svg.classList.add("isFlowing"));
     const stop = window.Moves.run(length, (done) => {
-      const now = performance.now();
-      if (done === 1) water.ripples = [];
-      for (const week of moving) {
-        const at = water.weeks.indexOf(week);
-        const along = Math.max(0, Math.min(1, (done * length - at * later) / ms));
-        const share = week.shape === "steps" ? Math.floor(along * NOTCHES) / NOTCHES : window.Moves.easeOut(along);
-        drawWeek(week, done === 1 ? week.to : week.to.map((to, day) => week.from[day] + (to - week.from[day]) * share + rippleOn(at * 7 + day - 1, to, now)));
-      }
-      if (done === 1) still();
+      if (done < 1) return drawFrame(performance.now());
+      still();
+      water.weeks.forEach(week => { week.svg.classList.remove("isFlowing"); if (!gentle.on) drawWeek(week, week.days); });
+      beGentle();
     });
     // (Stopped partway, by a change that starts it again: it goes on from where it is)
-    water.stop = () => { stop(); still(); };
+    water.stop = () => {
+      stop();
+      water.weeks.forEach(week => week.svg.classList.remove("isFlowing"));
+      water.stop = null;
+    };
   }
 
-  // How far the ripples lift (or lower) the water on a day: most where one started, later and less on the days beside it. A
-  // dry day has none.
-  function rippleOn(day, height, now) {
-    if (height > 100) return 0;
-    let lift = 0;
-    for (const { at, start } of water.ripples) {
-      const away = Math.abs(day - at);
-      const along = (now - start) / RIPPLE_MS - away * 0.07;
-      if (away < 5 && along > 0 && along < 1) lift += RIPPLE_TALL * Math.pow(0.55, away) * Math.pow(1 - along, 2) * Math.sin(along * Math.PI * 5);
+  // Where the water is now: each point on its way to its level, with every wave on it
+  function drawFrame(now) {
+    const waves = water.waves.filter(wave => now >= wave.start && now < wave.start + wave.ms);
+    const clicked = water.start + Math.floor((now - water.start) / CLICK_MS) * CLICK_MS;
+    for (const week of water.weeks) {
+      const time = week.shape === "steps" ? clicked : now;
+      week.now = week.to.map((to, at) => {
+        const from = week.from[at];
+        const along = Math.max(0, Math.min(1, (time - water.start - week.wait[at]) / week.ms[at]));
+        const share = week.shape === "steps" ? Math.floor(along * NOTCHES) / NOTCHES : from <= DRY && to > DRY ? along * along : window.Moves.easeOut(along);
+        return from + (to - from) * share;
+      });
+      drawWeek(week, withWaves(week, waves, time));
     }
-    return lift;
+  }
+  // (A dry day has no waves, and they're smaller where there's little water. Digital's go in steps.)
+  function withWaves(week, waves, now) {
+    return week.now.map((height, at) => {
+      const deep = Math.max(0, Math.min(1, (DRY - height) / 8));
+      if (!deep) return height;
+      const place = pointsOf(week.shape)[at].place;
+      let lift = gentle.on ? gentleLift(place, week.week, now) * Math.min(1, (now - gentle.since) / 1500) : 0;
+      for (const wave of waves) lift += wave.lift(place, week.week, Math.max(0, now - wave.start) / 1000, height);
+      if (week.shape === "steps") lift = Math.round(lift / 1.5) * 1.5;
+      return Math.max(2, height - lift * deep);
+    });
   }
 
-  // Something landed on these days (their places among the 35): the water ripples out from each
-  function ripple(days) {
-    if (!window.Moves.allowed() || water.weeks.length === 0 || days.length === 0) return;
-    const start = performance.now();
-    water.stop?.();
-    water.ripples = [...water.ripples.filter(one => start - one.start < RIPPLE_MS), ...days.map(at => ({ at, start }))].slice(-35);
-    water.weeks.forEach(week => { week.from = week.now; });
-    flow(LEVEL_MS);
+  // ---------- Waves ----------
+  // Each is lift(place (in days), week, seconds since it started, how high the water is there): how far up it has the water
+  function addWave(ms, lift, start = performance.now()) {
+    water.waves = [...water.waves, { start, ms, lift }].slice(-24);
   }
+
+  // As it fills up: a swell that calms down
+  const fillWave = (place, week, t) => 3.2 * Math.max(0, 1 - t / 1.5) * Math.sin(place * 1.25 + week * 0.9 - t * 9);
+
+  // Rings from a spot (x: a place in days; down: in weeks, 1.5 being the middle of the second): every place starts to rock
+  // as the first ring gets to it, less the farther it is, so the weeks over and under it get theirs a moment later.
+  // size: how far up, out of a week's 100 (below 0: down first). quick: how many times a second it rocks.
+  const RING_MS = 1000;
+  const RING_FAR = 5.5; // How far a ring goes in a second, in days (or in half weeks, where the days are narrow)
+  function ringFrom(x, down, size, { quick = 2.5, start = performance.now(), inward = false, measured = null } = {}) {
+    // (A day's width and a week's height, asked for as it's first drawn, when the page is laid out)
+    let sizes = measured;
+    const away = (place, week, height) => {
+      if (!sizes) sizes = boxSizes();
+      return Math.hypot((place - x) * sizes.wide, (week + height / 100 - down) * sizes.tall) / sizes.unit;
+    };
+    // Undo's come in from around the day to it, and meet there
+    if (inward) {
+      addWave(720, (place, week, t, height) => {
+        const far = away(place, week, height);
+        const left = 4.5 * (1 - t / 0.6);
+        if (left < 0) return -size * 0.8 * Math.exp(-far * far * 4) * Math.sin((t - 0.6) / 0.12 * Math.PI);
+        const off = (far - left) / 0.7;
+        return size * (0.35 + t) * Math.exp(-off * off) * Math.cos(off * 2.4);
+      }, start);
+      return;
+    }
+    addWave(RING_MS, (place, week, t, height) => {
+      const far = away(place, week, height);
+      const since = t - far / RING_FAR;
+      if (since <= 0 || far > 5) return 0;
+      return size * Math.pow(0.6, far) * Math.pow(Math.max(0, 1 - since / 0.95), 2) * (1 - t) * 1.6 * Math.sin(since * quick * 2 * Math.PI);
+    }, start);
+  }
+  function boxSizes() {
+    const box = water.weeks[0]?.row.getBoundingClientRect();
+    const wide = (box?.width || 700) / 7;
+    const tall = box?.height || 100;
+    return { wide, tall, unit: Math.max(wide, tall * 0.5) };
+  }
+
+  // A wave that rolls from a day to the end of the calendar, the water going to its new level as it passes, which is what
+  // the change does to In Bank. backward (Undo's): from the end back to the day, except onto dry days, which fill from the day before.
+  const ROLL_MS = 520; // At most, to the calendar's end
+  const ROLL_A_DAY = 40;
+  function rollFrom(day, size, start, backward) {
+    const last = 34.5;
+    // (Slower over dry days that fill again, for the water to be seen coming in)
+    const pours = water.weeks.some(week => week.now.some((height, at) => height > DRY && week.to[at] <= DRY));
+    const each = Math.min(pours ? POUR_MS : ROLL_A_DAY, (pours ? ROLL_MS * 1.4 : ROLL_MS) / Math.max(1, last - day));
+    water.start = start;
+    for (const week of water.weeks) {
+      week.from = week.now;
+      pointsOf(week.shape).forEach(({ place }, at) => {
+        const along = week.week * 7 + place;
+        week.wait[at] = (backward && !pours ? Math.max(0, last - along) : Math.max(0, along - day)) * each;
+        week.ms[at] = week.from[at] <= DRY && week.to[at] > DRY ? DRAIN_MS : 380;
+      });
+    }
+    addWave((last - day) * each + 300, (place, week, t) => {
+      const along = week * 7 + place;
+      if (along < day) return 0;
+      const back = backward && !pours;
+      const front = back ? last - t * 1000 / each : day + t * 1000 / each;
+      const off = (along - front) * (back ? -1 : 1) / 1.1;
+      return size * (Math.exp(-off * off) - 0.4 * Math.exp(-Math.pow(off + 1.7, 2)));
+    }, start);
+  }
+
+  // How big a splash some money makes: a coffee's hardly shows, and a paycheck's is a swell, next to what the days showing
+  // go up and down by. A gain pushes the water up first, and a cost pulls it down. No money (a calendar entry): a small one.
+  function splashSize(money) {
+    if (!money) return 2.5;
+    return Math.sign(money) * (2.5 + 11 * Math.sqrt(Math.min(1, Math.abs(money) / held.range)));
+  }
+
+  // Something landed on these days ({ at (its place among the 35), added (it's new there: it falls in as a drop) }): the
+  // water rings out from each, and a wave goes on from the first. undone: Undo took something back, so both go the other
+  // way, and nothing falls.
+  const DROP_MS = 230;
+  const DROPS_MOST = 5;
+  function land(days, { undone = false } = {}) {
+    if (!window.Moves.allowed() || water.weeks.length === 0 || days.length === 0) return;
+    const now = performance.now();
+    const drops = undone ? [] : days.filter(day => day.added).slice(0, DROPS_MOST).filter(({ at }) => dropInto(at));
+    const start = now + (drops.length ? DROP_MS : 0);
+    water.stop?.();
+    const first = days.reduce((least, { at }) => Math.min(least, at), 34);
+    const all = days.reduce((sum, { at }) => sum + moneyOn(at), 0);
+    if (all) rollFrom(first, splashSize(all) * 0.6, start, undone);
+    for (const { at } of days.slice(0, 12)) {
+      const week = water.weeks.find(one => one.week === Math.floor(at / 7));
+      if (!week) continue;
+      ringFrom(at % 7, week.week + week.days[at % 7 + 1] / 100, splashSize(moneyOn(at)), { start, inward: undone });
+    }
+    flow();
+  }
+
+  // A drop falls into a day's water. (None for a dry day)
+  function dropInto(at) {
+    const week = water.weeks.find(one => one.week === Math.floor(at / 7));
+    const height = week?.days[at % 7 + 1];
+    if (!week || height > DRY) return false;
+    const drop = el("span", "waterDrop");
+    drop.setAttribute("aria-hidden", "true");
+    drop.style.left = `${(at % 7 + 0.5) / 7 * 100}%`;
+    drop.style.height = `${height}%`;
+    week.svg.after(drop);
+    const falling = window.Moves.play(drop, [{ transform: "translateY(-70%)", opacity: 0 }, { opacity: 0.75, offset: 0.35 }, { transform: "none", opacity: 0.75 }], { duration: DROP_MS, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" });
+    const end = () => drop.remove();
+    if (falling) falling.finished.then(end, end);
+    else end();
+    return true;
+  }
+
+  // A day tapped: rings go out from the finger, into the weeks over and under it
+  function touch(event) {
+    if (!window.Moves.allowed() || water.weeks.length === 0 || !water.opened || !event.clientX) return;
+    const rows = water.weeks.map(week => ({ week: week.week, box: week.row.getBoundingClientRect() }));
+    const on = rows.find(({ box }) => event.clientY >= box.top && event.clientY <= box.bottom);
+    if (!on) return;
+    const wide = on.box.width / 7;
+    ringFrom((event.clientX - on.box.left) / wide - 0.5, on.week + (event.clientY - on.box.top) / on.box.height, 5, { quick: 3.6, measured: { wide, tall: on.box.height, unit: Math.max(wide, on.box.height * 0.5) } });
+    flow();
+  }
+
+  // Other weeks slid in (step 1: from the right): their water leans the way it was going, and settles
+  function slosh(step) {
+    if (!window.Moves.allowed() || water.weeks.length === 0) return;
+    addWave(950, (place, week, t) => -step * (place - 3) / 3.5 * 8 * Math.sin(t * 2 * Math.PI * 1.7) * Math.pow(Math.max(0, 1 - t / 0.95), 1.6));
+    flow();
+  }
+
+  // Always-Gentle Waves (Settings' Reduced Motion card, off to start): the water never quite stops. Drawn every other frame,
+  // and only while the calendar's on the screen.
+  const gentle = { on: false, since: 0, stop: null, seen: false, watcher: null };
+  const gentleLift = (place, week, now) => 1.5 * Math.sin(place * 1.1 + now / 850 + week * 1.7) + 0.9 * Math.sin(place * 2.3 - now / 610 + week);
+  function beGentle() {
+    const on = window.Moves.gentleWaves() && water.weeks.length > 0;
+    gentle.stop?.();
+    if (on && !gentle.on) gentle.since = performance.now(); // (They start from still)
+    if (!on && gentle.on) water.weeks.forEach(week => drawWeek(week, week.days));
+    gentle.on = on;
+    if (!on) return;
+    if (!gentle.watcher && typeof IntersectionObserver === "function") {
+      gentle.watcher = new IntersectionObserver((seen) => {
+        gentle.seen = seen.at(-1).isIntersecting;
+        if (gentle.seen && !water.stop && !gentle.stop) beGentle();
+      });
+      gentle.watcher.observe(pageDayTable());
+      return;
+    }
+    if (!gentle.seen && gentle.watcher) return;
+    let frame = 0;
+    let odd = false;
+    const step = (now) => {
+      if (!gentle.seen && gentle.watcher) return gentle.stop?.();
+      if (!window.Moves.gentleWaves()) return beGentle();
+      frame = requestAnimationFrame(step);
+      odd = !odd;
+      if (odd) drawFrame(now);
+    };
+    water.weeks.forEach(week => week.svg.classList.add("isFlowing"));
+    frame = requestAnimationFrame(step);
+    gentle.stop = () => {
+      cancelAnimationFrame(frame);
+      gentle.stop = null;
+      water.weeks.forEach(week => week.svg.classList.remove("isFlowing"));
+    };
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !water.stop) beGentle(); });
 
   // A week's water, put under its days: the water, and its edge
   function waterPicture(row) {
@@ -513,5 +780,5 @@ window.CalendarLook = (() => {
 
   //#endregion
 
-  return { kindOf, marksKey, dress, drawWater, ripple, showZoom, setZoom, zoomPicker, wireGlass, glassOn };
+  return { kindOf, marksKey, dress, drawWater, land, touch, slosh, showZoom, setZoom, zoomPicker, wireGlass, glassOn };
 })();

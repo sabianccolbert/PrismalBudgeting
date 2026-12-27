@@ -996,8 +996,9 @@ html.lessMotion.fromTop #transitionContainer {
 
 /* #endregion 11) REDUCED-MOTION ACCESSIBILITY */
 
-/* A theme picked (Moves.js crossFade): a picture of the page as it was fades out over the page as it is. The page itself
-   is no part of the picture (html.isFading), or every tap would be lost until the fade is done. */
+/* A theme picked (Moves.js spread): a picture of the page as it was is over the page as it is, and a circle cut in it grows
+   from the tap (or it fades out, in a browser that can't cut it). The page itself is no part of the picture
+   (html.isFading), or every tap would be lost until it's done. */
 ::view-transition {
   pointer-events: none;
 }
@@ -1006,8 +1007,82 @@ html.lessMotion.fromTop #transitionContainer {
   animation-duration: 0.35s;
 }
 
+html.isSpreading::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 html.isFading {
   view-transition-name: none;
+}
+
+/* (Nothing eases to its new color under it: that's the whole page drawn again every frame. What slides still does.) */
+html.isFading *,
+html.isFading *::before,
+html.isFading *::after {
+  transition-property: transform, opacity, visibility !important;
+}
+
+/* A soft ring that spreads out from a tap (Moves.js ring makes it, moves it, and takes it away) */
+.tapRing {
+  position: fixed;
+  z-index: 10000;
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  background: radial-gradient(closest-side, transparent 72%, rgba(var(--GLOW_RGB, 120, 200, 255), 0.9) 90%, transparent 100%);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tapRing.isWide {
+  background: radial-gradient(closest-side, transparent 93%, rgba(var(--GLOW_RGB, 120, 200, 255), 0.9) 98%, transparent 100%);
+}
+
+/* While something loads, a wave rolls along in place of the word (which a screen reader still says) */
+.loading {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-shadow: none;
+  vertical-align: bottom;
+  -webkit-text-fill-color: transparent;
+}
+
+.loading::before {
+  content: "";
+  position: absolute;
+  inset: 0 -40px 0 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M-10 8Q0 -1 10 8T30 8T50 8' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 50% / 40px 16px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M-10 8Q0 -1 10 8T30 8T50 8' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 50% / 40px 16px repeat-x;
+  animation: loadingWave 0.9s linear infinite;
+}
+
+@keyframes loadingWave {
+  from { transform: translateX(-40px); }
+  to   { transform: none; }
+}
+
+/* (The plain word instead) */
+html.lessMotion .loading {
+  -webkit-text-fill-color: currentColor;
+}
+
+html.lessMotion .loading::before {
+  content: none;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .loading {
+    -webkit-text-fill-color: currentColor;
+  }
+
+  .loading::before {
+    content: none;
+  }
 }
 
 /* An image that couldn't load (Layout.js) shows its words instead, in the same spot and size */

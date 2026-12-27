@@ -2304,6 +2304,7 @@ main > [data-page-info] {
 }
 
 .goalButton {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.2em;
@@ -2357,21 +2358,67 @@ main > [data-page-info] {
 .goalBar {
   position: relative;
   display: block;
-  height: 4px;
+  height: 11px;
   overflow: hidden;
   background: rgba(var(--TINT_RGB), 0.08);
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
+/* A goal fills with water: two waves, one behind the other, each a little wider than the fill so it can roll along
+   (Bob Page.js pourGoal, or the whole time with Always-Gentle Waves) */
 .goalFill {
+  --WATER: var(--BAR_FILL);
+  position: relative;
   display: block;
   height: 100%;
-  background: var(--BAR_FILL);
-  box-shadow: 0 0 6px rgba(var(--GLOW_RGB), 0.6);
+  overflow: hidden;
+}
+
+.goalFill::before,
+.goalFill::after {
+  content: "";
+  position: absolute;
+  inset: 0 -32px 0 0;
+  background: var(--WATER);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 11'%3E%3Cpath d='M0 2.6Q8 -0.2 16 2.6T32 2.6V11H0Z'/%3E%3C/svg%3E") 0 0 / 32px 11px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 11'%3E%3Cpath d='M0 2.6Q8 -0.2 16 2.6T32 2.6V11H0Z'/%3E%3C/svg%3E") 0 0 / 32px 11px repeat-x;
+}
+
+.goalFill::before {
+  -webkit-mask-position: 13px 0;
+  mask-position: 13px 0;
+  opacity: 0.45;
+}
+
+.goalFill::after {
+  top: 2px;
+}
+
+html.gentleWaves .goalFill::before {
+  animation: goalWave 5s linear infinite reverse;
+}
+
+html.gentleWaves .goalFill::after {
+  animation: goalWave 3.4s linear infinite;
+}
+
+@keyframes goalWave {
+  from { transform: translateX(-32px); }
+  to   { transform: none; }
 }
 
 .goalItem.isReached .goalFill {
-  background: linear-gradient(90deg, #2fd88a, #7dffb0);
+  --WATER: linear-gradient(90deg, #2fd88a, #7dffb0);
+}
+
+/* A reached goal spills over a little (Bob Page.js celebrateGoal) */
+.goalDrop {
+  position: absolute;
+  width: 5px;
+  height: 7px;
+  background: #7dffb0;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  pointer-events: none;
 }
 
 /* A reached goal's bar once it's full: a shine goes along it (Bob Page.js celebrateGoal) */
@@ -6226,7 +6273,7 @@ html.lessMotion .foldChevron {
 }
 
 .goalItem.isWarning .goalFill {
-  background: #ffb347;
+  --WATER: #ffb347;
 }
 
 /* An entry form's Per Title switch, under its wavelengths */

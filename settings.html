@@ -2,11 +2,11 @@
 <html lang="en" class="noJs">
   <head>
     <script src="/Javascript/Boot.js"></script>
-    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=4bae8791ed">
+    <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=f2a3123250">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=f40ff91bbd">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=cd2b832985">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=8dfda59351">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=6198993adf">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -57,7 +57,7 @@
         </div>
       </header>
       <main>
-        <p id="dataStatus" class="dataStatus">Loading...</p>
+        <p id="dataStatus" class="dataStatus"><span class="loading">Loading...</span></p>
 
         <!-- Every card, in the page's order, to jump straight to (each link goes to its card's title). A new card gets a
              link here too, and goes in one of the four groups. One that needs the account
@@ -310,6 +310,11 @@
                   <input id="lessMotionSwitch" type="checkbox" class="pillSwitch" role="switch">
                   <span>Turn off other animations</span>
                 </label>
+                <label class="checkboxField settingsSwitch">
+                  <input id="gentleWavesSwitch" type="checkbox" class="pillSwitch" role="switch" aria-describedby="gentleWavesNote">
+                  <span>Always-gentle waves</span>
+                </label>
+                <p id="gentleWavesNote" class="panelHint">The water in <span data-style="modern">your calendar and in </span>Bob's goals never quite stops moving. It uses more battery.</p>
                 <p id="motionNote" class="panelHint"></p>
               </section>
             </div>
@@ -484,6 +489,25 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="updateComingNext">
+                  <h4 id="updateComingNext">Coming Next</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>In Modern, your calendar's water moves like water. A new entry falls in as a drop, with a splash as big as its amount, and a wave rolls through the days after it to their new levels.</li>
+                    <li>Days that go below $0 drain, and fill again once there's money. Undo's ripples close back in, and tapping a day sends rings out from your finger.</li>
+                    <li>Goals fill with water, and a reached one spills over a little. Wavelength Planning's wave wobbles like a string when you tap it.</li>
+                    <li>A new theme spreads from the button you tapped.</li>
+                    <li>Always-gentle waves, a new switch on the Reduced Motion card, keeps the water moving a little all the time. It's off to start.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>Opening and closing a day in Modern, and folding cards, are smoother: they don't jitter or lag anymore.</li>
+                    <li>A ring goes through the stars when an entry lands, and a soft one spreads from a tap on the + or a tab.</li>
+                    <li>A wave rolls while a page loads, instead of the word "Loading...".</li>
+                    <li>On Bob's page, Wavelength Planning's card stays shut when you fold it.</li>
+                    <li>Reduced Motion turns all of these off.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261226">
                   <h4 id="update20261226">12.26.2026.A</h4>
                   <p class="updatesKind">Bigger changes</p>

@@ -551,25 +551,30 @@ function wireSounds() {
 // #region REDUCED MOTION (this device)
 // =====================================================================
 // The starfield holding still, and the other animations off, each kept on this device (Boot.js Motion). A device that
-// asks for less motion in its own settings has both already (and no starfield at all), so the switches show that.
+// asks for less motion in its own settings has both already (and no starfield at all), so the switches show that. The third
+// is for more motion, not less: waves that never quite stop, which need the other animations on.
 
 function wireMotion() {
   const stars = document.getElementById("stillStarsSwitch");
   const animations = document.getElementById("lessMotionSwitch");
-  if (!stars || !animations || !window.Motion) {
+  const waves = document.getElementById("gentleWavesSwitch");
+  if (!stars || !animations || !waves || !window.Motion) {
     document.getElementById("motionView")?.setAttribute("hidden", "");
     return;
   }
   const deviceAsks = Motion.deviceAsks();
   stars.checked = deviceAsks || Motion.isOn("stars");
   animations.checked = deviceAsks || Motion.isOn("animations");
+  waves.checked = Motion.isOn("waves");
   stars.disabled = animations.disabled = deviceAsks;
+  const wavesCan = () => { waves.disabled = window.lessMotion(); };
+  wavesCan();
   document.getElementById("motionNote").textContent = deviceAsks
     ? "This device asks for less motion in its own settings, so the starfield is off, and so are the other animations."
     : `Other animations are pages sliding in, windows growing out of their buttons, and days ${CLASSIC_STYLE ? "zooming in" : "opening"}. Small ones too, like amounts counting and cards unfolding.`;
-  for (const [input, which] of [[stars, "stars"], [animations, "animations"]]) {
+  for (const [input, which] of [[stars, "stars"], [animations, "animations"], [waves, "waves"]]) {
     input.addEventListener("change", () => {
-      if (Motion.set(which, input.checked)) return;
+      if (Motion.set(which, input.checked)) return wavesCan();
       input.checked = !input.checked;
       BudgetUI.showToast("This browser isn't keeping site data, so this can't be saved.", true);
     });
@@ -653,7 +658,7 @@ function renderThemes() {
 // A theme's button tapped: it shows right away, this browser keeps it, and the icons this device made follow it
 async function pickTheme(theme) {
   const before = Themes.saved();
-  if (!(await Moves.crossFade(() => Themes.set(theme.key)))) {
+  if (!(await Moves.spread(() => Themes.set(theme.key)))) {
     BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
     return;
   }
@@ -663,7 +668,7 @@ async function pickTheme(theme) {
 
 // A Custom theme's button tapped while another is on
 async function pickCustomTheme(theme) {
-  if (!(await Moves.crossFade(() => Themes.saveCustom(theme)))) {
+  if (!(await Moves.spread(() => Themes.saveCustom(theme)))) {
     BudgetUI.showToast("This browser isn't keeping site data, so the theme can't be saved.", true);
     return;
   }

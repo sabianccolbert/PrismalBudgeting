@@ -715,6 +715,14 @@ S.sendPointer = function sendPointer(TYPE, X, Y, EVENT_TIMESTAMP) {
   S.sendToEngine({ type: TYPE, x: (X - BOX.left) * ACROSS, y: (Y - BOX.top) * DOWN, time: S.toEngineTimeMs(EVENT_TIMESTAMP) });
 };
 
+// A ring goes through the stars from a spot on the page (Moves.js ringStars), or closes in on it
+S.sendRing = function sendRing(X, Y, IS_INWARD) {
+  const BOX = S.canvasBox();
+  const ACROSS = DRAWN_SIZE.width > 0 && BOX.width > 0 ? DRAWN_SIZE.width / BOX.width : 1;
+  const DOWN = DRAWN_SIZE.height > 0 && BOX.height > 0 ? DRAWN_SIZE.height / BOX.height : 1;
+  S.sendToEngine({ type: "RING", x: (X - BOX.left) * ACROSS, y: (Y - BOX.top) * DOWN, inward: !!IS_INWARD });
+};
+
 /* GROUP: Event listeners */
 // Mouse click starts interaction.
 window.addEventListener("mousedown", (EVENT) =>

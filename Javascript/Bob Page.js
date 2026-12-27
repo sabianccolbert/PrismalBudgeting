@@ -354,10 +354,10 @@ function wireFoldToggle(id, fold) {
   toggle.addEventListener("click", () => {
     const open = !el.classList.contains("isOpen");
     Moves.fold(el, () => show(open));
-    const kept = openFolds().filter(other => other !== id);
-    try { localStorage.setItem(OPEN_KEY, JSON.stringify(open ? [...kept, id] : kept)); } catch (e) {}
+    keepFold(id, open);
   });
   fold.open = () => show(true);
+  fold.show = show;
   folds.set(id, fold);
   return fold;
 }
@@ -375,7 +375,15 @@ function foldOwnCard(card) {
   card.el.classList.add("bobFold", "bobOwnFold");
   card.body.id = `${card.def.id}Body`;
   toggle.setAttribute("aria-controls", card.body.id);
-  wireFoldToggle(card.def.id, { el: card.el, body: card.body, summary: null, toggle });
+  card.fold = wireFoldToggle(card.def.id, { el: card.el, body: card.body, summary: null, toggle });
+}
+
+// This browser keeps a fold open (true) or folded shut (false: its id with a "-", which only a card of its own reads,
+// since it opens by itself as it's switched on), or forgets it (null)
+function keepFold(id, open) {
+  const kept = openFolds().filter(other => other !== id && other !== `-${id}`);
+  if (open !== null) kept.push(open ? id : `-${id}`);
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify(kept)); } catch (e) {}
 }
 
 // The folding cards open in this browser
@@ -503,7 +511,10 @@ function drawCard(card, shared = sharedFigures()) {
   const on = bobCardOn(card.def.id);
   showSwitch(card, on);
   card.el.classList.toggle("isOff", !on);
-  card.body.hidden = !on;
+  // (A card of its own is open while it's on, until this browser folds it shut. Drawn again, it stays as it is.)
+  if (!card.fold) card.body.hidden = !on;
+  else if (card.wasOn !== on) card.fold.show(on && !openFolds().includes(`-${card.def.id}`));
+  card.wasOn = on;
   card.highlight = null;
   if (!on) {
     card.results.replaceChildren();
@@ -536,6 +547,7 @@ async function switchCard(card, on) {
   switching = true;
   for (const other of pageCards) if (other.toggle) other.toggle.disabled = true;
   card.state.textContent = on ? "On" : "Off";
+  if (card.fold) keepFold(card.def.id, on ? true : null); // (Switched on, it opens)
   const result = await turnBobCard(card.def.id, on);
   switching = false;
   for (const other of pageCards) showSwitch(other, bobCardOn(other.def.id));
@@ -2715,11 +2727,38 @@ function goalDanger(goal, per, paydays, until, projection, shared) {
   return "";
 }
 
-// A reached goal's bar is full: a shine goes along it, and on Bob's page the stars burst out from the first one, once each
-// time the page is opened (which goals it was for isn't kept anywhere)
+// A goal's bar, filled to its share (0 to 100) with water, whose waves roll while it comes in and then settle. key: which
+// goal it is (Moves.js fill). then(bar): once it's there.
+function goalBar(share, key, then = null) {
+  const bar = BudgetUI.element("span", "goalBar");
+  const fill = BudgetUI.element("span", "goalFill");
+  bar.append(fill);
+  Moves.fill(fill, share, key, then ? () => then(bar) : null, () => {
+    if (Moves.gentleWaves()) return; // (They roll anyway)
+    for (const [pseudoElement, way] of [["::before", 1], ["::after", -1]]) {
+      Moves.play(fill, [{ transform: way > 0 ? "none" : "translateX(-32px)" }, { transform: way > 0 ? "translateX(-32px)" : "none" }], { duration: 550, iterations: 2, easing: "linear", pseudoElement });
+      Moves.play(fill, [{ transform: way > 0 ? "none" : "translateX(-32px)" }, { transform: way > 0 ? "translateX(-32px)" : "none" }], { delay: 1100, duration: 1100, easing: "ease-out", pseudoElement });
+    }
+  });
+  return bar;
+}
+
+// A reached goal's bar is full: a shine goes along it, it spills over a little, and on Bob's page the stars burst out from
+// the first one, once each time the page is opened (which goals it was for isn't kept anywhere)
+const GOAL_DROPS = 4;
 let starsBurst = false;
 function celebrateGoal(bar) {
   playClassOnce(bar, "isShining", { subtree: true });
+  for (let at = 0; at < GOAL_DROPS; at++) {
+    const drop = BudgetUI.element("span", "goalDrop");
+    drop.style.left = `${bar.offsetLeft + bar.offsetWidth - 9 - (at * 7) % 12}px`;
+    drop.style.top = `${bar.offsetTop + bar.offsetHeight - 6}px`;
+    bar.parentElement.append(drop);
+    const falling = Moves.play(drop, [{ transform: "scale(0.4)", opacity: 0 }, { transform: "translateY(3px)", opacity: 1, offset: 0.25 }, { transform: "translateY(26px)", opacity: 0 }], { duration: 620, delay: at * 130, easing: "ease-in", fill: "both" });
+    const end = () => drop.remove();
+    if (falling) falling.finished.then(end, end);
+    else end();
+  }
   if (starsBurst || window.PAGE !== "bob") return;
   starsBurst = true;
   Moves.burst(bar);
@@ -2745,11 +2784,7 @@ function goalRow(goal, index, plan) {
   if (status) top.append(BudgetUI.element("span", "goalStatus", status));
   button.append(top, BudgetUI.noTranslate(BudgetUI.element("span", "goalDetails", details)));
   if (share !== null) {
-    const bar = BudgetUI.element("span", "goalBar");
-    const fill = BudgetUI.element("span", "goalFill");
-    bar.append(fill);
-    button.append(bar);
-    Moves.fill(fill, share, `goal ${index} ${goalName(goal)}`, plan.tone === "reached" ? () => celebrateGoal(bar) : null);
+    button.append(goalBar(share, `goal ${index} ${goalName(goal)}`, plan.tone === "reached" ? celebrateGoal : null));
   }
   if (plan.note) button.append(BudgetUI.element("span", "goalPlan", plan.note));
   const gemWords = plan.tone === "reached" ? "" : gemPlanWords(goal, plan);
@@ -3269,10 +3304,7 @@ function waveGoalList(goals) {
     const percent = Number.isFinite(goal.share) ? Math.round(goal.share * 100) : 100;
     const top = BudgetUI.element("span", "goalTop");
     top.append(BudgetUI.noTranslate(BudgetUI.element("span", "goalName", goal.name)), BudgetUI.element("span", "goalAmount", `${percent}% used`));
-    const bar = BudgetUI.element("span", "goalBar");
-    const fill = BudgetUI.element("span", "goalFill");
-    bar.append(fill);
-    Moves.fill(fill, Math.min(100, percent), `wavelength ${goal.name}`);
+    const bar = goalBar(Math.min(100, percent), `wavelength ${goal.name}`);
     const status = BudgetUI.element("span", "goalStatus", `${formatMoney(goal.used)} of ${formatMoney(goal.limit)} ${goalWindowWords(goal.goal)} (${goalWords(goal.goal)})`);
     item.append(top, bar, status);
     list.append(item);
@@ -3383,6 +3415,7 @@ const shownWaves = new Map(); // Whose days (card.waveKey) -> each wavelength's 
 // Pointing at a stretch (or tabbing to it) says its amount and share under the bar, and tapping it (or Enter) opens its
 // titles. The legend says each one's name, amount, and share (so the colors never have to), and opens the same. The wave
 // draws in from the left the first time it's on the screen, and after that each stretch goes to its new width from its last.
+// Pressed, it's plucked like a string, and wobbles until it settles.
 // card: the Wavelength Planning card it's on (its windows share its days); range: those days, { from, to }.
 function wavelengthSpectrum(totals, sum, card, range) {
   const WIDTH = 1000;
@@ -3428,7 +3461,7 @@ function wavelengthSpectrum(totals, sum, card, range) {
   const middle = HEIGHT / 2;
   const reach = HEIGHT * 0.34;
   const change = (SHORTEST - LONGEST) / WIDTH;
-  const waveAt = (x) => middle - reach * Math.sin(2 * Math.PI * Math.log(1 + change * x / LONGEST) / change);
+  const waveAt = (x, swing = 1) => middle - reach * swing * Math.sin(2 * Math.PI * Math.log(1 + change * x / LONGEST) / change);
   const slices = totals.slices.filter(slice => slice.total > 0);
   // Where each stretch goes, with these shares of the bar: [from, to]
   const spots = (shares) => {
@@ -3460,7 +3493,7 @@ function wavelengthSpectrum(totals, sum, card, range) {
     hit.setAttribute("fill", slice.color);
     const wave = document.createElementNS(SVG_NS, "polyline");
     wave.setAttribute("class", "spectrumWave");
-    const lay = ([from, to]) => {
+    const lay = ([from, to], swing = null) => { // (swing(x): how much of its height the wave has there)
       const wide = Math.max(0, to - from);
       hit.setAttribute("x", from.toFixed(2));
       hit.setAttribute("width", wide.toFixed(2));
@@ -3468,7 +3501,7 @@ function wavelengthSpectrum(totals, sum, card, range) {
       const steps = Math.max(8, Math.ceil(wide / 2));
       for (let i = 0; i <= steps; i++) {
         const x = from + wide * i / steps;
-        points.push(`${x.toFixed(2)},${waveAt(x).toFixed(2)}`);
+        points.push(`${x.toFixed(2)},${waveAt(x, swing ? swing(x) : 1).toFixed(2)}`);
       }
       wave.setAttribute("points", points.join(" "));
     };
@@ -3487,11 +3520,39 @@ function wavelengthSpectrum(totals, sum, card, range) {
     stretch.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
+      pluck((ends[index][0] + ends[index][1]) / 2);
       openPurposeWindow(stretch, slice.key, card);
     });
     waves.append(stretch);
   }
   svg.append(waves);
+
+  // Plucked at x: pressed nearly flat there, it springs back past its height and in again until it settles, and the rest of
+  // it follows as the swing gets there
+  const PLUCK_MS = 1300;
+  const SWINGS = 3.6; // A second
+  let stopPluck = null;
+  let moving = false; // (Its stretches are on their way to new widths)
+  function pluck(at) {
+    if (moving || !Moves.allowed()) return;
+    stopPluck?.();
+    stopPluck = Moves.run(PLUCK_MS, (t) => {
+      if (t === 1) return stretches.forEach(({ index, lay }) => lay(ends[index]));
+      const swing = (x) => {
+        const far = Math.abs(x - at) / WIDTH;
+        const since = t * PLUCK_MS / 1000 - far * 0.35;
+        if (since <= 0) return 1;
+        return 1 - 0.75 * Math.exp(-far * far * 4) * Math.min(1, since / 0.06) * Math.pow(1 - t, 1.6) * Math.cos(2 * Math.PI * SWINGS * Math.max(0, since - 0.06));
+      };
+      stretches.forEach(({ index, lay }) => lay(ends[index], swing));
+    });
+  }
+  svg.addEventListener("pointerdown", (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest(".spectrumStretch")) return;
+    const seen = svg.getBoundingClientRect();
+    pluck((event.clientX - seen.left) / seen.width * WIDTH);
+  });
+
   const last = shownWaves.get(card.waveKey);
   const shown = () => shownWaves.set(card.waveKey, new Map(slices.map((slice, index) => [slice.key, shares[index]])));
   if (!Moves.allowed()) shown();
@@ -3502,7 +3563,8 @@ function wavelengthSpectrum(totals, sum, card, range) {
       const was = slices.map(slice => last.get(slice.key) ?? 0);
       const at = (t) => { const now = spots(shares.map((share, index) => was[index] + (share - was[index]) * t)); stretches.forEach(({ index, lay }) => lay(t < 1 ? now[index] : ends[index])); };
       at(0);
-      Moves.run(520, (t) => at(Moves.easeOut(t)));
+      moving = true;
+      Moves.run(520, (t) => { at(Moves.easeOut(t)); moving = t < 1; });
     }
   }
 

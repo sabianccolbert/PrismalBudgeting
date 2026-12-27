@@ -24,15 +24,15 @@
   // the files loaded from here); the pre-commit hook refuses a commit whose fingerprints are out of date.
   // <stamp:files> (written by _tools/stamp.mjs)
   const FILE_VERSIONS = {
-    "/Javascript/Active Starfield.js": "fdc9d1ebc6",
+    "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Bob Page.js": "ae0848a068",
+    "/Javascript/Bob Page.js": "d7147212ef",
     "/Javascript/Budget Pages.js": "0205e1112c",
     "/Javascript/Budget Search.js": "3bbc43ab5c",
-    "/Javascript/Budget UI.js": "c1ca00b024",
+    "/Javascript/Budget UI.js": "b8e93ccae5",
     "/Javascript/Budgets.js": "7d6514b5ab",
-    "/Javascript/Calendar Look.js": "5f3d3fabbc",
-    "/Javascript/Calendar Page.js": "6fac32ff1a",
+    "/Javascript/Calendar Look.js": "54bcae39dc",
+    "/Javascript/Calendar Page.js": "bf79a0f27d",
     "/Javascript/Calendars Page.js": "1021b543f1",
     "/Javascript/Calendars.js": "089529d964",
     "/Javascript/Classic Days.js": "153083edf4",
@@ -48,30 +48,30 @@
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "f274b97957",
     "/Javascript/Kitchen.js": "d339b9dfe7",
-    "/Javascript/Layout.js": "a7a28d9e0e",
+    "/Javascript/Layout.js": "23d6f20a55",
     "/Javascript/Limits.js": "c0541342a4",
     "/Javascript/Line Graph.js": "6d82de57dd",
     "/Javascript/Lists.js": "9255afd982",
     "/Javascript/Login.js": "edcaa36241",
-    "/Javascript/Moves.js": "4a163f8768",
+    "/Javascript/Moves.js": "0845853db4",
     "/Javascript/Notifications.js": "0cad206366",
-    "/Javascript/Open Day.js": "07503eea2d",
+    "/Javascript/Open Day.js": "46ba735805",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "3c2f9b8934",
+    "/Javascript/Process Budget.js": "528a184bab",
     "/Javascript/Quick Calendar.js": "31aeb0f844",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
     "/Javascript/Recipes Page.js": "0995229c33",
     "/Javascript/Session.js": "db2dcab759",
-    "/Javascript/Settings Page.js": "b0bb49b9c9",
+    "/Javascript/Settings Page.js": "867a53f536",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "b87649da3a",
     "/Javascript/Sounds.js": "8bfdf488a6",
     "/Javascript/Spreadsheets Page.js": "c4bd2f7b78",
     "/Javascript/Spreadsheets.js": "796342cd5c",
     "/Javascript/Sprites.js": "09b7f6c93b",
-    "/Javascript/Starfield Setup.js": "215845dfa2",
+    "/Javascript/Starfield Setup.js": "9430fbc089",
     "/Javascript/Taxes.js": "ba409353ef",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
@@ -118,9 +118,9 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "f40ff91bbd",
+    "/budgetStyle.css": "cd2b832985",
     "/classic.css": "4473062514",
-    "/stylesheet.css": "4bae8791ed",
+    "/stylesheet.css": "f2a3123250",
     "/themes.css": "74b5299476"
   };
   // </stamp:files>
@@ -320,6 +320,9 @@
   // html.lessMotion turns the animations off in the CSS, and the scripts ask lessMotion() and stillStars().
   const STILL_STARS_KEY = "prismal_still_stars";
   const LESS_MOTION_KEY = "prismal_less_motion";
+  // Always-Gentle Waves, on the same card: the water never quite stops moving (off to start, and off with less motion)
+  const GENTLE_WAVES_KEY = "prismal_gentle_waves";
+  const MOTION_KEYS = { stars: STILL_STARS_KEY, animations: LESS_MOTION_KEY, waves: GENTLE_WAVES_KEY };
   const deviceAsksLessMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   // (A switch is read once and kept here, since every animation asks, many times a change. applyMotion has it read again)
   let motionSwitches = {};
@@ -335,6 +338,7 @@
   function applyMotion() {
     motionSwitches = {};
     document.documentElement.classList.toggle("lessMotion", window.lessMotion());
+    document.documentElement.classList.toggle("gentleWaves", motionSwitch(GENTLE_WAVES_KEY) && !window.lessMotion());
     if (window.STARFIELD && typeof window.STARFIELD.setStill === "function") window.STARFIELD.setStill(window.stillStars());
   }
   applyMotion();
@@ -342,14 +346,13 @@
   window.addEventListener("pageshow", (event) => { if (event.persisted) applyMotion(); });
   window.Motion = {
     deviceAsks: deviceAsksLessMotion,
-    // Whether a switch is on: the starfield's ("stars") or the other animations' ("animations")
-    isOn: (which) => motionSwitch(which === "stars" ? STILL_STARS_KEY : LESS_MOTION_KEY),
+    // Whether a switch is on: the starfield's ("stars"), the other animations' ("animations"), or Always-Gentle Waves ("waves")
+    isOn: (which) => motionSwitch(MOTION_KEYS[which]),
     // Turns a switch on or off (false when this browser won't keep it)
     set(which, on) {
       try {
-        const key = which === "stars" ? STILL_STARS_KEY : LESS_MOTION_KEY;
-        if (on) storage.setItem(key, "1");
-        else storage.removeItem(key);
+        if (on) storage.setItem(MOTION_KEYS[which], "1");
+        else storage.removeItem(MOTION_KEYS[which]);
       } catch (e) {
         return false;
       }

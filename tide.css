@@ -748,7 +748,10 @@ body:has(#dock) .toastStack { bottom: calc(96px + env(safe-area-inset-bottom)); 
 .elastic-table tr { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .elastic-table th { padding: 0 0 0 10px; color: var(--soft); font-size: 13px; font-weight: 400; line-height: 26px; text-align: left; text-transform: none; letter-spacing: 0; text-shadow: none; }
 .elastic-table tbody tr { min-height: var(--row); border-top: 1px solid var(--line); }
-.water { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.water { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; pointer-events: none; }
+/* A new entry falls into its day (Calendar Look.js dropInto), its height the way down to the water */
+.waterDrop { position: absolute; top: 0; width: 0; pointer-events: none; }
+.waterDrop::after { content: ""; position: absolute; bottom: -2px; left: -3px; width: 6px; height: 6px; border-radius: 0 50% 50% 50%; background: var(--surf, var(--waterEdge)); transform: rotate(45deg) skew(8deg, 8deg); }
 .water .shallow { stop-color: var(--water); }
 .water .bottom { stop-color: var(--deep); }
 .water.isFlowing { will-change: transform; } /* (A layer of its own while it moves, so the days over it aren't drawn again) */
@@ -871,8 +874,8 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 /* An open day, under the five weeks */
 .openDay { margin-top: 12px; padding: 14px 18px 22px; border: 2px solid var(--waterEdge); border-radius: calc(18px * var(--round)); background: var(--panel); color: var(--text); font-size: 15px; overflow-x: clip; }
 .openDay[hidden] { display: none; }
-.openDay.isOpening { animation: unfold 0.24s ease-out; }
-@keyframes unfold { from { opacity: 0; transform: translateY(-14px); } }
+.openDay.isOpening { animation: unfold 0.24s ease-out; } /* (Open Day.js pageGlide moves it) */
+@keyframes unfold { from { opacity: 0; } }
 .guestDays, .guestDays :is(tr, td) { display: block; min-height: 0; border: 0; user-select: auto; -webkit-user-select: auto; }
 .guestDays tbody tr { min-height: 0; border: 0; }
 .openHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }

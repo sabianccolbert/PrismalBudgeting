@@ -3411,10 +3411,12 @@ const BudgetUI = (() => {
     const table = pageDayTable();
     // (Modern's card cuts its weeks off at its edges)
     if (table) Moves.slideIn(CLASSIC_STYLE ? table : table.tBodies[0], Math.sign(by), { within: CLASSIC_STYLE });
+    window.CalendarLook?.slosh(Math.sign(by));
   }
 
-  // A change made here lands on its days: each new line or mark pops into place, and the water ripples under it. Undo and
-  // Redo light up the days they change instead, wherever something came back, changed, or went. Which days those are comes
+  // A change made here lands on its days: each new line or mark pops into place, the water under it splashes (Calendar
+  // Look.js land), and a ring goes out through the stars. Undo and Redo light up the days they change instead, wherever
+  // something came back, changed, or went (and Undo has the water go the other way). Which days those are comes
   // from the days themselves, as they were last drawn: the same weeks showing the same things (the calendar's entries come
   // in after the budget's, and View's checks change them all, which is no change of anyone's). The days can be drawn before
   // the change is one of Undo's steps or after it, so the two wait for each other, for LAND_MS at most.
@@ -3446,7 +3448,7 @@ const BudgetUI = (() => {
         if (known >= 0) left.splice(known, 1);
         return known < 0;
       }).map(({ i }) => i);
-      if (fresh.length > 0 || left.length > 0) changed.push({ at, td, fresh });
+      if (fresh.length > 0 || left.length > 0) changed.push({ at, td, fresh, added: fresh.length > 0 && left.length === 0 });
     });
     if (changed.length === 0) return;
     days.changed = changed;
@@ -3461,12 +3463,14 @@ const BudgetUI = (() => {
     days.stepAt = -Infinity;
     if (!changed || !Moves.allowed()) return;
     // (Once they're drawn: a glow reads the page's styles as it starts, which has it all laid out in the middle of the change)
+    const undone = historyBusy === "undo";
+    window.CalendarLook?.land(changed.map(({ at, added }) => ({ at, added })), { undone });
+    afterNextPaint().then(() => Moves.ringStars(changed[0].td, undone));
     if (historyBusy) return afterNextPaint().then(() => changed.forEach(({ td }) => playClassOnce(td, "pickedFlash", { subtree: true })));
     changed.forEach(({ td, fresh }, order) => {
       const lines = [...td.querySelector(".cell-content").querySelectorAll(LANDS)];
       for (const i of fresh) Moves.play(lines[i], [{ transform: "scale(0.4)", opacity: 0 }, { transform: "scale(1.18)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], { duration: 420, delay: Math.min(order, 12) * 30, fill: "backwards" });
     });
-    window.CalendarLook?.ripple(changed.filter(({ fresh }) => fresh.length > 0).map(({ at }) => at));
   }
 
   // Undo has one more step to take back: something was changed here
@@ -3488,7 +3492,7 @@ const BudgetUI = (() => {
   // A change to the calendar (its entries and quick entries) or the kitchen (recipes, the Pantry, meals, and foods) is one
   // step: Undo takes back the newest, whichever it was.
 
-  let historyBusy = false;
+  let historyBusy = ""; // "undo" or "redo", while one is on its way
 
   // Each button says what it would do ("Undo: added Coffee (-$4.50) on 10/05"), or is off with nothing to do
   function renderUndoButtons() {
@@ -3496,7 +3500,7 @@ const BudgetUI = (() => {
     for (const [id, label, verb] of [["undoButton", info.undo, "Undo"], ["redoButton", info.redo, "Redo"]]) {
       const button = document.getElementById(id);
       if (!button) continue;
-      button.disabled = historyBusy || !label;
+      button.disabled = !!historyBusy || !label;
       button.title = label ? `${verb}: ${label}` : `Nothing to ${verb.toLowerCase()}`;
       button.setAttribute("aria-label", button.title);
     }
@@ -3522,12 +3526,12 @@ const BudgetUI = (() => {
   // Undo or Redo one step, with a note saying what it did (or why it couldn't)
   async function takeHistoryStep(direction) {
     if (historyBusy || !undoInfo()[direction]) return;
-    historyBusy = true;
+    historyBusy = direction;
     renderUndoButtons();
     const history = readUndoHistory();
     const step = (direction === "undo" ? history.undo : history.redo).at(-1);
     const result = step && step.calendar ? await takeCalendarStep(step, direction) : await (direction === "undo" ? undoCalendarChange() : redoCalendarChange());
-    historyBusy = false;
+    historyBusy = "";
     renderUndoButtons();
     if (!result.ok) return showToast(result.message || "That didn't work. Please try again.", true);
     if (result.saved === false) return warnIfUnsaved(result);
