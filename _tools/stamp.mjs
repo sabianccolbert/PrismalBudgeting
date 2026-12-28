@@ -12,7 +12,8 @@
 //     to be made) gets an empty fingerprint until it does.
 //   - FILE_VERSIONS in Javascript/Boot.js: every script in Javascript/, every image in Resources/Sprites/ and
 //     Resources/Icons/, Bob's picture (the tabs and pages' icons Layout.js draws), every sound in Resources/Sounds/, the
-//     starfield's Resources/Star.webp, and the sheets the Classic style loads (themes.css is the login page's too, when Quick
+//     starfield's Resources/Star.webp, Ask Bob's files (Javascript/Bob/ but his speed test, Javascript/Bob Tools/, and
+//     vendor/ask-bob/), and the sheets the Classic style loads (themes.css is the login page's too, when Quick
 //     Budget hands its theme on), which pages load through Boot.js's assetUrl.
 // A stylesheet can also carry a small image inside it, so it paints with the page's first frame instead of a
 // moment later: url("data:image/webp;base64,...") /* inline: /Resources/Background.webp */. The data is
@@ -34,7 +35,7 @@ const CHECK = process.argv.includes("--check");
 const TEXT_FILES = /\.(html|css|js|mjs|json|svg|txt|xml|webmanifest)$/i;
 const STAMPED_LINK = /(["'(])(\/[^"'()?#\r\n]+?)\?v=([A-Za-z0-9._-]*)/g;
 const BOOT = "Javascript/Boot.js";
-const LOADED_BY_BOOT = /^(Javascript\/[^/]+\.js|Resources\/(Sprites|Icons)\/[^/]+\.(webp|png|svg)|Resources\/Bob\.webp|Resources\/Sounds\/[^/]+\.mp3|Resources\/Star\.webp|(stylesheet|budgetStyle|themes|classic)\.css)$/;
+const LOADED_BY_BOOT = /^(Javascript\/[^/]+\.js|Javascript\/Bob\/(?!Speed Test)[^/]+\.js|Javascript\/Bob Tools\/.+\.(js|json|bin)|vendor\/ask-bob\/[^/]+\.(js|gz)|Resources\/(Sprites|Icons)\/[^/]+\.(webp|png|svg)|Resources\/Bob\.webp|Resources\/Sounds\/[^/]+\.mp3|Resources\/Star\.webp|(stylesheet|budgetStyle|themes|classic)\.css)$/;
 
 // The site's files (paths from the root, with /): what's staged when checking, what's on disk otherwise
 function siteFiles() {

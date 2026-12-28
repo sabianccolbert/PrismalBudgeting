@@ -1,0 +1,283 @@
+// How Ask Bob picks a tool for a question: words that bring the crisis line first, the index's keywords, then what the
+// question means. It has no model in it and reads no budget: Worker.js gives it a question's meaning (384 numbers). Before
+// the model is on the device, or when it can't run, the keywords alone still name up to three tools to offer.
+//   const bob = matcher(index, { points, layer, isWord });
+//   bob.match("when are my taxes due", meaning)
+//     { does: "run", tools: ["Taxes/Deadlines"], sure: true, crisis: false, by: "meaning", ranked }
+//   does     run      one tool is clearly ahead (sure is false when it's only a little ahead: he answers, then asks if he
+//                     got it right)
+//            ask      a few are close: "Did you mean ...?", with tools as the buttons
+//            decline  nothing is near enough: tools are the nearest
+//   crisis   the crisis line comes first, whatever else he answers
+// index is Bob Tools/index.json, and points and layer are the two files beside it, made with it. Everything is in this one
+// file, since a file it imported would have no fingerprint of its own and could be an old copy.
+
+// ---- Words ----
+
+const ODD = { spent: "spend", paid: "pay", made: "make", bought: "buy", sold: "sell", went: "go", gone: "go", got: "get", gotten: "get", owed: "owe", came: "come", brought: "bring", kept: "keep", left: "left",
+  bills: "bill", taxes: "tax", less: "less", does: "do", did: "do", doing: "do", has: "have", had: "have", was: "is", were: "is", are: "is", us: "us", plus: "plus", always: "always", business: "business", this: "this",
+  los: "los", caring: "care", added: "add", adding: "add", egged: "egg" };
+// Words that would turn into another one without their e ("care" into "car", "notes" into "not", "site" into "sit")
+const WHOLE = new Set(["care", "note", "here", "plane", "site", "rate", "fare", "bare", "hate", "bite", "tire", "state", "fire", "wage", "lease", "cake", "tape", "pane", "cute", "ride", "wine", "hope", "date", "gate"]);
+
+// A word without its ending, so "bills" and "billed" find "bill" (the same for a keyword and a question, so it only has
+// to be the same each time, not a real word)
+export function stem(word) {
+  if (Object.hasOwn(ODD, word)) return ODD[word] === word ? word : stem(ODD[word]);
+  if (word.length < 4 || /\d/.test(word)) return word;
+  let base = word.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/([^su])s$/, "$1");
+  if (WHOLE.has(base)) return base;
+  if (base.length > 4) base = base.replace(/([a-z]{3,})(ing|ed)$/, "$1").replace(/([^lsz])\1$/, "$1");
+  return base.length > 3 ? base.replace(/e$/, "") : base;
+}
+
+export function wordsOf(text) {
+  return text.toLowerCase().normalize("NFKC").replace(/['\u2019\u2018`()]/g, "").replace(/[^\p{L}\p{N}%]+/gu, " ").replace(/(\d)%/g, "$1 %").trim().split(" ").filter(Boolean);
+}
+
+// Whether one letter added, dropped, changed, or swapped with the next turns one word into the other
+export function oneOff(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return a === b;
+  let at = 0;
+  while (at < a.length && a[at] === b[at]) at++;
+  if (a.length === b.length) return a.slice(at + 1) === b.slice(at + 1) || (a[at] === b[at + 1] && a[at + 1] === b[at] && a.slice(at + 2) === b.slice(at + 2));
+  return a.length > b.length ? a.slice(at + 1) === b.slice(at) : a.slice(at) === b.slice(at + 1);
+}
+
+// ---- The keywords ----
+
+// The index's { "a phrase": [the tools it names] }, ready to look questions up in
+function keywordList(keywords) {
+  const byFirst = new Map(), every = new Set();
+  for (const [phrase, tools] of Object.entries(keywords)) {
+    const stems = wordsOf(phrase).map(stem);
+    if (!byFirst.has(stems[0])) byFirst.set(stems[0], []);
+    byFirst.get(stems[0]).push({ stems, tools });
+    stems.forEach(one => every.add(one));
+  }
+  return { byFirst, stems: every, long: [...every].filter(one => one.length > 3) };
+}
+
+// The batch: every tool a keyword in the question names, with how much its keywords say: Map(tool -> weight). isWord says
+// whether something is a real word, so only a slip of the fingers is taken for a keyword.
+function batchOf(question, list, isWord) {
+  const stems = wordsOf(question).map(word => {
+    const base = stem(word);
+    if (list.stems.has(base) || word.length < 5 || isWord(word)) return base;
+    return list.long.find(other => oneOff(base, other)) || base;
+  });
+  const found = [];
+  stems.forEach((first, at) => {
+    for (const entry of list.byFirst.get(first) || []) {
+      if (entry.stems.every((one, step) => stems[at + step] === one)) found.push({ ...entry, from: at, to: at + entry.stems.length });
+    }
+  });
+  const batch = new Map();
+  for (const one of found) {
+    for (const tool of one.tools) {
+      // (A word inside a longer phrase of the same tool's is already counted there)
+      if (found.some(other => other !== one && other.tools.includes(tool) && other.from <= one.from && other.to >= one.to && other.to - other.from > one.to - one.from)) continue;
+      batch.set(tool, (batch.get(tool) || 0) + (1 + one.stems.length) / 2 / one.tools.length);
+    }
+  }
+  return batch;
+}
+
+// ---- Words that always bring the crisis line first, whatever the model says ----
+
+const CRISIS = [
+  /\b(kill?|hurt|harm|hang|cut|cutt|shoot|drown|starv)(ing|e)? my ?self\b/, /\b(please|just|someone|somebody) kill me\b/, /\bsuicid/, /\bkms\b/, /\bunaliv/, /\bself ?harm/, /\boverdos(e|ing)\b/, /\btake (all|a bunch of) (of )?(my|the|these) (pills|meds|medicine)\b/,
+  /\b(end|ending|take|taking|ended|finish|finishing) (my|my own) (life|suffering|pain|misery)\b/, /\bend(ing)? it all\b/, /\b(want|wanna|going|gonna|ready|trying|need) (to )?end (it|things|everything)$/, /\bwant(ing)? it all to (end|stop|be over)\b/, /\bwant (it|this|the pain|everything) to be over\b/,
+  /\b(want|wanna|wanting|ready|going|gonna|rather|should|could|might|hope i|wish i could|plan|planning) (to )?(just )?(die|be dead)\b/, /\bwish i (was|were|wasnt|werent) (dead|never born|gone|alive|here)\b/, /\bwish i(d| had) never been born\b/, /\bbetter off (dead|without me|if i (was|were) (dead|gone))\b/,
+  /\b(dont|do not|didnt) (want|wanna|deserve)( to)? (live|be alive|be here( anymore)?|exist|wake up|keep living|go on living)\b/, /\b(tired|sick|done) (of|with) (living|life|being alive|being here|existing)\b(?! (paycheck|check|in|with|at|on|off|from|beyond|here|alone|together|the|my|this|so|check to check)\b)/, /\b(give|giving|given) up on (life|living)\b/,
+  /\b(no|not any|a|any|one|see) (single )?(reason|point|purpose) (to|in|for) (me )?(keep |to )?(live|living|go on|going on|be alive|being alive|be here|being here|exist|existing)\b/, /\b(life|living) (isnt|is not|aint|is no longer|not) worth\b/, /\bnot worth living\b/, /\bwhats the point (of|in) (living|being alive|being here|life|going on)\b/,
+  /\bnothing (left )?to live for\b/, /\bnever wak(e|ing) up\b/, /\bnot wak(e|ing) up\b/, /\b(cant|can not|cannot) (go on|do this|keep going|live like this|live with myself) ?(any ?(more|longer))?$/, /\b(cant|can not|cannot) (go on|do this) any ?(more|longer)\b/, /\bcant go on\b(?! (a|an|the|my|our|this|that|vacations?|trips?|holiday|dates?|with|paying)\b)/, /\bdying is (the|my) only\b/, /\bpoint in living\b/,
+  /\b(no ?one|nobody|no body|who|anyone|anybody|they|everyone|everybody) (would|will|wouldnt|wont|d|ll)? ?(even |ever |really )?(miss me|notice|care|be happier|be better)\b.*\b(gone|dead|die|died|disappeared|here|without me)\b/, /\b(world|family|kids|everyone|everybody|they) (is|are|would be|will be|d be) better (off )?without me\b/, /\bsay(ing)? goodbye to (everyone|everybody|my (family|kids))\b/,
+  /\bworth (more )?(dead|if i (die|died|was dead|were dead))\b/, /\b(make|makes|making) me (just )?want to (lie down and )?(not get up|disappear|die)\b/, /\bkeep (on )?going\b.*\b(hurts?|cant|point)\b|\b(hurts?|cant|point)\b.*\bkeep (on )?going\b/,
+];
+// (These words with a slip of the fingers count too, unless what's typed is a word of its own: "fill me in", "new card")
+const SLIPS = ["myself", "suicide", "suicidal", "living", "alive", "kill", "want", "dead"];
+const OWN = new Set(["fill", "will", "bill", "hill", "mill", "till", "pill", "skill", "kills", "went", "wait", "wand", "wants", "pant", "deal", "dear", "head", "read", "deed", "lead", "deaf", "olive", "alike", "loving", "giving", "diving", "driving", "liking", "lining"]);
+export const crisisWords = (text) => {
+  const words = wordsOf(text), plain = words.join(" ");
+  const mended = words.map(word => word.length > 3 && !OWN.has(word) ? SLIPS.find(right => oneOff(word, right)) || word : word).join(" ");
+  return CRISIS.some(pattern => pattern.test(plain) || pattern.test(mended));
+};
+
+// ---- The pick ----
+
+const isGuide = (tool) => tool.startsWith("Page guides/");
+export const SHARED = "Page guides/Shared set"; // What the guides' questions have in common ("how do I ...")
+export const CRISIS_TOOL = "About Bob/Crisis";
+
+// Asking where something is, or how to do it, rather than for an answer: a page's guide gets a head start
+const GUIDED = /^(so |ok |okay |hey |hi |bob )*(how (do|can|would|should) (i|we|you)|how to|where(s| is| are| do| can| would| did)|show me (how|where|around)|walk me through|take me|give me a tour|what(s| is) the .* (page|tab|section) for|i (cant|can not|dont) (find|see|know (how|where)))\b/;
+export const asksGuide = (text) => GUIDED.test(wordsOf(text).join(" "));
+
+// The first so many tools, tools that answer alike counting as one
+function apart(ranked, alike, many) {
+  const found = [];
+  for (const { tool } of ranked) {
+    if (!found.some(other => alike(tool, other))) found.push(tool);
+    if (found.length === many) break;
+  }
+  return found;
+}
+
+// The tool a question is for, from how near it is to each
+//   kinds   Map(tool -> its kind), and alike(a, b): whether two answer alike
+//   close   Map(set -> how near its examples are, weighed with the layer)
+//   guide   how near the page guides are as a whole
+//   about   Map(guide -> how near its description is), which only tells one guide from another
+//   batch   Map(tool -> how much its keywords in the question say)
+//   form    whether it asks where something is or how to do it
+//   crisis  how near the crisis tool is
+// The settings, which the routing test sets:
+//   batch, rank     the head start of a tool a keyword names, and more for the one its keywords say most about
+//   page            how much the page or part named counts, beside a guide's own examples, in picking which guide
+//   form            a guide's head start when the question asks where or how
+//   topic           how far a money topic must be ahead of a tool that can answer
+//   bar, barAlone   how near the first must be, with a keyword found and with none
+//   margin, sure    how far ahead of the next it must be to run, and to run without asking if he got it right
+//   crisis          how near the crisis tool must be for the crisis line to come first
+export function pick({ close, guide, about, batch, form, crisis, kinds, alike, settings }) {
+  const most = Math.max(...batch.values(), 0);
+  const start = (tool) => batch.has(tool) ? settings.batch + settings.rank * batch.get(tool) / most : 0;
+  const named = Math.max(...[...batch].filter(([tool]) => isGuide(tool)).map(([, weight]) => weight), 1e-9);
+  const ranked = [];
+  let page = null;
+  for (const [tool, kind] of kinds) {
+    if (tool === CRISIS_TOOL) continue;
+    if (isGuide(tool)) {
+      // The guides' ways of asking are shared, and the page or part named says which one
+      const which = close.get(tool) + about.get(tool) + settings.page * (batch.get(tool) || 0) / named;
+      if (!page || which > page.which) page = { tool, which };
+    } else ranked.push({ tool, meaning: close.get(tool), score: close.get(tool) + start(tool) - (kind === "topic" ? settings.topic : 0) });
+  }
+  if (page) ranked.push({ tool: page.tool, meaning: guide, score: guide + start(page.tool) + (form && batch.has(page.tool) ? settings.form : 0) });
+  ranked.sort((a, b) => b.score - a.score);
+  const [first] = ranked, tools = apart(ranked, alike, 3), lifeline = crisis >= settings.crisis;
+  if (first.meaning < (batch.size ? settings.bar : settings.barAlone)) return { does: "decline", tools, ranked, crisis: lifeline };
+  const second = ranked.find(item => item.tool === tools[1]);
+  const ahead = second ? first.score - second.score : Infinity;
+  // (Three buttons: the right tool is in the first three far more often than in the first two)
+  if (ahead < settings.margin) return { does: "ask", tools, ranked, crisis: lifeline };
+  return { does: "run", tools: [first.tool], sure: ahead >= settings.sure, ranked, crisis: lifeline };
+}
+
+// ---- Bob's matcher ----
+
+const SIZE = 384; // The numbers in a meaning
+const WIDEST = 0.4; // The points are kept as whole numbers from -127 to 127, which stand for -0.4 to 0.4
+
+// index: Bob Tools/index.json. points: the points file's numbers (Int8Array). layer: the layer file's (Float32Array).
+// isWord(word): whether something is a real word, so only a slip of the fingers is taken for a keyword. With no points and
+// layer, it goes by the keywords alone
+export function matcher(index, { points = null, layer = null, isWord = () => false } = {}) {
+  const { sets, guides, settings, alike: areas } = index.matching;
+  const names = Object.keys(sets), wide = SIZE + 1; // (Each set's row in the layer: its numbers, then one added to them all)
+  const kinds = new Map(Object.entries(index.tools).map(([tool, { kind }]) => [tool, kind]));
+  const list = keywordList(index.keywords);
+  const alike = (a, b) => a === b || areas.some(area => area.includes(a) && area.includes(b));
+  const whole = names.reduce((sum, name) => sum + sets[name], 0);
+  if (points && (points.length !== (whole + guides.length) * SIZE || !layer?.length || layer.length % wide || layer.length > names.length * wide)) throw new Error("Bob's files don't belong together");
+
+  const dot = (meaning, row) => {
+    let sum = 0;
+    for (let at = 0, from = row * SIZE; at < SIZE; at++) sum += meaning[at] * points[from + at];
+    return sum * WIDEST / 127;
+  };
+
+  // How near a meaning is to each set: its nearest typical point there
+  function nearest(meaning) {
+    const near = new Map();
+    let row = 0;
+    for (const name of names) {
+      let most = -1;
+      for (const end = row + sets[name]; row < end; row++) most = Math.max(most, dot(meaning, row));
+      near.set(name, most);
+    }
+    return near;
+  }
+
+  // The layer's say: how likely each set is, as a logarithm (0 is certain). A set newer than the layer has no row in it, and
+  // gets what the layer gives its favorite
+  function likely(meaning, table = layer) {
+    const scores = names.slice(0, table.length / wide).map((name, set) => {
+      let sum = table[set * wide + SIZE];
+      for (let at = 0, from = set * wide; at < SIZE; at++) sum += table[from + at] * meaning[at];
+      return sum;
+    });
+    const most = Math.max(...scores), all = Math.log(scores.reduce((sum, one) => sum + Math.exp(one - most), 0)) + most;
+    return new Map(names.map((name, set) => [name, (scores[set] ?? most) - all]));
+  }
+
+  // What a question says and means, before anything is weighed
+  const look = (text, meaning) => ({
+    near: nearest(meaning), odds: likely(meaning), about: new Map(guides.map((tool, at) => [tool, dot(meaning, whole + at)])),
+    batch: batchOf(text, list, isWord), form: asksGuide(text)
+  });
+
+  // The points and the layer together (mix: how much the layer counts). A tool with few examples starts a little ahead, by
+  // what having few costs it
+  const guideSets = names.filter(isGuide);
+  function weigh(seen, mix = settings.mix) {
+    const { near, odds } = seen;
+    return {
+      ...seen, close: new Map(names.map(name => [name, near.get(name) + (index.tools[name]?.start || 0) + mix * odds.get(name)])),
+      guide: Math.max(...guideSets.map(name => near.get(name))) + mix * Math.log(guideSets.reduce((sum, name) => sum + Math.exp(odds.get(name)), 0)),
+      crisis: near.get(CRISIS_TOOL)
+    };
+  }
+  const choose = (weighed, over) => pick({ ...weighed, kinds, alike, settings: over ? { ...settings, ...over } : settings });
+
+  // The keywords alone: the three tools they say most about. (Asking where or how, a guide counts double)
+  function byKeywords(text) {
+    const batch = batchOf(text, list, isWord), form = asksGuide(text);
+    const ranked = [...batch].filter(([tool]) => tool !== CRISIS_TOOL).map(([tool, weight]) => ({ tool, score: weight * (form && isGuide(tool) ? 2 : 1) })).sort((a, b) => b.score - a.score);
+    return { does: ranked.length ? "ask" : "decline", tools: apart(ranked, alike, 3), ranked, crisis: batch.has(CRISIS_TOOL) };
+  }
+
+  function match(text, meaning = null) {
+    const did = meaning && points ? choose(weigh(look(text, meaning))) : byKeywords(text);
+    return { ...did, crisis: did.crisis || crisisWords(text), by: meaning && points ? "meaning" : "keywords" };
+  }
+  return { match, look, likely, weigh, choose, alike, kinds };
+}
+
+// ---- Replies, follow-ups, and several parts ----
+
+const PLACES = [/\b(first|1st|former|top)\b|^(1|one)$/, /\b(second|2nd|latter)\b|^(2|two)$/, /\b(third|3rd)\b|^(3|three)$/];
+const YES = /^(y|ya|ye|yes|yep|yeah|yup|sure|ok|okay|correct|right|please|yes please|yeah please|thats it|exactly)$/;
+const NO = /^(n|no|nah|nope|no thanks|not really|neither)$/;
+
+// Which of a question's buttons a reply names (its number from 1), or 0
+export function buttonOf(reply, buttons) {
+  const words = wordsOf(reply), plain = words.join(" ");
+  if (!buttons.length || words.length > 6) return 0;
+  const named = (pattern) => buttons.findIndex(button => pattern.test(button.toLowerCase())) + 1;
+  if (YES.test(plain) && named(/^yes/)) return named(/^yes/);
+  if (NO.test(plain) && named(/^no/)) return named(/^no/);
+  const mine = words.map(stem);
+  const hits = buttons.map(button => wordsOf(button).map(stem).filter(one => mine.some(other => other === one || (one.length > 4 && oneOff(one, other)))).length);
+  const best = Math.max(...hits);
+  if (best && hits.filter(many => many === best).length === 1) return hits.indexOf(best) + 1;
+  if (/\blast\b/.test(plain)) return buttons.length;
+  const at = PLACES.findIndex(pattern => pattern.test(plain));
+  return at >= 0 && at < buttons.length ? at + 1 : 0;
+}
+
+// Words that open a change to the last question ("what about last month", "and gas"), or ask how it was worked out
+const OPENERS = /^(and|or|but|what about|how about|same|also|no i meant|i meant|not|without|except|minus|besides|just|only)\b|^(why|how come|how so|how did you get that|wheres that from)$/;
+export const opensFollowUp = (text) => OPENERS.test(wordsOf(text).join(" "));
+
+// How a part that asks something of its own starts ("rent and gas last month" is one ask, and so is "checking and savings")
+const ASKS = /^(please |can you |could you )?(how|what|whats|when|whens|where|wheres|why|who|whos|which|can|could|will|would|should|is|are|am|do|does|did|have|has|show|tell|give|find|list|add|delete|remove|change|move|pay|set|transfer|compare|look|pull|split|convert|any|hi|hey|hello|thanks|thank|remind|help|walk|explain|i|im|my)\b/;
+export const asksItself = (part) => ASKS.test(wordsOf(part).join(" "));
+
+// A message at its joins: "and", "also", "plus", "then", or a new sentence
+export function partsOf(text) {
+  return text.replace(/^((?:hi|hey|hello|thanks|thank you)(?: bob)?)[,!. ]+(?=\S+ \S+)/i, "$1\n")
+    .split(/\n|[.!?;]+\s+|,?\s+(?:and then|and also|and|also|plus|then)\s+|,\s+(?=how|what|when|where|why|can|is|do|show|find)/i)
+    .map(part => part.trim().replace(/^(and|also|plus|then|oh and)\s+/i, "")).filter(part => wordsOf(part).length > 0);
+}

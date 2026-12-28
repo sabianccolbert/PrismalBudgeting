@@ -1,16 +1,20 @@
 // Ask Bob's sentence model, in a thread of its own so the page never waits on it. A sentence becomes 384 numbers that
-// stand for its meaning; it reads nothing else and sends nothing. Its files (vendor/ask-bob/) are downloaded once, checked,
-// and kept on the device (Cache Storage). Bob's speed test (/bob-test.html) is the only page that uses it.
+// stand for its meaning, and Matcher.js says which tool it's for. It reads nothing else and sends nothing. Its files are
+// downloaded once, checked, and kept on the device (Cache Storage).
 //
-// The page sends { files: { model, words, engine, runtime }, sentences }: each file's address with its fingerprint (?v=).
-// It answers with one message after another, each with a kind:
+// The page starts it with { files, index }: each file's address with its fingerprint (assetUrl), and Bob Tools/index.json.
+//   files: model, words, engine, runtime (vendor/ask-bob/), and matcher, points, layer (Matcher.js, and beside the index)
+// Then it sends { id, question } any number of times, even before he's ready. The speed test (/bob-test.html) sends
+// { files, sentences } instead, with only the first four files. It answers with messages, each with a kind:
 //   blocked    the site's Content-Security-Policy doesn't let WebAssembly run in this file. (A worker goes by the policy
 //              sent with its own file, so only this file's needs 'wasm-unsafe-eval', and no page's does)
 //   downloading  { got, whole }   how many bytes have come, of how many (0 when it isn't said)
 //   starting   the files are here, and Bob is getting ready
-//   answering  { done, whole }    how many sentences are done
+//   ready      { times }          he can be asked
+//   matched    { id, does, tools, sure, crisis, by, took }: Matcher.js's match for a question, and the milliseconds it took
+//   answering  { done, whole }    how many of the speed test's sentences are done
 //   finished   { times, meanings }: milliseconds, and each sentence's 384 numbers
-//   failed     { why }
+//   failed     { why }            he can't run: the page has the keywords (Matcher.js with no points)
 // This file's name has no spaces, since the policy's rule names it.
 
 const KEPT = "prismal-bob"; // The Cache Storage its files are kept in
@@ -56,19 +60,19 @@ async function checked(address, blob) {
   return new Response(plain).arrayBuffer();
 }
 
-// The model's, its word list's, and the runtime's bytes: from this device, or downloaded and then kept
+// The files' bytes: from this device, or downloaded and then kept
 async function load(addresses, times) {
   // (A private window may not keep anything: then it's only used, and downloaded again next time)
   const cache = await (async () => self.caches.open(KEPT))().catch(() => null);
   let from = performance.now();
-  const here = await Promise.all(addresses.map(address => cache?.match(address)));
-  if (here.every(Boolean)) {
-    const bytes = await Promise.all(here.map(answer => answer.arrayBuffer()));
-    times.read = performance.now() - from;
-    return bytes;
-  }
-  const sizes = addresses.map(() => [0, 0]);
-  const blobs = await Promise.all(addresses.map((address, at) => download(address, (got, whole) => {
+  const bytes = await Promise.all(addresses.map(async (address) => (await cache?.match(address))?.arrayBuffer()));
+  times.read = performance.now() - from;
+  const missing = addresses.filter((address, at) => !bytes[at]);
+  if (!missing.length) return bytes;
+  delete times.read;
+  from = performance.now();
+  const sizes = missing.map(() => [0, 0]);
+  const blobs = await Promise.all(missing.map((address, at) => download(address, (got, whole) => {
     sizes[at] = [got, whole];
     say("downloading", { got: sizes.reduce((sum, one) => sum + one[0], 0), whole: sizes.every(one => one[1]) ? sizes.reduce((sum, one) => sum + one[1], 0) : 0 });
   })));
@@ -76,12 +80,13 @@ async function load(addresses, times) {
   times.size = blobs.reduce((sum, blob) => sum + blob.size, 0);
   say("starting");
   from = performance.now();
-  const bytes = await Promise.all(addresses.map((address, at) => checked(address, blobs[at])));
+  const fresh = await Promise.all(missing.map((address, at) => checked(address, blobs[at])));
+  missing.forEach((address, at) => { bytes[addresses.indexOf(address)] = fresh[at]; });
   try {
-    await Promise.all(addresses.map((address, at) => cache.put(address, new Response(bytes[at]))));
-    // An older model's files go
-    const mine = addresses.map(address => new URL(address, self.location.href).href);
-    for (const request of await cache.keys()) if (!mine.includes(request.url)) await cache.delete(request);
+    await Promise.all(missing.map((address, at) => cache.put(address, new Response(fresh[at]))));
+    // An older copy of a file goes. (Only of these: the speed test uses fewer of them than Bob does)
+    const mine = missing.map(address => new URL(address, self.location.href));
+    for (const request of await cache.keys()) if (mine.some(one => one.pathname === new URL(request.url).pathname && one.href !== request.url)) await cache.delete(request);
     times.kept = true;
   } catch {
     times.kept = false; // No room, or a private window
@@ -122,34 +127,61 @@ async function meaningOf(text, { ort, session, words }) {
   return first.map(value => value / length);
 }
 
-self.onmessage = async ({ data: { files, sentences } }) => {
-  const times = {}, began = performance.now();
-  try {
-    if (!await canRun()) return say("blocked");
-    const [model, list, runtime] = await load([files.model, files.words, files.runtime], times);
-    say("starting");
-    let from = performance.now();
-    const ort = await import(files.engine);
-    ort.env.wasm.numThreads = 1; // The site isn't cross-origin isolated, so there's one thread
-    ort.env.wasm.wasmBinary = runtime;
-    ort.env.logLevel = "error";
-    const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ["wasm"] });
-    const words = new Map(new TextDecoder().decode(list).split("\n").map((piece, at) => [piece, at]));
-    times.start = performance.now() - from;
-    times.ready = performance.now() - began;
-    const each = [], meanings = [];
-    for (const sentence of sentences) {
-      from = performance.now();
-      meanings.push(await meaningOf(sentence, { ort, session, words }));
-      each.push(performance.now() - from);
-      say("answering", { done: each.length, whole: sentences.length });
-    }
-    times.first = each[0];
-    const sorted = each.slice(1).sort((a, b) => a - b);
-    times.usual = sorted[Math.floor(sorted.length / 2)];
-    times.slowest = sorted[sorted.length - 1];
-    say("finished", { times, meanings });
-  } catch (error) {
-    say("failed", { why: String(error?.message || error) });
+// Bob, ready to be asked: { meaning(text), match(text, meaning) }, or nothing when WebAssembly may not run
+async function start({ files, index }, times) {
+  const began = performance.now();
+  if (!await canRun()) return say("blocked");
+  // (The points and the layer mean nothing beside another model than the one they were made with)
+  if (index && new URL(files.model, self.location.href).searchParams.get("v") !== index.matching.model) throw new Error("Bob's index was made with another model");
+  const [model, list, runtime, points, layer] = await load([files.model, files.words, files.runtime, ...(index ? [files.points, files.layer] : [])], times);
+  say("starting");
+  const from = performance.now();
+  const [ort, tools] = await Promise.all([import(files.engine), index && import(files.matcher)]);
+  ort.env.wasm.numThreads = 1; // The site isn't cross-origin isolated, so there's one thread
+  ort.env.wasm.wasmBinary = runtime;
+  ort.env.logLevel = "error";
+  const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ["wasm"] });
+  const words = new Map(new TextDecoder().decode(list).split("\n").map((piece, at) => [piece, at]));
+  const bob = tools && tools.matcher(index, { points: new Int8Array(points), layer: new Float32Array(layer), isWord: (word) => words.has(word) });
+  times.start = performance.now() - from;
+  times.ready = performance.now() - began;
+  return { meaning: (text) => meaningOf(text, { ort, session, words }), match: bob?.match };
+}
+
+// The speed test: each sentence read and timed
+async function measure(bob, sentences, times) {
+  const each = [], meanings = [];
+  for (const sentence of sentences) {
+    const from = performance.now();
+    meanings.push(await bob.meaning(sentence));
+    each.push(performance.now() - from);
+    say("answering", { done: each.length, whole: sentences.length });
   }
+  times.first = each[0];
+  const sorted = each.slice(1).sort((a, b) => a - b);
+  times.usual = sorted[Math.floor(sorted.length / 2)];
+  times.slowest = sorted[sorted.length - 1];
+  say("finished", { times, meanings });
+}
+
+let bob = null; // Once he's ready
+
+async function begin(data) {
+  const times = {};
+  bob = await start(data, times);
+  if (bob && data.sentences) await measure(bob, data.sentences, times);
+  else if (bob) say("ready", { times });
+}
+
+async function answer({ id, question }) {
+  if (!bob) return; // (He couldn't start, and the page was told)
+  const from = performance.now();
+  const { ranked, ...did } = bob.match(question, await bob.meaning(question));
+  say("matched", { id, ...did, took: performance.now() - from });
+}
+
+// One message at a time, in the order they came, so a question sent early waits for him
+let turn = Promise.resolve();
+self.onmessage = ({ data }) => {
+  turn = turn.then(() => data.files ? begin(data) : answer(data)).catch(error => say("failed", { why: String(error?.message || error) }));
 };

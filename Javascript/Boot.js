@@ -27,6 +27,11 @@
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Bob Page.js": "7414247e23",
+    "/Javascript/Bob Tools/index.json": "8630a91dfc",
+    "/Javascript/Bob Tools/layer.bin": "a4f823fe3a",
+    "/Javascript/Bob Tools/points.bin": "bb6198f49a",
+    "/Javascript/Bob/Matcher.js": "34d93e559e",
+    "/Javascript/Bob/Worker.js": "61c2acf688",
     "/Javascript/Budget Pages.js": "b61e28d997",
     "/Javascript/Budget Search.js": "5b196ced60",
     "/Javascript/Budget UI.js": "d74477d186",
@@ -121,7 +126,11 @@
     "/budgetStyle.css": "23aea64e0c",
     "/classic.css": "4473062514",
     "/stylesheet.css": "a1fec524b3",
-    "/themes.css": "74b5299476"
+    "/themes.css": "74b5299476",
+    "/vendor/ask-bob/model.onnx.gz": "46883cbaa1",
+    "/vendor/ask-bob/ort-wasm-simd-threaded.wasm.gz": "c3c9024ba5",
+    "/vendor/ask-bob/ort.wasm.bundle.min.js": "51bd716817",
+    "/vendor/ask-bob/words.txt.gz": "98c11209ab"
   };
   // </stamp:files>
 
