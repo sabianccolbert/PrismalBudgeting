@@ -306,11 +306,11 @@ const PAY_HELP = {
     "A paystub shows it: when its state taxable wages are gross pay less medical but not less retirement, pick No."
   ],
   ficaPercent: [
-    "7.65% for most: 6.2% Social Security and 1.45% Medicare, on pay less pre-tax medical. Social Security stops for the year once a calendar year's pay reaches its limit ($184,500 in 2026), and Medicare adds 0.9% on pay past $200,000 in a year.",
+    "7.65% for most: 6.2% Social Security and 1.45% Medicare, on pay less pre-tax medical. Social Security stops for the year once a calendar year's pay reaches its limit ($184,500 in 2026, and $192,300 in 2027), and Medicare adds 0.9% on pay past $200,000 in a year.",
     "Jobs that don't pay Social Security (some state and local government jobs, and students working for their school) use 1.45%."
   ],
   fedMode: [
-    ["From my W-4: ", "worked out the way payroll does, from the IRS's 2026 tables and the boxes on your W-4 (one from 2020 or later). Bonuses are withheld at the flat 22% for extra pay."],
+    ["From my W-4: ", "worked out the way payroll does, from the IRS's tables for the payday's year and the boxes on your W-4 (one from 2020 or later). Bonuses are withheld at the flat 22% for extra pay."],
     ["A percentage: ", "a flat share of pay after pre-tax deductions. From a paystub: its federal tax over its federal taxable wages."]
   ],
   fedStep2: [
@@ -320,7 +320,7 @@ const PAY_HELP = {
   otFederal: OVERTIME_TAX_HELP,
   otState: OVERTIME_TAX_HELP.slice(0, 3),
   stateMode: [
-    ["A state: ", "worked out the way withholding does for that state, from a year's pay: its 2026 standard deduction, exemptions, brackets, and credits (Oklahoma's from its own withholding tables, and Arizona's from the share picked on its Form A-4). A state's payroll tables can differ by a little, so compare with a paystub: Extra state withholding can even it out."],
+    ["A state: ", "worked out the way withholding does for that state, from a year's pay: its standard deduction, exemptions, brackets, and credits (2026's, with the rates that change on January 1, 2027, from then on; Oklahoma's from its own withholding tables, and Arizona's from the share picked on its Form A-4). A state's payroll tables can differ by a little, so compare with a paystub: Extra state withholding can even it out."],
     ["A percentage: ", "a flat share of pay. From a paystub: its state tax over its state taxable wages."],
     "States with no tax on pay (Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington, and Wyoming) say so in the list.",
     "A city or county tax on pay (like Pennsylvania's local earned income tax, Ohio's and Michigan's city taxes, Maryland's and Indiana's county taxes, or New York City's) goes in City or county tax, as a percentage."

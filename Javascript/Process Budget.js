@@ -5424,7 +5424,9 @@ function normalizeBusiness(stored) {
 
 // Schedule C's expense lines (Form 1040 Schedule C, Part II, and Part III's cost of goods sold), one picked for each of
 // the business's expense titles on the Taxes page (Taxes.js), kept per title like a wavelength
-// (accountsData.business.lines: { <title key>: a line's id }), so Bob's filing plan adds the year's costs up by line
+// (accountsData.business.lines: { <title key>: a line's id }), so Bob's filing plan adds the year's costs up by line. An
+// id never changes once it's used; line: the form's own number for it now, when it's another one (2026's form put vehicle
+// loans on 16b, and moved other interest to 16c)
 const SCHEDULE_C_LINES = [
   { id: "8", name: "Advertising" },
   { id: "9", name: "Car and truck expenses" },
@@ -5434,7 +5436,8 @@ const SCHEDULE_C_LINES = [
   { id: "14", name: "Employee benefit programs" },
   { id: "15", name: "Insurance (other than health)" },
   { id: "16a", name: "Mortgage interest" },
-  { id: "16b", name: "Other interest" },
+  { id: "16v", line: "16b", name: "Vehicle loan interest" },
+  { id: "16b", line: "16c", name: "Other interest" },
   { id: "17", name: "Legal and professional services" },
   { id: "18", name: "Office expense" },
   { id: "19", name: "Pension and profit-sharing plans" },

@@ -34,7 +34,7 @@ const Taxes = (() => {
       standard: { single: 16100, mfj: 32200, mfs: 16100, hoh: 24150 },
       agedOrBlind: { married: 1650, unmarried: 2050 },
       dependentStandard: { least: 1350, earnedPlus: 450 },
-      salt: { cap: 40400, capMfs: 20200, from: 505000, fromMfs: 252500, cut: 0.3, floor: 10000, floorMfs: 5000 },
+      salt: { cap: 40400, from: 505000, fromMfs: 252500, cut: 0.3, floor: 10000 },
       charityNoItemize: { single: 1000, mfj: 2000 },
       senior: { amount: 6000, from: 75000, fromMfj: 150000, cut: 0.06 },
       tips: { most: 25000, from: 150000, fromMfj: 300000, cutPer1000: 100 },
@@ -48,7 +48,9 @@ const Taxes = (() => {
       careCredit: { oneCost: 3000, moreCost: 6000, top: 50, firstFrom: 15000, firstStep: 2000, middle: 35, secondFrom: 75000, secondFromMfj: 150000, secondStep: 2000, secondStepMfj: 4000, bottom: 20 },
       qbi: { percent: 20, threshold: 201750, thresholdMfj: 403500, thresholdMfs: 201775, least: 400, leastQbi: 1000 },
       socialSecurity: { wageBase: 184500, rate: 12.4, medicare: 2.9, seShare: 92.35, extraMedicare: 0.9, extraFrom: 200000, extraFromMfj: 250000, extraFromMfs: 125000 },
-      household: { ficaFrom: 3000, futaQuarter: 1000, futaWage: 7000, futaRate: 0.6, ficaRate: 15.3 },
+      // (futaCut: what's added to the federal unemployment tax, in percent, in a state that hasn't repaid its federal loan,
+      // a credit reduction state: 2026 Schedule H's instructions, Worksheet 2)
+      household: { ficaFrom: 3000, futaQuarter: 1000, futaWage: 7000, futaRate: 0.6, ficaRate: 15.3, futaCut: { CA: 1.5 } },
       // The standard mileage rates, in dollars a mile: business, medical (and a military move), and charity; and the ones
       // the IRS raised partway through the year, from that day on
       mileage: 0.725,
@@ -82,6 +84,8 @@ const Taxes = (() => {
       charityFloor: 0.5,
       topRate: 35,
       gamblingLosses: 90,
+      // Mortgage insurance is itemized like the interest, less a tenth for each step of income past these, or part of one
+      mortgageInsurance: { from: 100000, step: 1000, fromMfs: 50000, stepMfs: 500, cutPerStep: 10 },
       // The net investment income tax
       niit: { rate: 3.8, from: 200000, fromMfj: 250000, fromMfs: 125000 },
       // A main home's gain left out
@@ -92,6 +96,8 @@ const Taxes = (() => {
       // Added taxes on money taken out early: a retirement plan's or a 529's (percent), an HSA's not for medical costs
       earlyPayout: 10,
       hsaPayout: 20,
+      // Which forms the plan's line numbers are from
+      formLines: "The line numbers below are the 2026 forms'. Schedule A and the new Schedule 3-A were still the IRS's drafts in December 2026, so check theirs against the final ones.",
       // The deadlines a plan can name
       dates: {
         estimate4: "January 15, 2027",
@@ -149,6 +155,7 @@ const Taxes = (() => {
     f8889: ["HSAs (Form 8889)", "https://www.irs.gov/forms-pubs/about-form-8889"],
     f8863: ["Education credits (Form 8863)", "https://www.irs.gov/forms-pubs/about-form-8863"],
     f8962: ["Marketplace health plans (Form 8962)", "https://www.irs.gov/forms-pubs/about-form-8962"],
+    f4547: ["Trump Accounts (Form 4547)", "https://www.irs.gov/trumpaccounts"],
     f5329: ["Retirement plan penalties (Form 5329)", "https://www.irs.gov/forms-pubs/about-form-5329"],
     f8615: ["A child's investment income (Form 8615)", "https://www.irs.gov/forms-pubs/about-form-8615"],
     f4684: ["Disaster and theft losses (Form 4684)", "https://www.irs.gov/forms-pubs/about-form-4684"],
@@ -488,7 +495,7 @@ const Taxes = (() => {
     ["sa", "1099-SA (money out of an HSA or MSA)"],
     ["q", "1099-Q (money out of a 529 plan or Coverdell account)"],
     ["k1", "Schedule K-1 (from a partnership, S corporation, estate, or trust)"],
-    ["mortgage", "1098 (mortgage interest)"],
+    ["mortgage", "1098 (mortgage interest and insurance)"],
     ["studentLoan", "1098-E (student loan interest)"],
     ["tuition", "1098-T (college tuition)"],
     ["marketplace", "1095-A (a Marketplace health plan)"]
@@ -500,7 +507,7 @@ const Taxes = (() => {
     ["military", "You served in the U.S. military"],
     ["alimony", "You paid or got alimony from a divorce finalized before 2019"],
     ["childInvest", () => `A child of yours had investment income (interest, dividends, gains) over ${dollars(figures().kiddie)}`],
-    ["disaster", "You had losses in a federally declared disaster"],
+    ["disaster", "You had losses in a disaster that was declared one (by the federal government, or from 2026 by your state)"],
     ["clergy", "You're a minister or a member of the clergy"]
   ];
   const YES_NO = [["yes", "Yes"], ["no", "No"]];
@@ -517,7 +524,7 @@ const Taxes = (() => {
     { id: "livedApart", part: "you", kind: "yesno", show: () => married() && v().joint === "separate", ask: "Did you live apart from your spouse for the last six months of the year, and pay more than half the cost of keeping up your home for a child who lived with you more than half the year?", why: "Then you're \"considered unmarried\": you can file as head of household, and take the care credit and the earned income credit a separate return otherwise can't." },
     { id: "widowed", part: "you", kind: "yesno", show: () => !married(), ask: () => `Did your spouse die in ${A.year - 2} or ${A.year - 1} (and you haven't married again), with a child you claim living with you all year in a home you paid more than half the cost of?`, why: "That's a qualifying surviving spouse, who uses the joint return's brackets and standard deduction." },
     { id: "head", part: "you", kind: "yesno", show: () => !married() && !yes("widowed"), ask: "Did you pay more than half the cost of keeping up your home for a child or relative who lived with you more than half the year?", why: "That's head of household, with a bigger standard deduction than single. A parent you support counts even if they live elsewhere.", hint: "IRS Publication 501 has the exact rules." },
-    { id: "age65", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you (you and your spouse) were 65 or older at the end of the year?" : "Were you 65 or older at the end of the year?"), why: () => `Each person 65 or older gets a bigger standard deduction, and the new ${dollars(figures().senior.amount)} senior deduction.` },
+    { id: "age65", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you (you and your spouse) were 65 or older at the end of the year?" : "Were you 65 or older at the end of the year?"), hint: () => `Born before January 2, ${A.year - 64} counts.`, why: () => `Each person 65 or older gets a bigger standard deduction, and the new ${dollars(figures().senior.amount)} senior deduction.` },
     { id: "blind", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you are legally blind?" : "Are you legally blind?"), why: "Each adds to the standard deduction." },
     { id: "claimed", part: "you", kind: "yesno", ask: "Can someone else (like a parent) claim you as a dependent?", why: "A dependent's standard deduction is smaller, and some credits aren't theirs to claim." },
     { id: "kids", part: "you", kind: "count", most: () => 20, show: () => !yes("claimed"), ask: "How many children under 17 at the end of the year lived with you more than half the year, and count as your dependents?", why: "Each can bring the Child Tax Credit." },
@@ -548,7 +555,7 @@ const Taxes = (() => {
     { id: "gamblingLosses", part: "income", kind: "money", show: () => amount("gambling") > 0, ask: "Gambling losses you have records of", why: () => `Only someone who itemizes deducts them: ${figures().gamblingLosses}% of them, and no more than the winnings.` },
     { id: "miscIncome", part: "income", kind: "money", show: () => has("forms", "misc"), ask: "Rents, royalties, prizes, and other income on your 1099-MISCs (boxes 1, 2, and 3)", why: "Rent and royalties go on Schedule E, prizes and other income on Schedule 1." },
     { id: "k1Income", part: "income", kind: "money", signed: true, show: () => has("forms", "k1"), ask: "Income from your Schedule K-1s, all together (an investment, an estate, or a trust: not your own business)", why: "A K-1's share of income goes on your return (Schedule E)." },
-    { id: "canceledDebt", part: "income", kind: "money", show: () => has("forms", "c"), ask: "Canceled debt (box 2 of your 1099-C) that's still taxable, after any exclusion (being insolvent, a bankruptcy, or your main home's mortgage)", why: "Forgiven debt is income unless an exclusion fits: Form 982 claims one." },
+    { id: "canceledDebt", part: "income", kind: "money", show: () => has("forms", "c"), ask: "Canceled debt (box 2 of your 1099-C) that's still taxable, after any exclusion (being insolvent, or a bankruptcy)", hint: "Two exclusions ended with 2025: your main home's mortgage (unless the deal was in writing before 2026), and most forgiven student loans (public service, a death, or a disability still leaves one out).", why: "Forgiven debt is income unless an exclusion fits: Form 982 claims one." },
     { id: "homeGain", part: "income", kind: "money", show: () => has("forms", "s"), ask: "Your gain on the home or land you sold: its price less selling costs, less what you paid plus improvements (0 for a loss)", why: () => `A main home's gain up to ${dollars(figures().homeSale.most)} (${dollars(figures().homeSale.mostMfj)} together) is left out of income.` },
     { id: "homeMain", part: "income", kind: "yesno", show: () => has("forms", "s") && amount("homeGain") > 0, ask: "Was it your main home for at least two of the last five years (and you didn't leave out another home's gain in the last two)?", why: "Then most or all of the gain is left out." },
     { id: "hsaOut", part: "income", kind: "money", show: () => has("forms", "sa"), ask: "Money you took out of an HSA or MSA that wasn't spent on medical costs (0 if all of it was)", why: () => `It's income, with ${figures().hsaPayout}% more on top unless you're 65 or older or disabled (Form 8889).` },
@@ -591,18 +598,19 @@ const Taxes = (() => {
     { id: "householdQuarter", part: "household", kind: "yesno", show: () => v().householdControl === "me", ask: () => `Did you pay ${dollars(figures().household.futaQuarter)} or more in household wages in any three months (January to March, April to June, July to September, or October to December) this year or last?`, why: "That brings federal unemployment tax, and usually your state's." },
     { id: "childCare", part: "household", kind: "yesno", show: () => eitcKids() + amount("otherDeps") > 0, ask: "Did you pay for care for a child under 13 (or a dependent who can't care for themselves) so you could work or look for work?", why: "That can bring the child and dependent care credit (Form 2441)." },
     { id: "careKids", part: "household", kind: "count", most: () => 20, show: () => yes("childCare"), ask: "How many of them was the care for?", why: () => `The costs that count are up to ${dollars(figures().careCredit.oneCost)} for one, or ${dollars(figures().careCredit.moreCost)} for two or more.` },
-    { id: "careCost", part: "household", kind: "money", show: () => yes("childCare"), ask: "What the care cost this year", why: "Day camps count; overnight camps and school tuition don't. You'll need the provider's name, address, and taxpayer ID." },
+    { id: "careCost", part: "household", kind: "money", show: () => yes("childCare"), ask: "What the care cost this year, all of it (what a dependent care account at work paid too)", why: "Day camps count; overnight camps and school tuition don't. You'll need the provider's name, address, and taxpayer ID." },
     { id: "paidToSit", part: "household", kind: "yesno", ask: "Were you paid to babysit, or do other work in someone's home?", why: "That's income: wages from them, or self-employment." },
     // Deductions and credits
     { id: "itemize", part: "deductions", kind: "yesno", ask: "Did you pay mortgage interest, big medical bills, or a lot of state and local taxes, or give a lot to charity?", why: "Itemizing those can beat the standard deduction. Bob works out which leaves less of your income taxed." },
-    { id: "mortgage", part: "deductions", kind: "money", show: () => yes("itemize") || has("forms", "mortgage"), ask: "Mortgage interest and mortgage insurance premiums (boxes 1 and 5 of your 1098)", why: "Mortgage interest on your home can be itemized, and so can its mortgage insurance again from 2026." },
-    { id: "salt", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "State and local income taxes (or sales taxes) and property taxes you paid this year", why: () => `They can be itemized, up to ${dollars(figures().salt.cap)} for ${A.year} (less for high incomes).` },
+    { id: "mortgage", part: "deductions", kind: "money", show: () => yes("itemize") || has("forms", "mortgage"), ask: "Mortgage interest on your home (box 1 of your 1098)", why: "Mortgage interest on your home can be itemized (on up to $750,000 of loans, or $1,000,000 for ones from before December 16, 2017)." },
+    { id: "mortgageInsurance", part: "deductions", kind: "money", show: () => (yes("itemize") || has("forms", "mortgage")) && amount("mortgage") > 0, ask: "Mortgage insurance premiums (box 5 of your 1098; 0 if none)", why: () => `They can be itemized again from 2026, less at incomes past ${dollars(figures().mortgageInsurance.from)} (${dollars(figures().mortgageInsurance.fromMfs)} on a separate return).` },
+    { id: "salt", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "State and local income taxes (or sales taxes) and property taxes you paid this year", why: () => `They can be itemized, up to ${dollars(figures().salt.cap)} for ${A.year} (half that on a separate return, and less for high incomes).` },
     { id: "charity", part: "deductions", kind: "money", ask: "Gifts of money to charity this year (cash, checks, and cards; not to a donor-advised fund)", why: () => `Itemizers deduct what's past ${figures().charityFloor}% of their income. Without itemizing, up to ${dollars(figures().charityNoItemize.single)} of them counts (${dollars(figures().charityNoItemize.mfj)} together).` },
     { id: "charityGoods", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "Other gifts to charity: clothes, goods, or stock, at what they were worth (0 if none)", why: "Only itemizers deduct them (Form 8283 past $500)." },
     { id: "medical", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "Medical and dental costs you paid that insurance didn't", why: "What's over 7.5% of your income can be itemized." },
     { id: "carLoan", part: "deductions", kind: "money", ask: "Interest on a loan for a new car built in the U.S., for personal use, borrowed in 2025 or later (0 if none)", why: () => `The new deduction takes off up to ${dollars(figures().carLoan.most)} of it. You'll need the car's VIN.` },
     { id: "studentLoan", part: "deductions", kind: "money", show: () => has("forms", "studentLoan"), ask: "Student loan interest (box 1 of your 1098-E)", why: () => `Up to ${dollars(figures().studentLoan.most)} of it comes off your income (less at higher incomes; not on a separate return).` },
-    { id: "educatorCost", part: "deductions", kind: "money", ask: "Were you (or your spouse) a K-12 teacher, aide, counselor, or principal? What you paid for classroom supplies (0 if none, or not a teacher)", why: () => `Up to ${dollars(figures().educator)} each comes off your income.` },
+    { id: "educatorCost", part: "deductions", kind: "money", ask: "Were you (or your spouse) a teacher, aide, counselor, or principal, from preschool or child care through 12th grade? What you paid for classroom supplies (0 if none, or not a teacher)", why: () => `Up to ${dollars(figures().educator)} each comes off your income (for at least 900 hours of work in the school year). From 2026, someone who itemizes can deduct the rest there.` },
     { id: "ira", part: "deductions", kind: "money", ask: "Traditional IRA contributions for the year (0 if none)", why: () => `Up to ${dollars(figures().ira.most)} each (more from 50) can come off your income (less when you have a plan at work).` },
     { id: "hsa", part: "deductions", kind: "money", ask: "HSA contributions you made yourself, not through work (0 if none)", why: () => `They come off your income, up to ${dollars(figures().hsa.self)} with self-only coverage or ${dollars(figures().hsa.family)} with family coverage, counting what went in through work.` },
     { id: "aotcStudents", part: "deductions", kind: "count", most: () => 10, show: () => has("forms", "tuition"), ask: "How many students (you, your spouse, or a dependent) were in their first four years of college, at least half the time, and hadn't had this credit four times?", why: () => `Each can bring the American opportunity credit, up to ${dollars(figures().education.aotcFirst + figures().education.aotcSecond / 4)}, and part of it is paid even past your tax.` },
@@ -717,7 +725,8 @@ const Taxes = (() => {
   const w2Total = (key) => money(w2s().reduce((sum, w2) => sum + (w2[key] || 0), 0));
   // What doesn't fit in a W-2's boxes, in words ([] when it all does): Social Security and Medicare are set shares of their
   // wages, so a box typed or read wrong shows. (Each paycheck's tax rounds by itself, so a couple of dollars is room enough.
-  // Box 7, tips, isn't asked for: Social Security is taken on it too, past what box 3 says)
+  // Box 7, tips, isn't asked for: Social Security is taken on it too, past what box 3 says. Box 5 has both, so what's
+  // taken from the two together is right)
   function w2Worries(w2) {
     const F = figures();
     const ss = F.socialSecurity;
@@ -726,8 +735,9 @@ const Taxes = (() => {
     if (box2 > 0 && box2 >= box1) worries.push("box 2 (the federal tax taken out) isn't less than box 1 (the pay)");
     if (box3 > ss.wageBase) worries.push(`box 3 is more than ${dollars(ss.wageBase)}, the most Social Security counts for ${A.year}`);
     const social = box3 * ss.rate / 2 / 100;
+    const withTips = Math.max(social, Math.min(box5, ss.wageBase) * ss.rate / 2 / 100);
     if (box3 > 0 && box4 < social - 2) worries.push(`box 4 is usually ${ss.rate / 2}% of box 3, which would be ${formatMoney(social)}`);
-    if (box3 > 0 && box4 > social + 2) worries.push(`box 4 is usually ${ss.rate / 2}% of box 3, which would be ${formatMoney(social)} (more is right when box 7 has tips)`);
+    if (box3 > 0 && box4 > social + 2 && Math.abs(box4 - withTips) > 2) worries.push(`box 4 is usually ${ss.rate / 2}% of box 3, which would be ${formatMoney(social)} (more is right when box 7 has tips)`);
     const medicare = box5 * ss.medicare / 2 / 100 + Math.max(0, box5 - ss.extraFrom) * ss.extraMedicare / 100;
     if (box5 > 0 && Math.abs(box6 - medicare) > 2) worries.push(`box 6 is usually ${ss.medicare / 2}% of box 5${box5 > ss.extraFrom ? `, and ${ss.extraMedicare}% more past ${dollars(ss.extraFrom)}` : ""}, which would be ${formatMoney(medicare)}`);
     if (box3 > 0 && box5 > 0 && box5 < box3) worries.push("box 5 (Medicare wages) is less than box 3 (Social Security wages)");
@@ -814,7 +824,7 @@ const Taxes = (() => {
       else if (item.line === "personal") personal = money(personal + cost);
       else totals.set(item.line, money((totals.get(item.line) || 0) + cost));
     }
-    const lines = SCHEDULE_C_LINES.filter(line => totals.has(line.id)).map(line => ({ id: line.id, name: line.name, total: totals.get(line.id) }));
+    const lines = SCHEDULE_C_LINES.filter(line => totals.has(line.id)).map(line => ({ id: line.id, line: line.line || line.id, name: line.name, total: totals.get(line.id) }));
     const counted = money(lines.reduce((sum, line) => sum + (line.id === "24b" ? line.total / 2 : line.total), 0) + unpicked);
     return { lines, counted, personal, unpicked };
   }
@@ -889,11 +899,12 @@ const Taxes = (() => {
     if (!lines.every(([words, amount], i) => (i === 0 ? typeof amount === "string" : Number.isFinite(amount)) && words)) return ["a line that isn't an amount"];
     agree("the adjusted gross income", between("Filing status", "Adjusted gross income"), agi);
     agree("the taxable income", Math.max(0, agi + between("Adjusted gross income", "Taxable income") - itemizedCut) + itemizedCut, taxable);
-    // (Ordinary income through the brackets by each rate's rise over the last, then what's taxed at capital gains rates on top)
+    // (Ordinary income through the brackets by each rate's rise over the last, then what's taxed at capital gains rates on
+    // top; or all of it through the brackets, when that's less)
     const [zeroTop, fifteenTop] = F.capitalGains[table];
-    const byRises = F.brackets[table].reduce((sum, [from, percent], i, all) => sum + Math.max(0, ordinary - from) * (percent - (i ? all[i - 1][1] : 0)) / 100, 0);
+    const byRises = (income) => F.brackets[table].reduce((sum, [from, percent], i, all) => sum + Math.max(0, income - from) * (percent - (i ? all[i - 1][1] : 0)) / 100, 0);
     const past = (top) => Math.max(0, taxable - Math.max(ordinary, top));
-    agree("the income tax", byRises + past(zeroTop) * 0.15 + past(fifteenTop) * 0.05, incomeTax);
+    agree("the income tax", Math.min(byRises(ordinary) + past(zeroTop) * 0.15 + past(fifteenTop) * 0.05, byRises(taxable)), incomeTax);
     if (!(ordinary >= 0 && ordinary <= taxable && incomeTax >= 0 && incomeTax <= taxable * 0.37 + 0.05)) wrong.push("the income tax");
     agree("the total tax", between("Taxable income", "Total tax"), totalTax);
     agree("the refund or what's owed", lines.slice(at("Total tax") + 1).reduce((sum, [, amount]) => sum + amount, 0) - totalTax, result);
@@ -962,6 +973,7 @@ const Taxes = (() => {
     const scorpShare = bizKind() === "scorp" ? share : 0;
     // (The filer's own: a business, a farm, a partnership's share)
     const seEarnings = scheduleC + farm + partnerShare;
+    if (seEarnings + scorpShare < -250000) leftOut.push("the limit on very large business losses (Form 461: what's past it waits for the next year)");
     // Self-employment tax (Schedule SE): Social Security's part only up to the wage base less the filer's own W-2 wages
     const ss = F.socialSecurity;
     let seTax = 0;
@@ -971,6 +983,12 @@ const Taxes = (() => {
       seTax = money(Math.min(seBase, roomUnderBase) * ss.rate / 100 + seBase * ss.medicare / 100);
     }
     const halfSe = money(seTax / 2);
+    // Earned income (the credits', and a dependent's standard deduction's): wages, and self-employment less half its tax.
+    // A loss from self-employment comes off the wages (Form 2441's instructions, and the credits' own worksheets)
+    const earnedOf = (pay) => Math.max(0, money(pay + seEarnings - halfSe));
+    const earned = earnedOf(wages);
+    if (joint && amount("educatorCost") > F.educator) leftOut.push(`whether both of you teach (each takes off up to ${dollars(F.educator)}; the estimate counts both)`);
+    if (amount("hsa") > F.hsa.self) leftOut.push(`an HSA's smaller most with self-only coverage (${dollars(F.hsa.self)}, and ${dollars(F.hsa.catchUp)} more from 55)`);
     if (joint && seBase >= 400) leftOut.push("each spouse's own Schedule SE on a joint return (the estimate counts the self-employment as yours, against your own W-2s' Social Security wages)");
     // Things sold: short-term gains at ordinary rates; the net long-term gain (past any short-term loss), and a main home's
     // gain past its exclusion, at capital gains rates; a net loss up to its limit
@@ -1024,26 +1042,35 @@ const Taxes = (() => {
     // (Someone claimed as a dependent: the smaller basic amount, then the 65-or-older and blind amounts on top. Earned
     // income counts all self-employment, a partnership share's too, less half its tax)
     let basic = F.standard[table];
-    if (yes("claimed")) basic = Math.min(basic, Math.max(F.dependentStandard.least, wages + Math.max(0, seEarnings - halfSe) + F.dependentStandard.earnedPlus));
+    if (yes("claimed")) basic = Math.min(basic, Math.max(F.dependentStandard.least, earned + F.dependentStandard.earnedPlus));
     const standard = money(basic + (aged + blind) * (unmarried ? F.agedOrBlind.unmarried : F.agedOrBlind.married));
     const salt = F.salt;
-    const saltCap = mfs ? Math.max(salt.floorMfs, salt.capMfs - salt.cut * Math.max(0, agi - salt.fromMfs)) : Math.max(salt.floor, salt.cap - salt.cut * Math.max(0, agi - salt.from));
+    // (On a separate return, half of what's left after the whole limit shrinks: Schedule A's worksheet)
+    const saltCap = Math.max(salt.floor, salt.cap - salt.cut * Math.max(0, agi - (mfs ? salt.fromMfs : salt.from))) / (mfs ? 2 : 1);
     // (Itemizers' gifts to charity count past 0.5% of income; gambling losses at 90%, up to the winnings)
     const charityItemized = Math.max(0, amount("charity") + amount("charityGoods") - agi * F.charityFloor / 100);
     const gamblingLosses = Math.min(amount("gambling"), amount("gamblingLosses") * F.gamblingLosses / 100);
-    const itemized = money(amount("mortgage") + Math.min(amount("salt"), saltCap) + charityItemized + Math.max(0, amount("medical") - agi * 0.075) + gamblingLosses);
+    // (Mortgage insurance shrinks a tenth for each $1,000 of income past its start, or part of one: half those amounts on
+    // a separate return. A teacher's costs past what comes off income are itemized)
+    const mi = F.mortgageInsurance;
+    const insuranceCut = Math.min(100, Math.ceil(Math.max(0, agi - (mfs ? mi.fromMfs : mi.from)) / (mfs ? mi.stepMfs : mi.step)) * mi.cutPerStep);
+    const insurance = amount("mortgageInsurance") * (100 - insuranceCut) / 100;
+    if (amount("mortgage") > 0 && insuranceCut > 0 && typeof v().mortgageInsurance !== "number") leftOut.push("whether your mortgage interest has mortgage insurance in it, which counts less at your income (it's a question of its own now)");
+    const educatorItemized = amount("educatorCost") - educator;
+    const itemized = money(amount("mortgage") + insurance + Math.min(amount("salt"), saltCap) + charityItemized + Math.max(0, amount("medical") - agi * 0.075) + gamblingLosses + educatorItemized);
     // (Gifts of money to charity count without itemizing too, up to their most)
     const charityIfNot = Math.min(amount("charity"), joint ? F.charityNoItemize.mfj : F.charityNoItemize.single);
     // Schedule 1-A (tips, overtime, and 65 and older need a Social Security number, and married people file jointly to
     // take them; car loan interest needs neither)
     const canSchedule1A = !mfs && ssnCount > 0;
     const seniors = canSchedule1A ? Math.min(aged, ssnCount) : 0;
+    const tipsAmount = (w2Code("TP") + amount("tips")) * (yes("tipJob") ? 1 : 0);
+    const overtimeAmount = w2Code("TT") + amount("overtime");
     // (Each one 65 or older needs their own number: with one of a couple 65 or older and one number, which one isn't asked)
+    if (canSchedule1A && joint && ssnCount === 1 && tipsAmount + overtimeAmount > 0) leftOut.push("whether the tips or overtime are the pay of the one with a Social Security number valid for work (only theirs count)");
     if (canSchedule1A && joint && ssnCount === 1 && aged === 1) leftOut.push("whether the one of you 65 or older is the one with a Social Security number valid for work (the estimate takes the senior deduction as if they are)");
     const senior = seniors * Math.max(0, F.senior.amount - F.senior.cut * Math.max(0, agi - (joint ? F.senior.fromMfj : F.senior.from)));
-    const tipsAmount = (w2Code("TP") + amount("tips")) * (yes("tipJob") ? 1 : 0);
     const tips = canSchedule1A ? Math.max(0, Math.min(tipsAmount, F.tips.most) - cutPer1000(agi - (joint ? F.tips.fromMfj : F.tips.from), F.tips.cutPer1000, false)) : 0;
-    const overtimeAmount = w2Code("TT") + amount("overtime");
     const overtime = canSchedule1A ? Math.max(0, Math.min(overtimeAmount, joint ? F.overtime.mostMfj : F.overtime.most) - cutPer1000(agi - (joint ? F.overtime.fromMfj : F.overtime.from), F.overtime.cutPer1000, false)) : 0;
     const carLoan = Math.max(0, Math.min(amount("carLoan"), F.carLoan.most) - cutPer1000(agi - (joint ? F.carLoan.fromMfj : F.carLoan.from), F.carLoan.cutPer1000, true));
     const schedule1A = money(senior + tips + overtime + carLoan);
@@ -1074,6 +1101,10 @@ const Taxes = (() => {
     const asItemized = itemized > standard ? toTaxable(true) : null;
     const itemizing = !!asItemized && asItemized.taxable < notItemized.taxable;
     const { deduction, charityNoItemize, beforeQbi, qbi, itemizedCut, taxable } = itemizing ? asItemized : notItemized;
+    if (itemizing && amount("mortgage") > 0) leftOut.push("mortgage interest's limit on big loans (past $750,000, or $1,000,000 from before December 16, 2017)");
+    if (itemizing && amount("charity") + amount("charityGoods") > agi * 0.3) leftOut.push("charity's limits by income (gifts of money count up to 60% of it, and other gifts less)");
+    if (longGains > 0) leftOut.push("the 25% and 28% rates on some long-term gains (a rental's depreciation, gold, and other collectibles)");
+    if (rental > 0) leftOut.push("the qualified business income deduction on a rental, when it's run like a business");
     // (For the plan, when it doesn't itemize: the cut itemizing would have had)
     const cutIfItemized = asItemized && !itemizing ? asItemized.itemizedCut : 0;
     if (mfs && !itemizing) leftOut.push("on separate returns, if your spouse itemizes you must too (the estimate takes the standard deduction)");
@@ -1085,7 +1116,9 @@ const Taxes = (() => {
     const zeroPart = Math.max(0, Math.min(taxable, zeroTop) - ordinary);
     const fifteenPart = Math.min(pref - zeroPart, Math.max(0, Math.min(taxable, fifteenTop) - Math.max(ordinary, zeroTop)));
     const twentyPart = Math.max(0, pref - zeroPart - fifteenPart);
-    const incomeTax = money(bracketTax(F.brackets[table], ordinary) + fifteenPart * 0.15 + twentyPart * 0.2);
+    // (Never more than the ordinary rates on all of it: where the 12% bracket reaches past the 0% rate's end, they take
+    // less than 15%. The Qualified Dividends and Capital Gain Tax Worksheet's last line)
+    const incomeTax = money(Math.min(bracketTax(F.brackets[table], ordinary) + fifteenPart * 0.15 + twentyPart * 0.2, bracketTax(F.brackets[table], taxable)));
     // Credits. The Child Tax Credit needs a Social Security number for the filer (for at least one of a married couple
     // filing together) and for each child; a child without one brings the credit for other dependents instead.
     const cc = F.childCredit;
@@ -1094,14 +1127,18 @@ const Taxes = (() => {
     const otherDependents = amount("olderKids") + amount("otherDeps") + (kids - kidsWithSsn);
     const childCreditMost = kidsWithSsn * cc.perChild + otherDependents * cc.other;
     const childCredit = Math.max(0, childCreditMost - cutPer1000(agi - (joint ? cc.fromMfj : cc.from), cc.cutPer1000, true));
-    const earned = Math.max(0, wages + Math.max(0, seEarnings - halfSe));
     // The child and dependent care credit (not on a separate return, unless "considered unmarried": head of household)
     let careCredit = 0;
     if (yes("childCare") && !mfs) {
       const cr = F.careCredit;
-      // (Dependent care benefits from work, W-2 box 10, come off the most that counts: Form 2441, Part III)
-      const costs = Math.max(0, Math.min(amount("careCost"), (amount("careKids") > 1 ? cr.moreCost : cr.oneCost) - w2Total("box10"), earned));
-      if (joint) leftOut.push("for a married couple, the care credit counts costs only up to the lower earner's pay (the estimate uses yours together)");
+      // (Dependent care benefits from work, W-2 box 10, come off the costs, and off the most that counts: Form 2441, Part III)
+      // Costs count up to what was earned: on a joint return, by the one who earned less (self-employment counts as the
+      // filer's, as it does above)
+      const spouseEarned = joint ? sum(personW2s("spouse"), "box1") : 0;
+      const lowerEarned = joint ? Math.min(earnedOf(wages - spouseEarned), spouseEarned) : earned;
+      const costs = Math.max(0, Math.min(amount("careCost") - w2Total("box10"), (amount("careKids") > 1 ? cr.moreCost : cr.oneCost) - w2Total("box10"), lowerEarned));
+      if (w2Total("box10") > amount("careCost")) leftOut.push("the dependent care money from work (W-2 box 10) past what the care cost, which is taxed like wages");
+      if (joint) leftOut.push(`the care credit's rules for a couple: costs count only up to what the one who earned less made${lowerEarned > 0 ? "" : ", and by your answers one of you had no pay, so the estimate gives no credit"}${seEarnings ? " (the self-employment counts as yours; if it's your spouse's, this changes)" : ""}. A full-time student, or someone who can't care for themselves, counts as earning some each month`);
       let percent = cr.top - Math.ceil(Math.max(0, agi - cr.firstFrom) / cr.firstStep);
       percent = Math.max(cr.middle, percent);
       const secondFrom = joint ? cr.secondFromMfj : cr.secondFrom;
@@ -1130,14 +1167,13 @@ const Taxes = (() => {
     const otherUsed = Math.min(incomeTax, otherCredits);
     const childUsed = Math.min(incomeTax - otherUsed, childCredit);
     const nonrefundable = money(otherUsed + childUsed);
-    // The additional child tax credit (Schedule 8812): what's left of the credit, up to the refundable most for each child
-    // with a Social Security number, and 15% of earned income past $2,500
-    const additionalChild = money(Math.min(Math.max(0, childCredit - childUsed), kidsWithSsn * cc.refundable, Math.max(0, earned - cc.earnedFrom) * cc.earnedPercent / 100));
     // The earned income credit (needs Social Security numbers for everyone on the return and each child counted; not
     // for someone claimed as a dependent; not on a separate return unless they lived apart). Worked out on earned
     // income, and on AGI when that's past the phase-out's start, the smaller.
     let eitc = 0;
-    const investment = Math.max(0, amount("interest") + amount("dividends") + Math.max(0, netGain) + Math.max(0, rental) + Math.max(0, amount("k1Income")));
+    // (Its investment income: interest, dividends, gains, and a rental's and K-1s' together, with no loss of either kind
+    // taken off the rest: Publication 596, Worksheet 1)
+    const investment = Math.max(0, amount("interest") + amount("dividends") + Math.max(0, netGain) + Math.max(0, rental + amount("k1Income")));
     const eitcChildren = Math.min((yes("kidsSsn") ? kids : 0) + amount("olderKids"), 3);
     const separatedOk = !mfs || yes("livedApart");
     if (separatedOk && !yes("claimed") && ssnFiler && ssnSpouse && investment <= F.eitcInvestment && earned > 0 && (eitcChildren > 0 || yes("earnerAge"))) {
@@ -1151,43 +1187,58 @@ const Taxes = (() => {
     let householdTax = 0;
     if (v().householdControl === "me") {
       householdTax += amount("householdFica") * hh.ficaRate / 100;
-      if (yes("householdQuarter")) householdTax += Math.min(amount("householdTotal"), hh.futaWage * Math.max(1, amount("householdCount"))) * hh.futaRate / 100;
-      if (yes("householdQuarter")) leftOut.push("a higher federal unemployment tax in a state that hasn't repaid its federal loan (a credit reduction state)");
+      // (More in a credit reduction state, by the year's table)
+      if (yes("householdQuarter")) householdTax += Math.min(amount("householdTotal"), hh.futaWage * Math.max(1, amount("householdCount"))) * (hh.futaRate + (hh.futaCut[v().homeState] || 0)) / 100;
+      if (yes("householdQuarter") && !v().homeState) leftOut.push(`a higher federal unemployment tax in a state that hasn't repaid its federal loan (for ${A.year}: ${Object.keys(hh.futaCut).map(code => Calendars.STATE_TABLES[code].name).join(", ")})`);
     }
     householdTax = money(householdTax);
     const extraFrom = mfs ? ss.extraFromMfs : joint ? ss.extraFromMfj : ss.extraFrom;
-    const extraMedicare = money(Math.max(0, w2Total("box5") + amount("tips") + seBase - extraFrom) * ss.extraMedicare / 100);
+    // (Self-employment too small for its own tax, under $400, doesn't count toward it: Form 8959)
+    const extraMedicare = money(Math.max(0, w2Total("box5") + amount("tips") + (seBase >= 400 ? seBase : 0) - extraFrom) * ss.extraMedicare / 100);
     const tipsTax = money(Math.min(amount("tips"), Math.max(0, ss.wageBase - sum(personW2s("you"), "box3"))) * 6.2 / 100 + amount("tips") * 1.45 / 100);
     const payoutTax = money((amount("earlyRetirement") + amount("q529")) * F.earlyPayout / 100 + (aged > 0 ? 0 : amount("hsaOut") * F.hsaPayout / 100));
     const niitFrom = mfs ? F.niit.fromMfs : joint || status === "qss" ? F.niit.fromMfj : F.niit.from;
-    const niit = money(Math.min(investment, Math.max(0, agi - niitFrom)) * F.niit.rate / 100);
+    // (Its investment income has the losses that lowered income in it too: Form 8960, lines 1 to 8)
+    const netInvestment = Math.max(0, amount("interest") + amount("dividends") + gainsCounted + rental + amount("k1Income"));
+    const niit = money(Math.min(netInvestment, Math.max(0, agi - niitFrom)) * F.niit.rate / 100);
     const totalTax = money(Math.max(0, incomeTax - nonrefundable) + seTax + householdTax + extraMedicare + tipsTax + payoutTax + niit);
     // Payments. Social Security withheld past its most is each person's own, from two or more employers: what one employer
     // took past the most is that employer's to give back.
     const mostWithheld = money(ss.wageBase * 6.2 / 100);
     const excessSocialSecurity = money(["you", "spouse"].reduce((total, who) =>
       total + Math.max(0, personW2s(who).reduce((taken, w2) => taken + Math.min(w2.box4 || 0, mostWithheld), 0) - mostWithheld), 0));
+    // The additional child tax credit (Schedule 8812): what's left of the credit, up to the refundable most for each child
+    // with a Social Security number, and 15% of earned income past $2,500; or with three or more of them, the Social
+    // Security and Medicare taxes paid (withheld, half of self-employment's, and tips') past the earned income credit,
+    // when that's more (Part II-B)
+    const byEarned = Math.max(0, earned - cc.earnedFrom) * cc.earnedPercent / 100;
+    const byPayroll = kidsWithSsn >= 3 ? w2Total("box4") + w2Total("box6") + halfSe + tipsTax - eitc - excessSocialSecurity : 0;
+    const additionalChild = money(Math.min(Math.max(0, childCredit - childUsed), kidsWithSsn * cc.refundable, Math.max(byEarned, byPayroll)));
+    // (From 2026, what these credits pay past the tax goes only to some: Schedule 3-A. Bob never asks about citizenship)
+    const paidPast = money(additionalChild + aotcRefundable + eitc);
+    if (paidPast > 0) leftOut.push(`who can be paid credits past their tax (${formatMoney(paidPast)} here): from 2026, only a U.S. citizen or national, or a "qualified alien" (such as a green card holder, a refugee, or someone granted asylum), or someone filing jointly with one (Schedule 3-A)`);
     const medicareWithheldExtra = money(Math.max(0, w2Total("box6") - w2Total("box5") * 1.45 / 100));
     const paid = money(w2Total("box2") + amount("formWithheld") + amount("estimates") + amount("lastRefund") + excessSocialSecurity + medicareWithheldExtra);
     const payments = money(paid + additionalChild + aotcRefundable + eitc);
     const result = money(payments - totalTax);
-    // The state, roughly: the state's own withholding rules on this income (Calendars.js yearStateTax)
+    // The state, roughly: the state's own brackets, deduction, and personal credits on this income (Calendars.js
+    // yearStateTax)
     let state = null;
     const code = v().homeState;
     if (code && typeof Calendars !== "undefined" && Calendars.yearStateTax) {
-      const worked = Calendars.yearStateTax(code, agi, joint, kids + amount("olderKids") + amount("otherDeps"), incomeTax, A.year);
+      const worked = Calendars.yearStateTax(code, { income: agi, married: joint, dependents: kids + amount("olderKids") + amount("otherDeps"), kids, benefits: benefitsTaxed, federalTax: incomeTax, year: A.year });
       if (worked) {
         const withheld = money(w2s().reduce((total, w2) => total + w2.states.filter(item => item.state === code).reduce((part, item) => part + item.tax, 0), 0));
-        state = { code, name: Calendars.STATE_TABLES[code]?.name || code, tax: worked.tax, withheld, result: money(withheld - worked.tax), none: worked.how === "none" };
+        state = { code, name: Calendars.STATE_TABLES[code]?.name || code, tax: worked.tax, withheld, result: money(withheld - worked.tax), none: worked.none, county: worked.county };
       }
     }
-    // Who needs to file (IRS Publication 501): gross income (a business's receipts, not its profit, and gains before
-    // losses) at least the filing threshold: the standard deduction with the 65-or-older amounts but not blindness's, or
+    // Who needs to file (IRS Publication 501): gross income (a business's receipts, not its profit, gains before losses,
+    // and all of a main home's gain, even what's left out of income) at least the filing threshold: the standard deduction with the 65-or-older amounts but not blindness's, or
     // $5 on a separate return; for a dependent, past their own smaller standard deduction, blindness's amount too (the
     // IRS's own gross income test for a dependent, and unearned income past its least comes out past it too). Or $400 of
     // self-employment, a tax of the return's own (self-employment, household, tips not in a W-2's box 1, the extra
     // Medicare tax, investment income's, early payouts), money out of an HSA, or a Marketplace plan.
-    const grossIncome = totalIncome + Math.max(0, -gainsCounted) + (hasScheduleC ? Math.max(0, bizIncome) - scheduleC : 0);
+    const grossIncome = totalIncome + Math.max(0, -gainsCounted) + (hasScheduleC ? Math.max(0, bizIncome) - scheduleC : 0) + (has("forms", "s") ? amount("homeGain") - homeTaxable : 0);
     const filingThreshold = mfs ? 5 : basic + aged * (unmarried ? F.agedOrBlind.unmarried : F.agedOrBlind.married);
     const overThreshold = yes("claimed") ? grossIncome > standard : grossIncome >= filingThreshold;
     const mustFile = overThreshold || seBase >= 400 || householdTax > 0 || tipsTax > 0 || extraMedicare > 0 || niit > 0 || payoutTax > 0 || has("forms", "sa") || has("forms", "marketplace");
@@ -1222,7 +1273,7 @@ const Taxes = (() => {
       ...(aotcRefundable ? [["American opportunity credit's refundable part", aotcRefundable]] : []),
       ...(eitc ? [["Earned income credit (refundable)", eitc]] : [])
     ];
-    return { status, table, agi, taxable, ordinary, itemizedCut, totalTax, payments, result, lines, state, leftOut, itemizing, deduction, standard, itemized, charityNoItemize, cutIfItemized, seTax, scheduleC, householdTax, eitc, childCredit, careCredit, incomeTax, aotc, llc, niit, payoutTax, mustFile, ssnFiler, ssnSpouse, creditSsn };
+    return { status, table, agi, taxable, ordinary, itemizedCut, totalTax, payments, result, lines, state, leftOut, itemizing, deduction, standard, itemized, charityNoItemize, cutIfItemized, educatorItemized, additionalChild, aotcRefundable, qbi, schedule1A, seTax, scheduleC, householdTax, eitc, childCredit, careCredit, incomeTax, aotc, llc, niit, payoutTax, mustFile, ssnFiler, ssnSpouse, creditSsn };
   }
 
   //#endregion
@@ -1260,13 +1311,13 @@ const Taxes = (() => {
       now.push(`Waiting on ${waiting.length === 1 ? "a W-2" : `${waiting.length} W-2s`} (${waiting.map((w2, n) => w2.employer || `job ${n + 1}`).join(", ")}): employers send them by ${D.w2And1099}. If one hasn't come by mid-February, ask the employer, then call the IRS (800-829-1040); if it never comes, Form 4852 stands in for it, from your last pay stub. Don't file with a pay stub's numbers before trying.`);
       nowLinks.push(LINKS.f4852);
     }
-    if (!estimate.mustFile) now.push(`With income this low you may not have to file at all, but file anyway if any tax was taken out (to get it back), or to get the earned income credit or the additional child tax credit: a refund only comes with a return.`);
+    if (!estimate.mustFile) now.push(`With income this low you may not have to file at all, but file anyway if any tax was taken out (to get it back), or to get a credit that's paid past your tax (the earned income credit, the additional child tax credit, or the American opportunity credit): a refund only comes with a return.`);
     const gather = [...w2s().map((w2, n) => `your W-2 from ${w2.employer || `job ${n + 1}`}${w2.missing ? " (when it comes)" : ""}`), ...forms];
     if (amount("noFormWork") + amount("noFormOther") + markedIncome() > 0) gather.push("your own records of income with no form (deposits, app histories, a notebook)");
     if (onSchedC()) gather.push("the business's records: what it took in and every cost, with receipts" + (amount("miles") ? ", and your mileage log" : ""));
     if (has("situations", "rental")) gather.push("the rental's rent and costs, and what you paid for it (for depreciation)");
     if (yes("childCare")) gather.push("each care provider's name, address, and taxpayer ID (Form 2441 asks)");
-    if (amount("carLoan")) gather.push("the car's VIN and the loan's interest statement");
+    if (amount("carLoan")) gather.push("the car's VIN and the loan's interest statement (Form 1098-VLI)");
     if (yes("itemize")) gather.push(estimate.itemizing ? "receipts for what you'll itemize: property tax bills, charity receipts, medical bills" : "receipts for what you could itemize, in case the real amounts make itemizing better: property tax bills, charity receipts, medical bills");
     now.push(`Gather: ${gather.join("; ") || "your W-2s and any 1099s"}.`);
     if (paysEstimates() && amount("estimates") > 0) now.push(`The last estimated payment for the year is due ${D.estimate4} (Form 1040-ES).`);
@@ -1299,14 +1350,14 @@ const Taxes = (() => {
     }
     if (kind === "ccorp") steps.push({ title: "The corporation's own return", when: F.filedBy, items: [`A corporation (with a calendar tax year) files Form 1120 itself, by ${F.filedBy}. What it paid you is on your W-2, and its dividends on a 1099-DIV. A tax professional should do this one.`], links: [LINKS.forms] });
     // 4. The federal return
-    const federal = [`File as: ${STATUS_NAMES[status]}${status === "hoh" && married() ? " (\"considered unmarried\": you lived apart from your spouse the last six months, keeping up a home for your child)" : ""}. (The line numbers below are the 2025 Form 1040's: check them against the year's form when it's out.)`];
+    const federal = [`File as: ${STATUS_NAMES[status]}${status === "hoh" && married() ? " (\"considered unmarried\": you lived apart from your spouse the last six months, keeping up a home for your child)" : ""}. ${F.formLines}`];
     const federalLinks = [LINKS.forms];
     for (const [n, w2] of w2s().entries()) federal.push(w2.missing && !w2.box1 ? `W-2 from ${w2.employer || `job ${n + 1}`}: when it comes, box 1 goes on Form 1040 line 1a and box 2 on line 25a.` : `W-2 from ${w2.employer || `job ${n + 1}`}${status === "mfj" ? (w2.whose === "spouse" ? " (your spouse's)" : " (yours)") : ""}${w2.missing ? " (from your last pay stub, until it comes)" : ""}: box 1, ${formatMoney(w2.box1)}, goes on Form 1040 line 1a; box 2, ${formatMoney(w2.box2)}, on line 25a.`);
     if (amount("tips")) federal.push(`Tips not in a W-2's box 1, ${formatMoney(amount("tips"))}: line 1c, with Form 4137 for their Social Security and Medicare tax.`);
     if (amount("interest")) federal.push(`Interest, ${formatMoney(amount("interest"))}: line 2b (Schedule B past $1,500).`);
     if (amount("dividends")) federal.push(`Dividends: ${formatMoney(amount("dividends"))} on line 3b, ${formatMoney(amount("qualified"))} of them qualified on line 3a.`);
     if (has("forms", "b") || has("forms", "s") || v().k1099What === "personal" || v().k1099What === "both") {
-      federal.push(`What you sold: Form 8949 and Schedule D${has("forms", "b") ? ", with each 1099-B or 1099-DA" : ""}${has("forms", "s") ? `, and the home or land on your 1099-S${yes("homeMain") ? ` (a main home's gain up to ${dollars(status === "mfj" ? F.homeSale.mostMfj : F.homeSale.most)} is left out: IRS Publication 523)` : ""}` : ""}${v().k1099What === "personal" || v().k1099What === "both" ? ". Your own used things sold for less than you paid on your 1099-K go on Form 8949 too, so the 1099-K's total isn't taxed (a loss on them doesn't come off other income)" : ""}; then line 7.`);
+      federal.push(`What you sold: Form 8949 and Schedule D${has("forms", "b") ? ", with each 1099-B or 1099-DA" : ""}${has("forms", "s") ? `, and the home or land on your 1099-S${yes("homeMain") ? ` (a main home's gain up to ${dollars(status === "mfj" ? F.homeSale.mostMfj : F.homeSale.most)} is left out: IRS Publication 523)` : ""}` : ""}${v().k1099What === "personal" || v().k1099What === "both" ? ". Your own used things sold for less than you paid on your 1099-K go on Form 8949 too, so the 1099-K's total isn't taxed (a loss on them doesn't come off other income)" : ""}; then line 7a.`);
       federalLinks.push(LINKS.f8949);
       if (has("forms", "s") && yes("homeMain")) federalLinks.push(LINKS.homeSale);
     }
@@ -1315,25 +1366,25 @@ const Taxes = (() => {
     if (amount("benefits")) federal.push(`Social Security or Railroad Retirement, ${formatMoney(amount("benefits"))}: line 6a, and the taxable part (the 1040 instructions' worksheet) on 6b.`);
     if (amount("unemployment")) federal.push(`Unemployment, ${formatMoney(amount("unemployment"))}: Schedule 1, line 7.`);
     if (has("forms", "g")) federal.push("A state tax refund on your 1099-G is income only if you itemized last year and it lowered your tax (Schedule 1, line 1).");
-    if (amount("gambling")) federal.push(`Gambling winnings, ${formatMoney(amount("gambling"))}: Schedule 1, line 8b. ${amount("gamblingLosses") ? `Losses come off only if you itemize: ${F.gamblingLosses}% of them, up to the winnings (Schedule A, line 16).` : ""}`.trim());
+    if (amount("gambling")) federal.push(`Gambling winnings, ${formatMoney(amount("gambling"))}: Schedule 1, line 8b. ${amount("gamblingLosses") ? `Losses come off only if you itemize: ${F.gamblingLosses}% of them, up to the winnings (Schedule A, line 17a).` : ""}`.trim());
     if (amount("miscIncome")) federal.push(`Your 1099-MISC, ${formatMoney(amount("miscIncome"))}: rent and royalties on Schedule E, prizes and other income on Schedule 1, line 8.`);
-    if (amount("canceledDebt") || has("forms", "c")) { federal.push(`Canceled debt${amount("canceledDebt") ? `, ${formatMoney(amount("canceledDebt"))} taxable` : ""}: Schedule 1, line 8c; an exclusion (being insolvent, a bankruptcy, a main home's mortgage) goes on Form 982.`); federalLinks.push(LINKS.f982); }
+    if (amount("canceledDebt") || has("forms", "c")) { federal.push(`Canceled debt${amount("canceledDebt") ? `, ${formatMoney(amount("canceledDebt"))} taxable` : ""}: Schedule 1, line 8c; an exclusion (being insolvent, or a bankruptcy) goes on Form 982. A main home's mortgage isn't left out anymore, unless the deal was in writing before 2026.`); federalLinks.push(LINKS.f982); }
     if (has("forms", "sa")) { federal.push(`HSA or MSA money taken out: Form 8889${amount("hsaOut") ? `; the ${formatMoney(amount("hsaOut"))} not for medical costs is income${estimate.payoutTax && !(Math.min(amount("age65"), 2) > 0) ? `, with ${F.hsaPayout}% more` : ""}` : ""}.`); federalLinks.push(LINKS.f8889); }
     if (has("forms", "q")) federal.push(`529 or Coverdell money taken out${amount("q529") ? `: its taxable part, ${formatMoney(amount("q529"))}, on Schedule 1, line 8z, usually with ${F.earlyPayout}% more (Form 5329)` : ": nothing to report when it all went to qualified education (keep the receipts)"}.`);
     if (amount("noFormOther") + markedIncome() > 0) federal.push("Other income with no form: Schedule 1, line 8 (things sold for profit on Schedule D, rent on Schedule E).");
     if (onSchedC()) {
       const lines = business ? scheduleCLines() : null;
-      const businessItems = [`Schedule C: ${formatMoney(business ? business.revenue + amount("noFormWork") : amount("bizIncome") + amount("noFormWork"))} taken in (line 1)${lines ? `; its costs by line: ${lines.lines.map(line => `line ${line.id === "cogs" ? "4 (cost of goods sold)" : line.id}, ${line.name}: ${formatMoney(line.total)}`).join("; ") || "pick each title's line on this page"}` : `, ${formatMoney(amount("bizExpenses"))} in costs`}.`];
+      const businessItems = [`Schedule C: ${formatMoney(business ? business.revenue + amount("noFormWork") : amount("bizIncome") + amount("noFormWork"))} taken in (line 1)${lines ? `; its costs by line: ${lines.lines.map(line => `line ${line.id === "cogs" ? "4 (cost of goods sold)" : line.line}, ${line.name}: ${formatMoney(line.total)}`).join("; ") || "pick each title's line on this page"}` : `, ${formatMoney(amount("bizExpenses"))} in costs`}.`];
       if (lines && lines.unpicked) businessItems.push(`${formatMoney(lines.unpicked)} of costs have no Schedule C line picked yet (the estimate counts them as costs).`);
       if (lines && lines.personal) businessItems.push(`${formatMoney(lines.personal)} you marked as not business expenses is left out.`);
       if (amount("miles")) {
         const { all, later, cost } = businessMiles(F);
         const raised = later ? `${centsOf(F.mileageLater.business)} cents (from ${F.mileageLater.from} on)` : "";
         const rates = later === 0 ? ` at ${centsOf(F.mileage)} cents` : later === all ? ` at ${raised}` : `, ${all - later} at ${centsOf(F.mileage)} cents and ${later} at ${raised},`;
-        businessItems.push(`Car: ${all} business miles${rates} is ${formatMoney(cost)} (line 9; Part IV asks about the car).`);
+        businessItems.push(`Car: ${all} business miles${rates} is ${formatMoney(cost)} (line 9; Part IV asks about the car). The business's part of the interest on its loan is besides that: line 16b.`);
       }
       if (amount("office")) businessItems.push(`Home office, the simple way: ${Math.min(amount("office"), F.homeOffice.mostFeet)} square feet at ${dollars(F.homeOffice.perFoot)} (line 30).`);
-      businessItems.push("Then Schedule SE for self-employment tax, and Form 8995 for the qualified business income deduction.");
+      businessItems.push("Then Schedule SE for self-employment tax, and Form 8995 for the qualified business income deduction (line 13b).");
       federal.push(...businessItems);
     } else if (amount("noFormWork") > 0) {
       federal.push(`Work you did for yourself with no form, ${formatMoney(amount("noFormWork"))}: a Schedule C of its own (apart from the business's return), then Schedule SE for self-employment tax.`);
@@ -1344,31 +1395,38 @@ const Taxes = (() => {
     if (has("situations", "farm")) { federal.push(`Your farm${amount("farmNet") ? `, ${formatMoney(amount("farmNet"))}` : ""}: Schedule F, then Schedule SE. A farmer who files and pays by March 1 skips the estimated payments.`); federalLinks.push(LINKS.scheduleF); }
     if (has("situations", "alimony")) federal.push(`Alimony (a divorce finalized before 2019)${amount("alimonyIn") ? `: ${formatMoney(amount("alimonyIn"))} received on Schedule 1, line 2a` : ""}${amount("alimonyOut") ? `${amount("alimonyIn") ? ";" : ":"} ${formatMoney(amount("alimonyOut"))} paid on Schedule 1, line 19a, with your ex-spouse's Social Security number` : ""}. Child support is never income or a deduction.`);
     if (has("situations", "foreign")) { federal.push("Income from abroad is taxed too: Form 2555 can leave out wages earned abroad (living there most of the year), or Form 1116 gives a credit for foreign tax paid. Foreign accounts that together passed $10,000 at any time need an FBAR (FinCEN Form 114, filed online, due with your return, extended to October 15 by itself), and larger ones Form 8938. Living abroad on the due date gives until June 15 to file."); federalLinks.push(LINKS.f2555, LINKS.fbar); }
-    if (has("situations", "military")) { federal.push("Military: pay in a combat zone is left out of income (W-2 box 12 code Q shows it, and you can still count it for the earned income credit), active duty's moving costs for orders come off income (Form 3903), and serving in a combat zone extends your deadlines."); federalLinks.push(LINKS.military); }
+    if (has("situations", "military")) { federal.push("Military: pay in a combat zone is left out of income (W-2 box 12 code Q shows it, and you can still count it for the earned income credit), active duty's moving costs for orders come off income (Form 3903; from 2026, the intelligence community's too), and serving in a combat zone extends your deadlines."); federalLinks.push(LINKS.military); }
     if (has("situations", "childInvest")) { federal.push(`A child's investment income past ${dollars(F.kiddie)} is taxed at your rate: Form 8615 on the child's return, or Form 8814 to put it on yours.`); federalLinks.push(LINKS.f8615); }
-    if (has("situations", "disaster")) { federal.push("Losses in a federally declared disaster: Form 4684 (and the IRS may have given your area more time to file: check its disaster relief page)."); federalLinks.push(LINKS.f4684); }
+    if (has("situations", "disaster")) { federal.push("Losses in a declared disaster (a federal one, or from 2026 a state's): Form 4684 (and the IRS may have given your area more time to file: check its disaster relief page)."); federalLinks.push(LINKS.f4684); }
     if (has("situations", "clergy")) federal.push("Clergy: a housing allowance is left out of income tax but counted for self-employment tax on your ministry pay (Schedule SE), unless you've an approved exemption (Form 4361).");
     if (amount("formWithheld")) federal.push(`Federal tax taken out on your 1099s and other forms, ${formatMoney(amount("formWithheld"))}: line 25b.`);
     if (amount("estimates") + amount("lastRefund")) federal.push(`Estimated payments, and last year's refund put toward this year, ${formatMoney(amount("estimates") + amount("lastRefund"))}: line 26.`);
-    if (estimate.householdTax) federal.push(`Schedule H: household employment taxes, about ${formatMoney(estimate.householdTax)} by the estimate, added to your return's tax.`);
-    if (estimate.itemizing) federal.push(`Itemize on Schedule A (${formatMoney(estimate.itemized)}, more than the ${formatMoney(estimate.standard)} standard deduction).`);
+    if (estimate.householdTax) federal.push(`Schedule H: household employment taxes, about ${formatMoney(estimate.householdTax)} by the estimate, added to your return's tax.${yes("householdQuarter") && F.household.futaCut[v().homeState] ? ` (${Calendars.STATE_TABLES[v().homeState].name} hasn't repaid its federal unemployment loan, so employers there owe ${F.household.futaCut[v().homeState]}% more of each worker's first ${dollars(F.household.futaWage)} for ${A.year}.)` : ""}`);
+    // (What comes off income)
+    if (amount("educatorCost")) federal.push(`Classroom costs, ${formatMoney(amount("educatorCost"))}: Schedule 1, line 11, up to ${dollars(F.educator)} for each teacher${estimate.educatorItemized ? (estimate.itemizing ? `; the other ${formatMoney(estimate.educatorItemized)} on Schedule A, line 17k` : " (the rest only counts if you itemize)") : ""}.`);
+    if (amount("hsa")) { federal.push(`HSA contributions you made yourself, ${formatMoney(amount("hsa"))}: Form 8889, then Schedule 1, line 13.`); if (!has("forms", "sa")) federalLinks.push(LINKS.f8889); }
+    if (amount("ira")) federal.push(`Traditional IRA contributions, ${formatMoney(amount("ira"))}: Schedule 1, line 20. With a retirement plan at work, less of it may count (Form 8606 keeps track of what doesn't).`);
+    if (estimate.itemizing) federal.push(`Itemize on Schedule A (${formatMoney(estimate.itemized)}, more than the ${formatMoney(estimate.standard)} standard deduction): line 12e.`);
     // (Itemized deductions past the standard deduction can still leave more taxed: say why the estimate didn't itemize)
     else if (estimate.itemized > estimate.standard) {
       const why = [estimate.charityNoItemize ? `the ${formatMoney(estimate.charityNoItemize)} of gifts to charity you can take without itemizing` : "", estimate.cutIfItemized ? `itemized deductions' cut in the 37% bracket (${formatMoney(estimate.cutIfItemized)})` : ""].filter(Boolean);
       federal.push(`Take the standard deduction: ${formatMoney(estimate.standard)}. Itemizing your ${formatMoney(estimate.itemized)} wouldn't leave less of your income taxed${why.length ? `, counting ${why.join(" and ")}` : ""}.`);
     }
-    else federal.push(`Take the standard deduction: ${formatMoney(estimate.standard)}.`);
+    else federal.push(`Take the standard deduction: ${formatMoney(estimate.standard)}, on line 12e.`);
+    if (estimate.charityNoItemize) federal.push(`Gifts of money to charity: ${formatMoney(estimate.charityNoItemize)} counts without itemizing, on line 12f (keep the receipts).`);
     if (status === "mfs") federal.push("Filing separately: if your spouse itemizes, you have to too.");
-    if (estimate.lines.some(([words]) => words.startsWith("The new deductions"))) federal.push("The new deductions go on Schedule 1-A: 65 and older, tips, overtime, and car loan interest (with the VIN), whichever fit.");
-    if (amount("kids") || amount("olderKids") || amount("otherDeps")) federal.push("Children and other dependents: Schedule 8812 for the Child Tax Credit and the credit for other dependents.");
-    if (yes("childCare")) federal.push(`Child and dependent care: Form 2441, with each provider's taxpayer ID${status === "mfs" ? " (not on a separate return, unless you lived apart from your spouse the last six months)" : estimate.careCredit ? "" : " (the credit needs earned income: wages or self-employment)"}.`);
-    if (estimate.eitc) federal.push("The earned income credit: the 1040 instructions' worksheet and table (Schedule EIC with children).");
+    if (estimate.lines.some(([words]) => words.startsWith("The new deductions"))) federal.push(`The new deductions, ${formatMoney(estimate.schedule1A)}, go on Schedule 1-A, then line 13a: 65 and older, tips, overtime, and car loan interest (with the VIN), whichever fit.`);
+    if (amount("kids") || amount("olderKids") || amount("otherDeps")) federal.push("Children and other dependents: Schedule 8812 for the Child Tax Credit and the credit for other dependents (line 19, and line 28 for what's paid past your tax).");
+    if (amount("kids")) { federal.push("A child who's a U.S. citizen born from 2025 through 2028 can get $1,000 from the government, once, in a Trump Account. It has to be asked for: Form 4547, sent with your return or online."); federalLinks.push(LINKS.f4547); }
+    if (yes("childCare")) federal.push(`Child and dependent care: Form 2441, with each provider's taxpayer ID${status === "mfs" ? " (not on a separate return, unless you lived apart from your spouse the last six months)" : estimate.careCredit ? "" : status === "mfj" ? " (the credit needs earned income from each of you: wages or self-employment, unless one of you was a full-time student or couldn't care for themselves)" : " (the credit needs earned income: wages or self-employment)"}.`);
+    if (estimate.eitc) federal.push("The earned income credit: the 1040 instructions' worksheet and table (Schedule EIC with children), then line 27a.");
     if (has("forms", "tuition")) {
       const notYours = status === "mfs" ? " (not on a separate return)" : yes("claimed") ? " (when someone claims you as a dependent, only they can take these credits: if no one does, you can)" : !estimate.creditSsn ? " (they need a Social Security number valid for work: yours, or one of yours on a joint return)" : "";
       federal.push(`College costs (1098-T): Form 8863${estimate.aotc || estimate.llc ? ` for the education credits (the estimate has ${formatMoney(estimate.aotc + estimate.llc)})` : " for the education credits"}${notYours}. It asks for the school's EIN (on its 1098-T), and a student who's your dependent needs a Social Security number too.`);
       federalLinks.push(LINKS.f8863);
     }
-    if (has("forms", "marketplace")) { federal.push("A Marketplace plan (1095-A): Form 8962 settles the premium tax credit. You can't finish the return without it."); federalLinks.push(LINKS.f8962); }
+    if (estimate.eitc || estimate.additionalChild || estimate.aotcRefundable) federal.push("New for 2026, Schedule 3-A (line 32b): it goes with any return that has the earned income credit, the additional child tax credit, or the American opportunity credit's refundable part. It asks if you (or your spouse, filing jointly) are a U.S. citizen or national, or a \"qualified alien\" (such as a green card holder, a refugee, or someone granted asylum). If neither of you is, these credits can still lower your tax, but what's past it isn't paid.");
+    if (has("forms", "marketplace")) { federal.push("A Marketplace plan (1095-A): Form 8962 settles the premium tax credit. You can't finish the return without it. From 2026, all of any extra that was paid ahead for you is paid back, and there's no credit with income past 400% of the federal poverty line."); federalLinks.push(LINKS.f8962); }
     if (has("forms", "studentLoan")) federal.push(yes("claimed") ? "Student loan interest can't come off your income while someone can claim you as a dependent." : status === "mfs" ? "Student loan interest can't come off your income on a separate return." : "Student loan interest: Schedule 1, line 21.");
     if (estimate.niit) federal.push(`Investment income past the net investment income tax's threshold: Form 8960 (about ${formatMoney(estimate.niit)} by the estimate).`);
     federal.push(`File by ${F.filedBy}.`);
@@ -1752,7 +1810,7 @@ const Taxes = (() => {
   function linesControl() {
     const box = el("div", "taxesLines");
     box.append(el("p", "panelHint", "Each line you pick is kept with the budget (not just in this browser), like the business's other settings, so anyone the budget is shared with sees it."));
-    const options = [{ value: "", label: "Pick a line" }, ...SCHEDULE_C_LINES.map(line => ({ value: line.id, label: line.id === "cogs" || line.id === "personal" ? line.name : `Line ${line.id}: ${line.name}` }))];
+    const options = [{ value: "", label: "Pick a line" }, ...SCHEDULE_C_LINES.map(line => ({ value: line.id, label: line.id === "cogs" || line.id === "personal" ? line.name : `Line ${line.line || line.id}: ${line.name}` }))];
     for (const item of expenseTitles()) {
       const row = el("div", "taxesScanRow");
       const pick = BudgetUI.selectField({ label: `Schedule C line for ${item.title}`, options, value: item.line });
@@ -1984,7 +2042,7 @@ const Taxes = (() => {
     if (estimate.state) {
       const s = estimate.state;
       card.append(el("p", "taxesEstimateResult", s.none ? `${s.name}: no state income tax on wages (estimate)` : s.result >= 0 ? `${s.name}, a rough estimate: a refund of about ${formatMoney(s.result)}` : `${s.name}, a rough estimate: about ${formatMoney(-s.result)} owed`),
-        el("p", "panelHint", `The state's estimate is rougher still: it works your federal adjusted gross income through the state's ${A.year} withholding rules, and leaves out its own deductions, credits, and local taxes.`));
+        el("p", "panelHint", `The state's estimate is rougher still: it puts your federal adjusted gross income through the state's ${A.year} tax brackets, standard deduction, and personal credits, and leaves out what else the state takes off (such as for retirement or military pay), its other credits, and ${s.county ? `the difference if your county's tax isn't ${s.county}%, most counties' rate, which it counts` : "city and county taxes"}.`));
     }
     const left = el("details", "taxesWhy");
     left.append(el("summary", "", "What the estimate leaves out"));
