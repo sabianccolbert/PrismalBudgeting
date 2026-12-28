@@ -1,0 +1,43 @@
+/* Ask Bob's speed test (bob-test.html), a page by itself: it has none of the site's other sheets, only Prismal's colors */
+@font-face {
+  font-family: "Main Font";
+  src: url("/Fonts/MainFont-Latin.woff2?v=854a3379ad") format("woff2");
+  font-display: swap;
+}
+:root { color-scheme: dark; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  padding: calc(20px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  background: #05041d;
+  color: #cfd1e8;
+  font: 16px/1.5 "Main Font", sans-serif;
+}
+main { max-width: 620px; margin: 0 auto; }
+h1 { margin: 0 0 12px; color: #ffffff; font-size: 24px; font-weight: 400; line-height: 1.25; }
+ol { margin: 0 0 20px; padding-left: 24px; }
+li { margin: 6px 0; }
+a { color: #a9b8ff; }
+button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid #7577b4;
+  border-radius: 14px;
+  background: #1c1d52;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+button.start { width: 100%; border-color: #4453e0; background: #4453e0; font-size: 18px; }
+button:disabled { opacity: 0.55; cursor: default; }
+:is(button, a):focus-visible { outline: 3px solid #46c8ff; outline-offset: 2px; }
+progress { display: block; width: 100%; height: 12px; margin: 18px 0 0; accent-color: #46c8ff; }
+#testStatus { min-height: 24px; margin: 14px 0; color: #ffffff; }
+table { width: 100%; border-collapse: collapse; }
+caption { padding: 0 0 6px; color: #ffffff; text-align: left; }
+th, td { padding: 8px 6px; border-bottom: 1px solid #3a3b66; font-weight: 400; text-align: left; vertical-align: top; }
+thead th, tbody td { color: #ffffff; }
+tbody td { font-variant-numeric: tabular-nums; }
+tfoot td { border: 0; color: #b4b6d0; font-size: 13px; overflow-wrap: anywhere; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.small { font-size: 14px; }
