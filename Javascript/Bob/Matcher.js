@@ -9,6 +9,9 @@
 //            ask      a few are close: "Did you mean ...?", with tools as the buttons
 //            decline  nothing is near enough: tools are the nearest
 //   crisis   the crisis line comes first, whatever else he answers
+// Several ways of asking can be one tool's ("how much did I spend" and "what was my biggest cost"): each way keeps its own
+// examples and keywords, the pick is between tools, and what it names is the way, so the tool knows what to say first.
+// index.tools[way].in is the tool a way is part of (none when it's a tool of its own).
 // index is Bob Tools/index.json, and points and layer are the two files beside it, made with it. Everything is in this one
 // file, since a file it imported would have no fingerprint of its own and could be an old copy.
 
@@ -107,6 +110,7 @@ export const crisisWords = (text) => {
 // ---- The pick ----
 
 const isGuide = (tool) => tool.startsWith("Page guides/");
+const GUIDES = "Page guides"; // Every page's guide, as the one tool they're picked as
 export const SHARED = "Page guides/Shared set"; // What the guides' questions have in common ("how do I ...")
 export const CRISIS_TOOL = "About Bob/Crisis";
 
@@ -124,12 +128,13 @@ function apart(ranked, alike, many) {
   return found;
 }
 
-// The tool a question is for, from how near it is to each
-//   kinds   Map(tool -> its kind), and alike(a, b): whether two answer alike
-//   close   Map(set -> how near its examples are, weighed with the layer)
-//   guide   how near the page guides are as a whole
+// The tool a question is for, from how near it is to each. A tool is named by the way it was asked: the nearest of its ways
+//   kinds   Map(way -> its kind), and alike(a, b): whether two answer alike
+//   ways    Map(tool -> its ways); a page's guide is a way of GUIDES
+//   close   Map(way -> how near its examples are, weighed with the layer)
+//   whole   Map(tool -> how near its ways are together)
 //   about   Map(guide -> how near its description is), which only tells one guide from another
-//   batch   Map(tool -> how much its keywords in the question say)
+//   batch   Map(way -> how much its keywords in the question say)
 //   form    whether it asks where something is or how to do it
 //   crisis  how near the crisis tool is
 // The settings, which the routing test sets:
@@ -140,21 +145,16 @@ function apart(ranked, alike, many) {
 //   bar, barAlone   how near the first must be, with a keyword found and with none
 //   margin, sure    how far ahead of the next it must be to run, and to run without asking if he got it right
 //   crisis          how near the crisis tool must be for the crisis line to come first
-export function pick({ close, guide, about, batch, form, crisis, kinds, alike, settings }) {
-  const most = Math.max(...batch.values(), 0);
-  const start = (tool) => batch.has(tool) ? settings.batch + settings.rank * batch.get(tool) / most : 0;
-  const named = Math.max(...[...batch].filter(([tool]) => isGuide(tool)).map(([, weight]) => weight), 1e-9);
-  const ranked = [];
-  let page = null;
-  for (const [tool, kind] of kinds) {
-    if (tool === CRISIS_TOOL) continue;
-    if (isGuide(tool)) {
-      // The guides' ways of asking are shared, and the page or part named says which one
-      const which = close.get(tool) + about.get(tool) + settings.page * (batch.get(tool) || 0) / named;
-      if (!page || which > page.which) page = { tool, which };
-    } else ranked.push({ tool, meaning: close.get(tool), score: close.get(tool) + start(tool) - (kind === "topic" ? settings.topic : 0) });
-  }
-  if (page) ranked.push({ tool: page.tool, meaning: guide, score: guide + start(page.tool) + (form && batch.has(page.tool) ? settings.form : 0) });
+export function pick({ close, whole, about, batch, form, crisis, kinds, ways, alike, settings }) {
+  const named = Math.max(...[...batch].filter(([way]) => isGuide(way)).map(([, weight]) => weight), 1e-9);
+  // (The guides' ways of asking are shared, and the page or part named says which one)
+  const nearness = (way) => isGuide(way) ? close.get(way) + about.get(way) + settings.page * (batch.get(way) || 0) / named : close.get(way);
+  const ranked = [...ways].map(([tool, mine]) => {
+    const way = mine.reduce((one, other) => nearness(other) > nearness(one) ? other : one);
+    return { tool: way, meaning: whole.get(tool), weight: tool === GUIDES ? batch.get(way) || 0 : mine.reduce((sum, one) => sum + (batch.get(one) || 0), 0), topic: mine.every(one => kinds.get(one) === "topic") };
+  });
+  const most = Math.max(...ranked.map(one => one.weight));
+  for (const one of ranked) one.score = one.meaning + (one.weight ? settings.batch + settings.rank * one.weight / most : 0) + (form && one.weight && isGuide(one.tool) ? settings.form : 0) - (one.topic ? settings.topic : 0);
   ranked.sort((a, b) => b.score - a.score);
   const [first] = ranked, tools = apart(ranked, alike, 3), lifeline = crisis >= settings.crisis;
   if (first.meaning < (batch.size ? settings.bar : settings.barAlone)) return { does: "decline", tools, ranked, crisis: lifeline };
@@ -178,9 +178,13 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   const names = Object.keys(sets), wide = SIZE + 1; // (Each set's row in the layer: its numbers, then one added to them all)
   const kinds = new Map(Object.entries(index.tools).map(([tool, { kind }]) => [tool, kind]));
   const list = keywordList(index.keywords);
-  const alike = (a, b) => a === b || areas.some(area => area.includes(a) && area.includes(b));
-  const whole = names.reduce((sum, name) => sum + sets[name], 0);
-  if (points && (points.length !== (whole + guides.length) * SIZE || !layer?.length || layer.length % wide || layer.length > names.length * wide)) throw new Error("Bob's files don't belong together");
+  const toolOf = (way) => isGuide(way) ? GUIDES : index.tools[way]?.in || way;
+  const ways = new Map();
+  for (const way of kinds.keys()) if (way !== CRISIS_TOOL) ways.set(toolOf(way), [...(ways.get(toolOf(way)) || []), way]);
+  const same = (a, b) => toolOf(a) === toolOf(b);
+  const alike = (a, b) => same(a, b) || areas.some(area => area.includes(a) && area.includes(b));
+  const many = names.reduce((sum, name) => sum + sets[name], 0);
+  if (points && (points.length !== (many + guides.length) * SIZE || !layer?.length || layer.length % wide || layer.length > names.length * wide)) throw new Error("Bob's files don't belong together");
 
   const dot = (meaning, row) => {
     let sum = 0;
@@ -214,24 +218,26 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
 
   // What a question says and means, before anything is weighed
   const look = (text, meaning) => ({
-    near: nearest(meaning), odds: likely(meaning), about: new Map(guides.map((tool, at) => [tool, dot(meaning, whole + at)])),
+    near: nearest(meaning), odds: likely(meaning), about: new Map(guides.map((tool, at) => [tool, dot(meaning, many + at)])),
     batch: batchOf(text, list, isWord), form: asksGuide(text)
   });
 
   // The points and the layer together (mix: how much the layer counts). A tool with few examples starts a little ahead, by
   // what having few costs it
-  const guideSets = names.filter(isGuide);
   function weigh(seen, mix = settings.mix) {
-    const { near, odds } = seen;
+    const { near, odds } = seen, from = new Map(names.map(name => [name, near.get(name) + (index.tools[name]?.start || 0)]));
+    // (A tool is as near as the nearest of its ways, and as likely as they are together)
+    const together = (mine) => Math.max(...mine.map(name => from.get(name))) + mix * Math.log(mine.reduce((sum, name) => sum + Math.exp(odds.get(name)), 0));
     return {
-      ...seen, close: new Map(names.map(name => [name, near.get(name) + (index.tools[name]?.start || 0) + mix * odds.get(name)])),
-      guide: Math.max(...guideSets.map(name => near.get(name))) + mix * Math.log(guideSets.reduce((sum, name) => sum + Math.exp(odds.get(name)), 0)),
+      ...seen, close: new Map(names.map(name => [name, from.get(name) + mix * odds.get(name)])),
+      whole: new Map([...ways].map(([tool, mine]) => [tool, together(tool === GUIDES ? names.filter(isGuide) : mine)])),
       crisis: near.get(CRISIS_TOOL)
     };
   }
-  const choose = (weighed, over) => pick({ ...weighed, kinds, alike, settings: over ? { ...settings, ...over } : settings });
+  const choose = (weighed, over) => pick({ ...weighed, kinds, ways, alike, settings: over ? { ...settings, ...over } : settings });
 
-  // The keywords alone: the three tools they say most about. (Asking where or how, a guide counts double)
+  // The keywords alone: the three tools they say most about, each named by the way they say most. (Asking where or how, a
+  // guide counts double)
   function byKeywords(text) {
     const batch = batchOf(text, list, isWord), form = asksGuide(text);
     const ranked = [...batch].filter(([tool]) => tool !== CRISIS_TOOL).map(([tool, weight]) => ({ tool, score: weight * (form && isGuide(tool) ? 2 : 1) })).sort((a, b) => b.score - a.score);
@@ -274,7 +280,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
     } else if (after && many < 9) {
       const chat = first.startsWith("About Bob/") && (clear || many < 4);
       if (WHY.test(plainOf(text))) return { what: "followup", asks: "why", crisis: false };
-      if (only || (!chat && (did.talk === "Follow-ups" || (opensFollowUp(text) && !clear) || (many < 4 && !asks && (first === after || !clear))))) return { what: "followup", asks: "change", crisis: false };
+      if (only || (!chat && (did.talk === "Follow-ups" || (opensFollowUp(text) && !clear) || (many < 4 && !asks && (same(first, after) || !clear))))) return { what: "followup", asks: "change", crisis: false };
       if (!chat && REFERS.test(plainOf(text))) return { what: "followup", asks: "more", crisis: false };
     }
     const parts = partsOf(text);
@@ -286,7 +292,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
     }
     return { what: "question", ...did };
   }
-  return { match, hear, look, likely, weigh, choose, alike, kinds };
+  return { match, hear, look, likely, weigh, choose, same, alike, kinds, ways };
 }
 
 // ---- Replies, follow-ups, and several parts ----
@@ -317,6 +323,15 @@ export function buttonOf(reply, buttons) {
   if (/\bmiddle\b/.test(plain) && buttons.length === 3) return 2;
   const at = PLACES.findIndex(pattern => pattern.test(plain));
   return at >= 0 && at < buttons.length ? at + 1 : 0;
+}
+
+// Which sections of a tool a question names. A tool with a lot in it answers with those, or with the best one when none is
+// named, and offers the rest as buttons. list: [{ id, words: [...] }], any of the words asking for it (each by its stem, or
+// as it is when it's a phrase). section: the one a button asked for
+export function sectionsNamed(asked, list, section = "") {
+  if (section) return list.filter(one => one.id === section);
+  const words = wordsOf(asked), stems = new Set(words.map(stem)), text = ` ${words.join(" ")} `;
+  return list.filter(one => one.words.some(word => (word.includes(" ") ? text.includes(` ${word} `) : stems.has(stem(word)))));
 }
 
 // Words that open a change to the last question ("what about last month", "and gas"), or ask how it was worked out

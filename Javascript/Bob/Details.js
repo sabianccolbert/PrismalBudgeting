@@ -11,8 +11,8 @@
 //   today      "YYYY-MM-DD", the budget's day
 //   holidays   [{ day, title }], as Holidays.between gives them, for the years around it
 //   paydays    ["YYYY-MM-DD"], the last one or two and the next few
-//   names      [{ name, kind, next }]: entries, recurring entries, goals, accounts, wavelengths, gems, and crystals (next:
-//              the day it comes next, "YYYY-MM-DD", when it's known)
+//   names      [{ name, kind, next, last }]: entries, recurring entries, goals, accounts, wavelengths, gems, and crystals
+//              (next and last: the day it comes next and the last one it came, "YYYY-MM-DD", when they're known)
 //   states     { TX: "Texas" }
 // A date found is { from, to, said, out }, both ends counted. Either end is null when the question leaves it open ("after
 // Friday"), and the tool decides what that means. lean says which way a day with no year goes: "past" (the last one, this
@@ -106,7 +106,7 @@ export function masked(text) {
 
 // ---- A question as words ----
 
-const PIECE = /(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)|(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?!\d)|(\d{1,2})\/(\d{1,2})(?![\d/])|\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|\d+(?:\.\d+)?|\.\d+|(?<!\p{L})\p{L}{1,2}&\p{L}+|\p{L}+(?:'\p{L}+)*|[^\s\p{L}\p{N}]/gu;
+const PIECE = /(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)|(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?!\d)|(\d{1,2})\/(\d{1,2})(?![\d/])|\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|\d+(?:\.\d+)?|\.\d+|\p{L}{1,2}&\p{L}+|\p{L}+(?:'\p{L}+)*|[^\s\p{L}\p{N}]/gu;
 
 // [{ word, raw, from, to, glued (no space before it), n (a number's value), date ({ year, month, day }) }]
 function pieces(text) {
@@ -207,12 +207,12 @@ const FRAME = new Set(("a an the of on for at to from in into with by as is are 
   + "how hows much many what whats when whens where wheres which who why whether can could would should will wont shall may might must let lets please pls plz thanks thank hey hi hello yo ok okay so well um uh umm uhh just really actually even still ever yet now then also too again only about around like got get gets getting gotten give gives show shows showing tell see look looking find finds search pull bring list lists want wanna need know wondering "
   + "spend spends spending spent pay pays paid paying cost costs costing costed buy bought purchase purchased drop dropped blow blown blew shell shelled fork forked went go goes going gone made make makes making earn earned earning receive received money cash dollars dollar bucks total totals totaled totalled sum amount amounts altogether overall combined all any anything everything every each entry entries transaction transactions charge charges charged record records recorded thing things stuff one ones time times "
   + "howd howm whend whyd whys whatd whatll wheres itll thatll theyll wed youd theyd thats theres heres ive weve theyve started starting keeps keep kept trying try higher lower bigger smaller happen happens happened total scheduled "
-  + "far lately recently sofar bob compare compared compared comparing comparison versus vs than more less fewer up down out-of difference between same not no dont didnt havent hasnt isnt wasnt never if or and but plus put toward towards run ran racked rack whole entire period last next past previous current since until till through during before after over under per most least biggest largest highest top average usually normally called named titled word words say says said containing").split(" "));
+  + "far lately recently sofar bob compare compared compared comparing comparison versus vs than more less fewer up down out-of difference between same not no dont doesnt didnt havent hasnt hadnt isnt arent wasnt werent cant couldnt shouldnt wouldnt whered whod never if or and but plus put toward towards run ran racked rack whole entire period last next past previous current since until till through during before after over under per most least biggest largest highest top average usually normally called named titled word words say says said containing").split(" "));
 // Words that say what kind of thing it is, and nothing more when they're alone: "electric bill" is about something
 const KIND = new Set("add payment payments bill bills deposit deposits income expense expenses balance budget calendar due coming paycheck paychecks purchases purchase savings category categories items item cost paid".split(" "));
-const LEAVE = [["not", "counting"], ["not", "including"], ["other", "than"], ["apart", "from"], ["aside", "from"], ["leaving", "out"], ["leave", "out"], ["but", "not"], ["outside", "of"], ["except", "for"], ["except"], ["besides"], ["without"], ["excluding"], ["exclude"], ["minus"], ["ignoring"], ["ignore"]];
+const LEAVE = [["wasnt", "from"], ["isnt", "from"], ["werent", "from"], ["arent", "from"], ["not", "from"], ["not", "counting"], ["not", "including"], ["other", "than"], ["apart", "from"], ["aside", "from"], ["leaving", "out"], ["leave", "out"], ["but", "not"], ["outside", "of"], ["except", "for"], ["except"], ["besides"], ["without"], ["excluding"], ["exclude"], ["minus"], ["ignoring"], ["ignore"]];
 const NOTS = /^(not|never|isnt|arent|wasnt|werent|dont|doesnt|didnt|havent|hasnt|hadnt|wont|wouldnt|cant|cannot|aint|unpaid)$/;
-const STATUSES = [[/\b(married )?(filing |file )?separate(ly)?\b|\bmfs\b/, "separate"], [/\bhead of (the )?house ?hold\b|\bhoh\b/, "head"], [/\b(qualifying )?(surviving spouse|widow(er)?)\b/, "widowed"], [/\b(married|joint(ly)?|mfj|my (husband|wife|spouse) and (i|me))\b/, "married"], [/(?<!\b(every|each|a|my|one) )\bsingle\b(?! (day|week|month|year|entry|thing|time|one|payment|bill|expense|penny|dollar))|\ba single (person|filer|adult|mom|dad|parent|man|woman|taxpayer)\b|\bunmarried\b|\bnot married\b/, "single"]];
+const STATUSES = [[/\b(married )?(filing |file )?separate(ly)?\b|\bmfs\b/, "separate"], [/\bhead of (the )?house ?hold\b|\bhoh\b/, "head"], [/\b(qualifying )?(surviving spouse|widow(er)?)\b/, "widowed"], [/\b(married|joint(ly)?|mfj|my (husband|wife|spouse) and (i|me))\b/, "married"], [/(^\s*|[^\s\w']\s*|(^|[^\w'])(?!(every|each|a|my|one) )[\w']+ )single\b(?! (day|week|month|year|entry|thing|time|one|payment|bill|expense|penny|dollar))|\ba single (person|filer|adult|mom|dad|parent|man|woman|taxpayer)\b|\bunmarried\b|\bnot married\b/, "single"]];
 // A state's two letters that are also words, so only capitals count
 const WORDY = /^(in|or|me|hi|ok|oh|la|ma|pa|de|co|id|al|ar|mo|ms|mt|nd|ne|ct|va|ga|wa)$/;
 // Words in a goal's or an account's name that many share, so they don't name one
@@ -244,28 +244,39 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
   const holidayIn = (title, year) => (budget.holidays || []).filter(item => item.title === title && item.day.startsWith(`${year}-`)).map(item => timeOf(item.day))[0];
 
   // The names compiled once
-  const names = (budget.names || []).map(({ name, kind, next }) => ({ name, kind, next, words: pieces(clean(name).toLowerCase()).map(one => one.word).filter(word => /[\p{L}\p{N}]/u.test(word)) })).filter(one => one.words.length);
+  const names = (budget.names || []).map(({ name, kind, next, last }) => ({ name, kind, next, last, words: pieces(clean(name).toLowerCase()).map(one => one.word).filter(word => /[\p{L}\p{N}]/u.test(word)) })).filter(one => one.words.length);
 
   // A surer slip: a letter left out, typed twice, or swapped with the next ("mower" is a word of its own, not "lower")
   const slipped = (said, word) => oneOff(said, word) && (said.length < word.length || (said.length === word.length ? [...said].sort().join("") === [...word].sort().join("") : said.replace(/(.)\1/g, "$1") === word.replace(/(.)\1/g, "$1")));
   const ownWords = new Set(names.flatMap(one => one.words));
 
+  // "I need to see", "the car needs tires": not the wavelength called Needs, nor "how much to save" what's called Savings
+  function asking(list, at) {
+    const here = list[at].word, was = list[at - 1]?.word || "", next = list[at + 1]?.word || "";
+    if (/^(save|saves|saved)$/.test(here)) return true;
+    if (here === "saving") return !/^(account|accounts|balance|fund)$/.test(next);
+    if (/^(need|want)$/.test(here)) return !/^(my|our|the|on|for|in|under|over|and|or)$/.test(was) || /^(to|a|an|some|it)$/.test(next);
+    return /^(needs|wants)$/.test(here) && (/^(to|a|an|some|new|more|it|me|us|help|fixed|fixing|replaced|replacing|repairs?|work|done|paid)$/.test(next) || /^(he|she|it|who|that|which|everyone|everybody)$/.test(was)
+      // (Something of theirs needs something: "the car needs tires", but not "my total needs this month")
+      || (/^(my|our|the|his|her)$/.test(list[at - 2]?.word || "") && !/^(total|usual|average|monthly|weekly|wavelength|wavelengths|biggest|whole|entire|other)$/.test(was) && /^\p{L}{3,}$/u.test(next) && !/^(this|last|next|and|for|than|versus|are|was|were|did|does|will|wavelength|wavelengths|spending|costs?|total|budget|left|percent|money|goal|goals|wants|needs|future|today|yesterday|tomorrow|now|since|until|before|after|from)$/.test(next)));
+  }
   // Where a name is said in a question: the whole of it, or for things people own a few of, a word only it would have.
   // [{ name, kind, whole, at: [first piece, after the last] }], whole ones first
   function namesIn(list) {
     const found = [];
     for (const one of names) {
       for (let at = 0; at + one.words.length <= list.length; at++) {
-        if (one.words.every((word, step) => alike(list[at + step].word, word))) found.push({ name: one.name, kind: one.kind, whole: true, at: [at, at + one.words.length] });
+        if (one.words.every((word, step) => alike(list[at + step].word, word)) && !(one.words.length === 1 && asking(list, at))) found.push({ name: one.name, kind: one.kind, whole: true, at: [at, at + one.words.length] });
       }
     }
-    // (Not one inside a longer one's words)
-    const wholes = found.filter(one => !found.some(other => other !== one && other.at[0] <= one.at[0] && other.at[1] >= one.at[1] && other.at[1] - other.at[0] > one.at[1] - one.at[0])).sort((a, b) => a.at[0] - b.at[0]);
+    // (Not one inside a longer one's words. And "my rent payment" is the rent, even beside an entry titled Payment)
+    const kindOnly = (one) => one.at[1] - one.at[0] === 1 && KIND.has(list[one.at[0]].word) && found.some(other => other.at[1] === one.at[0] && !KIND.has(list[other.at[1] - 1].word));
+    const wholes = found.filter(one => !kindOnly(one) && !found.some(other => other !== one && other.at[0] <= one.at[0] && other.at[1] >= one.at[1] && other.at[1] - other.at[0] > one.at[1] - one.at[0])).sort((a, b) => a.at[0] - b.at[0]);
     const parts = [];
     for (const one of names) {
       if (one.kind === "entry" || wholes.some(other => other.name === one.name)) continue;
       const own = one.words.filter(word => word.length > 2 && !SHARED.has(word));
-      const at = list.findIndex((piece, spot) => own.some(word => alike(piece.word, word)) && !wholes.some(other => spot >= other.at[0] && spot < other.at[1]));
+      const at = list.findIndex((piece, spot) => own.some(word => alike(piece.word, word)) && !asking(list, spot) && !wholes.some(other => spot >= other.at[0] && spot < other.at[1]));
       if (at >= 0) parts.push({ name: one.name, kind: one.kind, whole: false, at: [at, at + 1] });
     }
     return [...wholes, ...parts];
@@ -361,6 +372,12 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
       const here = word(spot) || "", next = word(spot + 1) || "", before = word(at - 1) || "";
       const theirs = spot > at;
 
+      // "Friday 12/18", "Fri, December 18th", and "Friday the 18th" are one day, the one with a number
+      if (WEEKDAYS.has(here)) {
+        const after = spot + (next === "," ? 2 : 1), dated = list[after]?.date || monthAt(after) || (word(after) === "the" && dayNumberAt(after + 1)) ? point(after, way, near) : null;
+        if (dated && dated.from !== null && dated.from === dated.to) return dated;
+      }
+
       // 12/9, 12/9/26, 2026-12-09 (and "12-9" where a day would be)
       if (list[spot]?.date) {
         const { year, month, day: number } = list[spot].date;
@@ -399,7 +416,9 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
       }
 
       // This, last, and next
-      let modifier = THIS.test(here) ? "this" : LAST.test(here) ? "last" : NEXT.test(here) ? "next" : "", from = spot;
+      // ("These two weeks" and "these last 3 months" too)
+      const these = here === "these" && numberAt(list, LAST.test(next || "") || NEXT.test(next || "") ? spot + 2 : spot + 1);
+      let modifier = THIS.test(here) || (these && UNITS.has(word(these.end))) ? "this" : LAST.test(here) ? "last" : NEXT.test(here) ? "next" : "", from = spot;
       if (modifier) {
         from++;
         if (modifier === "this" && LAST.test(word(from) || "")) { modifier = "recent"; from++; } else if (modifier === "this" && NEXT.test(word(from) || "")) { modifier = "coming"; from++; } else if (here === "past") modifier = "recent";
@@ -619,15 +638,15 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
       if (pay && (word(spot) !== "paid" || /^(get|got|getting)$/.test(word(spot - 1) || ""))) {
         const back = said.some(one => /^(last|previous|got)$/.test(one)) || !forward && !said.includes("next");
         const time = back ? paydays.filter(one => one <= today).pop() : paydays.find(one => one > today);
-        return time === undefined ? { unknown: "payday", end: pay } : { ...day(time), end: pay };
+        return time === undefined ? { unknown: "payday", end: pay } : { ...day(time), end: pay, ...(/^payday/.test(word(spot)) || said.some(one => /^(next|last|previous)$/.test(one)) ? {} : { thing: true }) };
       }
       const own = named.find(one => one.whole && one.at[0] === spot);
       if (!own) return null;
       let end = own.at[1];
       if (word(end) === "is" || word(end) === "are" || word(end) === "gets") end++;
       if (/^(due|hits|hit|posts|clears|goes|comes|renews|paid)$/.test(word(end) || "")) { end++; if (/^(out|through|in)$/.test(word(end) || "")) end++; }
-      const { next } = names.find(one => one.name === own.name);
-      return next ? { ...day(timeOf(next)), end } : { unknown: own.name, end };
+      const { next, last } = names.find(one => one.name === own.name), when = forward ? next : last;
+      return when ? { ...day(timeOf(when)), end, thing: true } : { unknown: own.name, end, thing: true };
     }
 
     const known = (one) => one && !one.unknown && !one.shift;
@@ -672,7 +691,8 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
         if (here === "from" && known(first) && /^(on|onward|onwards|forward)$/.test(word(first.end) || "")) return { from: first.from, to: null, end: first.end + 1 };
         // (From the start of the year: since then)
         if (here === "from" && first.opens) return { from: first.from, to: usual === "past" ? today : null, end: first.end };
-        return here === "from" ? first : null;
+        // ("From my side job" is where it came from, not a day)
+        return here === "from" && !first.thing ? first : null;
       }
       if (here === "since" || ((here === "starting" || here === "beginning") && /^(in|on|from|with)$/.test(word(at + 1) || ""))) {
         const spot = here === "since" ? at + 1 : at + 2;
@@ -681,9 +701,9 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
         if (!first) return null;
         return known(first) ? { from: first.day ?? first.from, to: here === "since" ? today : null, end: first.end } : first;
       }
-      const upTo = here === "up" && /^(to|until|untill|till|til|through)$/.test(word(at + 1) || "");
+      const upTo = here === "up" && /^(to|until|untill|till|til|through)$/.test(word(at + 1) || "") && !/^(add|adds|added|adding)$/.test(word(at - 1) || ""); // ("What did it add up to this week")
       if (UNTIL.test(here || "") || upTo) {
-        const spot = at + (upTo ? 2 : 1), first = point(spot, usual === "past" && !lean ? "ahead" : usual) || eventAt(spot, true);
+        const spot = at + (upTo ? 2 : 1), first = point(spot, usual === "past" && !lean && !/\bdid (i|we)\b/.test(plain) ? "ahead" : usual) || eventAt(spot, true);
         // (Until next month: to the day before it starts. Through next month: all of it)
         const stops = known(first) && !/^(through|thru|throughout)$/.test(word(spot - 1)) && !(upTo && word(at + 1) === "to") && first.from > today && first.to > first.from;
         return !first ? null : known(first) ? { from: null, to: stops ? first.from - DAY : first.to, end: first.end } : first;
@@ -855,7 +875,10 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
       one.word = (one.word !== "merch" && CALENDAR.find(word => oneOff(one.word, word))) || [...FRAME, ...KIND].find(word => word.length > 3 && slipped(one.word, word)) || one.word;
     });
     const plain = list.map(one => one.word).join(" ");
-    const dates = datesIn(list, text, lean, named);
+    const found = datesIn(list, text, lean, named);
+    // ("What do we usually spend in a month" and "how much do I make in a year" are how often, not a day a month from now)
+    const rate = /\b(usual|usually|normal|normally|typical|typically|average|generally)\b|\bhow much (do|does) .*\b(spend|make|earn|cost|pay|bring|save|go|goes|use|eat)\b/.test(plain) && !/\b(will|gonna|going|would|due|left)\b/.test(plain) ? found.find(one => /^in an? (single )?(day|week|month|year)$/i.test(one.said)) : null;
+    const dates = found.filter(one => one !== rate);
     const used = new Set(dates.flatMap(one => [one.at, one.also].filter(Boolean).flatMap(([from, to]) => Array.from({ length: to - from }, (none, step) => from + step))));
     const { taken, ...amounts } = numbersIn(list, used);
 
@@ -871,7 +894,9 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
         if (day || /^[?.!;]$/.test(list[to].raw) || /^(in|on|during|for|this|last|since|from|how|what|did|do|is|was|show|tell|please)$/.test(word(to)) && groups(from, to, () => false).length) break;
         if (/^(and|or|,|&)$/.test(list[to].raw) && !(to + 1 < list.length && !/^(how|what|when|show|is|do|did|can)$/.test(word(to + 1)))) break;
       }
-      for (const part of groups(from, to, () => false)) out.push(part);
+      // (A word for a kind of entry counts here with nothing beside it: "without my paycheck", "not counting bills")
+      const parts = groups(from, to, () => false), kinds = parts.length ? [] : list.slice(from, to).filter(one => /^(paychecks?|bills|subscriptions|deposits)$/.test(one.word) && !dates.some(day => list.indexOf(one) >= day.at[0] && list.indexOf(one) < day.at[1]));
+      out.push(...parts, ...kinds.map(one => one.word));
       for (let spot = at; spot < to; spot++) left.add(spot);
       at = to - 1;
     }
@@ -911,7 +936,7 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
       done();
       return found;
     }
-    const often = oftenIn(plain), oftenAt = new Set();
+    const often = oftenIn(plain) || (rate ? { unit: rate.said.toLowerCase().split(" ").pop(), every: 1, said: rate.said.toLowerCase().replace(/^in /, "") } : null), oftenAt = new Set();
     if (often) { const parts = often.said.split(" "); for (let at = 0; at + parts.length <= list.length; at++) if (parts.every((one, step) => word(at + step) === one || (one === "per" && word(at + step) === "/"))) { parts.forEach((one, step) => oftenAt.add(at + step)); break; } }
     // Words in quotes are the search, whole
     const quoted = [...text.matchAll(/"([^"]+)"/g)].map(one => one[1].trim().toLowerCase()).filter(Boolean);

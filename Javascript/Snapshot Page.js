@@ -556,7 +556,8 @@ window.SnapshotCards = (() => {
     },
 
     // Graphs
-    "graph.inBank": graphType("In Bank Over Time", () => inBankGraph("In Bank Over Time")),
+    // (An answer's can start on days of its own: see make)
+    "graph.inBank": graphType("In Bank Over Time", (ref, id) => inBankGraph("In Bank Over Time", heldDays.get(`snapshot:${id}`)?.graph)),
     "graph.equity": graphType("Equity Over Time", () => equityGraph()),
     "graph.goals": graphType("Goals Over Time", () => goalsGraph(accountsData?.goals || [])),
     "graph.spent": graphType("Spent Each Week", () => spentGraph()),
@@ -1531,14 +1532,14 @@ window.SnapshotCards = (() => {
 
   // One card, drawn: { el, head (its title's row), title(), drawn() (false when what it shows is gone), draw() (again, after
   // the budget changed), done() (put away: its days are let go) }, or null for a kind this page can't draw. from and to (days,
-  // both or neither): the ones a tracker's or a wavelength's card adds up, instead of its usual ones. They're its own while
+  // both or neither): the ones a tracker's or a wavelength's card adds up, or In Bank's graph starts on, instead of its usual ones. They're its own while
   // it's on the page, and nothing about it is kept on the device or with the budget.
   function make({ type, ref = "", from = null, to = null }) {
     if (!workspaceLoaded || !canDraw(type)) return null;
     const card = { id: `answer${++madeCards}`, type, ref: String(ref ?? "") };
     const daysKey = `snapshot:${card.id}`;
     const days = from && to ? { from: formatToYMD(from), to: formatToYMD(to) } : null;
-    heldDays.set(daysKey, days ? { [TRACKER_DAYS_KEY]: days, [WAVE_DAYS_KEY]: { kind: "dates", ...days } } : {});
+    heldDays.set(daysKey, days ? { [TRACKER_DAYS_KEY]: days, [WAVE_DAYS_KEY]: { kind: "dates", ...days }, graph: { start: from, until: to } } : {});
     const section = el("section", "snapshotAnswer");
     const head = el("div", "snapshotHead");
     const heading = BudgetUI.noTranslate(el("h3", "snapshotTitle"));

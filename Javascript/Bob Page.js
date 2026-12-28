@@ -627,7 +627,9 @@ function sharedFigures() {
     catchup: once("catchup", catchupEntries),
     summaries: once("summaries", () => accountSummaries()),
     // (Home's Lowest card shares it: see keptProjection in Process Budget.js)
-    projection: once("projection", () => keptProjection(furthestDay(), shared.summaries()))
+    projection: once("projection", () => keptProjection(furthestDay(), shared.summaries())),
+    // (A goal's plan needs it through every goal's day, wherever it shows: with the Goals card off too)
+    goalProjection: once("goalProjection", () => keptProjection(furthestDay(true), shared.summaries()))
   };
   return shared;
 }
@@ -2106,7 +2108,7 @@ function inBankLine(first, until) {
 }
 
 // A window's In Bank graph
-const inBankGraph = (label) => LineGraph.create({ label, from: (until) => graphStart(until), max: aheadLimit(), series: inBankLine });
+const inBankGraph = (label, { start = null, until = null } = {}) => LineGraph.create({ label, from: (last) => graphStart(last), start, until, max: aheadLimit(), series: inBankLine });
 
 // Equity's graph: In Bank, the Total, and each account with something in it, through until (today to start)
 function equityGraph(until = today) {
@@ -2545,10 +2547,10 @@ function aheadLimit() {
 }
 
 // The furthest day Equity and Goals need the budget worked out through: Equity's day, and each goal still to reach's
-// day (or as far as they look, for one without a day)
-function furthestDay() {
+// day (or as far as they look, for one without a day). Goals count when their card is on, or when goals says so
+function furthestDay(goals = bobCardOn("goals")) {
   let furthest = readAccountsDay();
-  if (bobCardOn("goals")) {
+  if (goals) {
     for (const goal of accountsData?.goals || []) {
       const balance = goal.kind === "none" ? null : goalBalance(goal);
       if (balance === null || balance >= goal.amount) continue;
@@ -2612,7 +2614,7 @@ function goalPlan(goal, shared) {
   if (balance === null) return { tone: "", status: "", balance, note: `${goal.account} isn't one of your Equity accounts anymore. Tap it to pick another.` };
   if (balance >= goal.amount) return { tone: "reached", status: "Reached", balance, note: `${goalTarget(goal)} has ${formatMoney(balance)}: it's there.` };
 
-  const projection = shared.projection();
+  const projection = shared.goalProjection();
   const date = goal.date ? createSafeMidnight(goal.date, true) : null;
   if (date && !isNaN(date.getTime())) {
     if (date < today) return { tone: "danger", status: "Missed", balance, note: `Its day, ${showDate(date)}, passed with it ${formatMoney(goal.amount - balance)} short.` };
