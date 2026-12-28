@@ -49,7 +49,12 @@ const Taxes = (() => {
       qbi: { percent: 20, threshold: 201750, thresholdMfj: 403500, thresholdMfs: 201775, least: 400, leastQbi: 1000 },
       socialSecurity: { wageBase: 184500, rate: 12.4, medicare: 2.9, seShare: 92.35, extraMedicare: 0.9, extraFrom: 200000, extraFromMfj: 250000, extraFromMfs: 125000 },
       household: { ficaFrom: 3000, futaQuarter: 1000, futaWage: 7000, futaRate: 0.6, ficaRate: 15.3 },
+      // The standard mileage rates, in dollars a mile: business, medical (and a military move), and charity; and the ones
+      // the IRS raised partway through the year, from that day on
       mileage: 0.725,
+      mileageMedical: 0.205,
+      mileageCharity: 0.14,
+      mileageLater: { from: "July 1", business: 0.76, medical: 0.235 },
       homeOffice: { perFoot: 5, mostFeet: 300 },
       // Student loan interest: up to most, phased out from one income to the other (not on a separate return)
       studentLoan: { most: 2500, from: 85000, to: 100000, fromMfj: 175000, toMfj: 205000 },
@@ -67,6 +72,11 @@ const Taxes = (() => {
       // Traditional IRA and HSA contributions' most (the IRA's catch-up from 50, the HSA's from 55)
       ira: { most: 7500, catchUp: 1100 },
       hsa: { self: 4400, family: 8750, catchUp: 1000 },
+      // The most out of someone's own pay into a 401(k) (or a 403(b), most 457s, or the Thrift Savings Plan), what's added
+      // from 50, and what's added instead from 60 to 63
+      k401: { most: 24500, catchUp: 8000, catchUp60: 11250 },
+      // The incomes a Roth IRA's most shrinks over, to nothing (single and head of household; mfj; mfs living together)
+      roth: { single: [153000, 168000], mfj: [242000, 252000], mfs: [0, 10000] },
       // Itemizers' gifts to charity count past this share of income (percent), and itemized deductions save at most
       // topRate percent in the 37% bracket (the 2/37 limit); gambling losses count up to this percent of them
       charityFloor: 0.5,
@@ -93,6 +103,28 @@ const Taxes = (() => {
       },
       // States whose deadline for the year's return isn't the federal one
       stateDeadlines: { HI: "April 20, 2027", DE: "April 30, 2027", IA: "April 30, 2027", VA: "May 3, 2027", LA: "May 17, 2027" }
+    }
+  };
+  // The year ahead's figures, as far as they're out, for Ask Bob's answers (figuresFor): money put into a 401(k), an IRA,
+  // or an HSA, and a mile driven, count for the year they happen in, so from January on people ask about that year's
+  // while the plan is still for the last one. No plan is made from these. Once the year's other figures are out, its entry
+  // goes into YEARS (here and in the API's taxes.js, which has the same years ahead).
+  const AHEAD = {
+    2027: {
+      // Rev. Proc. 2026-35 and Notice 2026-66 (Internal Revenue Bulletin 2026-48), and Rev. Proc. 2026-24 (2026-25)
+      brackets: {
+        single: [[0, 10], [12800, 12], [52025, 22], [109125, 24], [208325, 32], [264550, 35], [661375, 37]],
+        mfj: [[0, 10], [25600, 12], [104050, 22], [218250, 24], [416650, 32], [529100, 35], [793650, 37]],
+        mfs: [[0, 10], [12800, 12], [52025, 22], [109125, 24], [208325, 32], [264550, 35], [396825, 37]],
+        hoh: [[0, 10], [18250, 12], [69650, 22], [109100, 24], [208300, 32], [264550, 35], [661350, 37]]
+      },
+      standard: { single: 16600, mfj: 33200, mfs: 16600, hoh: 24925 },
+      agedOrBlind: { married: 1700, unmarried: 2100 },
+      dependentStandard: { least: 1400, earnedPlus: 500 },
+      ira: { most: 7500, catchUp: 1100 },
+      hsa: { self: 4500, family: 9000, catchUp: 1000 },
+      k401: { most: 25500, catchUp: 8500, catchUp60: 11750 },
+      roth: { single: [158000, 173000], mfj: [250000, 260000], mfs: [0, 10000] }
     }
   };
   // The tax year a plan is for: the last one that's ended, or this one in December (the year's taxes are planned then)
@@ -153,23 +185,25 @@ const Taxes = (() => {
   // the government's pages gave, its value), problems: [{ kind, path, words }], sources: [{ name, url, state }],
   // checkedAt }. Asked for once each time the page opens (and for another year when the answers change to it).
   let LIVE = { state: "checking", year: null, figures: {}, problems: [], sources: [], checkedAt: null };
+  // Each year's last finished check, by year (figuresFor's)
+  const CHECKED = {};
 
   // A year's figures with the live check's in place of Bob's own, for the paths it found: each the same shape as Bob's
   // (a number, or the same number of numbers, every one above 0), so nothing odd from a page can reach the estimate.
   // A path: "standard.single", "brackets.mfj" (the six amounts 12% through 37% start at), "capitalGains.hoh" ([0% up to,
   // 15% up to]), "eitc.2" (its six amounts).
-  function applyLive(year) {
-    const own = YEARS[year];
-    if (!own || LIVE.year !== year || !LIVE.figures) return own;
+  function applyLive(year, live = LIVE) {
+    const own = YEARS[year] || AHEAD[year];
+    if (!own || live?.year !== year || !live.figures) return own;
     const merged = JSON.parse(JSON.stringify(own));
     const fits = (value, like) => (Array.isArray(like)
-      ? Array.isArray(value) && value.length === like.length && value.every(item => typeof item === "number" && Number.isFinite(item) && item > 0)
-      : typeof value === "number" && Number.isFinite(value) && value > 0);
-    for (const [path, value] of Object.entries(LIVE.figures)) {
+      ? Array.isArray(value) && value.length === like.length && like.every(item => typeof item === "number") && value.every(item => typeof item === "number" && Number.isFinite(item) && item > 0)
+      : typeof like === "number" && typeof value === "number" && Number.isFinite(value) && value > 0);
+    for (const [path, value] of Object.entries(live.figures)) {
       const [head, tail] = path.split(".");
-      if (head === "brackets" && merged.brackets[tail] && fits(value, merged.brackets[tail].slice(1).map(row => row[0]))) {
+      if (head === "brackets" && merged.brackets?.[tail] && fits(value, merged.brackets[tail].slice(1).map(row => row[0]))) {
         value.forEach((start, i) => { merged.brackets[tail][i + 1][0] = start; });
-      } else if (head === "eitc" && merged.eitc[Number(tail)] && fits(value, merged.eitc[Number(tail)])) {
+      } else if (head === "eitc" && merged.eitc?.[Number(tail)] && fits(value, merged.eitc[Number(tail)])) {
         merged.eitc[Number(tail)] = value.slice();
       } else if (tail === undefined && head in merged && fits(value, merged[head])) {
         merged[head] = value;
@@ -180,20 +214,49 @@ const Taxes = (() => {
     return merged;
   }
 
-  // Ask the API to check the year's figures against the government's pages now, and draw again with what it found
+  // A year's figures with what its last check found, or null for a year without any: for Ask Bob's answers. Neither this
+  // nor deadlinesFor reads or changes the saved answers, so another page can use them (with checkLive first, for figures
+  // read from the government's pages now).
+  const figuresFor = (year) => applyLive(Number(year), CHECKED[year]) || null;
+
+  // A year's deadlines, in the plan's order, or null for a year without them: [{ id, date ("April 15, 2027"), day (a
+  // Date), title }]. state: a state's code, for its return's too (none for a state that doesn't tax wages: Calendars.js
+  // STATE_TABLES says which). ids: forms, lastEstimate, business, federal, state, extended, estimate (each of next
+  // year's four).
+  function deadlinesFor(year, state = "") {
+    const F = figuresFor(year);
+    if (!F?.dates) return null;
+    const D = F.dates;
+    const taxed = typeof Calendars !== "undefined" && Object.hasOwn(Calendars.STATE_TABLES, state) && !Calendars.STATE_TABLES[state].none;
+    return [
+      ["forms", D.w2And1099, "Tax forms due to workers (W-2s, 1099-NECs)"],
+      ["lastEstimate", D.estimate4, "Last estimated tax payment for the year"],
+      ["business", D.business, "Business tax return due (Form 1065 or 1120-S)"],
+      ["federal", F.filedBy, "Federal tax return due (Form 1040)"],
+      ...(taxed ? [["state", F.stateDeadlines[state] || F.filedBy, "State tax return due"]] : []),
+      ["extended", D.extended, "Extended tax return due (if you filed Form 4868)"],
+      ...D.nextEstimates.map(date => ["estimate", date, "Estimated tax payment due"])
+    ].map(([id, date, title]) => ({ id, date, day: dayOf(date), title }));
+  }
+
+  // Ask the API to check the year's figures against the government's pages now, and draw again with what it found.
+  // Resolves the check.
   async function checkLive(year) {
     LIVE = { state: "checking", year, figures: {}, problems: [], sources: [], checkedAt: null };
     const result = typeof budgetApi === "function" ? await budgetApi(`/api/taxes/check?year=${year}`).catch(() => null) : null;
-    if (LIVE.year !== year) return; // (Another year was asked for meanwhile)
-    if (!result || !result.ok || !result.data || typeof result.data.figures !== "object") {
-      LIVE = { ...LIVE, state: "failed" };
-    } else {
-      LIVE = { state: "done", year, figures: result.data.figures || {}, problems: Array.isArray(result.data.problems) ? result.data.problems : [], sources: Array.isArray(result.data.sources) ? result.data.sources : [], checkedAt: result.data.checkedAt || Date.now() };
-    }
+    const read = !!(result && result.ok && result.data && typeof result.data.figures === "object");
+    const checked = read
+      ? { state: "done", year, figures: result.data.figures || {}, problems: Array.isArray(result.data.problems) ? result.data.problems : [], sources: Array.isArray(result.data.sources) ? result.data.sources : [], checkedAt: result.data.checkedAt || Date.now() }
+      : { state: "failed", year, figures: {}, problems: [], sources: [], checkedAt: null };
+    // (One that failed never takes the place of figures already read)
+    if (read || !CHECKED[year]) CHECKED[year] = checked;
+    if (LIVE.year !== year) return checked; // (Another year was asked for meanwhile)
+    LIVE = checked;
     // (The start card's note changes in place, so the keyboard's place stays; the plan is drawn again, since its estimate
     // may use what was found; a question being answered is left as it is)
     if (showing === "plan") draw();
     else if (showing === "start") view?.querySelector(".taxesLive")?.replaceWith(liveNote());
+    return checked;
   }
 
   // What the live check found, in words, for the start and the plan
@@ -277,6 +340,8 @@ const Taxes = (() => {
 
   // Kept after every answer, so a closed page (or a sign-out) loses nothing
   function save() {
+    // (Only the Taxes page has read this account's answers: from another page, this would keep blank ones over them)
+    if (window.PAGE !== "taxes") return;
     const all = readStore();
     all[account()] = A;
     try {
@@ -425,7 +490,8 @@ const Taxes = (() => {
     { id: "bizIncome", part: "business", kind: "money", show: () => onSchedC() && !businessMode(), ask: () => (amount("noFormWork") > 0 ? `What the business took in this year (1099s included), not counting the ${formatMoney(amount("noFormWork"))} with no form you already gave` : "What the business took in this year, all of it (1099s included)"), why: "That's Schedule C's gross receipts." },
     { id: "bizExpenses", part: "business", kind: "money", show: () => onSchedC() && !businessMode(), ask: "What it cost to run the business (not counting the car or a home office)", why: "Ordinary and necessary costs come off what it took in." },
     { id: "lines", part: "business", kind: "lines", show: () => onSchedC() && businessMode() && expenseTitles().length > 0, ask: "Which Schedule C line is each expense?", why: "Schedule C lists costs by kind. Pick one for each title; every entry with that title goes with it." },
-    { id: "miles", part: "business", kind: "count", most: () => 200000, show: onSchedC, ask: "Business miles you drove (not to and from a regular workplace; 0 if none)", why: () => `The standard mileage rate is ${Math.round(figures().mileage * 1000) / 10} cents a mile for ${A.year}. Keep a log.` },
+    { id: "miles", part: "business", kind: "count", most: () => 200000, show: onSchedC, ask: "Business miles you drove (not to and from a regular workplace; 0 if none)", why: () => `The standard mileage rate is ${centsOf(figures().mileage)} cents a mile for ${A.year}${figures().mileageLater ? `, and ${centsOf(figures().mileageLater.business)} from ${figures().mileageLater.from} on` : ""}. Keep a log.` },
+    { id: "milesLater", part: "business", kind: "count", top: 200000, most: () => amount("miles"), show: () => onSchedC() && amount("miles") > 0 && !!figures().mileageLater, ask: () => `How many of those miles did you drive on ${figures().mileageLater.from} or later?`, why: () => `The IRS raised the rate partway through ${A.year}: ${centsOf(figures().mileage)} cents a mile before ${figures().mileageLater.from}, and ${centsOf(figures().mileageLater.business)} cents from then on. Your mileage log has the days.` },
     { id: "office", part: "business", kind: "count", most: () => 5000, show: onSchedC, ask: "Square feet of your home used only and regularly for the business (0 if none)", why: () => `The simple way takes off ${dollars(figures().homeOffice.perFoot)} a square foot, up to ${figures().homeOffice.mostFeet} square feet.` },
     { id: "share", part: "business", kind: "money", signed: true, show: () => ["partnership", "scorp"].includes(bizKind()), ask: "Your share of the business's profit (from your Schedule K-1, or what you expect it to say)", why: "A partnership's or S corporation's profit reaches you through a K-1." },
     { id: "salary", part: "business", kind: "yesno", show: () => bizKind() === "scorp", ask: "Do you pay yourself a salary through payroll?", why: "An S corporation's owners who work in it need a reasonable salary, with a W-2." },
@@ -512,6 +578,14 @@ const Taxes = (() => {
   };
   // Whole dollars as the questions say them ("$25,000")
   const dollars = (amount) => `$${Number(amount).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  // A mileage rate in cents, as the IRS says it (72.5)
+  const centsOf = (rate) => Math.round(rate * 1000) / 10;
+  // The business miles: { all, later (from the day the year's rate changed on), cost (each at its day's rate) }
+  function businessMiles(F) {
+    const all = amount("miles");
+    const later = F.mileageLater ? Math.min(amount("milesLater"), all) : 0;
+    return { all, later, cost: money((all - later) * F.mileage + (later ? later * F.mileageLater.business : 0)) };
+  }
   // A question's words: some are worked out from the year's figures
   const words = (value) => (typeof value === "function" ? value() : value);
 
@@ -741,7 +815,9 @@ const Taxes = (() => {
         bizCosts = amount("bizExpenses");
       }
       bizIncome = money(bizIncome + amount("noFormWork"));
-      bizCosts = money(bizCosts + amount("miles") * F.mileage);
+      bizCosts = money(bizCosts + businessMiles(F).cost);
+      // (Answers from before the question was asked, or left unanswered)
+      if (F.mileageLater && amount("miles") > 0 && typeof v().milesLater !== "number") leftOut.push(`the higher mileage rate from ${F.mileageLater.from} on (it isn't answered how many of the miles were from then, so all are counted at ${centsOf(F.mileage)} cents)`);
       const beforeOffice = bizIncome - bizCosts;
       bizCosts = money(bizCosts + Math.min(Math.max(0, beforeOffice), Math.min(amount("office"), F.homeOffice.mostFeet) * F.homeOffice.perFoot));
     }
@@ -1117,7 +1193,12 @@ const Taxes = (() => {
       const businessItems = [`Schedule C: ${formatMoney(business ? business.revenue + amount("noFormWork") : amount("bizIncome") + amount("noFormWork"))} taken in (line 1)${lines ? `; its costs by line: ${lines.lines.map(line => `line ${line.id === "cogs" ? "4 (cost of goods sold)" : line.id}, ${line.name}: ${formatMoney(line.total)}`).join("; ") || "pick each title's line on this page"}` : `, ${formatMoney(amount("bizExpenses"))} in costs`}.`];
       if (lines && lines.unpicked) businessItems.push(`${formatMoney(lines.unpicked)} of costs have no Schedule C line picked yet (the estimate counts them as costs).`);
       if (lines && lines.personal) businessItems.push(`${formatMoney(lines.personal)} you marked as not business expenses is left out.`);
-      if (amount("miles")) businessItems.push(`Car: ${amount("miles")} business miles at ${Math.round(F.mileage * 1000) / 10} cents is ${formatMoney(amount("miles") * F.mileage)} (line 9; Part IV asks about the car).`);
+      if (amount("miles")) {
+        const { all, later, cost } = businessMiles(F);
+        const raised = later ? `${centsOf(F.mileageLater.business)} cents (from ${F.mileageLater.from} on)` : "";
+        const rates = later === 0 ? ` at ${centsOf(F.mileage)} cents` : later === all ? ` at ${raised}` : `, ${all - later} at ${centsOf(F.mileage)} cents and ${later} at ${raised},`;
+        businessItems.push(`Car: ${all} business miles${rates} is ${formatMoney(cost)} (line 9; Part IV asks about the car).`);
+      }
       if (amount("office")) businessItems.push(`Home office, the simple way: ${Math.min(amount("office"), F.homeOffice.mostFeet)} square feet at ${dollars(F.homeOffice.perFoot)} (line 30).`);
       businessItems.push("Then Schedule SE for self-employment tax, and Form 8995 for the qualified business income deduction.");
       federal.push(...businessItems);
@@ -1772,22 +1853,21 @@ const Taxes = (() => {
   // as the plan has them
   function datesFile() {
     return withShowing(() => {
-      const F = figures();
-      const D = F.dates;
       const household = v().householdControl === "me" && (amount("householdFica") > 0 || yes("householdQuarter"));
-      const dated = [[D.w2And1099, "Tax forms due to workers (W-2s, 1099-NECs)", yes("contractors") || household || yes("employees")],
-        [D.estimate4, "Last estimated tax payment for the year", paysEstimates()],
-        [D.business, "Business tax return due (Form 1065 or 1120-S)", ["partnership", "scorp"].includes(bizKind())],
-        [F.filedBy, "Federal tax return due (Form 1040)", true],
-        [F.stateDeadlines[v().homeState] || F.filedBy, "State tax return due", !!v().homeState],
-        [D.extended, "Extended tax return due (if you filed Form 4868)", false],
-        ...D.nextEstimates.map(date => [date, "Estimated tax payment due", paysEstimates()])].filter(([, , wanted]) => wanted);
+      const wanted = {
+        forms: yes("contractors") || household || yes("employees"),
+        lastEstimate: paysEstimates(),
+        business: ["partnership", "scorp"].includes(bizKind()),
+        federal: true,
+        state: true,
+        estimate: paysEstimates()
+      };
+      const dated = (deadlinesFor(A.year, v().homeState) || []).filter(({ id }) => wanted[id]);
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
       // (A calendar file's text has its backslashes, semicolons, and commas written with a backslash before them)
       const icsText = (words) => words.replace(/[\\;,]/g, (mark) => `\\${mark}`);
       const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prismal Planning//Taxes//EN"];
-      dated.forEach(([words, title], n) => {
-        const day = dayOf(words);
+      dated.forEach(({ day, title }, n) => {
         if (!day) return;
         const ymd = `${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, "0")}${String(day.getDate()).padStart(2, "0")}`;
         const after = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
@@ -1979,7 +2059,9 @@ const Taxes = (() => {
 
   //#endregion
 
-  window.workspaceReady.then((loaded) => {
+  // (Only on the Taxes page: another page that loads this file for figuresFor and deadlinesFor gets nothing drawn, no
+  // answers read, and no check until it asks for one)
+  if (window.PAGE === "taxes") window.workspaceReady.then((loaded) => {
     const status = document.getElementById("dataStatus");
     view = document.getElementById("dataView");
     if (!loaded) {
@@ -1996,5 +2078,5 @@ const Taxes = (() => {
   // it is, so nothing typed is lost)
   document.addEventListener("budget:updated", () => { incomeCache = null; businessCache = null; });
 
-  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
+  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, AHEAD, LINKS, figuresFor, deadlinesFor, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
 })();
