@@ -187,32 +187,81 @@ const Taxes = (() => {
   let LIVE = { state: "checking", year: null, figures: {}, problems: [], sources: [], checkedAt: null };
   // Each year's last finished check, by year (figuresFor's)
   const CHECKED = {};
+  // How long the plan waits for the check before it goes on with Bob's own figures (what comes later is still used), and
+  // how old a check can be before opening the plan makes a new one
+  const CHECK_WAIT = 12000;
+  const CHECK_LASTS = 3600 * 1000;
 
-  // A year's figures with the live check's in place of Bob's own, for the paths it found: each the same shape as Bob's
-  // (a number, or the same number of numbers, every one above 0), so nothing odd from a page can reach the estimate.
-  // A path: "standard.single", "brackets.mfj" (the six amounts 12% through 37% start at), "capitalGains.hoh" ([0% up to,
-  // 15% up to]), "eitc.2" (its six amounts).
-  function applyLive(year, live = LIVE) {
+  // What the law ties together among a year's figures, whatever the amounts: { paths, holds(F) }. Bob's own fit every one
+  // (the tests see to it), so a page read wrong, or an answer that came damaged, breaks one and isn't used (mergeLive).
+  const rising = (amounts) => amounts.every((amount, i) => i === 0 || amount > amounts[i - 1]);
+  const starts = (F, status) => F.brackets[status].slice(1).map(([from]) => from);
+  const near = (one, other, room) => Math.abs(one - other) <= room;
+  // (The earned income credit's rates, up and down, by children: Internal Revenue Code section 32(b))
+  const EITC_RATES = [[7.65, 7.65], [34, 15.98], [40, 21.06], [45, 21.06]];
+  const TIES = [
+    ...["single", "mfj", "mfs", "hoh"].map(status => ({ paths: [`brackets.${status}`], holds: (F) => !F.brackets || rising(starts(F, status)) })),
+    // (A separate return's brackets are half the joint one's, and one person's are the same as them up to the 37%)
+    { paths: ["brackets.mfs", "brackets.mfj"], holds: (F) => !F.brackets || starts(F, "mfs").every((from, i) => from * 2 === starts(F, "mfj")[i]) },
+    { paths: ["brackets.mfs", "brackets.single"], holds: (F) => !F.brackets || starts(F, "mfs").every((from, i) => i === 5 || from === starts(F, "single")[i]) },
+    { paths: ["standard.single", "standard.mfj", "standard.mfs"], holds: (F) => !F.standard || (F.standard.mfj === 2 * F.standard.single && F.standard.mfs === F.standard.single) },
+    { paths: ["standard.hoh", "standard.single", "standard.mfj"], holds: (F) => !F.standard || rising([F.standard.single, F.standard.hoh, F.standard.mfj]) },
+    { paths: ["agedOrBlind.married", "agedOrBlind.unmarried"], holds: (F) => !F.agedOrBlind || F.agedOrBlind.unmarried > F.agedOrBlind.married },
+    ...["single", "mfj", "mfs", "hoh"].map(status => ({ paths: [`capitalGains.${status}`], holds: (F) => !F.capitalGains || rising(F.capitalGains[status]) })),
+    { paths: ["capitalGains.mfs", "capitalGains.mfj"], holds: (F) => !F.capitalGains || F.capitalGains.mfs.every((top, i) => top * 2 === F.capitalGains.mfj[i]) },
+    { paths: ["childCredit.perChild", "childCredit.refundable"], holds: (F) => !F.childCredit || F.childCredit.refundable <= F.childCredit.perChild },
+    // (The credit's most is its rate of the earned income amount, and it ends where its other rate has taken it to $0)
+    ...EITC_RATES.map(([up, down], children) => ({ paths: [`eitc.${children}`], holds: (F) => {
+      if (!F.eitc) return true;
+      const [earned, most, from, end, fromJoint, endJoint] = F.eitc[children];
+      return near(most, earned * up / 100, 1) && near(end, from + most * 100 / down, 2) && near(endJoint, fromJoint + most * 100 / down, 2) && fromJoint > from;
+    } })),
+    { paths: ["qbi.threshold", "qbi.thresholdMfj"], holds: (F) => !F.qbi || F.qbi.thresholdMfj === 2 * F.qbi.threshold },
+    { paths: ["studentLoan.from", "studentLoan.to"], holds: (F) => !F.studentLoan || F.studentLoan.to - F.studentLoan.from === 15000 },
+    { paths: ["studentLoan.fromMfj", "studentLoan.toMfj"], holds: (F) => !F.studentLoan || F.studentLoan.toMfj - F.studentLoan.fromMfj === 30000 },
+    { paths: ["roth.single"], holds: (F) => !F.roth || F.roth.single[1] - F.roth.single[0] === 15000 },
+    { paths: ["roth.mfj"], holds: (F) => !F.roth || F.roth.mfj[1] - F.roth.mfj[0] === 10000 },
+    { paths: ["hsa.self", "hsa.family"], holds: (F) => !F.hsa || F.hsa.family > F.hsa.self }
+  ];
+
+  // A path's place in a year's figures: { value() , put(value) }. A path: "standard.single", "brackets.mfj" (the six
+  // amounts 12% through 37% start at), "capitalGains.hoh" ([0% up to, 15% up to]), "eitc.2" (its six amounts), or
+  // undefined for one the year doesn't have.
+  function placeOf(F, path) {
+    const [head, tail] = path.split(".");
+    if (!Object.hasOwn(F, head)) return undefined;
+    if (tail === undefined) return { value: () => F[head], put: (value) => { F[head] = value; } };
+    if (!F[head] || typeof F[head] !== "object" || !Object.hasOwn(F[head], tail)) return undefined;
+    if (head === "brackets") return { value: () => starts(F, tail), put: (value) => value.forEach((from, i) => { F.brackets[tail][i + 1][0] = from; }) };
+    return { value: () => F[head][tail], put: (value) => { F[head][tail] = Array.isArray(value) ? value.slice() : value; } };
+  }
+
+  // A year's figures with the live check's in place of Bob's own, for the paths it found: { figures, refused }. Each has to
+  // be the same shape as Bob's (a number, or the same number of numbers, every one above 0), and to fit with the others
+  // (TIES), so nothing odd from a page can reach the estimate. refused: the paths that didn't fit, left as Bob has them.
+  function mergeLive(year, live = LIVE) {
     const own = YEARS[year] || AHEAD[year];
-    if (!own || live?.year !== year || !live.figures) return own;
+    if (!own || live?.year !== year || !live.figures) return { figures: own, refused: [] };
     const merged = JSON.parse(JSON.stringify(own));
     const fits = (value, like) => (Array.isArray(like)
       ? Array.isArray(value) && value.length === like.length && like.every(item => typeof item === "number") && value.every(item => typeof item === "number" && Number.isFinite(item) && item > 0)
       : typeof like === "number" && typeof value === "number" && Number.isFinite(value) && value > 0);
     for (const [path, value] of Object.entries(live.figures)) {
-      const [head, tail] = path.split(".");
-      if (head === "brackets" && merged.brackets?.[tail] && fits(value, merged.brackets[tail].slice(1).map(row => row[0]))) {
-        value.forEach((start, i) => { merged.brackets[tail][i + 1][0] = start; });
-      } else if (head === "eitc" && merged.eitc?.[Number(tail)] && fits(value, merged.eitc[Number(tail)])) {
-        merged.eitc[Number(tail)] = value.slice();
-      } else if (tail === undefined && head in merged && fits(value, merged[head])) {
-        merged[head] = value;
-      } else if (tail !== undefined && merged[head] && typeof merged[head] === "object" && tail in merged[head] && fits(value, merged[head][tail])) {
-        merged[head][tail] = Array.isArray(value) ? value.slice() : value;
+      const place = placeOf(merged, path);
+      if (place && fits(value, place.value())) place.put(value);
+    }
+    // (Each put back can break another tie, so they're looked over again until all hold: Bob's own always do)
+    const refused = new Set();
+    const differs = (path) => JSON.stringify(placeOf(merged, path)?.value()) !== JSON.stringify(placeOf(own, path)?.value());
+    for (let broken; (broken = TIES.find(tie => !tie.holds(merged) && tie.paths.some(differs)));) {
+      for (const path of broken.paths.filter(differs)) {
+        placeOf(merged, path).put(placeOf(own, path).value());
+        refused.add(path);
       }
     }
-    return merged;
+    return { figures: merged, refused: [...refused] };
   }
+  const applyLive = (year, live = LIVE) => mergeLive(year, live).figures;
 
   // A year's figures with what its last check found, or null for a year without any: for Ask Bob's answers. Neither this
   // nor deadlinesFor reads or changes the saved answers, so another page can use them (with checkLive first, for figures
@@ -240,35 +289,69 @@ const Taxes = (() => {
   }
 
   // Ask the API to check the year's figures against the government's pages now, and draw again with what it found.
-  // Resolves the check.
+  // Resolves the check, in CHECK_WAIT at the most: past it, as one that failed (an answer that still comes is used then).
   async function checkLive(year) {
-    LIVE = { state: "checking", year, figures: {}, problems: [], sources: [], checkedAt: null };
-    const result = typeof budgetApi === "function" ? await budgetApi(`/api/taxes/check?year=${year}`).catch(() => null) : null;
-    const read = !!(result && result.ok && result.data && typeof result.data.figures === "object");
-    const checked = read
-      ? { state: "done", year, figures: result.data.figures || {}, problems: Array.isArray(result.data.problems) ? result.data.problems : [], sources: Array.isArray(result.data.sources) ? result.data.sources : [], checkedAt: result.data.checkedAt || Date.now() }
-      : { state: "failed", year, figures: {}, problems: [], sources: [], checkedAt: null };
-    // (One that failed never takes the place of figures already read)
-    if (read || !CHECKED[year]) CHECKED[year] = checked;
-    if (LIVE.year !== year) return checked; // (Another year was asked for meanwhile)
-    LIVE = checked;
-    // (The start card's note changes in place, so the keyboard's place stays; the plan is drawn again, since its estimate
-    // may use what was found; a question being answered is left as it is)
-    if (showing === "plan") draw();
-    else if (showing === "start") view?.querySelector(".taxesLive")?.replaceWith(liveNote());
-    return checked;
+    LIVE = { state: "checking", year, figures: {}, problems: [], sources: [], checkedAt: null, at: Date.now() };
+    const usable = (result) => !!(result && result.ok && result.data && result.data.figures && typeof result.data.figures === "object");
+    const settle = (result) => {
+      const read = usable(result);
+      const listed = (list) => (Array.isArray(list) ? list.filter(item => item && typeof item === "object") : []);
+      const checked = read
+        ? { state: "done", year, figures: result.data.figures, problems: listed(result.data.problems), sources: listed(result.data.sources), checkedAt: result.data.checkedAt || Date.now(), at: Date.now() }
+        : { state: "failed", year, figures: {}, problems: [], sources: [], checkedAt: null, at: Date.now() };
+      // (One that failed never takes the place of figures already read)
+      if (read || !CHECKED[year]) CHECKED[year] = checked;
+      if (LIVE.year !== year) return checked; // (Another year was asked for meanwhile)
+      const waited = LIVE.state === "checking";
+      const before = JSON.stringify(applyLive(year));
+      LIVE = checked;
+      // (The start card's note changes in place, so the keyboard's place stays, and so does the plan's, unless it was
+      // waiting for this or what was found changes a figure; a question being answered is left as it is)
+      if (showing === "plan" && (waited || JSON.stringify(applyLive(year)) !== before)) draw();
+      else if (showing !== "card") view?.querySelector(".taxesLive")?.replaceWith(liveNote());
+      return checked;
+    };
+    const asked = typeof budgetApi === "function" ? budgetApi(`/api/taxes/check?year=${year}`).catch(() => null) : Promise.resolve(null);
+    let timer;
+    const late = new Promise(done => { timer = setTimeout(() => done("late"), CHECK_WAIT); });
+    const first = await Promise.race([asked, late]);
+    clearTimeout(timer);
+    if (first !== "late") return settle(first);
+    asked.then(result => { if (usable(result)) settle(result); });
+    return settle(null);
   }
 
-  // What the live check found, in words, for the start and the plan
+  // A figure in words, by its path: cents a mile, an amount, or a list of them
+  const figureWords = (path, value) => (Array.isArray(value) ? value.map(one => figureWords(path, one)).join(", ") : path.startsWith("mileage") ? `${centsOf(value)} cents` : dollars(value));
+  // A changed figure as { own, theirs } in words: of a list, only the amounts that differ
+  function changeWords({ path, kept, live }) {
+    if (!Array.isArray(kept) || !Array.isArray(live)) return { own: figureWords(path, kept), theirs: figureWords(path, live) };
+    const differ = kept.map((_, i) => i).filter(i => kept[i] !== live[i]);
+    return { own: figureWords(path, differ.map(i => kept[i])), theirs: figureWords(path, differ.map(i => live[i])) };
+  }
+
+  // What the live check found, in words, for the start and the plan. Two have to agree on a figure: Bob's own table and the
+  // IRS's page, or, when those differ, a second of the IRS's pages (the API's taxes.js); and it has to fit with the others
+  // (TIES). A figure that didn't get there stays Bob's own, and is named here with what the page says.
   function liveWords() {
     if (LIVE.year !== A.year || LIVE.state === "checking") return "Bob is checking this year's figures against the IRS's own pages...";
     if (LIVE.state === "failed") return "Bob couldn't reach the IRS's pages just now, so he's using the figures he has for this year (checked when they were added). He'll check again next time.";
-    const confirmed = Object.keys(LIVE.figures).length;
+    const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
+    const joined = (list) => list.join("; ");
+    const refused = new Set(mergeLive(A.year).refused);
+    const changed = LIVE.problems.filter(problem => problem.kind === "changed" && typeof problem.path === "string" && problem.kept !== undefined && problem.live !== undefined);
+    const used = changed.filter(problem => problem.used && !refused.has(problem.path));
+    const doubted = changed.filter(problem => !used.includes(problem));
+    const unknown = LIVE.problems.filter(problem => problem.kind === "new");
+    const missing = LIVE.problems.filter(problem => (problem.kind === "missing" && problem.second !== "own") || problem.kind === "gone").length;
     const unreachable = LIVE.sources.filter(source => source.state === "unreachable").length;
-    const changed = LIVE.problems.filter(problem => problem.kind === "changed").length;
-    const missing = LIVE.problems.filter(problem => problem.kind === "missing" || problem.kind === "gone").length;
-    const parts = [`Bob checked this year's figures against the IRS's own pages just now: ${confirmed} ${confirmed === 1 ? "figure" : "figures"} read from them${changed ? ` (${changed} changed since Bob's table: he's using the IRS's)` : ""}.`];
-    if (missing || unreachable) parts.push(`${missing ? `${missing} couldn't be found there` : ""}${missing && unreachable ? ", and " : ""}${unreachable ? `${unreachable} ${unreachable === 1 ? "page" : "pages"} couldn't be reached` : ""}, so those use Bob's own figures (Prismal Planning has been told).`);
+    const confirmed = Object.keys(LIVE.figures).length - used.length - [...refused].filter(path => path in LIVE.figures).length;
+    const parts = [`Bob double-checked this year's figures against the IRS's own pages just now: ${count(confirmed, "figure is", "figures are")} the same there as in his table.`];
+    if (used.length) parts.push(`${count(used.length, "has", "have")} changed, so he's using the IRS's: ${joined(used.map(problem => { const { own, theirs } = changeWords(problem); return `${problem.words}, now ${theirs} (it was ${own})`; }))}.`);
+    if (doubted.length) parts.push(`${count(doubted.length, "reads", "read")} differently there, and Bob couldn't confirm it a second way, so he's still using his own: ${joined(doubted.map(problem => { const { own, theirs } = changeWords(problem); return `${problem.words}, ${own} (the page says ${theirs})`; }))}. Check that page before you file.`);
+    if (unknown.length) parts.push(`The IRS's page also has something Bob doesn't know yet (${joined(unknown.map(problem => problem.words))}), so look there before you count on it.`);
+    if (missing || unreachable) parts.push(`${missing ? `${missing} couldn't be found there` : ""}${missing && unreachable ? ", and " : ""}${unreachable ? `${count(unreachable, "page", "pages")} couldn't be reached` : ""}, so those use Bob's own figures.`);
+    if (changed.length || unknown.length || missing || unreachable) parts.push("(Prismal Planning has been told.)");
     return parts.join(" ");
   }
 
@@ -632,6 +715,25 @@ const Taxes = (() => {
   // The W-2s, as many as the count says (one not filled in yet is still to come)
   const w2s = () => Array.from({ length: Math.min(amount("w2Count"), MAX_W2S) }, (_, n) => A.w2s[n] || normalizeW2({ missing: true }));
   const w2Total = (key) => money(w2s().reduce((sum, w2) => sum + (w2[key] || 0), 0));
+  // What doesn't fit in a W-2's boxes, in words ([] when it all does): Social Security and Medicare are set shares of their
+  // wages, so a box typed or read wrong shows. (Each paycheck's tax rounds by itself, so a couple of dollars is room enough.
+  // Box 7, tips, isn't asked for: Social Security is taken on it too, past what box 3 says)
+  function w2Worries(w2) {
+    const F = figures();
+    const ss = F.socialSecurity;
+    const worries = [];
+    const { box1, box2, box3, box4, box5, box6 } = w2;
+    if (box2 > 0 && box2 >= box1) worries.push("box 2 (the federal tax taken out) isn't less than box 1 (the pay)");
+    if (box3 > ss.wageBase) worries.push(`box 3 is more than ${dollars(ss.wageBase)}, the most Social Security counts for ${A.year}`);
+    const social = box3 * ss.rate / 2 / 100;
+    if (box3 > 0 && box4 < social - 2) worries.push(`box 4 is usually ${ss.rate / 2}% of box 3, which would be ${formatMoney(social)}`);
+    if (box3 > 0 && box4 > social + 2) worries.push(`box 4 is usually ${ss.rate / 2}% of box 3, which would be ${formatMoney(social)} (more is right when box 7 has tips)`);
+    const medicare = box5 * ss.medicare / 2 / 100 + Math.max(0, box5 - ss.extraFrom) * ss.extraMedicare / 100;
+    if (box5 > 0 && Math.abs(box6 - medicare) > 2) worries.push(`box 6 is usually ${ss.medicare / 2}% of box 5${box5 > ss.extraFrom ? `, and ${ss.extraMedicare}% more past ${dollars(ss.extraFrom)}` : ""}, which would be ${formatMoney(medicare)}`);
+    if (box3 > 0 && box5 > 0 && box5 < box3) worries.push("box 5 (Medicare wages) is less than box 3 (Social Security wages)");
+    for (const { state, wages, tax } of w2.states) if (tax > 0 && wages > 0 && tax >= wages) worries.push(`box 17 (${state || "the state"}'s tax) isn't less than box 16 (its pay)`);
+    return worries;
+  }
   // The year's total of a box 12 code across the W-2s (0 for none)
   function w2Code(code) {
     return money(w2s().reduce((sum, w2) => sum + w2.codes.filter(item => item.code === code).reduce((part, item) => part + item.amount, 0), 0));
@@ -765,10 +867,38 @@ const Taxes = (() => {
   }
 
   // A federal (and rough state) estimate from the answers that show: { lines: [[words, amount]], tax, payments, result (a
-  // refund above $0, owed below), state, leftOut: [words], ... }. Every figure rounds to the cent, and the page always
-  // calls it an estimate.
+  // refund above $0, owed below), state, leftOut: [words], unproven: [words], ... }. Every figure rounds to the cent, and
+  // the page always calls it an estimate.
   function estimateTaxes() {
-    return withShowing(estimateNow);
+    const estimate = withShowing(estimateNow);
+    estimate.unproven = unprovenIn(estimate);
+    return estimate;
+  }
+
+  // The estimate worked out a second way, from the lines it shows: the income lines add up to the adjusted gross income,
+  // the deductions take that to the taxable income, the tax on it (each rate's part past where it starts, counted from the
+  // top down) is the income tax, the taxes add up to the total, and the payments less that are the result. What doesn't
+  // agree, in words ([] when it all does): an estimate that isn't proved is never shown.
+  function unprovenIn(estimate) {
+    const F = figures();
+    const { lines, table, ordinary, taxable, agi, incomeTax, totalTax, payments, result, itemizedCut } = estimate;
+    const at = (start) => lines.findIndex(([words]) => words.startsWith(start));
+    const between = (from, to) => lines.slice(at(from) + 1, at(to)).reduce((sum, [, amount]) => sum + amount, 0);
+    const wrong = [];
+    const agree = (words, one, other) => { if (!(Number.isFinite(one) && Number.isFinite(other) && Math.abs(one - other) <= 0.05)) wrong.push(words); };
+    if (!lines.every(([words, amount], i) => (i === 0 ? typeof amount === "string" : Number.isFinite(amount)) && words)) return ["a line that isn't an amount"];
+    agree("the adjusted gross income", between("Filing status", "Adjusted gross income"), agi);
+    agree("the taxable income", Math.max(0, agi + between("Adjusted gross income", "Taxable income") - itemizedCut) + itemizedCut, taxable);
+    // (Ordinary income through the brackets by each rate's rise over the last, then what's taxed at capital gains rates on top)
+    const [zeroTop, fifteenTop] = F.capitalGains[table];
+    const byRises = F.brackets[table].reduce((sum, [from, percent], i, all) => sum + Math.max(0, ordinary - from) * (percent - (i ? all[i - 1][1] : 0)) / 100, 0);
+    const past = (top) => Math.max(0, taxable - Math.max(ordinary, top));
+    agree("the income tax", byRises + past(zeroTop) * 0.15 + past(fifteenTop) * 0.05, incomeTax);
+    if (!(ordinary >= 0 && ordinary <= taxable && incomeTax >= 0 && incomeTax <= taxable * 0.37 + 0.05)) wrong.push("the income tax");
+    agree("the total tax", between("Taxable income", "Total tax"), totalTax);
+    agree("the refund or what's owed", lines.slice(at("Total tax") + 1).reduce((sum, [, amount]) => sum + amount, 0) - totalTax, result);
+    agree("the payments", payments - totalTax, result);
+    return [...new Set(wrong)];
   }
   // (estimateTaxes's work, with only the answers that show)
   function estimateNow() {
@@ -829,6 +959,7 @@ const Taxes = (() => {
     const farm = has("situations", "farm") ? amount("farmNet") : 0;
     const share = ["partnership", "scorp"].includes(bizKind()) ? amount("share") : 0;
     const partnerShare = bizKind() === "partnership" ? share : 0;
+    const scorpShare = bizKind() === "scorp" ? share : 0;
     // (The filer's own: a business, a farm, a partnership's share)
     const seEarnings = scheduleC + farm + partnerShare;
     // Self-employment tax (Schedule SE): Social Security's part only up to the wage base less the filer's own W-2 wages
@@ -851,7 +982,7 @@ const Taxes = (() => {
     const netCapitalGain = Math.max(0, Math.min(longGains + Math.min(0, shortGains), netGain));
     const rental = has("situations", "rental") ? amount("rentalNet") : 0;
     const alimonyIn = has("situations", "alimony") ? amount("alimonyIn") : 0;
-    const otherIncome = money(amount("interest") + amount("dividends") + gainsCounted + amount("retirement") + amount("unemployment") + amount("gambling") + amount("miscIncome") + amount("k1Income") + amount("canceledDebt") + amount("hsaOut") + amount("q529") + amount("noFormOther") + markedIncome() + rental + alimonyIn + (bizKind() === "scorp" ? share : 0));
+    const otherIncome = money(amount("interest") + amount("dividends") + gainsCounted + amount("retirement") + amount("unemployment") + amount("gambling") + amount("miscIncome") + amount("k1Income") + amount("canceledDebt") + amount("hsaOut") + amount("q529") + amount("noFormOther") + markedIncome() + rental + alimonyIn + scorpShare);
     const beforeBenefits = money(wages + scheduleC + farm + partnerShare + otherIncome);
     // Adjustments (Schedule 1), all but student loan interest's (which goes by the income after them)
     const people = joint ? 2 : 1;
@@ -1037,7 +1168,8 @@ const Taxes = (() => {
     const excessSocialSecurity = money(["you", "spouse"].reduce((total, who) =>
       total + Math.max(0, personW2s(who).reduce((taken, w2) => taken + Math.min(w2.box4 || 0, mostWithheld), 0) - mostWithheld), 0));
     const medicareWithheldExtra = money(Math.max(0, w2Total("box6") - w2Total("box5") * 1.45 / 100));
-    const payments = money(w2Total("box2") + amount("formWithheld") + amount("estimates") + amount("lastRefund") + additionalChild + aotcRefundable + eitc + excessSocialSecurity + medicareWithheldExtra);
+    const paid = money(w2Total("box2") + amount("formWithheld") + amount("estimates") + amount("lastRefund") + excessSocialSecurity + medicareWithheldExtra);
+    const payments = money(paid + additionalChild + aotcRefundable + eitc);
     const result = money(payments - totalTax);
     // The state, roughly: the state's own withholding rules on this income (Calendars.js yearStateTax)
     let state = null;
@@ -1065,7 +1197,8 @@ const Taxes = (() => {
       ...(hasScheduleC ? [["Business profit (Schedule C)", scheduleC]] : []),
       ...(farm ? [["Farm profit (Schedule F)", farm]] : []),
       ...(share ? [["Your share of the business (K-1)", share]] : []),
-      ...(otherIncome ? [["Other income (interest, dividends, gains, and the rest)", otherIncome]] : []),
+      // (An S corporation's share has its own line above)
+      ...(otherIncome - scorpShare ? [["Other income (interest, dividends, gains, and the rest)", money(otherIncome - scorpShare)]] : []),
       ...(benefitsTaxed ? [["Social Security benefits that are taxed", benefitsTaxed]] : []),
       ["Adjustments (Schedule 1)", -adjustments],
       ["Adjusted gross income", agi],
@@ -1084,12 +1217,12 @@ const Taxes = (() => {
       ...(payoutTax ? [["Added tax on early payouts (Form 5329, Form 8889)", payoutTax]] : []),
       ...(niit ? [["Net investment income tax (Form 8960)", niit]] : []),
       ["Total tax", totalTax],
-      ["Withheld and paid", money(payments - additionalChild - aotcRefundable - eitc)],
+      ["Withheld and paid", paid],
       ...(additionalChild ? [["Additional child tax credit (refundable)", additionalChild]] : []),
       ...(aotcRefundable ? [["American opportunity credit's refundable part", aotcRefundable]] : []),
       ...(eitc ? [["Earned income credit (refundable)", eitc]] : [])
     ];
-    return { status, agi, taxable, totalTax, payments, result, lines, state, leftOut, itemizing, deduction, standard, itemized, charityNoItemize, cutIfItemized, seTax, scheduleC, householdTax, eitc, childCredit, careCredit, incomeTax, aotc, llc, niit, payoutTax, mustFile, ssnFiler, ssnSpouse, creditSsn };
+    return { status, table, agi, taxable, ordinary, itemizedCut, totalTax, payments, result, lines, state, leftOut, itemizing, deduction, standard, itemized, charityNoItemize, cutIfItemized, seTax, scheduleC, householdTax, eitc, childCredit, careCredit, incomeTax, aotc, llc, niit, payoutTax, mustFile, ssnFiler, ssnSpouse, creditSsn };
   }
 
   //#endregion
@@ -1279,8 +1412,10 @@ const Taxes = (() => {
     // What Bob isn't sure about (only questions that still show)
     const unsure = A.notSure.filter(shows).map(id => byId.get(id)).filter(Boolean);
     const unsureMarks = shows("scan") ? possibleIncome().filter(item => A.marks[item.key] === "unsure") : [];
-    if (unsure.length || unsureMarks.length) {
+    const oddW2s = w2s().map((w2, n) => [w2.employer || `job ${n + 1}`, w2Worries(w2)]).filter(([, worries]) => worries.length);
+    if (unsure.length || unsureMarks.length || oddW2s.length) {
       steps.push({ title: "What Bob isn't sure about", when: "", items: [
+        ...oddW2s.map(([employer, worries]) => `Your W-2 from ${employer}: ${worries.join("; ")}. Look at it again, and if your W-2 really says that, ask the employer: a wrong one is corrected with a Form W-2c.`),
         ...unsure.map(question => `${words(question.ask)} (you weren't sure: ${words(question.why)})`),
         ...unsureMarks.map(item => `Whether "${item.title}" (${formatMoney(item.total)}) was income.`),
         "The IRS's instructions for each form, or a tax professional, can settle these."
@@ -1327,13 +1462,22 @@ const Taxes = (() => {
         link.href = source.url;
         link.target = "_blank";
         link.rel = "noopener";
-        item.append(link, ` (${{ ok: "every figure read", partly: "some figures read", missing: "its figures weren't found", movedOn: "now shows a later year", gone: "gone", unreachable: "couldn't be reached" }[source.state] || source.state})`);
+        item.append(link, ` (${{ ok: "every figure read", partly: "some figures read", missing: "its figures weren't found", movedOn: "now shows a later year", gone: "gone", unreachable: "couldn't be reached", second: "a second look, to be sure" }[source.state] || source.state})`);
         list.append(item);
       }
       pages.append(el("summary", "", "The pages Bob checked"), list);
       box.append(pages);
     }
     return box;
+  }
+
+  // The plan, with the year's figures checked first when they weren't, or not lately (a page can stay open for days)
+  function openPlan() {
+    showing = "plan";
+    // (One that failed is tried again, but not right away: the plan would wait each time it's opened)
+    const age = Date.now() - (LIVE.at ?? Date.now());
+    const fresh = LIVE.year === A.year && (LIVE.state === "checking" || age < (LIVE.state === "done" ? CHECK_LASTS : 60000));
+    if (!fresh) checkLive(A.year);
   }
 
   // The page as it is now: the start, a question, or the plan (or a year Bob has no figures for)
@@ -1369,7 +1513,7 @@ const Taxes = (() => {
       if (!A.at || !cards().some(item => item.key === A.at)) A.at = cards()[0].key;
       draw();
     } }];
-    if (A.done) buttons.push({ label: "See My Plan", onClick: () => { showing = "plan"; draw(); } });
+    if (A.done) buttons.push({ label: "See My Plan", onClick: () => { openPlan(); draw(); } });
     card.append(BudgetUI.buttonRow(buttons));
     const files = el("section", "budgetCard taxesCard");
     files.id = "taxesFilesCard";
@@ -1461,7 +1605,7 @@ const Taxes = (() => {
     const to = at + step;
     if (to >= list.length) {
       A.done = true;
-      showing = "plan";
+      openPlan();
     } else if (to >= 0) {
       A.at = list[to].key;
     }
@@ -1661,6 +1805,7 @@ const Taxes = (() => {
     }
     const fields = [];
     const checks = [];
+    let worriedAbout = null; // (The amounts w2Worries was last said about)
     const read = new Set(w2.read);
     if (w2.source === "pdf") box.append(el("p", "taxesRead", read.size ? `I read ${read.size} boxes from your W-2. Check each one against your W-2, fix any that's wrong, and tick Looks Right. (I never keep your Social Security number.)` : "You've checked every box I read."));
     // (One that hasn't come: its boxes from the year's last pay stub, if there's one, or left at 0; the plan says what to
@@ -1745,15 +1890,22 @@ const Taxes = (() => {
         whose: whosePick ? whosePick.value() : w2.whose,
         missing: missing.input.checked
       });
+      // (What doesn't fit is said once: the same amounts again go on)
+      const worries = w2Worries(updated);
+      const typed = JSON.stringify(numbers);
+      if (worries.length && typed !== worriedAbout) {
+        worriedAbout = typed;
+        return `Look at this W-2 again: ${worries.join("; ")}. Fix what's wrong, or if it says that on your W-2, tap Next again.`;
+      }
       A.w2s[n] = updated;
       return "";
     } };
   }
 
-  // The plan: its estimate (that says it's one), each step, and the ways to keep it
+  // The plan: its estimate (that says it's one), each step, and the ways to keep it. It waits for the live check (never
+  // past CHECK_WAIT), so nothing is worked out from a figure that's about to change, and gives nothing at all when the
+  // estimate's two workings don't agree
   function drawPlan() {
-    const estimate = estimateTaxes();
-    const steps = buildPlan(estimate);
     const top = el("section", "budgetCard taxesCard");
     top.id = "taxesPlanCard";
     top.setAttribute("aria-labelledby", "taxesPlanHeading");
@@ -1762,6 +1914,19 @@ const Taxes = (() => {
     heading.tabIndex = -1;
     top.append(bobPicture(), heading, disclaimer(), liveNote());
     view.append(top);
+    const answersButton = { label: "Change My Answers", onClick: () => { showing = "card"; A.at = cards()[0].key; save(); draw(); } };
+    if (LIVE.year === A.year && LIVE.state === "checking") {
+      top.append(el("p", "", "Your plan comes up as soon as he's done (a few seconds)."));
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    const estimate = estimateTaxes();
+    if (estimate.unproven.length) {
+      top.append(el("p", "", `Bob works every estimate out two ways, and for these answers the two didn't agree on ${estimate.unproven.join(" or ")}. So he won't give you a plan he can't stand behind. Please tell Prismal Planning (admin@prismalplanning.org) that this happened, without sending your answers.`), BudgetUI.buttonRow([answersButton]));
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    const steps = buildPlan(estimate);
     if (v().resident !== "no") view.append(estimateCard(estimate));
     steps.forEach((step, n) => {
       const card = el("section", "budgetCard taxesCard taxesStep");
@@ -1791,7 +1956,7 @@ const Taxes = (() => {
       BudgetUI.buttonRow([
         { label: "Save My Plan", kind: "primary", onClick: () => downloadText(`taxes-plan-${A.year}.txt`, planText(estimate, steps), "text/plain") },
         { label: "Add The Dates", onClick: () => downloadText(`tax-dates-${A.year}.ics`, datesFile(), "text/calendar") },
-        { label: "Change My Answers", onClick: () => { showing = "card"; A.at = cards()[0].key; save(); draw(); } },
+        answersButton,
         { label: "Back To Start", onClick: () => { showing = "start"; draw(); } }
       ]));
     view.append(keep);
@@ -2078,5 +2243,5 @@ const Taxes = (() => {
   // it is, so nothing typed is lost)
   document.addEventListener("budget:updated", () => { incomeCache = null; businessCache = null; });
 
-  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, AHEAD, LINKS, figuresFor, deadlinesFor, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
+  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, AHEAD, LINKS, figuresFor, deadlinesFor, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, w2Worries, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
 })();
