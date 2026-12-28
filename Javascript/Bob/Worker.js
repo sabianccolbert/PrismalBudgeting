@@ -1,20 +1,25 @@
 // Ask Bob's sentence model, in a thread of its own so the page never waits on it. A sentence becomes 384 numbers that
-// stand for its meaning, and Matcher.js says which tool it's for. It reads nothing else and sends nothing. Its files are
-// downloaded once, checked, and kept on the device (Cache Storage).
+// stand for its meaning, Matcher.js says which tool it's for, and Details.js finds the days, amounts, and names in it. It
+// reads nothing else and sends nothing. Its files are downloaded once, checked, and kept on the device (Cache Storage).
 //
 // The page starts it with { files, index }: each file's address with its fingerprint (assetUrl), and Bob Tools/index.json.
-//   files: model, words, engine, runtime (vendor/ask-bob/), and matcher, points, layer (Matcher.js, and beside the index)
-// Then it sends { id, question } any number of times, even before he's ready. The speed test (/bob-test.html) sends
-// { files, sentences } instead, with only the first four files. It answers with messages, each with a kind:
+//   files: model, words, engine, runtime (vendor/ask-bob/), matcher and details (Matcher.js and Details.js), and points and
+//   layer (beside the index)
+// It sends { budget } (what Details.js needs to know of the person's, and nothing more), again when that changes, and then
+// { id, question, before } any number of times, even before he's ready. before is what came just before the question
+// (Matcher.js's hear). The speed test (/bob-test.html) sends { files, sentences } instead, with only the first four files.
+// It answers with messages, each with a kind:
 //   blocked    the site's Content-Security-Policy doesn't let WebAssembly run in this file. (A worker goes by the policy
 //              sent with its own file, so only this file's needs 'wasm-unsafe-eval', and no page's does)
 //   downloading  { got, whole }   how many bytes have come, of how many (0 when it isn't said)
 //   starting   the files are here, and Bob is getting ready
 //   ready      { times }          he can be asked
-//   matched    { id, does, tools, sure, crisis, by, took }: Matcher.js's match for a question, and the milliseconds it took
+//   heard      { id, asked, what, details, crisis, ..., took }: what Matcher.js's hear says a message is, the question as he
+//              read it, and the milliseconds it took. details has what Details.js reads for each of its tools, in their
+//              order (each of several parts has its own), or one for a reply or a follow-up
 //   answering  { done, whole }    how many of the speed test's sentences are done
 //   finished   { times, meanings }: milliseconds, and each sentence's 384 numbers
-//   failed     { why }            he can't run: the page has the keywords (Matcher.js with no points)
+//   failed     { why }            he can't run: the page has the keywords (Matcher.js with no points) and Details.js
 // This file's name has no spaces, since the policy's rule names it.
 
 const KEPT = "prismal-bob"; // The Cache Storage its files are kept in
@@ -127,7 +132,7 @@ async function meaningOf(text, { ort, session, words }) {
   return first.map(value => value / length);
 }
 
-// Bob, ready to be asked: { meaning(text), match(text, meaning) }, or nothing when WebAssembly may not run
+// Bob, ready to be asked: { meaning(text), hear(question, before), know(budget) }, or nothing when WebAssembly may not run
 async function start({ files, index }, times) {
   const began = performance.now();
   if (!await canRun()) return say("blocked");
@@ -136,16 +141,35 @@ async function start({ files, index }, times) {
   const [model, list, runtime, points, layer] = await load([files.model, files.words, files.runtime, ...(index ? [files.points, files.layer] : [])], times);
   say("starting");
   const from = performance.now();
-  const [ort, tools] = await Promise.all([import(files.engine), index && import(files.matcher)]);
+  const [ort, tools, finders] = await Promise.all([import(files.engine), index && import(files.matcher), index && import(files.details)]);
   ort.env.wasm.numThreads = 1; // The site isn't cross-origin isolated, so there's one thread
   ort.env.wasm.wasmBinary = runtime;
   ort.env.logLevel = "error";
   const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ["wasm"] });
   const words = new Map(new TextDecoder().decode(list).split("\n").map((piece, at) => [piece, at]));
-  const bob = tools && tools.matcher(index, { points: new Int8Array(points), layer: new Float32Array(layer), isWord: (word) => words.has(word) });
+  const meaning = (text) => meaningOf(text, { ort, session, words }), isWord = (word) => words.has(word);
   times.start = performance.now() - from;
   times.ready = performance.now() - began;
-  return { meaning: (text) => meaningOf(text, { ort, session, words }), match: bob?.match };
+  return { meaning, ...(index && conversation(tools, finders, { index, points, layer, isWord, meaning })) };
+}
+
+// Hearing a message whole: which tool it's for, and the details in it
+function conversation(tools, finders, { index, points, layer, isWord, meaning }) {
+  const bob = tools.matcher(index, { points: new Int8Array(points), layer: new Float32Array(layer), isWord });
+  let reader = null;
+  const know = (budget) => { reader = finders.details({ stem: tools.stem, oneOff: tools.oneOff, isWord }, budget); };
+  // (A day said with no year is the last one for some tools, and the next one for others)
+  const detailsFor = (text, names) => names.map(tool => reader.read(text, { lean: index.tools[tool]?.lean }));
+  async function hear(question, before = {}) {
+    if (!reader) throw new Error("Bob was asked before he was told what day it is");
+    const asked = finders.clean(question);
+    // (Nothing but punctuation, or a face: what he can do)
+    if (!asked) return { asked, what: "question", does: "run", tools: ["About Bob/What can you do"], sure: true, crisis: false, details: [] };
+    const { ranked, ...did } = await bob.hear(asked, meaning, before, { only: reader.only(asked), own: reader.read(asked).own });
+    if (did.what === "several") return { asked, ...did, parts: did.parts.map(({ ranked: all, ...part }) => ({ ...part, details: detailsFor(part.text, part.tools) })) };
+    return { asked, ...did, details: detailsFor(asked, did.tools || [before.after || ""]) };
+  }
+  return { hear, know };
 }
 
 // The speed test: each sentence read and timed
@@ -173,11 +197,11 @@ async function begin(data) {
   else if (bob) say("ready", { times });
 }
 
-async function answer({ id, question }) {
+async function answer({ id, question, before, budget }) {
   if (!bob) return; // (He couldn't start, and the page was told)
-  const from = performance.now();
-  const { ranked, ...did } = bob.match(question, await bob.meaning(question));
-  say("matched", { id, ...did, took: performance.now() - from });
+  if (budget) return bob.know(budget);
+  const from = performance.now(), heard = await bob.hear(question, before);
+  say("heard", { id, ...heard, took: performance.now() - from });
 }
 
 // One message at a time, in the order they came, so a question sent early waits for him

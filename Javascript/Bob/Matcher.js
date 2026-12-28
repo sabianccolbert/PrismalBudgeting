@@ -239,22 +239,73 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   }
 
   function match(text, meaning = null) {
-    const did = meaning && points ? choose(weigh(look(text, meaning))) : byKeywords(text);
-    return { ...did, crisis: did.crisis || crisisWords(text), by: meaning && points ? "meaning" : "keywords" };
+    const seen = meaning && points ? weigh(look(text, meaning)) : null, did = seen ? choose(seen) : byKeywords(text);
+    return { ...did, crisis: did.crisis || crisisWords(text), by: seen ? "meaning" : "keywords", talk: seen ? talkOf(seen.close) : "" };
   }
-  return { match, look, likely, weigh, choose, alike, kinds };
+  // Which way of talking a message is nearer than any tool: "Replies", "Follow-ups", or "" for neither
+  function talkOf(close) {
+    const best = Math.max(...names.filter(name => !name.startsWith("Conversation/")).map(name => close.get(name)));
+    return ["Follow-ups", "Replies"].filter(name => close.get(`Conversation/${name}`) > best).sort((a, b) => close.get(`Conversation/${b}`) - close.get(`Conversation/${a}`))[0] || "";
+  }
+
+  // What a message is, with what came before it:
+  //   { what: "reply", button }      it answers what Bob asked: a button's number from 1, or 0 for a detail of its own
+  //   { what: "followup", asks }     it's about his last answer: "change" for the same thing with a detail changed, "why" for
+  //                                  how it was worked out, or "more" for something else about it
+  //   { what: "several", parts }     more than one ask, each { text, does, tools, ... }, in order
+  //   { what: "question", ... }      one ask, matched
+  // With crisis true in any of them, the crisis line comes first. before: { waits (he asked something), buttons (its
+  // choices), after (the tool his last answer came from) }. found: { only (nothing but details), own }, from Details.js:
+  // own is the names of the person's own said where a thing goes ("spent on Taxes"). He hears a plain thing there instead,
+  // or an entry named like a tool would be taken for one.
+  // meaningOf(text) gives a meaning, or nothing before the model is there
+  async function hear(text, meaningOf, { waits = false, buttons = [], after = "" } = {}, { only = false, own = [] } = {}) {
+    const ask = async (said) => { const plain = own.reduce((all, name) => all.replaceAll(name, PLAIN), said), did = match(plain, await meaningOf(plain)); return { ...did, crisis: did.crisis || crisisWords(said) }; };
+    const did = await ask(text), many = wordsOf(text).length, asks = asksItself(text), clear = did.does === "run", first = did.tools[0] || "";
+    // (A button's name is an answer, however little it says on its own; but never past the crisis words)
+    const button = waits && !crisisWords(text) ? buttonOf(text, buttons) : 0;
+    if (button) return { what: "reply", button, crisis: false };
+    if (did.crisis) return { what: "question", ...did };
+    if (waits) {
+      // (A new question clearly matches a tool, and says more than a word or two)
+      const rest = afterNo(text);
+      if (rest !== text) return hear(rest, meaningOf, {}, { only, own });
+      if (only || many < 3 || did.does === "decline" || did.talk === "Replies") return { what: "reply", button: 0, crisis: false };
+    } else if (after && many < 9) {
+      const chat = first.startsWith("About Bob/") && (clear || many < 4);
+      if (WHY.test(plainOf(text))) return { what: "followup", asks: "why", crisis: false };
+      if (only || (!chat && (did.talk === "Follow-ups" || (opensFollowUp(text) && !clear) || (many < 4 && !asks && (first === after || !clear))))) return { what: "followup", asks: "change", crisis: false };
+      if (!chat && REFERS.test(plainOf(text))) return { what: "followup", asks: "more", crisis: false };
+    }
+    const parts = partsOf(text);
+    if (parts.length > 1 && !/^(can you |could you |please )?compare\b/.test(plainOf(text)) && parts.every(part => asksItself(part) && (wordsOf(part).length > 2 || GREETS.test(plainOf(part))))) {
+      const each = [];
+      for (const part of parts) each.push({ text: part, ...await ask(part) });
+      // (Each reaches a tool of its own)
+      if (each.every(one => one.does !== "decline") && new Set(each.map(one => one.tools[0])).size === each.length) return { what: "several", parts: each, crisis: each.some(one => one.crisis) };
+    }
+    return { what: "question", ...did };
+  }
+  return { match, hear, look, likely, weigh, choose, alike, kinds };
 }
 
 // ---- Replies, follow-ups, and several parts ----
 
-const PLACES = [/\b(first|1st|former|top)\b|^(1|one)$/, /\b(second|2nd|latter)\b|^(2|two)$/, /\b(third|3rd)\b|^(3|three)$/];
-const YES = /^(y|ya|ye|yes|yep|yeah|yup|sure|ok|okay|correct|right|please|yes please|yeah please|thats it|exactly)$/;
-const NO = /^(n|no|nah|nope|no thanks|not really|neither)$/;
+const plainOf = (text) => wordsOf(text).join(" ");
+const PLACES = [/\b(first|1st|former|top)\b|^((number|option|choice) )?(1|one)$/, /\b(second|2nd|latter)\b|^((number|option|choice) )?(2|two)$/, /\b(third|3rd)\b|^((number|option|choice) )?(3|three)$/];
+const YES = /^(y|ya|ye|yes|yep|yeah|yup|sure|ok|okay|correct|right|please|yes please|yeah please|thats it|thats right|that one|exactly)$/;
+const NO = /^(n|no|nah|nope|no thanks|no thank you|not really|not that|no not that|neither|wrong)$/;
+const PLAIN = "coffee"; // What a name of the person's own is heard as: a thing people buy, and no tool's keyword
+const GREETS = /^(hi|hey|hello|thanks|thank you)\b/;
+// What's asked after a "no" or a "yes" ("no, how much is in savings"), or the message as it is
+const afterNo = (text) => { const rest = text.replace(/^\s*(no|nah|nope|yes|yeah|actually)\b[\s,.!-]*/i, ""); return rest !== text && asksItself(rest) && wordsOf(rest).length > 2 ? rest : text; };
 
 // Which of a question's buttons a reply names (its number from 1), or 0
 export function buttonOf(reply, buttons) {
   const words = wordsOf(reply), plain = words.join(" ");
-  if (!buttons.length || words.length > 6) return 0;
+  if (!buttons.length || words.length > 6 || afterNo(reply) !== reply) return 0;
+  // (A question of its own isn't an answer, whatever words it shares with a button: "how do I add a goal")
+  if (words.length > 2 && /^(how|what|whats|when|whens|where|wheres|why|who|can|could|should|do|does|did|is|are|show|find|tell)$/.test(words[0]) && !/^(how|what) about\b/.test(plain)) return 0;
   const named = (pattern) => buttons.findIndex(button => pattern.test(button.toLowerCase())) + 1;
   if (YES.test(plain) && named(/^yes/)) return named(/^yes/);
   if (NO.test(plain) && named(/^no/)) return named(/^no/);
@@ -263,12 +314,16 @@ export function buttonOf(reply, buttons) {
   const best = Math.max(...hits);
   if (best && hits.filter(many => many === best).length === 1) return hits.indexOf(best) + 1;
   if (/\blast\b/.test(plain)) return buttons.length;
+  if (/\bmiddle\b/.test(plain) && buttons.length === 3) return 2;
   const at = PLACES.findIndex(pattern => pattern.test(plain));
   return at >= 0 && at < buttons.length ? at + 1 : 0;
 }
 
 // Words that open a change to the last question ("what about last month", "and gas"), or ask how it was worked out
-const OPENERS = /^(and|or|but|what about|how about|same|also|no i meant|i meant|not|without|except|minus|besides|just|only)\b|^(why|how come|how so|how did you get that|wheres that from)$/;
+const OPENERS = /^(and|or|but|what about|how about|ok what about|ok and|same|also|no i meant|i meant|not|without|except|minus|besides|just|only)\b/;
+const WHY = /^(but )?(why|how come|how so|why not|why is that|why so (much|high|low|little)|says who|are you sure|you sure|is that right|really)$|^(how|where) (did|do|does|is|was) (you|that|it|this)( number| figure)? (get|find|come up with|work out|calculate|figure|from|come from|come out)\b|^where(s| is) (that|this) (number )?from$/;
+// Words that stand for his last answer ("what do those add up to")
+const REFERS = /\b(those|these|them|that|hers|his|theirs|by how much|the other one|the others|the rest of them)\b/;
 export const opensFollowUp = (text) => OPENERS.test(wordsOf(text).join(" "));
 
 // How a part that asks something of its own starts ("rent and gas last month" is one ask, and so is "checking and savings")
