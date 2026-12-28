@@ -1,5 +1,5 @@
 // Ask Bob's speed test (/bob-test.html): how long his sentence model takes to download, start, and read a question on this
-// device. No page links to it, and it isn't Bob: nobody's budget is read, and nothing is sent. The work is done in Worker.js.
+// device. No page links to it, and it isn't Bob: nobody's budget is read, and the times aren't sent anywhere. The work is done in Worker.js.
 // The last two runs' times (the one that downloaded, and the last one that didn't) are kept with his files, so both show
 // at once, and Remove The Download takes them too.
 
