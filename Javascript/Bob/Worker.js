@@ -4,10 +4,13 @@
 //
 // The page starts it with { files, index }: each file's address with its fingerprint (assetUrl), and Bob Tools/index.json.
 //   files: model, words, engine, runtime (vendor/ask-bob/), matcher and details (Matcher.js and Details.js), and points and
-//   layer (beside the index)
+//   layer (beside the index). And what's only fetched when it's first needed: reader (Reader.js), passages, meanings, and
+//   reading (passages.json, passages.bin, and reading.bin, beside the index)
 // It sends { budget } (what Details.js needs to know of the person's, and nothing more), again when that changes, and then
 // { id, question, before } any number of times, even before he's ready. before is what came just before the question
-// (Matcher.js's hear). The speed test (/bob-test.html) sends { files, sentences } instead, with only the first four files.
+// (Matcher.js's hear). { id, read: a question } asks what How It Works and the Privacy and Terms page say about it, and
+// { id, place: a question, page } which part of a page it means (any page's, with no page).
+// The speed test (/bob-test.html) sends { files, sentences } instead, with only the first four files.
 // It answers with messages, each with a kind:
 //   blocked    the site's Content-Security-Policy doesn't let WebAssembly run in this file. (A worker goes by the policy
 //              sent with its own file, so only this file's needs 'wasm-unsafe-eval', and no page's does)
@@ -17,6 +20,9 @@
 //   heard      { id, asked, what, details, crisis, ..., took }: what Matcher.js's hear says a message is, the question as he
 //              read it, and the milliseconds it took. details has what Details.js reads for each of its tools, in their
 //              order (each of several parts has its own), or one for a reply or a follow-up
+//   read       { id, sure, passages, word, took }: Reader.js's ask, and the glossary's entry for a word in it (or null)
+//   placed     { id, places, took }: Reader.js's place
+//   unread     { id, why }        what he reads couldn't be downloaded. Everything else still works, and the next one tries again
 //   answering  { done, whole }    how many of the speed test's sentences are done
 //   finished   { times, meanings }: milliseconds, and each sentence's 384 numbers
 //   failed     { why }            he can't run: the page has the keywords (Matcher.js with no points) and Details.js
@@ -24,7 +30,7 @@
 
 const KEPT = "prismal-bob"; // The Cache Storage its files are kept in
 const LONGEST = 512; // Word pieces the model reads
-const PACKED = /\.gz\?/;
+const PACKED = /\.gz\?/, WRITTEN = /\.json\?/;
 
 const say = (kind, more = {}) => self.postMessage({ kind, ...more });
 
@@ -57,7 +63,9 @@ async function download(address, got) {
 }
 
 // A downloaded file, once its contents match its fingerprint (the start of their SHA-256: _tools/stamp.mjs), unpacked
-async function checked(address, blob) {
+async function checked(address, downloaded) {
+  // (Text's line endings don't count in a fingerprint)
+  const blob = WRITTEN.test(address) ? new Blob([(await downloaded.text()).replace(/\r\n/g, "\n")]) : downloaded;
   const print = new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
   const hex = [...print].map(byte => byte.toString(16).padStart(2, "0")).join("");
   if (!hex.startsWith(new URL(address, self.location.href).searchParams.get("v") || "none")) throw new Error("The download didn't arrive whole");
@@ -65,8 +73,8 @@ async function checked(address, blob) {
   return new Response(plain).arrayBuffer();
 }
 
-// The files' bytes: from this device, or downloaded and then kept
-async function load(addresses, times) {
+// The files' bytes: from this device, or downloaded and then kept (tell hears how the download goes)
+async function load(addresses, times, tell = say) {
   // (A private window may not keep anything: then it's only used, and downloaded again next time)
   const cache = await (async () => self.caches.open(KEPT))().catch(() => null);
   let from = performance.now();
@@ -79,11 +87,11 @@ async function load(addresses, times) {
   const sizes = missing.map(() => [0, 0]);
   const blobs = await Promise.all(missing.map((address, at) => download(address, (got, whole) => {
     sizes[at] = [got, whole];
-    say("downloading", { got: sizes.reduce((sum, one) => sum + one[0], 0), whole: sizes.every(one => one[1]) ? sizes.reduce((sum, one) => sum + one[1], 0) : 0 });
+    tell("downloading", { got: sizes.reduce((sum, one) => sum + one[0], 0), whole: sizes.every(one => one[1]) ? sizes.reduce((sum, one) => sum + one[1], 0) : 0 });
   })));
   times.download = performance.now() - from;
   times.size = blobs.reduce((sum, blob) => sum + blob.size, 0);
-  say("starting");
+  tell("starting");
   from = performance.now();
   const fresh = await Promise.all(missing.map((address, at) => checked(address, blobs[at])));
   missing.forEach((address, at) => { bytes[addresses.indexOf(address)] = fresh[at]; });
@@ -122,17 +130,20 @@ function pieces(text, words) {
   return [words.get("[CLS]"), ...found.slice(0, LONGEST - 2), words.get("[SEP]")];
 }
 
-// A sentence's meaning: 384 numbers, their length 1
+// A sentence's meaning, two ways: 384 numbers each, their length 1. first is its first piece's, which the model learned to
+// pick tools by; middle is the middle of every piece's, which Reader.js starts from
 async function meaningOf(text, { ort, session, words }) {
   const ids = pieces(text, words);
   const row = (values) => new ort.Tensor("int64", BigInt64Array.from(values, BigInt), [1, ids.length]);
   const { last_hidden_state: hidden } = await session.run({ input_ids: row(ids), attention_mask: row(ids.map(() => 1)), token_type_ids: row(ids.map(() => 0)) });
-  const first = hidden.data.slice(0, hidden.dims[2]); // The first piece's numbers are the sentence's
-  const length = Math.hypot(...first);
-  return first.map(value => value / length);
+  const size = hidden.dims[2], middle = new Float32Array(size);
+  for (let at = 0; at < ids.length * size; at++) middle[at % size] += hidden.data[at];
+  const whole = (numbers) => { const length = Math.hypot(...numbers); return numbers.map(value => value / length); };
+  return { first: whole(hidden.data.slice(0, size)), middle: whole(middle) };
 }
 
-// Bob, ready to be asked: { meaning(text), hear(question, before), know(budget) }, or nothing when WebAssembly may not run
+// Bob, ready to be asked: { meaning(text), hear(question, before), know(budget), read(question), place(question, page) }, or
+// nothing when WebAssembly may not run
 async function start({ files, index }, times) {
   const began = performance.now();
   if (!await canRun()) return say("blocked");
@@ -147,10 +158,13 @@ async function start({ files, index }, times) {
   ort.env.logLevel = "error";
   const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ["wasm"] });
   const words = new Map(new TextDecoder().decode(list).split("\n").map((piece, at) => [piece, at]));
-  const meaning = (text) => meaningOf(text, { ort, session, words }), isWord = (word) => words.has(word);
+  // (The last one's are kept: a question is often heard, and then read)
+  let last = {};
+  const both = async (text) => (last.text === text ? last : last = { text, ...await meaningOf(text, { ort, session, words }) });
+  const meaning = async (text) => (await both(text)).first, middle = async (text) => (await both(text)).middle, isWord = (word) => words.has(word);
   times.start = performance.now() - from;
   times.ready = performance.now() - began;
-  return { meaning, ...(index && conversation(tools, finders, { index, points, layer, isWord, meaning })) };
+  return { meaning, ...(index && conversation(tools, finders, { index, points, layer, isWord, meaning })), ...(index && reading(files, tools, finders, middle)) };
 }
 
 // Hearing a message whole: which tool it's for, and the details in it
@@ -170,6 +184,30 @@ function conversation(tools, finders, { index, points, layer, isWord, meaning })
     return { asked, ...did, details: detailsFor(asked, did.tools || [before.after || ""]) };
   }
   return { hear, know };
+}
+
+// Finding what the pages say, once its files are here (they're fetched the first time something is read)
+function reading(files, tools, finders, middle) {
+  let ready = null;
+  async function open() {
+    const [passages, rows, layer] = await load([files.passages, files.meanings, files.reading], {}, () => {});
+    const { reader } = await import(files.reader);
+    return reader(JSON.parse(new TextDecoder().decode(passages)), { rows: new Int8Array(rows), layer }, tools);
+  }
+  async function opened(question) {
+    const reads = await (ready ||= open()).catch(error => { ready = null; throw error; });
+    const asked = finders.clean(question);
+    return { reads, asked, from: reads.meaning(await middle(asked)) };
+  }
+  async function read(question) {
+    const { reads, asked, from } = await opened(question);
+    return { ...reads.ask(asked, from), word: reads.word(asked) };
+  }
+  async function place(question, page) {
+    const { reads, asked, from } = await opened(question);
+    return { places: reads.place(asked, from, page) };
+  }
+  return { read, place };
 }
 
 // The speed test: each sentence read and timed
@@ -197,11 +235,17 @@ async function begin(data) {
   else if (bob) say("ready", { times });
 }
 
-async function answer({ id, question, before, budget }) {
+async function answer({ id, question, before, budget, read, place, page }) {
   if (!bob) return; // (He couldn't start, and the page was told)
   if (budget) return bob.know(budget);
-  const from = performance.now(), heard = await bob.hear(question, before);
-  say("heard", { id, ...heard, took: performance.now() - from });
+  const from = performance.now(), tell = (kind, more) => say(kind, { id, ...more, took: performance.now() - from });
+  if (question !== undefined) return tell("heard", await bob.hear(question, before));
+  try {
+    if (read !== undefined) tell("read", await bob.read(read));
+    else tell("placed", await bob.place(place, page));
+  } catch (error) {
+    say("unread", { id, why: String(error?.message || error) });
+  }
 }
 
 // One message at a time, in the order they came, so a question sent early waits for him
