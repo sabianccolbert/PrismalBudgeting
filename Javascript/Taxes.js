@@ -34,7 +34,7 @@ const Taxes = (() => {
       standard: { single: 16100, mfj: 32200, mfs: 16100, hoh: 24150 },
       agedOrBlind: { married: 1650, unmarried: 2050 },
       dependentStandard: { least: 1350, earnedPlus: 450 },
-      salt: { cap: 40400, capMfs: 20200, from: 505000, fromMfs: 252500, cut: 0.3, floor: 10000, floorMfs: 5000 },
+      salt: { cap: 40400, from: 505000, fromMfs: 252500, cut: 0.3, floor: 10000 },
       charityNoItemize: { single: 1000, mfj: 2000 },
       senior: { amount: 6000, from: 75000, fromMfj: 150000, cut: 0.06 },
       tips: { most: 25000, from: 150000, fromMfj: 300000, cutPer1000: 100 },
@@ -48,8 +48,15 @@ const Taxes = (() => {
       careCredit: { oneCost: 3000, moreCost: 6000, top: 50, firstFrom: 15000, firstStep: 2000, middle: 35, secondFrom: 75000, secondFromMfj: 150000, secondStep: 2000, secondStepMfj: 4000, bottom: 20 },
       qbi: { percent: 20, threshold: 201750, thresholdMfj: 403500, thresholdMfs: 201775, least: 400, leastQbi: 1000 },
       socialSecurity: { wageBase: 184500, rate: 12.4, medicare: 2.9, seShare: 92.35, extraMedicare: 0.9, extraFrom: 200000, extraFromMfj: 250000, extraFromMfs: 125000 },
-      household: { ficaFrom: 3000, futaQuarter: 1000, futaWage: 7000, futaRate: 0.6, ficaRate: 15.3 },
+      // (futaCut: what's added to the federal unemployment tax, in percent, in a state that hasn't repaid its federal loan,
+      // a credit reduction state: 2026 Schedule H's instructions, Worksheet 2)
+      household: { ficaFrom: 3000, futaQuarter: 1000, futaWage: 7000, futaRate: 0.6, ficaRate: 15.3, futaCut: { CA: 1.5 } },
+      // The standard mileage rates, in dollars a mile: business, medical (and a military move), and charity; and the ones
+      // the IRS raised partway through the year, from that day on
       mileage: 0.725,
+      mileageMedical: 0.205,
+      mileageCharity: 0.14,
+      mileageLater: { from: "July 1", business: 0.76, medical: 0.235 },
       homeOffice: { perFoot: 5, mostFeet: 300 },
       // Student loan interest: up to most, phased out from one income to the other (not on a separate return)
       studentLoan: { most: 2500, from: 85000, to: 100000, fromMfj: 175000, toMfj: 205000 },
@@ -67,11 +74,18 @@ const Taxes = (() => {
       // Traditional IRA and HSA contributions' most (the IRA's catch-up from 50, the HSA's from 55)
       ira: { most: 7500, catchUp: 1100 },
       hsa: { self: 4400, family: 8750, catchUp: 1000 },
+      // The most out of someone's own pay into a 401(k) (or a 403(b), most 457s, or the Thrift Savings Plan), what's added
+      // from 50, and what's added instead from 60 to 63
+      k401: { most: 24500, catchUp: 8000, catchUp60: 11250 },
+      // The incomes a Roth IRA's most shrinks over, to nothing (single and head of household; mfj; mfs living together)
+      roth: { single: [153000, 168000], mfj: [242000, 252000], mfs: [0, 10000] },
       // Itemizers' gifts to charity count past this share of income (percent), and itemized deductions save at most
       // topRate percent in the 37% bracket (the 2/37 limit); gambling losses count up to this percent of them
       charityFloor: 0.5,
       topRate: 35,
       gamblingLosses: 90,
+      // Mortgage insurance is itemized like the interest, less a tenth for each step of income past these, or part of one
+      mortgageInsurance: { from: 100000, step: 1000, fromMfs: 50000, stepMfs: 500, cutPerStep: 10 },
       // The net investment income tax
       niit: { rate: 3.8, from: 200000, fromMfj: 250000, fromMfs: 125000 },
       // A main home's gain left out
@@ -82,6 +96,8 @@ const Taxes = (() => {
       // Added taxes on money taken out early: a retirement plan's or a 529's (percent), an HSA's not for medical costs
       earlyPayout: 10,
       hsaPayout: 20,
+      // Which forms the plan's line numbers are from
+      formLines: "The line numbers below are the 2026 forms'. Schedule A and the new Schedule 3-A were still the IRS's drafts in December 2026, so check theirs against the final ones.",
       // The deadlines a plan can name
       dates: {
         estimate4: "January 15, 2027",
@@ -93,6 +109,28 @@ const Taxes = (() => {
       },
       // States whose deadline for the year's return isn't the federal one
       stateDeadlines: { HI: "April 20, 2027", DE: "April 30, 2027", IA: "April 30, 2027", VA: "May 3, 2027", LA: "May 17, 2027" }
+    }
+  };
+  // The year ahead's figures, as far as they're out, for Ask Bob's answers (figuresFor): money put into a 401(k), an IRA,
+  // or an HSA, and a mile driven, count for the year they happen in, so from January on people ask about that year's
+  // while the plan is still for the last one. No plan is made from these. Once the year's other figures are out, its entry
+  // goes into YEARS (here and in the API's taxes.js, which has the same years ahead).
+  const AHEAD = {
+    2027: {
+      // Rev. Proc. 2026-35 and Notice 2026-66 (Internal Revenue Bulletin 2026-48), and Rev. Proc. 2026-24 (2026-25)
+      brackets: {
+        single: [[0, 10], [12800, 12], [52025, 22], [109125, 24], [208325, 32], [264550, 35], [661375, 37]],
+        mfj: [[0, 10], [25600, 12], [104050, 22], [218250, 24], [416650, 32], [529100, 35], [793650, 37]],
+        mfs: [[0, 10], [12800, 12], [52025, 22], [109125, 24], [208325, 32], [264550, 35], [396825, 37]],
+        hoh: [[0, 10], [18250, 12], [69650, 22], [109100, 24], [208300, 32], [264550, 35], [661350, 37]]
+      },
+      standard: { single: 16600, mfj: 33200, mfs: 16600, hoh: 24925 },
+      agedOrBlind: { married: 1700, unmarried: 2100 },
+      dependentStandard: { least: 1400, earnedPlus: 500 },
+      ira: { most: 7500, catchUp: 1100 },
+      hsa: { self: 4500, family: 9000, catchUp: 1000 },
+      k401: { most: 25500, catchUp: 8500, catchUp60: 11750 },
+      roth: { single: [158000, 173000], mfj: [250000, 260000], mfs: [0, 10000] }
     }
   };
   // The tax year a plan is for: the last one that's ended, or this one in December (the year's taxes are planned then)
@@ -117,6 +155,7 @@ const Taxes = (() => {
     f8889: ["HSAs (Form 8889)", "https://www.irs.gov/forms-pubs/about-form-8889"],
     f8863: ["Education credits (Form 8863)", "https://www.irs.gov/forms-pubs/about-form-8863"],
     f8962: ["Marketplace health plans (Form 8962)", "https://www.irs.gov/forms-pubs/about-form-8962"],
+    f4547: ["Trump Accounts (Form 4547)", "https://www.irs.gov/trumpaccounts"],
     f5329: ["Retirement plan penalties (Form 5329)", "https://www.irs.gov/forms-pubs/about-form-5329"],
     f8615: ["A child's investment income (Form 8615)", "https://www.irs.gov/forms-pubs/about-form-8615"],
     f4684: ["Disaster and theft losses (Form 4684)", "https://www.irs.gov/forms-pubs/about-form-4684"],
@@ -153,59 +192,173 @@ const Taxes = (() => {
   // the government's pages gave, its value), problems: [{ kind, path, words }], sources: [{ name, url, state }],
   // checkedAt }. Asked for once each time the page opens (and for another year when the answers change to it).
   let LIVE = { state: "checking", year: null, figures: {}, problems: [], sources: [], checkedAt: null };
+  // Each year's last finished check, by year (figuresFor's)
+  const CHECKED = {};
+  // How long the plan waits for the check before it goes on with Bob's own figures (what comes later is still used), and
+  // how old a check can be before opening the plan makes a new one
+  const CHECK_WAIT = 12000;
+  const CHECK_LASTS = 3600 * 1000;
 
-  // A year's figures with the live check's in place of Bob's own, for the paths it found: each the same shape as Bob's
-  // (a number, or the same number of numbers, every one above 0), so nothing odd from a page can reach the estimate.
-  // A path: "standard.single", "brackets.mfj" (the six amounts 12% through 37% start at), "capitalGains.hoh" ([0% up to,
-  // 15% up to]), "eitc.2" (its six amounts).
-  function applyLive(year) {
-    const own = YEARS[year];
-    if (!own || LIVE.year !== year || !LIVE.figures) return own;
+  // What the law ties together among a year's figures, whatever the amounts: { paths, holds(F) }. Bob's own fit every one
+  // (the tests see to it), so a page read wrong, or an answer that came damaged, breaks one and isn't used (mergeLive).
+  const rising = (amounts) => amounts.every((amount, i) => i === 0 || amount > amounts[i - 1]);
+  const starts = (F, status) => F.brackets[status].slice(1).map(([from]) => from);
+  const near = (one, other, room) => Math.abs(one - other) <= room;
+  // (The earned income credit's rates, up and down, by children: Internal Revenue Code section 32(b))
+  const EITC_RATES = [[7.65, 7.65], [34, 15.98], [40, 21.06], [45, 21.06]];
+  const TIES = [
+    ...["single", "mfj", "mfs", "hoh"].map(status => ({ paths: [`brackets.${status}`], holds: (F) => !F.brackets || rising(starts(F, status)) })),
+    // (A separate return's brackets are half the joint one's, and one person's are the same as them up to the 37%)
+    { paths: ["brackets.mfs", "brackets.mfj"], holds: (F) => !F.brackets || starts(F, "mfs").every((from, i) => from * 2 === starts(F, "mfj")[i]) },
+    { paths: ["brackets.mfs", "brackets.single"], holds: (F) => !F.brackets || starts(F, "mfs").every((from, i) => i === 5 || from === starts(F, "single")[i]) },
+    { paths: ["standard.single", "standard.mfj", "standard.mfs"], holds: (F) => !F.standard || (F.standard.mfj === 2 * F.standard.single && F.standard.mfs === F.standard.single) },
+    { paths: ["standard.hoh", "standard.single", "standard.mfj"], holds: (F) => !F.standard || rising([F.standard.single, F.standard.hoh, F.standard.mfj]) },
+    { paths: ["agedOrBlind.married", "agedOrBlind.unmarried"], holds: (F) => !F.agedOrBlind || F.agedOrBlind.unmarried > F.agedOrBlind.married },
+    ...["single", "mfj", "mfs", "hoh"].map(status => ({ paths: [`capitalGains.${status}`], holds: (F) => !F.capitalGains || rising(F.capitalGains[status]) })),
+    { paths: ["capitalGains.mfs", "capitalGains.mfj"], holds: (F) => !F.capitalGains || F.capitalGains.mfs.every((top, i) => top * 2 === F.capitalGains.mfj[i]) },
+    { paths: ["childCredit.perChild", "childCredit.refundable"], holds: (F) => !F.childCredit || F.childCredit.refundable <= F.childCredit.perChild },
+    // (The credit's most is its rate of the earned income amount, and it ends where its other rate has taken it to $0)
+    ...EITC_RATES.map(([up, down], children) => ({ paths: [`eitc.${children}`], holds: (F) => {
+      if (!F.eitc) return true;
+      const [earned, most, from, end, fromJoint, endJoint] = F.eitc[children];
+      return near(most, earned * up / 100, 1) && near(end, from + most * 100 / down, 2) && near(endJoint, fromJoint + most * 100 / down, 2) && fromJoint > from;
+    } })),
+    { paths: ["qbi.threshold", "qbi.thresholdMfj"], holds: (F) => !F.qbi || F.qbi.thresholdMfj === 2 * F.qbi.threshold },
+    { paths: ["studentLoan.from", "studentLoan.to"], holds: (F) => !F.studentLoan || F.studentLoan.to - F.studentLoan.from === 15000 },
+    { paths: ["studentLoan.fromMfj", "studentLoan.toMfj"], holds: (F) => !F.studentLoan || F.studentLoan.toMfj - F.studentLoan.fromMfj === 30000 },
+    { paths: ["roth.single"], holds: (F) => !F.roth || F.roth.single[1] - F.roth.single[0] === 15000 },
+    { paths: ["roth.mfj"], holds: (F) => !F.roth || F.roth.mfj[1] - F.roth.mfj[0] === 10000 },
+    { paths: ["hsa.self", "hsa.family"], holds: (F) => !F.hsa || F.hsa.family > F.hsa.self }
+  ];
+
+  // A path's place in a year's figures: { value() , put(value) }. A path: "standard.single", "brackets.mfj" (the six
+  // amounts 12% through 37% start at), "capitalGains.hoh" ([0% up to, 15% up to]), "eitc.2" (its six amounts), or
+  // undefined for one the year doesn't have.
+  function placeOf(F, path) {
+    const [head, tail] = path.split(".");
+    if (!Object.hasOwn(F, head)) return undefined;
+    if (tail === undefined) return { value: () => F[head], put: (value) => { F[head] = value; } };
+    if (!F[head] || typeof F[head] !== "object" || !Object.hasOwn(F[head], tail)) return undefined;
+    if (head === "brackets") return { value: () => starts(F, tail), put: (value) => value.forEach((from, i) => { F.brackets[tail][i + 1][0] = from; }) };
+    return { value: () => F[head][tail], put: (value) => { F[head][tail] = Array.isArray(value) ? value.slice() : value; } };
+  }
+
+  // A year's figures with the live check's in place of Bob's own, for the paths it found: { figures, refused }. Each has to
+  // be the same shape as Bob's (a number, or the same number of numbers, every one above 0), and to fit with the others
+  // (TIES), so nothing odd from a page can reach the estimate. refused: the paths that didn't fit, left as Bob has them.
+  function mergeLive(year, live = LIVE) {
+    const own = YEARS[year] || AHEAD[year];
+    if (!own || live?.year !== year || !live.figures) return { figures: own, refused: [] };
     const merged = JSON.parse(JSON.stringify(own));
     const fits = (value, like) => (Array.isArray(like)
-      ? Array.isArray(value) && value.length === like.length && value.every(item => typeof item === "number" && Number.isFinite(item) && item > 0)
-      : typeof value === "number" && Number.isFinite(value) && value > 0);
-    for (const [path, value] of Object.entries(LIVE.figures)) {
-      const [head, tail] = path.split(".");
-      if (head === "brackets" && merged.brackets[tail] && fits(value, merged.brackets[tail].slice(1).map(row => row[0]))) {
-        value.forEach((start, i) => { merged.brackets[tail][i + 1][0] = start; });
-      } else if (head === "eitc" && merged.eitc[Number(tail)] && fits(value, merged.eitc[Number(tail)])) {
-        merged.eitc[Number(tail)] = value.slice();
-      } else if (tail === undefined && head in merged && fits(value, merged[head])) {
-        merged[head] = value;
-      } else if (tail !== undefined && merged[head] && typeof merged[head] === "object" && tail in merged[head] && fits(value, merged[head][tail])) {
-        merged[head][tail] = Array.isArray(value) ? value.slice() : value;
+      ? Array.isArray(value) && value.length === like.length && like.every(item => typeof item === "number") && value.every(item => typeof item === "number" && Number.isFinite(item) && item > 0)
+      : typeof like === "number" && typeof value === "number" && Number.isFinite(value) && value > 0);
+    for (const [path, value] of Object.entries(live.figures)) {
+      const place = placeOf(merged, path);
+      if (place && fits(value, place.value())) place.put(value);
+    }
+    // (Each put back can break another tie, so they're looked over again until all hold: Bob's own always do)
+    const refused = new Set();
+    const differs = (path) => JSON.stringify(placeOf(merged, path)?.value()) !== JSON.stringify(placeOf(own, path)?.value());
+    for (let broken; (broken = TIES.find(tie => !tie.holds(merged) && tie.paths.some(differs)));) {
+      for (const path of broken.paths.filter(differs)) {
+        placeOf(merged, path).put(placeOf(own, path).value());
+        refused.add(path);
       }
     }
-    return merged;
+    return { figures: merged, refused: [...refused] };
+  }
+  const applyLive = (year, live = LIVE) => mergeLive(year, live).figures;
+
+  // A year's figures with what its last check found, or null for a year without any: for Ask Bob's answers. Neither this
+  // nor deadlinesFor reads or changes the saved answers, so another page can use them (with checkLive first, for figures
+  // read from the government's pages now).
+  const figuresFor = (year) => applyLive(Number(year), CHECKED[year]) || null;
+
+  // A year's deadlines, in the plan's order, or null for a year without them: [{ id, date ("April 15, 2027"), day (a
+  // Date), title }]. state: a state's code, for its return's too (none for a state that doesn't tax wages: Calendars.js
+  // STATE_TABLES says which). ids: forms, lastEstimate, business, federal, state, extended, estimate (each of next
+  // year's four).
+  function deadlinesFor(year, state = "") {
+    const F = figuresFor(year);
+    if (!F?.dates) return null;
+    const D = F.dates;
+    const taxed = typeof Calendars !== "undefined" && Object.hasOwn(Calendars.STATE_TABLES, state) && !Calendars.STATE_TABLES[state].none;
+    return [
+      ["forms", D.w2And1099, "Tax forms due to workers (W-2s, 1099-NECs)"],
+      ["lastEstimate", D.estimate4, "Last estimated tax payment for the year"],
+      ["business", D.business, "Business tax return due (Form 1065 or 1120-S)"],
+      ["federal", F.filedBy, "Federal tax return due (Form 1040)"],
+      ...(taxed ? [["state", F.stateDeadlines[state] || F.filedBy, "State tax return due"]] : []),
+      ["extended", D.extended, "Extended tax return due (if you filed Form 4868)"],
+      ...D.nextEstimates.map(date => ["estimate", date, "Estimated tax payment due"])
+    ].map(([id, date, title]) => ({ id, date, day: dayOf(date), title }));
   }
 
-  // Ask the API to check the year's figures against the government's pages now, and draw again with what it found
+  // Ask the API to check the year's figures against the government's pages now, and draw again with what it found.
+  // Resolves the check, in CHECK_WAIT at the most: past it, as one that failed (an answer that still comes is used then).
   async function checkLive(year) {
-    LIVE = { state: "checking", year, figures: {}, problems: [], sources: [], checkedAt: null };
-    const result = typeof budgetApi === "function" ? await budgetApi(`/api/taxes/check?year=${year}`).catch(() => null) : null;
-    if (LIVE.year !== year) return; // (Another year was asked for meanwhile)
-    if (!result || !result.ok || !result.data || typeof result.data.figures !== "object") {
-      LIVE = { ...LIVE, state: "failed" };
-    } else {
-      LIVE = { state: "done", year, figures: result.data.figures || {}, problems: Array.isArray(result.data.problems) ? result.data.problems : [], sources: Array.isArray(result.data.sources) ? result.data.sources : [], checkedAt: result.data.checkedAt || Date.now() };
-    }
-    // (The start card's note changes in place, so the keyboard's place stays; the plan is drawn again, since its estimate
-    // may use what was found; a question being answered is left as it is)
-    if (showing === "plan") draw();
-    else if (showing === "start") view?.querySelector(".taxesLive")?.replaceWith(liveNote());
+    LIVE = { state: "checking", year, figures: {}, problems: [], sources: [], checkedAt: null, at: Date.now() };
+    const usable = (result) => !!(result && result.ok && result.data && result.data.figures && typeof result.data.figures === "object");
+    const settle = (result) => {
+      const read = usable(result);
+      const listed = (list) => (Array.isArray(list) ? list.filter(item => item && typeof item === "object") : []);
+      const checked = read
+        ? { state: "done", year, figures: result.data.figures, problems: listed(result.data.problems), sources: listed(result.data.sources), checkedAt: result.data.checkedAt || Date.now(), at: Date.now() }
+        : { state: "failed", year, figures: {}, problems: [], sources: [], checkedAt: null, at: Date.now() };
+      // (One that failed never takes the place of figures already read)
+      if (read || !CHECKED[year]) CHECKED[year] = checked;
+      if (LIVE.year !== year) return checked; // (Another year was asked for meanwhile)
+      const waited = LIVE.state === "checking";
+      const before = JSON.stringify(applyLive(year));
+      LIVE = checked;
+      // (The start card's note changes in place, so the keyboard's place stays, and so does the plan's, unless it was
+      // waiting for this or what was found changes a figure; a question being answered is left as it is)
+      if (showing === "plan" && (waited || JSON.stringify(applyLive(year)) !== before)) draw();
+      else if (showing !== "card") view?.querySelector(".taxesLive")?.replaceWith(liveNote());
+      return checked;
+    };
+    const asked = typeof budgetApi === "function" ? budgetApi(`/api/taxes/check?year=${year}`).catch(() => null) : Promise.resolve(null);
+    let timer;
+    const late = new Promise(done => { timer = setTimeout(() => done("late"), CHECK_WAIT); });
+    const first = await Promise.race([asked, late]);
+    clearTimeout(timer);
+    if (first !== "late") return settle(first);
+    asked.then(result => { if (usable(result)) settle(result); });
+    return settle(null);
   }
 
-  // What the live check found, in words, for the start and the plan
+  // A figure in words, by its path: cents a mile, an amount, or a list of them
+  const figureWords = (path, value) => (Array.isArray(value) ? value.map(one => figureWords(path, one)).join(", ") : path.startsWith("mileage") ? `${centsOf(value)} cents` : dollars(value));
+  // A changed figure as { own, theirs } in words: of a list, only the amounts that differ
+  function changeWords({ path, kept, live }) {
+    if (!Array.isArray(kept) || !Array.isArray(live)) return { own: figureWords(path, kept), theirs: figureWords(path, live) };
+    const differ = kept.map((_, i) => i).filter(i => kept[i] !== live[i]);
+    return { own: figureWords(path, differ.map(i => kept[i])), theirs: figureWords(path, differ.map(i => live[i])) };
+  }
+
+  // What the live check found, in words, for the start and the plan. Two have to agree on a figure: Bob's own table and the
+  // IRS's page, or, when those differ, a second of the IRS's pages (the API's taxes.js); and it has to fit with the others
+  // (TIES). A figure that didn't get there stays Bob's own, and is named here with what the page says.
   function liveWords() {
     if (LIVE.year !== A.year || LIVE.state === "checking") return "Bob is checking this year's figures against the IRS's own pages...";
     if (LIVE.state === "failed") return "Bob couldn't reach the IRS's pages just now, so he's using the figures he has for this year (checked when they were added). He'll check again next time.";
-    const confirmed = Object.keys(LIVE.figures).length;
+    const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
+    const joined = (list) => list.join("; ");
+    const refused = new Set(mergeLive(A.year).refused);
+    const changed = LIVE.problems.filter(problem => problem.kind === "changed" && typeof problem.path === "string" && problem.kept !== undefined && problem.live !== undefined);
+    const used = changed.filter(problem => problem.used && !refused.has(problem.path));
+    const doubted = changed.filter(problem => !used.includes(problem));
+    const unknown = LIVE.problems.filter(problem => problem.kind === "new");
+    const missing = LIVE.problems.filter(problem => (problem.kind === "missing" && problem.second !== "own") || problem.kind === "gone").length;
     const unreachable = LIVE.sources.filter(source => source.state === "unreachable").length;
-    const changed = LIVE.problems.filter(problem => problem.kind === "changed").length;
-    const missing = LIVE.problems.filter(problem => problem.kind === "missing" || problem.kind === "gone").length;
-    const parts = [`Bob checked this year's figures against the IRS's own pages just now: ${confirmed} ${confirmed === 1 ? "figure" : "figures"} read from them${changed ? ` (${changed} changed since Bob's table: he's using the IRS's)` : ""}.`];
-    if (missing || unreachable) parts.push(`${missing ? `${missing} couldn't be found there` : ""}${missing && unreachable ? ", and " : ""}${unreachable ? `${unreachable} ${unreachable === 1 ? "page" : "pages"} couldn't be reached` : ""}, so those use Bob's own figures (Prismal Planning has been told).`);
+    const confirmed = Object.keys(LIVE.figures).length - used.length - [...refused].filter(path => path in LIVE.figures).length;
+    const parts = [`Bob double-checked this year's figures against the IRS's own pages just now: ${count(confirmed, "figure is", "figures are")} the same there as in his table.`];
+    if (used.length) parts.push(`${count(used.length, "has", "have")} changed, so he's using the IRS's: ${joined(used.map(problem => { const { own, theirs } = changeWords(problem); return `${problem.words}, now ${theirs} (it was ${own})`; }))}.`);
+    if (doubted.length) parts.push(`${count(doubted.length, "reads", "read")} differently there, and Bob couldn't confirm it a second way, so he's still using his own: ${joined(doubted.map(problem => { const { own, theirs } = changeWords(problem); return `${problem.words}, ${own} (the page says ${theirs})`; }))}. Check that page before you file.`);
+    if (unknown.length) parts.push(`The IRS's page also has something Bob doesn't know yet (${joined(unknown.map(problem => problem.words))}), so look there before you count on it.`);
+    if (missing || unreachable) parts.push(`${missing ? `${missing} couldn't be found there` : ""}${missing && unreachable ? ", and " : ""}${unreachable ? `${count(unreachable, "page", "pages")} couldn't be reached` : ""}, so those use Bob's own figures.`);
+    if (changed.length || unknown.length || missing || unreachable) parts.push("(Prismal Planning has been told.)");
     return parts.join(" ");
   }
 
@@ -277,6 +430,8 @@ const Taxes = (() => {
 
   // Kept after every answer, so a closed page (or a sign-out) loses nothing
   function save() {
+    // (Only the Taxes page has read this account's answers: from another page, this would keep blank ones over them)
+    if (window.PAGE !== "taxes") return;
     const all = readStore();
     all[account()] = A;
     try {
@@ -340,7 +495,7 @@ const Taxes = (() => {
     ["sa", "1099-SA (money out of an HSA or MSA)"],
     ["q", "1099-Q (money out of a 529 plan or Coverdell account)"],
     ["k1", "Schedule K-1 (from a partnership, S corporation, estate, or trust)"],
-    ["mortgage", "1098 (mortgage interest)"],
+    ["mortgage", "1098 (mortgage interest and insurance)"],
     ["studentLoan", "1098-E (student loan interest)"],
     ["tuition", "1098-T (college tuition)"],
     ["marketplace", "1095-A (a Marketplace health plan)"]
@@ -352,7 +507,7 @@ const Taxes = (() => {
     ["military", "You served in the U.S. military"],
     ["alimony", "You paid or got alimony from a divorce finalized before 2019"],
     ["childInvest", () => `A child of yours had investment income (interest, dividends, gains) over ${dollars(figures().kiddie)}`],
-    ["disaster", "You had losses in a federally declared disaster"],
+    ["disaster", "You had losses in a disaster that was declared one (by the federal government, or from 2026 by your state)"],
     ["clergy", "You're a minister or a member of the clergy"]
   ];
   const YES_NO = [["yes", "Yes"], ["no", "No"]];
@@ -369,7 +524,7 @@ const Taxes = (() => {
     { id: "livedApart", part: "you", kind: "yesno", show: () => married() && v().joint === "separate", ask: "Did you live apart from your spouse for the last six months of the year, and pay more than half the cost of keeping up your home for a child who lived with you more than half the year?", why: "Then you're \"considered unmarried\": you can file as head of household, and take the care credit and the earned income credit a separate return otherwise can't." },
     { id: "widowed", part: "you", kind: "yesno", show: () => !married(), ask: () => `Did your spouse die in ${A.year - 2} or ${A.year - 1} (and you haven't married again), with a child you claim living with you all year in a home you paid more than half the cost of?`, why: "That's a qualifying surviving spouse, who uses the joint return's brackets and standard deduction." },
     { id: "head", part: "you", kind: "yesno", show: () => !married() && !yes("widowed"), ask: "Did you pay more than half the cost of keeping up your home for a child or relative who lived with you more than half the year?", why: "That's head of household, with a bigger standard deduction than single. A parent you support counts even if they live elsewhere.", hint: "IRS Publication 501 has the exact rules." },
-    { id: "age65", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you (you and your spouse) were 65 or older at the end of the year?" : "Were you 65 or older at the end of the year?"), why: () => `Each person 65 or older gets a bigger standard deduction, and the new ${dollars(figures().senior.amount)} senior deduction.` },
+    { id: "age65", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you (you and your spouse) were 65 or older at the end of the year?" : "Were you 65 or older at the end of the year?"), hint: () => `Born before January 2, ${A.year - 64} counts.`, why: () => `Each person 65 or older gets a bigger standard deduction, and the new ${dollars(figures().senior.amount)} senior deduction.` },
     { id: "blind", part: "you", kind: "count", top: 2, most: () => (married() && v().joint !== "separate" ? 2 : 1), ask: () => (married() && v().joint !== "separate" ? "How many of you are legally blind?" : "Are you legally blind?"), why: "Each adds to the standard deduction." },
     { id: "claimed", part: "you", kind: "yesno", ask: "Can someone else (like a parent) claim you as a dependent?", why: "A dependent's standard deduction is smaller, and some credits aren't theirs to claim." },
     { id: "kids", part: "you", kind: "count", most: () => 20, show: () => !yes("claimed"), ask: "How many children under 17 at the end of the year lived with you more than half the year, and count as your dependents?", why: "Each can bring the Child Tax Credit." },
@@ -400,7 +555,7 @@ const Taxes = (() => {
     { id: "gamblingLosses", part: "income", kind: "money", show: () => amount("gambling") > 0, ask: "Gambling losses you have records of", why: () => `Only someone who itemizes deducts them: ${figures().gamblingLosses}% of them, and no more than the winnings.` },
     { id: "miscIncome", part: "income", kind: "money", show: () => has("forms", "misc"), ask: "Rents, royalties, prizes, and other income on your 1099-MISCs (boxes 1, 2, and 3)", why: "Rent and royalties go on Schedule E, prizes and other income on Schedule 1." },
     { id: "k1Income", part: "income", kind: "money", signed: true, show: () => has("forms", "k1"), ask: "Income from your Schedule K-1s, all together (an investment, an estate, or a trust: not your own business)", why: "A K-1's share of income goes on your return (Schedule E)." },
-    { id: "canceledDebt", part: "income", kind: "money", show: () => has("forms", "c"), ask: "Canceled debt (box 2 of your 1099-C) that's still taxable, after any exclusion (being insolvent, a bankruptcy, or your main home's mortgage)", why: "Forgiven debt is income unless an exclusion fits: Form 982 claims one." },
+    { id: "canceledDebt", part: "income", kind: "money", show: () => has("forms", "c"), ask: "Canceled debt (box 2 of your 1099-C) that's still taxable, after any exclusion (being insolvent, or a bankruptcy)", hint: "Two exclusions ended with 2025: your main home's mortgage (unless the deal was in writing before 2026), and most forgiven student loans (public service, a death, or a disability still leaves one out).", why: "Forgiven debt is income unless an exclusion fits: Form 982 claims one." },
     { id: "homeGain", part: "income", kind: "money", show: () => has("forms", "s"), ask: "Your gain on the home or land you sold: its price less selling costs, less what you paid plus improvements (0 for a loss)", why: () => `A main home's gain up to ${dollars(figures().homeSale.most)} (${dollars(figures().homeSale.mostMfj)} together) is left out of income.` },
     { id: "homeMain", part: "income", kind: "yesno", show: () => has("forms", "s") && amount("homeGain") > 0, ask: "Was it your main home for at least two of the last five years (and you didn't leave out another home's gain in the last two)?", why: "Then most or all of the gain is left out." },
     { id: "hsaOut", part: "income", kind: "money", show: () => has("forms", "sa"), ask: "Money you took out of an HSA or MSA that wasn't spent on medical costs (0 if all of it was)", why: () => `It's income, with ${figures().hsaPayout}% more on top unless you're 65 or older or disabled (Form 8889).` },
@@ -425,7 +580,8 @@ const Taxes = (() => {
     { id: "bizIncome", part: "business", kind: "money", show: () => onSchedC() && !businessMode(), ask: () => (amount("noFormWork") > 0 ? `What the business took in this year (1099s included), not counting the ${formatMoney(amount("noFormWork"))} with no form you already gave` : "What the business took in this year, all of it (1099s included)"), why: "That's Schedule C's gross receipts." },
     { id: "bizExpenses", part: "business", kind: "money", show: () => onSchedC() && !businessMode(), ask: "What it cost to run the business (not counting the car or a home office)", why: "Ordinary and necessary costs come off what it took in." },
     { id: "lines", part: "business", kind: "lines", show: () => onSchedC() && businessMode() && expenseTitles().length > 0, ask: "Which Schedule C line is each expense?", why: "Schedule C lists costs by kind. Pick one for each title; every entry with that title goes with it." },
-    { id: "miles", part: "business", kind: "count", most: () => 200000, show: onSchedC, ask: "Business miles you drove (not to and from a regular workplace; 0 if none)", why: () => `The standard mileage rate is ${Math.round(figures().mileage * 1000) / 10} cents a mile for ${A.year}. Keep a log.` },
+    { id: "miles", part: "business", kind: "count", most: () => 200000, show: onSchedC, ask: "Business miles you drove (not to and from a regular workplace; 0 if none)", why: () => `The standard mileage rate is ${centsOf(figures().mileage)} cents a mile for ${A.year}${figures().mileageLater ? `, and ${centsOf(figures().mileageLater.business)} from ${figures().mileageLater.from} on` : ""}. Keep a log.` },
+    { id: "milesLater", part: "business", kind: "count", top: 200000, most: () => amount("miles"), show: () => onSchedC() && amount("miles") > 0 && !!figures().mileageLater, ask: () => `How many of those miles did you drive on ${figures().mileageLater.from} or later?`, why: () => `The IRS raised the rate partway through ${A.year}: ${centsOf(figures().mileage)} cents a mile before ${figures().mileageLater.from}, and ${centsOf(figures().mileageLater.business)} cents from then on. Your mileage log has the days.` },
     { id: "office", part: "business", kind: "count", most: () => 5000, show: onSchedC, ask: "Square feet of your home used only and regularly for the business (0 if none)", why: () => `The simple way takes off ${dollars(figures().homeOffice.perFoot)} a square foot, up to ${figures().homeOffice.mostFeet} square feet.` },
     { id: "share", part: "business", kind: "money", signed: true, show: () => ["partnership", "scorp"].includes(bizKind()), ask: "Your share of the business's profit (from your Schedule K-1, or what you expect it to say)", why: "A partnership's or S corporation's profit reaches you through a K-1." },
     { id: "salary", part: "business", kind: "yesno", show: () => bizKind() === "scorp", ask: "Do you pay yourself a salary through payroll?", why: "An S corporation's owners who work in it need a reasonable salary, with a W-2." },
@@ -442,18 +598,19 @@ const Taxes = (() => {
     { id: "householdQuarter", part: "household", kind: "yesno", show: () => v().householdControl === "me", ask: () => `Did you pay ${dollars(figures().household.futaQuarter)} or more in household wages in any three months (January to March, April to June, July to September, or October to December) this year or last?`, why: "That brings federal unemployment tax, and usually your state's." },
     { id: "childCare", part: "household", kind: "yesno", show: () => eitcKids() + amount("otherDeps") > 0, ask: "Did you pay for care for a child under 13 (or a dependent who can't care for themselves) so you could work or look for work?", why: "That can bring the child and dependent care credit (Form 2441)." },
     { id: "careKids", part: "household", kind: "count", most: () => 20, show: () => yes("childCare"), ask: "How many of them was the care for?", why: () => `The costs that count are up to ${dollars(figures().careCredit.oneCost)} for one, or ${dollars(figures().careCredit.moreCost)} for two or more.` },
-    { id: "careCost", part: "household", kind: "money", show: () => yes("childCare"), ask: "What the care cost this year", why: "Day camps count; overnight camps and school tuition don't. You'll need the provider's name, address, and taxpayer ID." },
+    { id: "careCost", part: "household", kind: "money", show: () => yes("childCare"), ask: "What the care cost this year, all of it (what a dependent care account at work paid too)", why: "Day camps count; overnight camps and school tuition don't. You'll need the provider's name, address, and taxpayer ID." },
     { id: "paidToSit", part: "household", kind: "yesno", ask: "Were you paid to babysit, or do other work in someone's home?", why: "That's income: wages from them, or self-employment." },
     // Deductions and credits
     { id: "itemize", part: "deductions", kind: "yesno", ask: "Did you pay mortgage interest, big medical bills, or a lot of state and local taxes, or give a lot to charity?", why: "Itemizing those can beat the standard deduction. Bob works out which leaves less of your income taxed." },
-    { id: "mortgage", part: "deductions", kind: "money", show: () => yes("itemize") || has("forms", "mortgage"), ask: "Mortgage interest and mortgage insurance premiums (boxes 1 and 5 of your 1098)", why: "Mortgage interest on your home can be itemized, and so can its mortgage insurance again from 2026." },
-    { id: "salt", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "State and local income taxes (or sales taxes) and property taxes you paid this year", why: () => `They can be itemized, up to ${dollars(figures().salt.cap)} for ${A.year} (less for high incomes).` },
+    { id: "mortgage", part: "deductions", kind: "money", show: () => yes("itemize") || has("forms", "mortgage"), ask: "Mortgage interest on your home (box 1 of your 1098)", why: "Mortgage interest on your home can be itemized (on up to $750,000 of loans, or $1,000,000 for ones from before December 16, 2017)." },
+    { id: "mortgageInsurance", part: "deductions", kind: "money", show: () => (yes("itemize") || has("forms", "mortgage")) && amount("mortgage") > 0, ask: "Mortgage insurance premiums (box 5 of your 1098; 0 if none)", why: () => `They can be itemized again from 2026, less at incomes past ${dollars(figures().mortgageInsurance.from)} (${dollars(figures().mortgageInsurance.fromMfs)} on a separate return).` },
+    { id: "salt", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "State and local income taxes (or sales taxes) and property taxes you paid this year", why: () => `They can be itemized, up to ${dollars(figures().salt.cap)} for ${A.year} (half that on a separate return, and less for high incomes).` },
     { id: "charity", part: "deductions", kind: "money", ask: "Gifts of money to charity this year (cash, checks, and cards; not to a donor-advised fund)", why: () => `Itemizers deduct what's past ${figures().charityFloor}% of their income. Without itemizing, up to ${dollars(figures().charityNoItemize.single)} of them counts (${dollars(figures().charityNoItemize.mfj)} together).` },
     { id: "charityGoods", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "Other gifts to charity: clothes, goods, or stock, at what they were worth (0 if none)", why: "Only itemizers deduct them (Form 8283 past $500)." },
     { id: "medical", part: "deductions", kind: "money", show: () => yes("itemize"), ask: "Medical and dental costs you paid that insurance didn't", why: "What's over 7.5% of your income can be itemized." },
     { id: "carLoan", part: "deductions", kind: "money", ask: "Interest on a loan for a new car built in the U.S., for personal use, borrowed in 2025 or later (0 if none)", why: () => `The new deduction takes off up to ${dollars(figures().carLoan.most)} of it. You'll need the car's VIN.` },
     { id: "studentLoan", part: "deductions", kind: "money", show: () => has("forms", "studentLoan"), ask: "Student loan interest (box 1 of your 1098-E)", why: () => `Up to ${dollars(figures().studentLoan.most)} of it comes off your income (less at higher incomes; not on a separate return).` },
-    { id: "educatorCost", part: "deductions", kind: "money", ask: "Were you (or your spouse) a K-12 teacher, aide, counselor, or principal? What you paid for classroom supplies (0 if none, or not a teacher)", why: () => `Up to ${dollars(figures().educator)} each comes off your income.` },
+    { id: "educatorCost", part: "deductions", kind: "money", ask: "Were you (or your spouse) a teacher, aide, counselor, or principal, from preschool or child care through 12th grade? What you paid for classroom supplies (0 if none, or not a teacher)", why: () => `Up to ${dollars(figures().educator)} each comes off your income (for at least 900 hours of work in the school year). From 2026, someone who itemizes can deduct the rest there.` },
     { id: "ira", part: "deductions", kind: "money", ask: "Traditional IRA contributions for the year (0 if none)", why: () => `Up to ${dollars(figures().ira.most)} each (more from 50) can come off your income (less when you have a plan at work).` },
     { id: "hsa", part: "deductions", kind: "money", ask: "HSA contributions you made yourself, not through work (0 if none)", why: () => `They come off your income, up to ${dollars(figures().hsa.self)} with self-only coverage or ${dollars(figures().hsa.family)} with family coverage, counting what went in through work.` },
     { id: "aotcStudents", part: "deductions", kind: "count", most: () => 10, show: () => has("forms", "tuition"), ask: "How many students (you, your spouse, or a dependent) were in their first four years of college, at least half the time, and hadn't had this credit four times?", why: () => `Each can bring the American opportunity credit, up to ${dollars(figures().education.aotcFirst + figures().education.aotcSecond / 4)}, and part of it is paid even past your tax.` },
@@ -512,6 +669,14 @@ const Taxes = (() => {
   };
   // Whole dollars as the questions say them ("$25,000")
   const dollars = (amount) => `$${Number(amount).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  // A mileage rate in cents, as the IRS says it (72.5)
+  const centsOf = (rate) => Math.round(rate * 1000) / 10;
+  // The business miles: { all, later (from the day the year's rate changed on), cost (each at its day's rate) }
+  function businessMiles(F) {
+    const all = amount("miles");
+    const later = F.mileageLater ? Math.min(amount("milesLater"), all) : 0;
+    return { all, later, cost: money((all - later) * F.mileage + (later ? later * F.mileageLater.business : 0)) };
+  }
   // A question's words: some are worked out from the year's figures
   const words = (value) => (typeof value === "function" ? value() : value);
 
@@ -558,6 +723,27 @@ const Taxes = (() => {
   // The W-2s, as many as the count says (one not filled in yet is still to come)
   const w2s = () => Array.from({ length: Math.min(amount("w2Count"), MAX_W2S) }, (_, n) => A.w2s[n] || normalizeW2({ missing: true }));
   const w2Total = (key) => money(w2s().reduce((sum, w2) => sum + (w2[key] || 0), 0));
+  // What doesn't fit in a W-2's boxes, in words ([] when it all does): Social Security and Medicare are set shares of their
+  // wages, so a box typed or read wrong shows. (Each paycheck's tax rounds by itself, so a couple of dollars is room enough.
+  // Box 7, tips, isn't asked for: Social Security is taken on it too, past what box 3 says. Box 5 has both, so what's
+  // taken from the two together is right)
+  function w2Worries(w2) {
+    const F = figures();
+    const ss = F.socialSecurity;
+    const worries = [];
+    const { box1, box2, box3, box4, box5, box6 } = w2;
+    if (box2 > 0 && box2 >= box1) worries.push("box 2 (the federal tax taken out) isn't less than box 1 (the pay)");
+    if (box3 > ss.wageBase) worries.push(`box 3 is more than ${dollars(ss.wageBase)}, the most Social Security counts for ${A.year}`);
+    const social = box3 * ss.rate / 2 / 100;
+    const withTips = Math.max(social, Math.min(box5, ss.wageBase) * ss.rate / 2 / 100);
+    if (box3 > 0 && box4 < social - 2) worries.push(`box 4 is usually ${ss.rate / 2}% of box 3, which would be ${formatMoney(social)}`);
+    if (box3 > 0 && box4 > social + 2 && Math.abs(box4 - withTips) > 2) worries.push(`box 4 is usually ${ss.rate / 2}% of box 3, which would be ${formatMoney(social)} (more is right when box 7 has tips)`);
+    const medicare = box5 * ss.medicare / 2 / 100 + Math.max(0, box5 - ss.extraFrom) * ss.extraMedicare / 100;
+    if (box5 > 0 && Math.abs(box6 - medicare) > 2) worries.push(`box 6 is usually ${ss.medicare / 2}% of box 5${box5 > ss.extraFrom ? `, and ${ss.extraMedicare}% more past ${dollars(ss.extraFrom)}` : ""}, which would be ${formatMoney(medicare)}`);
+    if (box3 > 0 && box5 > 0 && box5 < box3) worries.push("box 5 (Medicare wages) is less than box 3 (Social Security wages)");
+    for (const { state, wages, tax } of w2.states) if (tax > 0 && wages > 0 && tax >= wages) worries.push(`box 17 (${state || "the state"}'s tax) isn't less than box 16 (its pay)`);
+    return worries;
+  }
   // The year's total of a box 12 code across the W-2s (0 for none)
   function w2Code(code) {
     return money(w2s().reduce((sum, w2) => sum + w2.codes.filter(item => item.code === code).reduce((part, item) => part + item.amount, 0), 0));
@@ -638,7 +824,7 @@ const Taxes = (() => {
       else if (item.line === "personal") personal = money(personal + cost);
       else totals.set(item.line, money((totals.get(item.line) || 0) + cost));
     }
-    const lines = SCHEDULE_C_LINES.filter(line => totals.has(line.id)).map(line => ({ id: line.id, name: line.name, total: totals.get(line.id) }));
+    const lines = SCHEDULE_C_LINES.filter(line => totals.has(line.id)).map(line => ({ id: line.id, line: line.line || line.id, name: line.name, total: totals.get(line.id) }));
     const counted = money(lines.reduce((sum, line) => sum + (line.id === "24b" ? line.total / 2 : line.total), 0) + unpicked);
     return { lines, counted, personal, unpicked };
   }
@@ -691,10 +877,39 @@ const Taxes = (() => {
   }
 
   // A federal (and rough state) estimate from the answers that show: { lines: [[words, amount]], tax, payments, result (a
-  // refund above $0, owed below), state, leftOut: [words], ... }. Every figure rounds to the cent, and the page always
-  // calls it an estimate.
+  // refund above $0, owed below), state, leftOut: [words], unproven: [words], ... }. Every figure rounds to the cent, and
+  // the page always calls it an estimate.
   function estimateTaxes() {
-    return withShowing(estimateNow);
+    const estimate = withShowing(estimateNow);
+    estimate.unproven = unprovenIn(estimate);
+    return estimate;
+  }
+
+  // The estimate worked out a second way, from the lines it shows: the income lines add up to the adjusted gross income,
+  // the deductions take that to the taxable income, the tax on it (each rate's part past where it starts, counted from the
+  // top down) is the income tax, the taxes add up to the total, and the payments less that are the result. What doesn't
+  // agree, in words ([] when it all does): an estimate that isn't proved is never shown.
+  function unprovenIn(estimate) {
+    const F = figures();
+    const { lines, table, ordinary, taxable, agi, incomeTax, totalTax, payments, result, itemizedCut } = estimate;
+    const at = (start) => lines.findIndex(([words]) => words.startsWith(start));
+    const between = (from, to) => lines.slice(at(from) + 1, at(to)).reduce((sum, [, amount]) => sum + amount, 0);
+    const wrong = [];
+    const agree = (words, one, other) => { if (!(Number.isFinite(one) && Number.isFinite(other) && Math.abs(one - other) <= 0.05)) wrong.push(words); };
+    if (!lines.every(([words, amount], i) => (i === 0 ? typeof amount === "string" : Number.isFinite(amount)) && words)) return ["a line that isn't an amount"];
+    agree("the adjusted gross income", between("Filing status", "Adjusted gross income"), agi);
+    agree("the taxable income", Math.max(0, agi + between("Adjusted gross income", "Taxable income") - itemizedCut) + itemizedCut, taxable);
+    // (Ordinary income through the brackets by each rate's rise over the last, then what's taxed at capital gains rates on
+    // top; or all of it through the brackets, when that's less)
+    const [zeroTop, fifteenTop] = F.capitalGains[table];
+    const byRises = (income) => F.brackets[table].reduce((sum, [from, percent], i, all) => sum + Math.max(0, income - from) * (percent - (i ? all[i - 1][1] : 0)) / 100, 0);
+    const past = (top) => Math.max(0, taxable - Math.max(ordinary, top));
+    agree("the income tax", Math.min(byRises(ordinary) + past(zeroTop) * 0.15 + past(fifteenTop) * 0.05, byRises(taxable)), incomeTax);
+    if (!(ordinary >= 0 && ordinary <= taxable && incomeTax >= 0 && incomeTax <= taxable * 0.37 + 0.05)) wrong.push("the income tax");
+    agree("the total tax", between("Taxable income", "Total tax"), totalTax);
+    agree("the refund or what's owed", lines.slice(at("Total tax") + 1).reduce((sum, [, amount]) => sum + amount, 0) - totalTax, result);
+    agree("the payments", payments - totalTax, result);
+    return [...new Set(wrong)];
   }
   // (estimateTaxes's work, with only the answers that show)
   function estimateNow() {
@@ -741,7 +956,9 @@ const Taxes = (() => {
         bizCosts = amount("bizExpenses");
       }
       bizIncome = money(bizIncome + amount("noFormWork"));
-      bizCosts = money(bizCosts + amount("miles") * F.mileage);
+      bizCosts = money(bizCosts + businessMiles(F).cost);
+      // (Answers from before the question was asked, or left unanswered)
+      if (F.mileageLater && amount("miles") > 0 && typeof v().milesLater !== "number") leftOut.push(`the higher mileage rate from ${F.mileageLater.from} on (it isn't answered how many of the miles were from then, so all are counted at ${centsOf(F.mileage)} cents)`);
       const beforeOffice = bizIncome - bizCosts;
       bizCosts = money(bizCosts + Math.min(Math.max(0, beforeOffice), Math.min(amount("office"), F.homeOffice.mostFeet) * F.homeOffice.perFoot));
     }
@@ -753,8 +970,10 @@ const Taxes = (() => {
     const farm = has("situations", "farm") ? amount("farmNet") : 0;
     const share = ["partnership", "scorp"].includes(bizKind()) ? amount("share") : 0;
     const partnerShare = bizKind() === "partnership" ? share : 0;
+    const scorpShare = bizKind() === "scorp" ? share : 0;
     // (The filer's own: a business, a farm, a partnership's share)
     const seEarnings = scheduleC + farm + partnerShare;
+    if (seEarnings + scorpShare < -250000) leftOut.push("the limit on very large business losses (Form 461: what's past it waits for the next year)");
     // Self-employment tax (Schedule SE): Social Security's part only up to the wage base less the filer's own W-2 wages
     const ss = F.socialSecurity;
     let seTax = 0;
@@ -764,6 +983,12 @@ const Taxes = (() => {
       seTax = money(Math.min(seBase, roomUnderBase) * ss.rate / 100 + seBase * ss.medicare / 100);
     }
     const halfSe = money(seTax / 2);
+    // Earned income (the credits', and a dependent's standard deduction's): wages, and self-employment less half its tax.
+    // A loss from self-employment comes off the wages (Form 2441's instructions, and the credits' own worksheets)
+    const earnedOf = (pay) => Math.max(0, money(pay + seEarnings - halfSe));
+    const earned = earnedOf(wages);
+    if (joint && amount("educatorCost") > F.educator) leftOut.push(`whether both of you teach (each takes off up to ${dollars(F.educator)}; the estimate counts both)`);
+    if (amount("hsa") > F.hsa.self) leftOut.push(`an HSA's smaller most with self-only coverage (${dollars(F.hsa.self)}, and ${dollars(F.hsa.catchUp)} more from 55)`);
     if (joint && seBase >= 400) leftOut.push("each spouse's own Schedule SE on a joint return (the estimate counts the self-employment as yours, against your own W-2s' Social Security wages)");
     // Things sold: short-term gains at ordinary rates; the net long-term gain (past any short-term loss), and a main home's
     // gain past its exclusion, at capital gains rates; a net loss up to its limit
@@ -775,7 +1000,7 @@ const Taxes = (() => {
     const netCapitalGain = Math.max(0, Math.min(longGains + Math.min(0, shortGains), netGain));
     const rental = has("situations", "rental") ? amount("rentalNet") : 0;
     const alimonyIn = has("situations", "alimony") ? amount("alimonyIn") : 0;
-    const otherIncome = money(amount("interest") + amount("dividends") + gainsCounted + amount("retirement") + amount("unemployment") + amount("gambling") + amount("miscIncome") + amount("k1Income") + amount("canceledDebt") + amount("hsaOut") + amount("q529") + amount("noFormOther") + markedIncome() + rental + alimonyIn + (bizKind() === "scorp" ? share : 0));
+    const otherIncome = money(amount("interest") + amount("dividends") + gainsCounted + amount("retirement") + amount("unemployment") + amount("gambling") + amount("miscIncome") + amount("k1Income") + amount("canceledDebt") + amount("hsaOut") + amount("q529") + amount("noFormOther") + markedIncome() + rental + alimonyIn + scorpShare);
     const beforeBenefits = money(wages + scheduleC + farm + partnerShare + otherIncome);
     // Adjustments (Schedule 1), all but student loan interest's (which goes by the income after them)
     const people = joint ? 2 : 1;
@@ -817,26 +1042,35 @@ const Taxes = (() => {
     // (Someone claimed as a dependent: the smaller basic amount, then the 65-or-older and blind amounts on top. Earned
     // income counts all self-employment, a partnership share's too, less half its tax)
     let basic = F.standard[table];
-    if (yes("claimed")) basic = Math.min(basic, Math.max(F.dependentStandard.least, wages + Math.max(0, seEarnings - halfSe) + F.dependentStandard.earnedPlus));
+    if (yes("claimed")) basic = Math.min(basic, Math.max(F.dependentStandard.least, earned + F.dependentStandard.earnedPlus));
     const standard = money(basic + (aged + blind) * (unmarried ? F.agedOrBlind.unmarried : F.agedOrBlind.married));
     const salt = F.salt;
-    const saltCap = mfs ? Math.max(salt.floorMfs, salt.capMfs - salt.cut * Math.max(0, agi - salt.fromMfs)) : Math.max(salt.floor, salt.cap - salt.cut * Math.max(0, agi - salt.from));
+    // (On a separate return, half of what's left after the whole limit shrinks: Schedule A's worksheet)
+    const saltCap = Math.max(salt.floor, salt.cap - salt.cut * Math.max(0, agi - (mfs ? salt.fromMfs : salt.from))) / (mfs ? 2 : 1);
     // (Itemizers' gifts to charity count past 0.5% of income; gambling losses at 90%, up to the winnings)
     const charityItemized = Math.max(0, amount("charity") + amount("charityGoods") - agi * F.charityFloor / 100);
     const gamblingLosses = Math.min(amount("gambling"), amount("gamblingLosses") * F.gamblingLosses / 100);
-    const itemized = money(amount("mortgage") + Math.min(amount("salt"), saltCap) + charityItemized + Math.max(0, amount("medical") - agi * 0.075) + gamblingLosses);
+    // (Mortgage insurance shrinks a tenth for each $1,000 of income past its start, or part of one: half those amounts on
+    // a separate return. A teacher's costs past what comes off income are itemized)
+    const mi = F.mortgageInsurance;
+    const insuranceCut = Math.min(100, Math.ceil(Math.max(0, agi - (mfs ? mi.fromMfs : mi.from)) / (mfs ? mi.stepMfs : mi.step)) * mi.cutPerStep);
+    const insurance = amount("mortgageInsurance") * (100 - insuranceCut) / 100;
+    if (amount("mortgage") > 0 && insuranceCut > 0 && typeof v().mortgageInsurance !== "number") leftOut.push("whether your mortgage interest has mortgage insurance in it, which counts less at your income (it's a question of its own now)");
+    const educatorItemized = amount("educatorCost") - educator;
+    const itemized = money(amount("mortgage") + insurance + Math.min(amount("salt"), saltCap) + charityItemized + Math.max(0, amount("medical") - agi * 0.075) + gamblingLosses + educatorItemized);
     // (Gifts of money to charity count without itemizing too, up to their most)
     const charityIfNot = Math.min(amount("charity"), joint ? F.charityNoItemize.mfj : F.charityNoItemize.single);
     // Schedule 1-A (tips, overtime, and 65 and older need a Social Security number, and married people file jointly to
     // take them; car loan interest needs neither)
     const canSchedule1A = !mfs && ssnCount > 0;
     const seniors = canSchedule1A ? Math.min(aged, ssnCount) : 0;
+    const tipsAmount = (w2Code("TP") + amount("tips")) * (yes("tipJob") ? 1 : 0);
+    const overtimeAmount = w2Code("TT") + amount("overtime");
     // (Each one 65 or older needs their own number: with one of a couple 65 or older and one number, which one isn't asked)
+    if (canSchedule1A && joint && ssnCount === 1 && tipsAmount + overtimeAmount > 0) leftOut.push("whether the tips or overtime are the pay of the one with a Social Security number valid for work (only theirs count)");
     if (canSchedule1A && joint && ssnCount === 1 && aged === 1) leftOut.push("whether the one of you 65 or older is the one with a Social Security number valid for work (the estimate takes the senior deduction as if they are)");
     const senior = seniors * Math.max(0, F.senior.amount - F.senior.cut * Math.max(0, agi - (joint ? F.senior.fromMfj : F.senior.from)));
-    const tipsAmount = (w2Code("TP") + amount("tips")) * (yes("tipJob") ? 1 : 0);
     const tips = canSchedule1A ? Math.max(0, Math.min(tipsAmount, F.tips.most) - cutPer1000(agi - (joint ? F.tips.fromMfj : F.tips.from), F.tips.cutPer1000, false)) : 0;
-    const overtimeAmount = w2Code("TT") + amount("overtime");
     const overtime = canSchedule1A ? Math.max(0, Math.min(overtimeAmount, joint ? F.overtime.mostMfj : F.overtime.most) - cutPer1000(agi - (joint ? F.overtime.fromMfj : F.overtime.from), F.overtime.cutPer1000, false)) : 0;
     const carLoan = Math.max(0, Math.min(amount("carLoan"), F.carLoan.most) - cutPer1000(agi - (joint ? F.carLoan.fromMfj : F.carLoan.from), F.carLoan.cutPer1000, true));
     const schedule1A = money(senior + tips + overtime + carLoan);
@@ -867,6 +1101,10 @@ const Taxes = (() => {
     const asItemized = itemized > standard ? toTaxable(true) : null;
     const itemizing = !!asItemized && asItemized.taxable < notItemized.taxable;
     const { deduction, charityNoItemize, beforeQbi, qbi, itemizedCut, taxable } = itemizing ? asItemized : notItemized;
+    if (itemizing && amount("mortgage") > 0) leftOut.push("mortgage interest's limit on big loans (past $750,000, or $1,000,000 from before December 16, 2017)");
+    if (itemizing && amount("charity") + amount("charityGoods") > agi * 0.3) leftOut.push("charity's limits by income (gifts of money count up to 60% of it, and other gifts less)");
+    if (longGains > 0) leftOut.push("the 25% and 28% rates on some long-term gains (a rental's depreciation, gold, and other collectibles)");
+    if (rental > 0) leftOut.push("the qualified business income deduction on a rental, when it's run like a business");
     // (For the plan, when it doesn't itemize: the cut itemizing would have had)
     const cutIfItemized = asItemized && !itemizing ? asItemized.itemizedCut : 0;
     if (mfs && !itemizing) leftOut.push("on separate returns, if your spouse itemizes you must too (the estimate takes the standard deduction)");
@@ -878,7 +1116,9 @@ const Taxes = (() => {
     const zeroPart = Math.max(0, Math.min(taxable, zeroTop) - ordinary);
     const fifteenPart = Math.min(pref - zeroPart, Math.max(0, Math.min(taxable, fifteenTop) - Math.max(ordinary, zeroTop)));
     const twentyPart = Math.max(0, pref - zeroPart - fifteenPart);
-    const incomeTax = money(bracketTax(F.brackets[table], ordinary) + fifteenPart * 0.15 + twentyPart * 0.2);
+    // (Never more than the ordinary rates on all of it: where the 12% bracket reaches past the 0% rate's end, they take
+    // less than 15%. The Qualified Dividends and Capital Gain Tax Worksheet's last line)
+    const incomeTax = money(Math.min(bracketTax(F.brackets[table], ordinary) + fifteenPart * 0.15 + twentyPart * 0.2, bracketTax(F.brackets[table], taxable)));
     // Credits. The Child Tax Credit needs a Social Security number for the filer (for at least one of a married couple
     // filing together) and for each child; a child without one brings the credit for other dependents instead.
     const cc = F.childCredit;
@@ -887,14 +1127,18 @@ const Taxes = (() => {
     const otherDependents = amount("olderKids") + amount("otherDeps") + (kids - kidsWithSsn);
     const childCreditMost = kidsWithSsn * cc.perChild + otherDependents * cc.other;
     const childCredit = Math.max(0, childCreditMost - cutPer1000(agi - (joint ? cc.fromMfj : cc.from), cc.cutPer1000, true));
-    const earned = Math.max(0, wages + Math.max(0, seEarnings - halfSe));
     // The child and dependent care credit (not on a separate return, unless "considered unmarried": head of household)
     let careCredit = 0;
     if (yes("childCare") && !mfs) {
       const cr = F.careCredit;
-      // (Dependent care benefits from work, W-2 box 10, come off the most that counts: Form 2441, Part III)
-      const costs = Math.max(0, Math.min(amount("careCost"), (amount("careKids") > 1 ? cr.moreCost : cr.oneCost) - w2Total("box10"), earned));
-      if (joint) leftOut.push("for a married couple, the care credit counts costs only up to the lower earner's pay (the estimate uses yours together)");
+      // (Dependent care benefits from work, W-2 box 10, come off the costs, and off the most that counts: Form 2441, Part III)
+      // Costs count up to what was earned: on a joint return, by the one who earned less (self-employment counts as the
+      // filer's, as it does above)
+      const spouseEarned = joint ? sum(personW2s("spouse"), "box1") : 0;
+      const lowerEarned = joint ? Math.min(earnedOf(wages - spouseEarned), spouseEarned) : earned;
+      const costs = Math.max(0, Math.min(amount("careCost") - w2Total("box10"), (amount("careKids") > 1 ? cr.moreCost : cr.oneCost) - w2Total("box10"), lowerEarned));
+      if (w2Total("box10") > amount("careCost")) leftOut.push("the dependent care money from work (W-2 box 10) past what the care cost, which is taxed like wages");
+      if (joint) leftOut.push(`the care credit's rules for a couple: costs count only up to what the one who earned less made${lowerEarned > 0 ? "" : ", and by your answers one of you had no pay, so the estimate gives no credit"}${seEarnings ? " (the self-employment counts as yours; if it's your spouse's, this changes)" : ""}. A full-time student, or someone who can't care for themselves, counts as earning some each month`);
       let percent = cr.top - Math.ceil(Math.max(0, agi - cr.firstFrom) / cr.firstStep);
       percent = Math.max(cr.middle, percent);
       const secondFrom = joint ? cr.secondFromMfj : cr.secondFrom;
@@ -923,14 +1167,13 @@ const Taxes = (() => {
     const otherUsed = Math.min(incomeTax, otherCredits);
     const childUsed = Math.min(incomeTax - otherUsed, childCredit);
     const nonrefundable = money(otherUsed + childUsed);
-    // The additional child tax credit (Schedule 8812): what's left of the credit, up to the refundable most for each child
-    // with a Social Security number, and 15% of earned income past $2,500
-    const additionalChild = money(Math.min(Math.max(0, childCredit - childUsed), kidsWithSsn * cc.refundable, Math.max(0, earned - cc.earnedFrom) * cc.earnedPercent / 100));
     // The earned income credit (needs Social Security numbers for everyone on the return and each child counted; not
     // for someone claimed as a dependent; not on a separate return unless they lived apart). Worked out on earned
     // income, and on AGI when that's past the phase-out's start, the smaller.
     let eitc = 0;
-    const investment = Math.max(0, amount("interest") + amount("dividends") + Math.max(0, netGain) + Math.max(0, rental) + Math.max(0, amount("k1Income")));
+    // (Its investment income: interest, dividends, gains, and a rental's and K-1s' together, with no loss of either kind
+    // taken off the rest: Publication 596, Worksheet 1)
+    const investment = Math.max(0, amount("interest") + amount("dividends") + Math.max(0, netGain) + Math.max(0, rental + amount("k1Income")));
     const eitcChildren = Math.min((yes("kidsSsn") ? kids : 0) + amount("olderKids"), 3);
     const separatedOk = !mfs || yes("livedApart");
     if (separatedOk && !yes("claimed") && ssnFiler && ssnSpouse && investment <= F.eitcInvestment && earned > 0 && (eitcChildren > 0 || yes("earnerAge"))) {
@@ -944,42 +1187,58 @@ const Taxes = (() => {
     let householdTax = 0;
     if (v().householdControl === "me") {
       householdTax += amount("householdFica") * hh.ficaRate / 100;
-      if (yes("householdQuarter")) householdTax += Math.min(amount("householdTotal"), hh.futaWage * Math.max(1, amount("householdCount"))) * hh.futaRate / 100;
-      if (yes("householdQuarter")) leftOut.push("a higher federal unemployment tax in a state that hasn't repaid its federal loan (a credit reduction state)");
+      // (More in a credit reduction state, by the year's table)
+      if (yes("householdQuarter")) householdTax += Math.min(amount("householdTotal"), hh.futaWage * Math.max(1, amount("householdCount"))) * (hh.futaRate + (hh.futaCut[v().homeState] || 0)) / 100;
+      if (yes("householdQuarter") && !v().homeState) leftOut.push(`a higher federal unemployment tax in a state that hasn't repaid its federal loan (for ${A.year}: ${Object.keys(hh.futaCut).map(code => Calendars.STATE_TABLES[code].name).join(", ")})`);
     }
     householdTax = money(householdTax);
     const extraFrom = mfs ? ss.extraFromMfs : joint ? ss.extraFromMfj : ss.extraFrom;
-    const extraMedicare = money(Math.max(0, w2Total("box5") + amount("tips") + seBase - extraFrom) * ss.extraMedicare / 100);
+    // (Self-employment too small for its own tax, under $400, doesn't count toward it: Form 8959)
+    const extraMedicare = money(Math.max(0, w2Total("box5") + amount("tips") + (seBase >= 400 ? seBase : 0) - extraFrom) * ss.extraMedicare / 100);
     const tipsTax = money(Math.min(amount("tips"), Math.max(0, ss.wageBase - sum(personW2s("you"), "box3"))) * 6.2 / 100 + amount("tips") * 1.45 / 100);
     const payoutTax = money((amount("earlyRetirement") + amount("q529")) * F.earlyPayout / 100 + (aged > 0 ? 0 : amount("hsaOut") * F.hsaPayout / 100));
     const niitFrom = mfs ? F.niit.fromMfs : joint || status === "qss" ? F.niit.fromMfj : F.niit.from;
-    const niit = money(Math.min(investment, Math.max(0, agi - niitFrom)) * F.niit.rate / 100);
+    // (Its investment income has the losses that lowered income in it too: Form 8960, lines 1 to 8)
+    const netInvestment = Math.max(0, amount("interest") + amount("dividends") + gainsCounted + rental + amount("k1Income"));
+    const niit = money(Math.min(netInvestment, Math.max(0, agi - niitFrom)) * F.niit.rate / 100);
     const totalTax = money(Math.max(0, incomeTax - nonrefundable) + seTax + householdTax + extraMedicare + tipsTax + payoutTax + niit);
     // Payments. Social Security withheld past its most is each person's own, from two or more employers: what one employer
     // took past the most is that employer's to give back.
     const mostWithheld = money(ss.wageBase * 6.2 / 100);
     const excessSocialSecurity = money(["you", "spouse"].reduce((total, who) =>
       total + Math.max(0, personW2s(who).reduce((taken, w2) => taken + Math.min(w2.box4 || 0, mostWithheld), 0) - mostWithheld), 0));
+    // The additional child tax credit (Schedule 8812): what's left of the credit, up to the refundable most for each child
+    // with a Social Security number, and 15% of earned income past $2,500; or with three or more of them, the Social
+    // Security and Medicare taxes paid (withheld, half of self-employment's, and tips') past the earned income credit,
+    // when that's more (Part II-B)
+    const byEarned = Math.max(0, earned - cc.earnedFrom) * cc.earnedPercent / 100;
+    const byPayroll = kidsWithSsn >= 3 ? w2Total("box4") + w2Total("box6") + halfSe + tipsTax - eitc - excessSocialSecurity : 0;
+    const additionalChild = money(Math.min(Math.max(0, childCredit - childUsed), kidsWithSsn * cc.refundable, Math.max(byEarned, byPayroll)));
+    // (From 2026, what these credits pay past the tax goes only to some: Schedule 3-A. Bob never asks about citizenship)
+    const paidPast = money(additionalChild + aotcRefundable + eitc);
+    if (paidPast > 0) leftOut.push(`who can be paid credits past their tax (${formatMoney(paidPast)} here): from 2026, only a U.S. citizen or national, or a "qualified alien" (such as a green card holder, a refugee, or someone granted asylum), or someone filing jointly with one (Schedule 3-A)`);
     const medicareWithheldExtra = money(Math.max(0, w2Total("box6") - w2Total("box5") * 1.45 / 100));
-    const payments = money(w2Total("box2") + amount("formWithheld") + amount("estimates") + amount("lastRefund") + additionalChild + aotcRefundable + eitc + excessSocialSecurity + medicareWithheldExtra);
+    const paid = money(w2Total("box2") + amount("formWithheld") + amount("estimates") + amount("lastRefund") + excessSocialSecurity + medicareWithheldExtra);
+    const payments = money(paid + additionalChild + aotcRefundable + eitc);
     const result = money(payments - totalTax);
-    // The state, roughly: the state's own withholding rules on this income (Calendars.js yearStateTax)
+    // The state, roughly: the state's own brackets, deduction, and personal credits on this income (Calendars.js
+    // yearStateTax)
     let state = null;
     const code = v().homeState;
     if (code && typeof Calendars !== "undefined" && Calendars.yearStateTax) {
-      const worked = Calendars.yearStateTax(code, agi, joint, kids + amount("olderKids") + amount("otherDeps"), incomeTax, A.year);
+      const worked = Calendars.yearStateTax(code, { income: agi, married: joint, dependents: kids + amount("olderKids") + amount("otherDeps"), kids, benefits: benefitsTaxed, federalTax: incomeTax, year: A.year });
       if (worked) {
         const withheld = money(w2s().reduce((total, w2) => total + w2.states.filter(item => item.state === code).reduce((part, item) => part + item.tax, 0), 0));
-        state = { code, name: Calendars.STATE_TABLES[code]?.name || code, tax: worked.tax, withheld, result: money(withheld - worked.tax), none: worked.how === "none" };
+        state = { code, name: Calendars.STATE_TABLES[code]?.name || code, tax: worked.tax, withheld, result: money(withheld - worked.tax), none: worked.none, county: worked.county };
       }
     }
-    // Who needs to file (IRS Publication 501): gross income (a business's receipts, not its profit, and gains before
-    // losses) at least the filing threshold: the standard deduction with the 65-or-older amounts but not blindness's, or
+    // Who needs to file (IRS Publication 501): gross income (a business's receipts, not its profit, gains before losses,
+    // and all of a main home's gain, even what's left out of income) at least the filing threshold: the standard deduction with the 65-or-older amounts but not blindness's, or
     // $5 on a separate return; for a dependent, past their own smaller standard deduction, blindness's amount too (the
     // IRS's own gross income test for a dependent, and unearned income past its least comes out past it too). Or $400 of
     // self-employment, a tax of the return's own (self-employment, household, tips not in a W-2's box 1, the extra
     // Medicare tax, investment income's, early payouts), money out of an HSA, or a Marketplace plan.
-    const grossIncome = totalIncome + Math.max(0, -gainsCounted) + (hasScheduleC ? Math.max(0, bizIncome) - scheduleC : 0);
+    const grossIncome = totalIncome + Math.max(0, -gainsCounted) + (hasScheduleC ? Math.max(0, bizIncome) - scheduleC : 0) + (has("forms", "s") ? amount("homeGain") - homeTaxable : 0);
     const filingThreshold = mfs ? 5 : basic + aged * (unmarried ? F.agedOrBlind.unmarried : F.agedOrBlind.married);
     const overThreshold = yes("claimed") ? grossIncome > standard : grossIncome >= filingThreshold;
     const mustFile = overThreshold || seBase >= 400 || householdTax > 0 || tipsTax > 0 || extraMedicare > 0 || niit > 0 || payoutTax > 0 || has("forms", "sa") || has("forms", "marketplace");
@@ -989,7 +1248,8 @@ const Taxes = (() => {
       ...(hasScheduleC ? [["Business profit (Schedule C)", scheduleC]] : []),
       ...(farm ? [["Farm profit (Schedule F)", farm]] : []),
       ...(share ? [["Your share of the business (K-1)", share]] : []),
-      ...(otherIncome ? [["Other income (interest, dividends, gains, and the rest)", otherIncome]] : []),
+      // (An S corporation's share has its own line above)
+      ...(otherIncome - scorpShare ? [["Other income (interest, dividends, gains, and the rest)", money(otherIncome - scorpShare)]] : []),
       ...(benefitsTaxed ? [["Social Security benefits that are taxed", benefitsTaxed]] : []),
       ["Adjustments (Schedule 1)", -adjustments],
       ["Adjusted gross income", agi],
@@ -1008,12 +1268,12 @@ const Taxes = (() => {
       ...(payoutTax ? [["Added tax on early payouts (Form 5329, Form 8889)", payoutTax]] : []),
       ...(niit ? [["Net investment income tax (Form 8960)", niit]] : []),
       ["Total tax", totalTax],
-      ["Withheld and paid", money(payments - additionalChild - aotcRefundable - eitc)],
+      ["Withheld and paid", paid],
       ...(additionalChild ? [["Additional child tax credit (refundable)", additionalChild]] : []),
       ...(aotcRefundable ? [["American opportunity credit's refundable part", aotcRefundable]] : []),
       ...(eitc ? [["Earned income credit (refundable)", eitc]] : [])
     ];
-    return { status, agi, taxable, totalTax, payments, result, lines, state, leftOut, itemizing, deduction, standard, itemized, charityNoItemize, cutIfItemized, seTax, scheduleC, householdTax, eitc, childCredit, careCredit, incomeTax, aotc, llc, niit, payoutTax, mustFile, ssnFiler, ssnSpouse, creditSsn };
+    return { status, table, agi, taxable, ordinary, itemizedCut, totalTax, payments, result, lines, state, leftOut, itemizing, deduction, standard, itemized, charityNoItemize, cutIfItemized, educatorItemized, additionalChild, aotcRefundable, qbi, schedule1A, seTax, scheduleC, householdTax, eitc, childCredit, careCredit, incomeTax, aotc, llc, niit, payoutTax, mustFile, ssnFiler, ssnSpouse, creditSsn };
   }
 
   //#endregion
@@ -1051,13 +1311,13 @@ const Taxes = (() => {
       now.push(`Waiting on ${waiting.length === 1 ? "a W-2" : `${waiting.length} W-2s`} (${waiting.map((w2, n) => w2.employer || `job ${n + 1}`).join(", ")}): employers send them by ${D.w2And1099}. If one hasn't come by mid-February, ask the employer, then call the IRS (800-829-1040); if it never comes, Form 4852 stands in for it, from your last pay stub. Don't file with a pay stub's numbers before trying.`);
       nowLinks.push(LINKS.f4852);
     }
-    if (!estimate.mustFile) now.push(`With income this low you may not have to file at all, but file anyway if any tax was taken out (to get it back), or to get the earned income credit or the additional child tax credit: a refund only comes with a return.`);
+    if (!estimate.mustFile) now.push(`With income this low you may not have to file at all, but file anyway if any tax was taken out (to get it back), or to get a credit that's paid past your tax (the earned income credit, the additional child tax credit, or the American opportunity credit): a refund only comes with a return.`);
     const gather = [...w2s().map((w2, n) => `your W-2 from ${w2.employer || `job ${n + 1}`}${w2.missing ? " (when it comes)" : ""}`), ...forms];
     if (amount("noFormWork") + amount("noFormOther") + markedIncome() > 0) gather.push("your own records of income with no form (deposits, app histories, a notebook)");
     if (onSchedC()) gather.push("the business's records: what it took in and every cost, with receipts" + (amount("miles") ? ", and your mileage log" : ""));
     if (has("situations", "rental")) gather.push("the rental's rent and costs, and what you paid for it (for depreciation)");
     if (yes("childCare")) gather.push("each care provider's name, address, and taxpayer ID (Form 2441 asks)");
-    if (amount("carLoan")) gather.push("the car's VIN and the loan's interest statement");
+    if (amount("carLoan")) gather.push("the car's VIN and the loan's interest statement (Form 1098-VLI)");
     if (yes("itemize")) gather.push(estimate.itemizing ? "receipts for what you'll itemize: property tax bills, charity receipts, medical bills" : "receipts for what you could itemize, in case the real amounts make itemizing better: property tax bills, charity receipts, medical bills");
     now.push(`Gather: ${gather.join("; ") || "your W-2s and any 1099s"}.`);
     if (paysEstimates() && amount("estimates") > 0) now.push(`The last estimated payment for the year is due ${D.estimate4} (Form 1040-ES).`);
@@ -1090,14 +1350,14 @@ const Taxes = (() => {
     }
     if (kind === "ccorp") steps.push({ title: "The corporation's own return", when: F.filedBy, items: [`A corporation (with a calendar tax year) files Form 1120 itself, by ${F.filedBy}. What it paid you is on your W-2, and its dividends on a 1099-DIV. A tax professional should do this one.`], links: [LINKS.forms] });
     // 4. The federal return
-    const federal = [`File as: ${STATUS_NAMES[status]}${status === "hoh" && married() ? " (\"considered unmarried\": you lived apart from your spouse the last six months, keeping up a home for your child)" : ""}. (The line numbers below are the 2025 Form 1040's: check them against the year's form when it's out.)`];
+    const federal = [`File as: ${STATUS_NAMES[status]}${status === "hoh" && married() ? " (\"considered unmarried\": you lived apart from your spouse the last six months, keeping up a home for your child)" : ""}. ${F.formLines}`];
     const federalLinks = [LINKS.forms];
     for (const [n, w2] of w2s().entries()) federal.push(w2.missing && !w2.box1 ? `W-2 from ${w2.employer || `job ${n + 1}`}: when it comes, box 1 goes on Form 1040 line 1a and box 2 on line 25a.` : `W-2 from ${w2.employer || `job ${n + 1}`}${status === "mfj" ? (w2.whose === "spouse" ? " (your spouse's)" : " (yours)") : ""}${w2.missing ? " (from your last pay stub, until it comes)" : ""}: box 1, ${formatMoney(w2.box1)}, goes on Form 1040 line 1a; box 2, ${formatMoney(w2.box2)}, on line 25a.`);
     if (amount("tips")) federal.push(`Tips not in a W-2's box 1, ${formatMoney(amount("tips"))}: line 1c, with Form 4137 for their Social Security and Medicare tax.`);
     if (amount("interest")) federal.push(`Interest, ${formatMoney(amount("interest"))}: line 2b (Schedule B past $1,500).`);
     if (amount("dividends")) federal.push(`Dividends: ${formatMoney(amount("dividends"))} on line 3b, ${formatMoney(amount("qualified"))} of them qualified on line 3a.`);
     if (has("forms", "b") || has("forms", "s") || v().k1099What === "personal" || v().k1099What === "both") {
-      federal.push(`What you sold: Form 8949 and Schedule D${has("forms", "b") ? ", with each 1099-B or 1099-DA" : ""}${has("forms", "s") ? `, and the home or land on your 1099-S${yes("homeMain") ? ` (a main home's gain up to ${dollars(status === "mfj" ? F.homeSale.mostMfj : F.homeSale.most)} is left out: IRS Publication 523)` : ""}` : ""}${v().k1099What === "personal" || v().k1099What === "both" ? ". Your own used things sold for less than you paid on your 1099-K go on Form 8949 too, so the 1099-K's total isn't taxed (a loss on them doesn't come off other income)" : ""}; then line 7.`);
+      federal.push(`What you sold: Form 8949 and Schedule D${has("forms", "b") ? ", with each 1099-B or 1099-DA" : ""}${has("forms", "s") ? `, and the home or land on your 1099-S${yes("homeMain") ? ` (a main home's gain up to ${dollars(status === "mfj" ? F.homeSale.mostMfj : F.homeSale.most)} is left out: IRS Publication 523)` : ""}` : ""}${v().k1099What === "personal" || v().k1099What === "both" ? ". Your own used things sold for less than you paid on your 1099-K go on Form 8949 too, so the 1099-K's total isn't taxed (a loss on them doesn't come off other income)" : ""}; then line 7a.`);
       federalLinks.push(LINKS.f8949);
       if (has("forms", "s") && yes("homeMain")) federalLinks.push(LINKS.homeSale);
     }
@@ -1106,20 +1366,25 @@ const Taxes = (() => {
     if (amount("benefits")) federal.push(`Social Security or Railroad Retirement, ${formatMoney(amount("benefits"))}: line 6a, and the taxable part (the 1040 instructions' worksheet) on 6b.`);
     if (amount("unemployment")) federal.push(`Unemployment, ${formatMoney(amount("unemployment"))}: Schedule 1, line 7.`);
     if (has("forms", "g")) federal.push("A state tax refund on your 1099-G is income only if you itemized last year and it lowered your tax (Schedule 1, line 1).");
-    if (amount("gambling")) federal.push(`Gambling winnings, ${formatMoney(amount("gambling"))}: Schedule 1, line 8b. ${amount("gamblingLosses") ? `Losses come off only if you itemize: ${F.gamblingLosses}% of them, up to the winnings (Schedule A, line 16).` : ""}`.trim());
+    if (amount("gambling")) federal.push(`Gambling winnings, ${formatMoney(amount("gambling"))}: Schedule 1, line 8b. ${amount("gamblingLosses") ? `Losses come off only if you itemize: ${F.gamblingLosses}% of them, up to the winnings (Schedule A, line 17a).` : ""}`.trim());
     if (amount("miscIncome")) federal.push(`Your 1099-MISC, ${formatMoney(amount("miscIncome"))}: rent and royalties on Schedule E, prizes and other income on Schedule 1, line 8.`);
-    if (amount("canceledDebt") || has("forms", "c")) { federal.push(`Canceled debt${amount("canceledDebt") ? `, ${formatMoney(amount("canceledDebt"))} taxable` : ""}: Schedule 1, line 8c; an exclusion (being insolvent, a bankruptcy, a main home's mortgage) goes on Form 982.`); federalLinks.push(LINKS.f982); }
+    if (amount("canceledDebt") || has("forms", "c")) { federal.push(`Canceled debt${amount("canceledDebt") ? `, ${formatMoney(amount("canceledDebt"))} taxable` : ""}: Schedule 1, line 8c; an exclusion (being insolvent, or a bankruptcy) goes on Form 982. A main home's mortgage isn't left out anymore, unless the deal was in writing before 2026.`); federalLinks.push(LINKS.f982); }
     if (has("forms", "sa")) { federal.push(`HSA or MSA money taken out: Form 8889${amount("hsaOut") ? `; the ${formatMoney(amount("hsaOut"))} not for medical costs is income${estimate.payoutTax && !(Math.min(amount("age65"), 2) > 0) ? `, with ${F.hsaPayout}% more` : ""}` : ""}.`); federalLinks.push(LINKS.f8889); }
     if (has("forms", "q")) federal.push(`529 or Coverdell money taken out${amount("q529") ? `: its taxable part, ${formatMoney(amount("q529"))}, on Schedule 1, line 8z, usually with ${F.earlyPayout}% more (Form 5329)` : ": nothing to report when it all went to qualified education (keep the receipts)"}.`);
     if (amount("noFormOther") + markedIncome() > 0) federal.push("Other income with no form: Schedule 1, line 8 (things sold for profit on Schedule D, rent on Schedule E).");
     if (onSchedC()) {
       const lines = business ? scheduleCLines() : null;
-      const businessItems = [`Schedule C: ${formatMoney(business ? business.revenue + amount("noFormWork") : amount("bizIncome") + amount("noFormWork"))} taken in (line 1)${lines ? `; its costs by line: ${lines.lines.map(line => `line ${line.id === "cogs" ? "4 (cost of goods sold)" : line.id}, ${line.name}: ${formatMoney(line.total)}`).join("; ") || "pick each title's line on this page"}` : `, ${formatMoney(amount("bizExpenses"))} in costs`}.`];
+      const businessItems = [`Schedule C: ${formatMoney(business ? business.revenue + amount("noFormWork") : amount("bizIncome") + amount("noFormWork"))} taken in (line 1)${lines ? `; its costs by line: ${lines.lines.map(line => `line ${line.id === "cogs" ? "4 (cost of goods sold)" : line.line}, ${line.name}: ${formatMoney(line.total)}`).join("; ") || "pick each title's line on this page"}` : `, ${formatMoney(amount("bizExpenses"))} in costs`}.`];
       if (lines && lines.unpicked) businessItems.push(`${formatMoney(lines.unpicked)} of costs have no Schedule C line picked yet (the estimate counts them as costs).`);
       if (lines && lines.personal) businessItems.push(`${formatMoney(lines.personal)} you marked as not business expenses is left out.`);
-      if (amount("miles")) businessItems.push(`Car: ${amount("miles")} business miles at ${Math.round(F.mileage * 1000) / 10} cents is ${formatMoney(amount("miles") * F.mileage)} (line 9; Part IV asks about the car).`);
+      if (amount("miles")) {
+        const { all, later, cost } = businessMiles(F);
+        const raised = later ? `${centsOf(F.mileageLater.business)} cents (from ${F.mileageLater.from} on)` : "";
+        const rates = later === 0 ? ` at ${centsOf(F.mileage)} cents` : later === all ? ` at ${raised}` : `, ${all - later} at ${centsOf(F.mileage)} cents and ${later} at ${raised},`;
+        businessItems.push(`Car: ${all} business miles${rates} is ${formatMoney(cost)} (line 9; Part IV asks about the car). The business's part of the interest on its loan is besides that: line 16b.`);
+      }
       if (amount("office")) businessItems.push(`Home office, the simple way: ${Math.min(amount("office"), F.homeOffice.mostFeet)} square feet at ${dollars(F.homeOffice.perFoot)} (line 30).`);
-      businessItems.push("Then Schedule SE for self-employment tax, and Form 8995 for the qualified business income deduction.");
+      businessItems.push("Then Schedule SE for self-employment tax, and Form 8995 for the qualified business income deduction (line 13b).");
       federal.push(...businessItems);
     } else if (amount("noFormWork") > 0) {
       federal.push(`Work you did for yourself with no form, ${formatMoney(amount("noFormWork"))}: a Schedule C of its own (apart from the business's return), then Schedule SE for self-employment tax.`);
@@ -1130,31 +1395,38 @@ const Taxes = (() => {
     if (has("situations", "farm")) { federal.push(`Your farm${amount("farmNet") ? `, ${formatMoney(amount("farmNet"))}` : ""}: Schedule F, then Schedule SE. A farmer who files and pays by March 1 skips the estimated payments.`); federalLinks.push(LINKS.scheduleF); }
     if (has("situations", "alimony")) federal.push(`Alimony (a divorce finalized before 2019)${amount("alimonyIn") ? `: ${formatMoney(amount("alimonyIn"))} received on Schedule 1, line 2a` : ""}${amount("alimonyOut") ? `${amount("alimonyIn") ? ";" : ":"} ${formatMoney(amount("alimonyOut"))} paid on Schedule 1, line 19a, with your ex-spouse's Social Security number` : ""}. Child support is never income or a deduction.`);
     if (has("situations", "foreign")) { federal.push("Income from abroad is taxed too: Form 2555 can leave out wages earned abroad (living there most of the year), or Form 1116 gives a credit for foreign tax paid. Foreign accounts that together passed $10,000 at any time need an FBAR (FinCEN Form 114, filed online, due with your return, extended to October 15 by itself), and larger ones Form 8938. Living abroad on the due date gives until June 15 to file."); federalLinks.push(LINKS.f2555, LINKS.fbar); }
-    if (has("situations", "military")) { federal.push("Military: pay in a combat zone is left out of income (W-2 box 12 code Q shows it, and you can still count it for the earned income credit), active duty's moving costs for orders come off income (Form 3903), and serving in a combat zone extends your deadlines."); federalLinks.push(LINKS.military); }
+    if (has("situations", "military")) { federal.push("Military: pay in a combat zone is left out of income (W-2 box 12 code Q shows it, and you can still count it for the earned income credit), active duty's moving costs for orders come off income (Form 3903; from 2026, the intelligence community's too), and serving in a combat zone extends your deadlines."); federalLinks.push(LINKS.military); }
     if (has("situations", "childInvest")) { federal.push(`A child's investment income past ${dollars(F.kiddie)} is taxed at your rate: Form 8615 on the child's return, or Form 8814 to put it on yours.`); federalLinks.push(LINKS.f8615); }
-    if (has("situations", "disaster")) { federal.push("Losses in a federally declared disaster: Form 4684 (and the IRS may have given your area more time to file: check its disaster relief page)."); federalLinks.push(LINKS.f4684); }
+    if (has("situations", "disaster")) { federal.push("Losses in a declared disaster (a federal one, or from 2026 a state's): Form 4684 (and the IRS may have given your area more time to file: check its disaster relief page)."); federalLinks.push(LINKS.f4684); }
     if (has("situations", "clergy")) federal.push("Clergy: a housing allowance is left out of income tax but counted for self-employment tax on your ministry pay (Schedule SE), unless you've an approved exemption (Form 4361).");
     if (amount("formWithheld")) federal.push(`Federal tax taken out on your 1099s and other forms, ${formatMoney(amount("formWithheld"))}: line 25b.`);
     if (amount("estimates") + amount("lastRefund")) federal.push(`Estimated payments, and last year's refund put toward this year, ${formatMoney(amount("estimates") + amount("lastRefund"))}: line 26.`);
-    if (estimate.householdTax) federal.push(`Schedule H: household employment taxes, about ${formatMoney(estimate.householdTax)} by the estimate, added to your return's tax.`);
-    if (estimate.itemizing) federal.push(`Itemize on Schedule A (${formatMoney(estimate.itemized)}, more than the ${formatMoney(estimate.standard)} standard deduction).`);
+    if (estimate.householdTax) federal.push(`Schedule H: household employment taxes, about ${formatMoney(estimate.householdTax)} by the estimate, added to your return's tax.${yes("householdQuarter") && F.household.futaCut[v().homeState] ? ` (${Calendars.STATE_TABLES[v().homeState].name} hasn't repaid its federal unemployment loan, so employers there owe ${F.household.futaCut[v().homeState]}% more of each worker's first ${dollars(F.household.futaWage)} for ${A.year}.)` : ""}`);
+    // (What comes off income)
+    if (amount("educatorCost")) federal.push(`Classroom costs, ${formatMoney(amount("educatorCost"))}: Schedule 1, line 11, up to ${dollars(F.educator)} for each teacher${estimate.educatorItemized ? (estimate.itemizing ? `; the other ${formatMoney(estimate.educatorItemized)} on Schedule A, line 17k` : " (the rest only counts if you itemize)") : ""}.`);
+    if (amount("hsa")) { federal.push(`HSA contributions you made yourself, ${formatMoney(amount("hsa"))}: Form 8889, then Schedule 1, line 13.`); if (!has("forms", "sa")) federalLinks.push(LINKS.f8889); }
+    if (amount("ira")) federal.push(`Traditional IRA contributions, ${formatMoney(amount("ira"))}: Schedule 1, line 20. With a retirement plan at work, less of it may count (Form 8606 keeps track of what doesn't).`);
+    if (estimate.itemizing) federal.push(`Itemize on Schedule A (${formatMoney(estimate.itemized)}, more than the ${formatMoney(estimate.standard)} standard deduction): line 12e.`);
     // (Itemized deductions past the standard deduction can still leave more taxed: say why the estimate didn't itemize)
     else if (estimate.itemized > estimate.standard) {
       const why = [estimate.charityNoItemize ? `the ${formatMoney(estimate.charityNoItemize)} of gifts to charity you can take without itemizing` : "", estimate.cutIfItemized ? `itemized deductions' cut in the 37% bracket (${formatMoney(estimate.cutIfItemized)})` : ""].filter(Boolean);
       federal.push(`Take the standard deduction: ${formatMoney(estimate.standard)}. Itemizing your ${formatMoney(estimate.itemized)} wouldn't leave less of your income taxed${why.length ? `, counting ${why.join(" and ")}` : ""}.`);
     }
-    else federal.push(`Take the standard deduction: ${formatMoney(estimate.standard)}.`);
+    else federal.push(`Take the standard deduction: ${formatMoney(estimate.standard)}, on line 12e.`);
+    if (estimate.charityNoItemize) federal.push(`Gifts of money to charity: ${formatMoney(estimate.charityNoItemize)} counts without itemizing, on line 12f (keep the receipts).`);
     if (status === "mfs") federal.push("Filing separately: if your spouse itemizes, you have to too.");
-    if (estimate.lines.some(([words]) => words.startsWith("The new deductions"))) federal.push("The new deductions go on Schedule 1-A: 65 and older, tips, overtime, and car loan interest (with the VIN), whichever fit.");
-    if (amount("kids") || amount("olderKids") || amount("otherDeps")) federal.push("Children and other dependents: Schedule 8812 for the Child Tax Credit and the credit for other dependents.");
-    if (yes("childCare")) federal.push(`Child and dependent care: Form 2441, with each provider's taxpayer ID${status === "mfs" ? " (not on a separate return, unless you lived apart from your spouse the last six months)" : estimate.careCredit ? "" : " (the credit needs earned income: wages or self-employment)"}.`);
-    if (estimate.eitc) federal.push("The earned income credit: the 1040 instructions' worksheet and table (Schedule EIC with children).");
+    if (estimate.lines.some(([words]) => words.startsWith("The new deductions"))) federal.push(`The new deductions, ${formatMoney(estimate.schedule1A)}, go on Schedule 1-A, then line 13a: 65 and older, tips, overtime, and car loan interest (with the VIN), whichever fit.`);
+    if (amount("kids") || amount("olderKids") || amount("otherDeps")) federal.push("Children and other dependents: Schedule 8812 for the Child Tax Credit and the credit for other dependents (line 19, and line 28 for what's paid past your tax).");
+    if (amount("kids")) { federal.push("A child who's a U.S. citizen born from 2025 through 2028 can get $1,000 from the government, once, in a Trump Account. It has to be asked for: Form 4547, sent with your return or online."); federalLinks.push(LINKS.f4547); }
+    if (yes("childCare")) federal.push(`Child and dependent care: Form 2441, with each provider's taxpayer ID${status === "mfs" ? " (not on a separate return, unless you lived apart from your spouse the last six months)" : estimate.careCredit ? "" : status === "mfj" ? " (the credit needs earned income from each of you: wages or self-employment, unless one of you was a full-time student or couldn't care for themselves)" : " (the credit needs earned income: wages or self-employment)"}.`);
+    if (estimate.eitc) federal.push("The earned income credit: the 1040 instructions' worksheet and table (Schedule EIC with children), then line 27a.");
     if (has("forms", "tuition")) {
       const notYours = status === "mfs" ? " (not on a separate return)" : yes("claimed") ? " (when someone claims you as a dependent, only they can take these credits: if no one does, you can)" : !estimate.creditSsn ? " (they need a Social Security number valid for work: yours, or one of yours on a joint return)" : "";
       federal.push(`College costs (1098-T): Form 8863${estimate.aotc || estimate.llc ? ` for the education credits (the estimate has ${formatMoney(estimate.aotc + estimate.llc)})` : " for the education credits"}${notYours}. It asks for the school's EIN (on its 1098-T), and a student who's your dependent needs a Social Security number too.`);
       federalLinks.push(LINKS.f8863);
     }
-    if (has("forms", "marketplace")) { federal.push("A Marketplace plan (1095-A): Form 8962 settles the premium tax credit. You can't finish the return without it."); federalLinks.push(LINKS.f8962); }
+    if (estimate.eitc || estimate.additionalChild || estimate.aotcRefundable) federal.push("New for 2026, Schedule 3-A (line 32b): it goes with any return that has the earned income credit, the additional child tax credit, or the American opportunity credit's refundable part. It asks if you (or your spouse, filing jointly) are a U.S. citizen or national, or a \"qualified alien\" (such as a green card holder, a refugee, or someone granted asylum). If neither of you is, these credits can still lower your tax, but what's past it isn't paid.");
+    if (has("forms", "marketplace")) { federal.push("A Marketplace plan (1095-A): Form 8962 settles the premium tax credit. You can't finish the return without it. From 2026, all of any extra that was paid ahead for you is paid back, and there's no credit with income past 400% of the federal poverty line."); federalLinks.push(LINKS.f8962); }
     if (has("forms", "studentLoan")) federal.push(yes("claimed") ? "Student loan interest can't come off your income while someone can claim you as a dependent." : status === "mfs" ? "Student loan interest can't come off your income on a separate return." : "Student loan interest: Schedule 1, line 21.");
     if (estimate.niit) federal.push(`Investment income past the net investment income tax's threshold: Form 8960 (about ${formatMoney(estimate.niit)} by the estimate).`);
     federal.push(`File by ${F.filedBy}.`);
@@ -1198,8 +1470,10 @@ const Taxes = (() => {
     // What Bob isn't sure about (only questions that still show)
     const unsure = A.notSure.filter(shows).map(id => byId.get(id)).filter(Boolean);
     const unsureMarks = shows("scan") ? possibleIncome().filter(item => A.marks[item.key] === "unsure") : [];
-    if (unsure.length || unsureMarks.length) {
+    const oddW2s = w2s().map((w2, n) => [w2.employer || `job ${n + 1}`, w2Worries(w2)]).filter(([, worries]) => worries.length);
+    if (unsure.length || unsureMarks.length || oddW2s.length) {
       steps.push({ title: "What Bob isn't sure about", when: "", items: [
+        ...oddW2s.map(([employer, worries]) => `Your W-2 from ${employer}: ${worries.join("; ")}. Look at it again, and if your W-2 really says that, ask the employer: a wrong one is corrected with a Form W-2c.`),
         ...unsure.map(question => `${words(question.ask)} (you weren't sure: ${words(question.why)})`),
         ...unsureMarks.map(item => `Whether "${item.title}" (${formatMoney(item.total)}) was income.`),
         "The IRS's instructions for each form, or a tax professional, can settle these."
@@ -1246,13 +1520,22 @@ const Taxes = (() => {
         link.href = source.url;
         link.target = "_blank";
         link.rel = "noopener";
-        item.append(link, ` (${{ ok: "every figure read", partly: "some figures read", missing: "its figures weren't found", movedOn: "now shows a later year", gone: "gone", unreachable: "couldn't be reached" }[source.state] || source.state})`);
+        item.append(link, ` (${{ ok: "every figure read", partly: "some figures read", missing: "its figures weren't found", movedOn: "now shows a later year", gone: "gone", unreachable: "couldn't be reached", second: "a second look, to be sure" }[source.state] || source.state})`);
         list.append(item);
       }
       pages.append(el("summary", "", "The pages Bob checked"), list);
       box.append(pages);
     }
     return box;
+  }
+
+  // The plan, with the year's figures checked first when they weren't, or not lately (a page can stay open for days)
+  function openPlan() {
+    showing = "plan";
+    // (One that failed is tried again, but not right away: the plan would wait each time it's opened)
+    const age = Date.now() - (LIVE.at ?? Date.now());
+    const fresh = LIVE.year === A.year && (LIVE.state === "checking" || age < (LIVE.state === "done" ? CHECK_LASTS : 60000));
+    if (!fresh) checkLive(A.year);
   }
 
   // The page as it is now: the start, a question, or the plan (or a year Bob has no figures for)
@@ -1288,7 +1571,7 @@ const Taxes = (() => {
       if (!A.at || !cards().some(item => item.key === A.at)) A.at = cards()[0].key;
       draw();
     } }];
-    if (A.done) buttons.push({ label: "See My Plan", onClick: () => { showing = "plan"; draw(); } });
+    if (A.done) buttons.push({ label: "See My Plan", onClick: () => { openPlan(); draw(); } });
     card.append(BudgetUI.buttonRow(buttons));
     const files = el("section", "budgetCard taxesCard");
     files.id = "taxesFilesCard";
@@ -1380,7 +1663,7 @@ const Taxes = (() => {
     const to = at + step;
     if (to >= list.length) {
       A.done = true;
-      showing = "plan";
+      openPlan();
     } else if (to >= 0) {
       A.at = list[to].key;
     }
@@ -1527,7 +1810,7 @@ const Taxes = (() => {
   function linesControl() {
     const box = el("div", "taxesLines");
     box.append(el("p", "panelHint", "Each line you pick is kept with the budget (not just in this browser), like the business's other settings, so anyone the budget is shared with sees it."));
-    const options = [{ value: "", label: "Pick a line" }, ...SCHEDULE_C_LINES.map(line => ({ value: line.id, label: line.id === "cogs" || line.id === "personal" ? line.name : `Line ${line.id}: ${line.name}` }))];
+    const options = [{ value: "", label: "Pick a line" }, ...SCHEDULE_C_LINES.map(line => ({ value: line.id, label: line.id === "cogs" || line.id === "personal" ? line.name : `Line ${line.line || line.id}: ${line.name}` }))];
     for (const item of expenseTitles()) {
       const row = el("div", "taxesScanRow");
       const pick = BudgetUI.selectField({ label: `Schedule C line for ${item.title}`, options, value: item.line });
@@ -1580,6 +1863,7 @@ const Taxes = (() => {
     }
     const fields = [];
     const checks = [];
+    let worriedAbout = null; // (The amounts w2Worries was last said about)
     const read = new Set(w2.read);
     if (w2.source === "pdf") box.append(el("p", "taxesRead", read.size ? `I read ${read.size} boxes from your W-2. Check each one against your W-2, fix any that's wrong, and tick Looks Right. (I never keep your Social Security number.)` : "You've checked every box I read."));
     // (One that hasn't come: its boxes from the year's last pay stub, if there's one, or left at 0; the plan says what to
@@ -1664,15 +1948,22 @@ const Taxes = (() => {
         whose: whosePick ? whosePick.value() : w2.whose,
         missing: missing.input.checked
       });
+      // (What doesn't fit is said once: the same amounts again go on)
+      const worries = w2Worries(updated);
+      const typed = JSON.stringify(numbers);
+      if (worries.length && typed !== worriedAbout) {
+        worriedAbout = typed;
+        return `Look at this W-2 again: ${worries.join("; ")}. Fix what's wrong, or if it says that on your W-2, tap Next again.`;
+      }
       A.w2s[n] = updated;
       return "";
     } };
   }
 
-  // The plan: its estimate (that says it's one), each step, and the ways to keep it
+  // The plan: its estimate (that says it's one), each step, and the ways to keep it. It waits for the live check (never
+  // past CHECK_WAIT), so nothing is worked out from a figure that's about to change, and gives nothing at all when the
+  // estimate's two workings don't agree
   function drawPlan() {
-    const estimate = estimateTaxes();
-    const steps = buildPlan(estimate);
     const top = el("section", "budgetCard taxesCard");
     top.id = "taxesPlanCard";
     top.setAttribute("aria-labelledby", "taxesPlanHeading");
@@ -1681,6 +1972,19 @@ const Taxes = (() => {
     heading.tabIndex = -1;
     top.append(bobPicture(), heading, disclaimer(), liveNote());
     view.append(top);
+    const answersButton = { label: "Change My Answers", onClick: () => { showing = "card"; A.at = cards()[0].key; save(); draw(); } };
+    if (LIVE.year === A.year && LIVE.state === "checking") {
+      top.append(el("p", "", "Your plan comes up as soon as he's done (a few seconds)."));
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    const estimate = estimateTaxes();
+    if (estimate.unproven.length) {
+      top.append(el("p", "", `Bob works every estimate out two ways, and for these answers the two didn't agree on ${estimate.unproven.join(" or ")}. So he won't give you a plan he can't stand behind. Please tell Prismal Planning (admin@prismalplanning.org) that this happened, without sending your answers.`), BudgetUI.buttonRow([answersButton]));
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    const steps = buildPlan(estimate);
     if (v().resident !== "no") view.append(estimateCard(estimate));
     steps.forEach((step, n) => {
       const card = el("section", "budgetCard taxesCard taxesStep");
@@ -1710,7 +2014,7 @@ const Taxes = (() => {
       BudgetUI.buttonRow([
         { label: "Save My Plan", kind: "primary", onClick: () => downloadText(`taxes-plan-${A.year}.txt`, planText(estimate, steps), "text/plain") },
         { label: "Add The Dates", onClick: () => downloadText(`tax-dates-${A.year}.ics`, datesFile(), "text/calendar") },
-        { label: "Change My Answers", onClick: () => { showing = "card"; A.at = cards()[0].key; save(); draw(); } },
+        answersButton,
         { label: "Back To Start", onClick: () => { showing = "start"; draw(); } }
       ]));
     view.append(keep);
@@ -1738,7 +2042,7 @@ const Taxes = (() => {
     if (estimate.state) {
       const s = estimate.state;
       card.append(el("p", "taxesEstimateResult", s.none ? `${s.name}: no state income tax on wages (estimate)` : s.result >= 0 ? `${s.name}, a rough estimate: a refund of about ${formatMoney(s.result)}` : `${s.name}, a rough estimate: about ${formatMoney(-s.result)} owed`),
-        el("p", "panelHint", `The state's estimate is rougher still: it works your federal adjusted gross income through the state's ${A.year} withholding rules, and leaves out its own deductions, credits, and local taxes.`));
+        el("p", "panelHint", `The state's estimate is rougher still: it puts your federal adjusted gross income through the state's ${A.year} tax brackets, standard deduction, and personal credits, and leaves out what else the state takes off (such as for retirement or military pay), its other credits, and ${s.county ? `the difference if your county's tax isn't ${s.county}%, most counties' rate, which it counts` : "city and county taxes"}.`));
     }
     const left = el("details", "taxesWhy");
     left.append(el("summary", "", "What the estimate leaves out"));
@@ -1772,22 +2076,21 @@ const Taxes = (() => {
   // as the plan has them
   function datesFile() {
     return withShowing(() => {
-      const F = figures();
-      const D = F.dates;
       const household = v().householdControl === "me" && (amount("householdFica") > 0 || yes("householdQuarter"));
-      const dated = [[D.w2And1099, "Tax forms due to workers (W-2s, 1099-NECs)", yes("contractors") || household || yes("employees")],
-        [D.estimate4, "Last estimated tax payment for the year", paysEstimates()],
-        [D.business, "Business tax return due (Form 1065 or 1120-S)", ["partnership", "scorp"].includes(bizKind())],
-        [F.filedBy, "Federal tax return due (Form 1040)", true],
-        [F.stateDeadlines[v().homeState] || F.filedBy, "State tax return due", !!v().homeState],
-        [D.extended, "Extended tax return due (if you filed Form 4868)", false],
-        ...D.nextEstimates.map(date => [date, "Estimated tax payment due", paysEstimates()])].filter(([, , wanted]) => wanted);
+      const wanted = {
+        forms: yes("contractors") || household || yes("employees"),
+        lastEstimate: paysEstimates(),
+        business: ["partnership", "scorp"].includes(bizKind()),
+        federal: true,
+        state: true,
+        estimate: paysEstimates()
+      };
+      const dated = (deadlinesFor(A.year, v().homeState) || []).filter(({ id }) => wanted[id]);
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
       // (A calendar file's text has its backslashes, semicolons, and commas written with a backslash before them)
       const icsText = (words) => words.replace(/[\\;,]/g, (mark) => `\\${mark}`);
       const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prismal Planning//Taxes//EN"];
-      dated.forEach(([words, title], n) => {
-        const day = dayOf(words);
+      dated.forEach(({ day, title }, n) => {
         if (!day) return;
         const ymd = `${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, "0")}${String(day.getDate()).padStart(2, "0")}`;
         const after = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
@@ -1979,7 +2282,9 @@ const Taxes = (() => {
 
   //#endregion
 
-  window.workspaceReady.then((loaded) => {
+  // (Only on the Taxes page: another page that loads this file for figuresFor and deadlinesFor gets nothing drawn, no
+  // answers read, and no check until it asks for one)
+  if (window.PAGE === "taxes") window.workspaceReady.then((loaded) => {
     const status = document.getElementById("dataStatus");
     view = document.getElementById("dataView");
     if (!loaded) {
@@ -1996,5 +2301,5 @@ const Taxes = (() => {
   // it is, so nothing typed is lost)
   document.addEventListener("budget:updated", () => { incomeCache = null; businessCache = null; });
 
-  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
+  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, AHEAD, LINKS, figuresFor, deadlinesFor, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, w2Worries, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
 })();

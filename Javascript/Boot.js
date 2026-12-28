@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.27.2026.B";
+  const SITE_VERSION = "12.28.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -33,8 +33,8 @@
     "/Javascript/Budgets.js": "af85f81eca",
     "/Javascript/Calendar Look.js": "d00c0ab29e",
     "/Javascript/Calendar Page.js": "7adcb4f3e8",
-    "/Javascript/Calendars Page.js": "1021b543f1",
-    "/Javascript/Calendars.js": "089529d964",
+    "/Javascript/Calendars Page.js": "aa43e3070e",
+    "/Javascript/Calendars.js": "ffdf76bd23",
     "/Javascript/Classic Days.js": "8eb19c51c4",
     "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "81ebc43540",
@@ -57,7 +57,7 @@
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "847f350120",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "264a114ff1",
+    "/Javascript/Process Budget.js": "f94089b65f",
     "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
@@ -72,7 +72,7 @@
     "/Javascript/Spreadsheets.js": "796342cd5c",
     "/Javascript/Sprites.js": "09b7f6c93b",
     "/Javascript/Starfield Setup.js": "9430fbc089",
-    "/Javascript/Taxes.js": "ba409353ef",
+    "/Javascript/Taxes.js": "cf6ebd56f1",
     "/Resources/Bob.webp": "63c7f6554d",
     "/Resources/Icons/Accounts.webp": "ced77c103a",
     "/Resources/Icons/BackNav.webp": "5fc649006a",

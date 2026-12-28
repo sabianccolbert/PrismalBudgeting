@@ -1281,63 +1281,142 @@ const Calendars = (() => {
       // Worksheet 1A, step 1(g): taken off the year's pay when Step 2 isn't checked
       allowance: { married: 12900, other: 8600 },
       supplemental: 22
+    },
+    2027: {
+      standard: {
+        married: [[0, 0, 0], [20300, 0, 10], [45900, 2560, 12], [124350, 11974, 22], [238550, 37098, 24], [436950, 84714, 32], [549400, 120698, 35], [813950, 213290.5, 37]],
+        single: [[0, 0, 0], [8000, 0, 10], [20800, 1280, 12], [60025, 5987, 22], [117125, 18549, 24], [216325, 42357, 32], [272550, 60349, 35], [669375, 199237.75, 37]],
+        head: [[0, 0, 0], [16325, 0, 10], [34575, 1825, 12], [85975, 7993, 22], [125425, 16672, 24], [224625, 40480, 32], [280875, 58480, 35], [677675, 197360, 37]]
+      },
+      step2: {
+        married: [[0, 0, 0], [16600, 0, 10], [29400, 1280, 12], [68625, 5987, 22], [125725, 18549, 24], [224925, 42357, 32], [281150, 60349, 35], [413425, 106645.25, 37]],
+        single: [[0, 0, 0], [8300, 0, 10], [14700, 640, 12], [34313, 2993.5, 22], [62863, 9274.5, 24], [112463, 21178.5, 32], [140575, 30174.5, 35], [338988, 99618.88, 37]],
+        head: [[0, 0, 0], [12463, 0, 10], [21588, 912.5, 12], [47288, 3996.5, 22], [67013, 8336, 24], [116613, 20240, 32], [144738, 29240, 35], [343138, 98680, 37]]
+      },
+      allowance: { married: 12900, other: 8600 },
+      supplemental: 22
     }
   };
 
   // Every state's (and DC's) tax on pay, by its postal code, picked under State tax. Either:
   //   - years: the state's own withholding tables ({ year: { allowance (per allowance), single, married: [at least, tax
   //     at that amount, percent over it] } }), with round: "dollar" when the state says to round to the dollar
-  //   - rules: its 2026 income tax, the way withholding works it out from a year's pay: { single, married (brackets: [at
-  //     least, percent over it]; married left out: the same as single), deduction ([single, married]: its standard
-  //     deduction), exemption ([single, married]: personal exemptions, taken off the pay), credit ([single, married]:
-  //     personal credits, taken off the tax), dependent (taken off the pay for each dependent or allowance), dependentCredit
-  //     (taken off the tax for each), federal (true: the year's federal tax comes off the pay too; a number: up to that
-  //     much of it), phaseOut ({ percent, from: [single, married] }: the credits shrink by that percent of the pay past
-  //     from) }
+  //   - rules: its 2026 income tax on a year's pay: { single, married (brackets: [at least, percent over it]; married left
+  //     out: the same as single), deduction (its standard deduction), exemption (personal exemptions), dependent (for each
+  //     dependent or allowance): all taken off the pay; credit (personal credits), dependentCredit, and kidCredit (more for
+  //     each one under 17): taken off the tax. Each is an amount, or [single, married], and either can be steps by the
+  //     year's pay: [[0, amount], [past this much pay, the next amount], ...] (see byPay). And, for the states that have
+  //     them:
+  //       federal: the year's federal tax comes off the pay too: { percent (of it), most }
+  //       shrink: the deduction shrinks past from, all the way to least (0 left out) over this much more pay, a step at a
+  //         time (all: the exemptions with it; federal: by federal income, the benefits a state leaves out too): { from,
+  //         over, least, step, all, federal }
+  //       phaseOut: { percent, from }: the credits shrink by that percent of the pay past from
+  //       fixed: an amount added once taxable income is past this much
+  //       county: a county tax on the state's return, in %, on the same taxable income (Maryland's, at most counties' rate:
+  //         its employers withhold the two together)
+  //       added: a higher income's added tax: [[past, for each this much more pay (or part of it), this much, at most]]
+  //       creditPercent: a credit that's a percent of the tax, by pay
+  //       recapture: New York's: past from, the lower brackets' savings are taken back over this much more pay; first: the
+  //         taxable income its first worksheet goes up to
+  //       high: Arkansas's other table, past this much taxable income (moved into gradually) }
+  //   - income: what a return's tax has that withholding doesn't (over rules; Arizona's and Oklahoma's withholding has its
+  //     own ways, so theirs is whole)
+  //   - later: { year: what changes from that year on }
+  //   - benefits: Social Security benefits are taxed past this much income ([single, married]), a growing part of them over
+  //     this much more. Left out: never (or only on a high income, in part: Colorado's and Connecticut's).
   //   - none: no tax on pay
   //   - elected: the employee picks a share of pay to withhold (choices, in %, and the one to start: Arizona's A-4)
-  // Figures are 2026's (Tax Foundation's table, and Georgia's and Arkansas's cuts later in 2026); a table's year can be
-  // added as a state publishes it (tableYear picks it by a paycheck's year).
+  // Figures are 2026's, each from its state's own 2026 form, tables, or law as of December 2026 (Idaho's brackets and
+  // Maryland's joint deduction worked out the way their laws say to, and South Carolina's and Maine's amounts for a
+  // dependent still 2025's, until those are posted). ppp/taxes-plan.md section 14 has the sources.
   const STATE_TABLES = {
-    AL: { name: "Alabama", rules: { single: [[0, 2], [500, 4], [3000, 5]], married: [[0, 2], [1000, 4], [6000, 5]], deduction: [3000, 8500], exemption: [1500, 3000], dependent: 1000, federal: true } },
+    AL: { name: "Alabama", rules: { single: [[0, 2], [500, 4], [3000, 5]], married: [[0, 2], [1000, 4], [6000, 5]], deduction: [3000, 8500], shrink: { from: 25999, over: 10000, least: [2500, 5000], step: 500 }, exemption: [1500, 3000], dependent: [[[0, 1000], [50000, 500], [100000, 300]], [[0, 1000], [50000, 500], [100000, 300]]], federal: { percent: 100 } } },
     AK: { name: "Alaska", none: true },
-    AZ: { name: "Arizona", elected: { choices: [0.5, 1, 1.5, 2, 2.5, 3, 3.5], start: 2 } },
-    AR: { name: "Arkansas", rules: { single: [[0, 0], [5600, 2], [11200, 3], [16000, 3.4], [26400, 3.7]], deduction: [2470, 2470], credit: [29, 58], dependentCredit: 29 } },
-    CA: { name: "California", rules: { single: [[0, 1], [11079, 2], [26264, 4], [41452, 6], [57542, 8], [72724, 9.3], [371479, 10.3], [445771, 11.3], [742953, 12.3], [1000000, 13.3]], married: [[0, 1], [22158, 2], [52528, 4], [82904, 6], [115084, 8], [145448, 9.3], [742958, 10.3], [891542, 11.3], [1000000, 12.3], [1485906, 13.3]], deduction: [5540, 11080], credit: [153, 306], dependentCredit: 475 } },
-    CO: { name: "Colorado", rules: { single: [[0, 4.4]], deduction: [16100, 32200] } },
-    CT: { name: "Connecticut", rules: { single: [[0, 2], [10000, 4.5], [50000, 5.5], [100000, 6], [200000, 6.5], [250000, 6.9], [500000, 6.99]], married: [[0, 2], [20000, 4.5], [100000, 5.5], [200000, 6], [400000, 6.5], [500000, 6.9], [1000000, 6.99]], exemption: [15000, 24000] } },
+    AZ: { name: "Arizona", elected: { choices: [0.5, 1, 1.5, 2, 2.5, 3, 3.5], start: 2 }, income: { single: [[0, 2.5]], deduction: [16100, 32200], dependentCredit: 25, kidCredit: 100 } },
+    AR: { name: "Arkansas", rules: { single: [[0, 0], [5600, 2], [11200, 3], [16000, 3.4], [26400, 3.7]], deduction: 2470, credit: [29, 58], dependentCredit: 29, high: { past: 94700, single: [[0, 2], [4700, 3.7]] } }, income: { deduction: [2470, 4940] } },
+    CA: { name: "California", rules: { single: [[0, 1], [11456, 2], [27157, 4], [42861, 6], [59498, 8], [75197, 9.3], [384109, 10.3], [460927, 11.3], [768213, 12.3], [1000000, 13.3]], married: [[0, 1], [22912, 2], [54314, 4], [85722, 6], [118996, 8], [150394, 9.3], [768218, 10.3], [921854, 11.3], [1000000, 12.3], [1536426, 13.3]], deduction: [5900, 11800], credit: [158, 316], dependentCredit: 491 } },
+    CO: { name: "Colorado", rules: { single: [[0, 4.4]], deduction: [16100, 32200] }, later: { 2027: { single: [[0, 3.7], [25000, 4.2], [100000, 4.4], [500000, 7.4], [750000, 7.9], [1000000, 8.4]] } } },
+    CT: {
+      name: "Connecticut",
+      rules: {
+        single: [[0, 2], [10000, 4.5], [50000, 5.5], [100000, 6], [200000, 6.5], [250000, 6.9], [500000, 6.99]],
+        married: [[0, 2], [20000, 4.5], [100000, 5.5], [200000, 6], [400000, 6.5], [500000, 6.9], [1000000, 6.99]],
+        deduction: [15000, 24000],
+        shrink: { from: [30000, 48000], over: [15000, 24000], step: 1000 },
+        added: [
+          [[56500, 5000, 25, 250], [105000, 5000, 25, 250], [200000, 5000, 90, 2700], [500000, 5000, 50, 450]],
+          [[100500, 5000, 50, 500], [210000, 10000, 50, 500], [400000, 10000, 180, 5400], [1000000, 10000, 100, 900]]
+        ],
+        creditPercent: [
+          [[0, 75], [18800, 70], [19300, 65], [19800, 60], [20300, 55], [20800, 50], [21300, 45], [21800, 40], [22300, 35], [25000, 30], [25500, 25], [26000, 20], [26500, 15], [31300, 14], [31800, 13], [32300, 12], [32800, 11], [33300, 10], [60000, 9], [60500, 8], [61000, 7], [61500, 6], [62000, 5], [62500, 4], [63000, 3], [63500, 2], [64000, 1], [64500, 0]],
+          [[0, 75], [30000, 70], [30500, 65], [31000, 60], [31500, 55], [32000, 50], [32500, 45], [33000, 40], [33500, 35], [40000, 30], [40500, 25], [41000, 20], [41500, 15], [50000, 14], [50500, 13], [51000, 12], [51500, 11], [52000, 10], [96000, 9], [96500, 8], [97000, 7], [97500, 6], [98000, 5], [98500, 4], [99000, 3], [99500, 2], [100000, 1], [100500, 0]]
+        ]
+      }
+    },
     DE: { name: "Delaware", rules: { single: [[0, 0], [2000, 2.2], [5000, 3.9], [10000, 4.8], [20000, 5.2], [25000, 5.55], [60000, 6.6]], deduction: [3250, 6500], credit: [110, 220], dependentCredit: 110 } },
-    DC: { name: "District of Columbia", rules: { single: [[0, 4], [10000, 6], [40000, 6.5], [60000, 8.5], [250000, 9.25], [500000, 9.75], [1000000, 10.75]], deduction: [16100, 32200] } },
+    DC: { name: "District of Columbia", rules: { single: [[0, 4], [10000, 6], [40000, 6.5], [60000, 8.5], [250000, 9.25], [500000, 9.75], [1000000, 10.75]], deduction: [15000, 30000] } },
     FL: { name: "Florida", none: true },
     GA: { name: "Georgia", rules: { single: [[0, 4.99]], deduction: [15000, 30000], dependent: 5000 } },
-    HI: { name: "Hawaii", rules: { single: [[0, 1.4], [9600, 3.2], [14400, 5.5], [19200, 6.4], [24000, 6.8], [36000, 7.2], [48000, 7.6], [125000, 7.9], [175000, 8.25], [225000, 9], [275000, 10], [325000, 11]], married: [[0, 1.4], [19200, 3.2], [28800, 5.5], [38400, 6.4], [48000, 6.8], [72000, 7.2], [96000, 7.6], [250000, 7.9], [350000, 8.25], [450000, 9], [550000, 10], [650000, 11]], deduction: [4400, 8800], exemption: [1144, 2288], dependent: 1144 } },
-    ID: { name: "Idaho", rules: { single: [[0, 0], [4811, 5.3]], married: [[0, 0], [9622, 5.3]], deduction: [16100, 32200] } },
-    IL: { name: "Illinois", rules: { single: [[0, 4.95]], exemption: [2925, 5850], dependent: 2925 } },
-    IN: { name: "Indiana", rules: { single: [[0, 2.95]], exemption: [1000, 2000], dependent: 1000 } },
+    HI: {
+      name: "Hawaii",
+      rules: {
+        single: [[0, 1.4], [9600, 3.2], [14400, 5.5], [19200, 6.4], [24000, 6.8], [36000, 7.2], [48000, 7.6], [125000, 7.9], [175000, 8.25], [225000, 9], [275000, 10], [325000, 11]],
+        married: [[0, 1.4], [19200, 3.2], [28800, 5.5], [38400, 6.4], [48000, 6.8], [72000, 7.2], [96000, 7.6], [250000, 7.9], [350000, 8.25], [450000, 9], [550000, 10], [650000, 11]],
+        deduction: [8000, 16000],
+        exemption: [1144, 2288],
+        dependent: 1144
+      },
+      later: {
+        2027: {
+          single: [[0, 1.4], [14400, 2.5], [19200, 5], [24000, 6.4], [36000, 6.8], [48000, 7.2], [125000, 7.6], [175000, 8.25], [225000, 9], [275000, 10], [325000, 11], [500000, 13]],
+          married: [[0, 1.4], [28800, 2.5], [38400, 5], [48000, 6.4], [72000, 6.8], [96000, 7.2], [250000, 7.6], [350000, 8.25], [450000, 9], [550000, 10], [650000, 11], [1000000, 13]]
+        }
+      }
+    },
+    ID: { name: "Idaho", rules: { single: [[0, 0], [4938, 5.3]], married: [[0, 0], [9876, 5.3]], deduction: [16100, 32200] }, income: { fixed: { past: 0, amount: 10 } } },
+    IL: { name: "Illinois", rules: { single: [[0, 4.95]], exemption: [[[0, 2925], [250000, 0]], [[0, 5850], [500000, 0]]], dependent: [[[0, 2925], [250000, 0]], [[0, 2925], [500000, 0]]] } },
+    IN: { name: "Indiana", rules: { single: [[0, 2.95]], exemption: [1000, 2000], dependent: 1000 }, later: { 2027: { single: [[0, 2.9]] } } },
     IA: { name: "Iowa", rules: { single: [[0, 3.8]], deduction: [16100, 32200], credit: [40, 80], dependentCredit: 40 } },
     KS: { name: "Kansas", rules: { single: [[0, 5.2], [23000, 5.58]], married: [[0, 5.2], [46000, 5.58]], deduction: [3605, 8240], exemption: [9160, 18320], dependent: 2320 } },
     KY: { name: "Kentucky", rules: { single: [[0, 3.5]], deduction: [3360, 3360] } },
-    LA: { name: "Louisiana", rules: { single: [[0, 3]], deduction: [12875, 25750] } },
-    ME: { name: "Maine", rules: { single: [[0, 5.8], [27399, 6.75], [64849, 7.15]], married: [[0, 5.8], [54849, 6.75], [129749, 7.15]], deduction: [8350, 16700], exemption: [5300, 10600], dependentCredit: 305 } },
-    MD: { name: "Maryland", rules: { single: [[0, 2], [1000, 3], [2000, 4], [3000, 4.75], [100000, 5], [125000, 5.25], [150000, 5.5], [250000, 5.75], [500000, 6.25], [1000000, 6.5]], married: [[0, 2], [1000, 3], [2000, 4], [3000, 4.75], [150000, 5], [175000, 5.25], [225000, 5.5], [300000, 5.75], [600000, 6.25], [1200000, 6.5]], deduction: [3350, 6700], exemption: [3200, 6400], dependent: 3200 } },
-    MA: { name: "Massachusetts", rules: { single: [[0, 5], [1083150, 9]], exemption: [4400, 8800], dependent: 1000 } },
+    LA: { name: "Louisiana", rules: { single: [[0, 3]], deduction: [12838, 25676] } },
+    ME: { name: "Maine", rules: { single: [[0, 5.8], [27400, 6.75], [64850, 7.15], [1000000, 9.15]], married: [[0, 5.8], [54850, 6.75], [129750, 7.15], [1500000, 9.15]], deduction: [15700, 31400], shrink: { from: [102250, 204550], over: [75000, 150000] }, exemption: [5300, 10600], dependentCredit: 305 } },
+    MD: { name: "Maryland", rules: { single: [[0, 2], [1000, 3], [2000, 4], [3000, 4.75], [100000, 5], [125000, 5.25], [150000, 5.5], [250000, 5.75], [500000, 6.25], [1000000, 6.5]], married: [[0, 2], [1000, 3], [2000, 4], [3000, 4.75], [150000, 5], [175000, 5.25], [225000, 5.5], [300000, 5.75], [600000, 6.25], [1200000, 6.5]], deduction: [3400, 6850], exemption: [[[0, 3200], [100000, 1600], [125000, 800], [150000, 0]], [[0, 6400], [150000, 3200], [175000, 1600], [200000, 0]]], dependent: [[[0, 3200], [100000, 1600], [125000, 800], [150000, 0]], [[0, 3200], [150000, 1600], [175000, 800], [200000, 0]]] }, income: { county: 3.2 } },
+    MA: { name: "Massachusetts", rules: { single: [[0, 5], [1107750, 9]], exemption: [4400, 8800], dependent: 1000 } },
     MI: { name: "Michigan", rules: { single: [[0, 4.25]], exemption: [5900, 11800], dependent: 5900 } },
-    MN: { name: "Minnesota", rules: { single: [[0, 5.35], [33310, 6.8], [109430, 7.85], [203150, 9.85]], married: [[0, 5.35], [48700, 6.8], [193480, 7.85], [337930, 9.85]], deduction: [15300, 30600], dependent: 5300 } },
-    MS: { name: "Mississippi", rules: { single: [[0, 0], [10000, 4]], deduction: [2300, 4600], exemption: [6000, 12000], dependent: 1500 } },
-    MO: { name: "Missouri", rules: { single: [[0, 0], [1348, 2], [2696, 2.5], [4044, 3], [5392, 3.5], [6740, 4], [8088, 4.5], [9436, 4.7]], deduction: [16100, 32200] } },
-    MT: { name: "Montana", rules: { single: [[0, 4.7], [47500, 5.65]], married: [[0, 4.7], [95000, 5.65]], deduction: [16100, 32200] } },
-    NE: { name: "Nebraska", rules: { single: [[0, 2.46], [4130, 3.51], [24760, 4.55]], married: [[0, 2.46], [8250, 3.51], [49530, 4.55]], deduction: [8850, 17700], credit: [176, 352], dependentCredit: 176 } },
+    MN: { name: "Minnesota", rules: { single: [[0, 5.35], [33310, 6.8], [109430, 7.85], [203150, 9.85]], married: [[0, 5.35], [48700, 6.8], [193480, 7.85], [337930, 9.85]], deduction: [15300, 30600], dependent: 5300 }, benefits: { past: [86410, 110780], over: 40000 } },
+    MS: { name: "Mississippi", rules: { single: [[0, 0], [10000, 4]], deduction: [2300, 4600], exemption: [6000, 12000], dependent: 1500 }, later: { 2027: { single: [[0, 0], [10000, 3.75]] } } },
+    MO: { name: "Missouri", rules: { single: [[0, 0], [1348, 2], [2696, 2.5], [4044, 3], [5392, 3.5], [6740, 4], [8088, 4.5], [9436, 4.7]], deduction: [16100, 32200], federal: { percent: [[[0, 35], [25000, 25], [50000, 15], [100000, 5], [125000, 0]], [[0, 35], [25000, 25], [50000, 15], [100000, 5], [125000, 0]]], most: [5000, 10000] } } },
+    MT: { name: "Montana", rules: { single: [[0, 4.7], [47500, 5.65]], married: [[0, 4.7], [95000, 5.65]], deduction: [16100, 32200] }, later: { 2027: { single: [[0, 4.7], [65000, 5.4]], married: [[0, 4.7], [130000, 5.4]] } }, benefits: { past: [0, 0], over: 0 } },
+    NE: { name: "Nebraska", rules: { single: [[0, 2.46], [4130, 3.51], [24760, 4.55]], married: [[0, 2.46], [8250, 3.51], [49530, 4.55]], deduction: [8850, 17700], credit: [176, 352], dependentCredit: 176 }, later: { 2027: { single: [[0, 2.46], [4130, 3.51], [24760, 3.99]], married: [[0, 2.46], [8250, 3.51], [49530, 3.99]] } } },
     NV: { name: "Nevada", none: true },
     NH: { name: "New Hampshire", none: true },
-    NJ: { name: "New Jersey", rules: { single: [[0, 1.4], [20000, 1.75], [35000, 3.5], [40000, 5.53], [75000, 6.37], [500000, 8.97], [1000000, 10.75]], married: [[0, 1.4], [20000, 1.75], [50000, 2.45], [70000, 3.5], [80000, 5.53], [150000, 6.37], [500000, 8.97], [1000000, 10.75]], exemption: [1000, 2000], dependent: 1500 } },
-    NM: { name: "New Mexico", rules: { single: [[0, 1.5], [5500, 3.2], [16500, 4.3], [33500, 4.7], [66500, 4.9], [210000, 5.9]], married: [[0, 1.5], [8000, 3.2], [25000, 4.3], [50000, 4.7], [100000, 4.9], [315000, 5.9]], deduction: [16100, 32200], dependent: 4000 } },
-    NY: { name: "New York", rules: { single: [[0, 3.9], [8500, 4.4], [11700, 5.15], [13900, 5.4], [80650, 5.9], [215400, 6.85], [1077550, 9.65], [5000000, 10.3], [25000000, 10.9]], married: [[0, 3.9], [17150, 4.4], [23600, 5.15], [27900, 5.4], [161550, 5.9], [323200, 6.85], [2155350, 9.65], [5000000, 10.3], [25000000, 10.9]], deduction: [8000, 16050], dependent: 1000 } },
-    NC: { name: "North Carolina", rules: { single: [[0, 3.99]], deduction: [12750, 25500] } },
-    ND: { name: "North Dakota", rules: { single: [[0, 0], [48475, 1.95], [244825, 2.5]], married: [[0, 0], [80975, 1.95], [298075, 2.5]], deduction: [16100, 32200] } },
-    OH: { name: "Ohio", rules: { single: [[0, 0], [26050, 2.75]], exemption: [2400, 4800], dependent: 2400 } },
+    NJ: { name: "New Jersey", rules: { single: [[0, 1.4], [20000, 1.75], [35000, 3.5], [40000, 5.525], [75000, 6.37], [500000, 8.97], [1000000, 10.75]], married: [[0, 1.4], [20000, 1.75], [50000, 2.45], [70000, 3.5], [80000, 5.525], [150000, 6.37], [500000, 8.97], [1000000, 10.75]], exemption: [1000, 2000], dependent: 1500 } },
+    NM: { name: "New Mexico", rules: { single: [[0, 1.5], [5500, 3.2], [16500, 4.3], [33500, 4.7], [66500, 4.9], [210000, 5.9]], married: [[0, 1.5], [8000, 3.2], [25000, 4.3], [50000, 4.7], [100000, 4.9], [315000, 5.9]], deduction: [16100, 32200], dependent: 4000 }, benefits: { past: [100000, 150000], over: 0 } },
+    NY: {
+      name: "New York",
+      rules: {
+        single: [[0, 3.9], [8500, 4.4], [11700, 5.15], [13900, 5.4], [80650, 5.9], [215400, 6.85], [1077550, 9.65], [5000000, 10.3], [25000000, 10.9]],
+        married: [[0, 3.9], [17150, 4.4], [23600, 5.15], [27900, 5.4], [161550, 5.9], [323200, 6.85], [2155350, 9.65], [5000000, 10.3], [25000000, 10.9]],
+        deduction: [8000, 16050],
+        dependent: 1000,
+        recapture: { from: 107650, over: 50000, first: [215400, 161550] }
+      },
+      later: {
+        2027: {
+          single: [[0, 3.8], [8500, 4.3], [11700, 5.05], [13900, 5.3], [80650, 5.8], [215400, 6.85], [1077550, 9.65], [5000000, 10.3], [25000000, 10.9]],
+          married: [[0, 3.8], [17150, 4.3], [23600, 5.05], [27900, 5.3], [161550, 5.8], [323200, 6.85], [2155350, 9.65], [5000000, 10.3], [25000000, 10.9]]
+        }
+      }
+    },
+    NC: { name: "North Carolina", rules: { single: [[0, 3.99]], deduction: [12750, 25500] }, later: { 2027: { single: [[0, 3.49]] } } },
+    ND: { name: "North Dakota", rules: { single: [[0, 0], [49575, 1.95], [250400, 2.5]], married: [[0, 0], [82800, 1.95], [304850, 2.5]], deduction: [16100, 32200] } },
+    OH: { name: "Ohio", rules: { single: [[0, 0], [26050, 2.75]], fixed: { past: 26050, amount: 332 }, exemption: [[[0, 2400], [40000, 2150], [80000, 1900], [500000, 0]], [[0, 4800], [40000, 4300], [80000, 3800], [500000, 0]]], dependent: [[[0, 2400], [40000, 2150], [80000, 1900], [500000, 0]], [[0, 2400], [40000, 2150], [80000, 1900], [500000, 0]]] } },
     OK: {
       name: "Oklahoma",
       round: "dollar",
+      income: { single: [[0, 0], [3750, 2.5], [4900, 3.5], [7200, 4.5]], married: [[0, 0], [7500, 2.5], [9800, 3.5], [14400, 4.5]], deduction: [6350, 12700], exemption: [1000, 2000], dependent: 1000 },
       years: {
         2026: {
           allowance: 1000,
@@ -1346,19 +1425,19 @@ const Calendars = (() => {
         }
       }
     },
-    OR: { name: "Oregon", rules: { single: [[0, 4.75], [4550, 6.75], [11400, 8.75], [125000, 9.9]], married: [[0, 4.75], [9100, 6.75], [22800, 8.75], [250000, 9.9]], deduction: [2910, 5820], credit: [256, 512], dependentCredit: 256, federal: 8250 } },
+    OR: { name: "Oregon", rules: { single: [[0, 4.75], [4550, 6.75], [11400, 8.75], [125000, 9.9]], married: [[0, 4.75], [9100, 6.75], [22800, 8.75], [250000, 9.9]], deduction: [2910, 5820], credit: [[[0, 263], [100000, 0]], [[0, 526], [200000, 0]]], dependentCredit: [[[0, 263], [100000, 0]], [[0, 263], [200000, 0]]], federal: { percent: 100, most: [[[0, 8750], [125000, 7000], [130000, 5250], [135000, 3500], [140000, 1750], [145000, 0]], [[0, 8750], [250000, 7000], [260000, 5250], [270000, 3500], [280000, 1750], [290000, 0]]] } } },
     PA: { name: "Pennsylvania", rules: { single: [[0, 3.07]] } },
-    RI: { name: "Rhode Island", rules: { single: [[0, 3.75], [82050, 4.75], [186450, 5.99]], deduction: [11200, 22400], exemption: [5250, 10500], dependent: 5250 } },
-    SC: { name: "South Carolina", rules: { single: [[0, 0], [3640, 3], [18230, 6]], deduction: [8350, 16700], dependent: 4930 } },
+    RI: { name: "Rhode Island", rules: { single: [[0, 3.75], [82050, 4.75], [186450, 5.99]], deduction: [11200, 22400], exemption: [5250, 10500], dependent: 5250, shrink: { from: 261000, over: 37250, step: 7450, all: true } }, later: { 2027: { single: [[0, 3.75], [82050, 4.75], [186450, 5.99], [1000000, 6.99]] } }, benefits: { past: [110500, 138100], over: 0 } },
+    SC: { name: "South Carolina", rules: { single: [[0, 1.99], [30000, 5.21]], deduction: [15000, 30000], shrink: { from: [40000, 80000], over: [55000, 110000], federal: true }, dependent: 4930 } },
     SD: { name: "South Dakota", none: true },
     TN: { name: "Tennessee", none: true },
     TX: { name: "Texas", none: true },
-    UT: { name: "Utah", rules: { single: [[0, 4.5]], credit: [966, 1932], dependentCredit: 127, phaseOut: { percent: 1.3, from: [18213, 36426] } } },
-    VT: { name: "Vermont", rules: { single: [[0, 3.35], [49400, 6.6], [119700, 7.6], [249700, 8.75]], married: [[0, 3.35], [82500, 6.6], [199450, 7.6], [304000, 8.75]], deduction: [7650, 15300], exemption: [5300, 10600], dependent: 5300 } },
-    VA: { name: "Virginia", rules: { single: [[0, 2], [3000, 3], [5000, 5], [17000, 5.75]], deduction: [8750, 17500], exemption: [930, 1860], dependent: 930 } },
+    UT: { name: "Utah", rules: { single: [[0, 4.45]], credit: [966, 1932], dependentCredit: 130, phaseOut: { percent: 1.3, from: [18696, 37392] } }, benefits: { past: [54000, 90000], over: 30000 } },
+    VT: { name: "Vermont", rules: { single: [[0, 3.35], [50750, 6.6], [122850, 7.6], [256300, 8.75]], married: [[0, 3.35], [84700, 6.6], [204750, 7.6], [312050, 8.75]], deduction: [7850, 15700], exemption: [5400, 10800], dependent: 5400 }, benefits: { past: [55000, 70000], over: 10000 } },
+    VA: { name: "Virginia", rules: { single: [[0, 2], [3000, 3], [5000, 5], [17000, 5.75]], deduction: [8750, 17500], exemption: [930, 1860], dependent: 930 }, later: { 2027: { deduction: [9200, 18400] } } },
     WA: { name: "Washington", none: true },
-    WV: { name: "West Virginia", rules: { single: [[0, 2.22], [10000, 2.96], [25000, 3.33], [40000, 4.44], [60000, 4.82]], exemption: [2000, 4000], dependent: 2000 } },
-    WI: { name: "Wisconsin", rules: { single: [[0, 3.5], [15110, 4.4], [51950, 5.3], [332720, 7.65]], married: [[0, 3.5], [20150, 4.4], [69260, 5.3], [443630, 7.65]], deduction: [13960, 25840], exemption: [700, 1400], dependent: 700 } },
+    WV: { name: "West Virginia", rules: { single: [[0, 2.11], [10000, 2.81], [25000, 3.16], [40000, 4.22], [60000, 4.58]], exemption: [2000, 4000], dependent: 2000 } },
+    WI: { name: "Wisconsin", rules: { single: [[0, 3.5], [15110, 4.4], [51950, 5.3], [332720, 7.65]], married: [[0, 3.5], [20150, 4.4], [69260, 5.3], [443630, 7.65]], deduction: [13960, 25840], shrink: { from: [20119, 29039], over: [116334, 130651] }, exemption: [700, 1400], dependent: 700 } },
     WY: { name: "Wyoming", none: true }
   };
 
@@ -1373,21 +1452,67 @@ const Calendars = (() => {
     return tax;
   }
 
+  // A state's rules (see STATE_TABLES) for a year: with what a return's tax has that withholding doesn't when it's for a
+  // return, and what changed since 2026
+  function stateRules(table, year, forReturn = false) {
+    const rules = { ...table.rules, ...(forReturn ? table.income : null) };
+    for (const [from, changes] of Object.entries(table.later || {})) if (Number(from) <= year) Object.assign(rules, changes);
+    return rules;
+  }
+
+  // One of a state's rules' amounts: an amount, or [single, married], either of them steps by the year's pay (see
+  // STATE_TABLES). filing: 0 single, 1 married.
+  function byPay(amount, filing, pay) {
+    const mine = Array.isArray(amount) ? amount[filing] : amount || 0;
+    return Array.isArray(mine) ? mine.reduce((now, [past, next]) => (pay > past ? next : now), mine[0][1]) : mine;
+  }
+
+  // New York's supplemental tax (its tax computation worksheets): past recapture.from, what the brackets under the top one
+  // saved is taken back, a bracket at a time
+  function recapturedTax(recapture, brackets, taxable, yearPay, filing, tax) {
+    if (yearPay <= recapture.from) return tax;
+    const at = Math.max(0, brackets.filter(([least]) => taxable > least).length - 1);
+    const [least, percent] = brackets[at];
+    const under = at > 0 ? brackets[at - 1][1] : percent;
+    const first = taxable <= recapture.first[filing];
+    const already = first ? 0 : least * under / 100 - marginalTax(brackets, least);
+    const more = first ? taxable * percent / 100 - tax : least * (percent - under) / 100;
+    return tax + already + more * Math.min(1, (yearPay - (first ? recapture.from : least)) / recapture.over);
+  }
+
   // A state's tax for a year's pay by its rules (see STATE_TABLES): the pay less its deductions and exemptions (and the
-  // federal tax, where it comes off), through its brackets, less its credits (shrinking past phaseOut's pay). filing: 0
-  // single, 1 married; dependents: the allowances or dependents typed; federalYear: the year's federal tax.
-  function stateTaxFromRules(rules, yearPay, filing, dependents, federalYear) {
-    const pick = (pair) => (Array.isArray(pair) ? pair[filing] : 0);
-    const federalOff = rules.federal === true ? federalYear : typeof rules.federal === "number" ? Math.min(federalYear, rules.federal) : 0;
-    const taxable = Math.max(0, yearPay - pick(rules.deduction) - pick(rules.exemption) - dependents * (rules.dependent || 0) - federalOff);
-    let credits = pick(rules.credit) + dependents * (rules.dependentCredit || 0);
+  // federal tax, where it comes off), through its brackets, less its credits. filing: 0 single, 1 married; dependents: the
+  // allowances or dependents typed (kids: how many are under 17); federalYear: the year's federal tax;
+  // federalPay: the pay with what the state leaves out of it.
+  function stateTaxFromRules(rules, yearPay, filing, dependents, federalYear, kids = 0, federalPay = yearPay) {
+    const amount = (value) => byPay(value, filing, yearPay);
+    let deduction = amount(rules.deduction);
+    let exemptions = amount(rules.exemption) + dependents * amount(rules.dependent);
+    if (rules.shrink) {
+      const step = rules.shrink.step || 0;
+      const past = Math.max(0, (rules.shrink.federal ? federalPay : yearPay) - amount(rules.shrink.from));
+      const share = Math.min(1, (step ? Math.ceil(past / step) * step : past) / amount(rules.shrink.over));
+      deduction -= (deduction - amount(rules.shrink.least)) * share;
+      if (rules.shrink.all) exemptions *= 1 - share;
+    }
+    const federalOff = rules.federal ? Math.min(federalYear * amount(rules.federal.percent) / 100, rules.federal.most === undefined ? Infinity : amount(rules.federal.most)) : 0;
+    const taxable = Math.max(0, yearPay - deduction - exemptions - federalOff);
+    const brackets = filing && rules.married ? rules.married : rules.single;
+    let tax = marginalTax(brackets, taxable);
+    if (rules.high && taxable > rules.high.past) tax = Math.min(marginalTax(rules.high.single, taxable), tax + (taxable - rules.high.past) * 0.1);
+    if (rules.fixed && taxable > rules.fixed.past) tax += rules.fixed.amount;
+    if (rules.county) tax += taxable * rules.county / 100;
+    if (rules.recapture) tax = recapturedTax(rules.recapture, brackets, taxable, yearPay, filing, tax);
+    for (const [past, each, more, most] of rules.added ? rules.added[filing] : []) if (yearPay > past && taxable > 0) tax += Math.min(most, Math.ceil((yearPay - past) / each) * more);
+    if (rules.creditPercent) tax -= tax * amount(rules.creditPercent) / 100;
+    let credits = amount(rules.credit) + dependents * amount(rules.dependentCredit) + kids * amount(rules.kidCredit);
     if (rules.phaseOut) credits = Math.max(0, credits - Math.max(0, yearPay - rules.phaseOut.from[filing]) * rules.phaseOut.percent / 100);
-    return Math.max(0, marginalTax(filing && rules.married ? rules.married : rules.single, taxable) - credits);
+    return Math.max(0, tax - credits);
   }
 
   // Social Security's wage base (the most of a year's pay it's taken from), by year, and the pay past which Medicare adds
   // 0.9% (the Additional Medicare Tax payroll withholds)
-  const SOCIAL_SECURITY_WAGE_BASE = { 2025: 176100, 2026: 184500 };
+  const SOCIAL_SECURITY_WAGE_BASE = { 2025: 176100, 2026: 184500, 2027: 192300 };
   const EXTRA_MEDICARE_FROM = 200000;
 
   // A table's year: the paycheck's own, or the closest one there is
@@ -1404,22 +1529,21 @@ const Calendars = (() => {
     return row[1] + (amount - row[0]) * row[2] / 100;
   }
 
-  // A state's tax on a year's income the way its withholding works it out (see STATE_TABLES), for the Taxes page's rough
-  // estimate: { tax, how ("rules", "table", "share", "none") } or null for a state it doesn't know. married: filing
-  // jointly; dependents: how many; federalYear: the year's federal tax (some states take it off).
-  function yearStateTax(code, yearPay, married, dependents, federalYear, year) {
-    const table = STATE_TABLES[code];
+  // A state's income tax on a year's income by its rules (see STATE_TABLES), for the Taxes page's rough estimate: { tax,
+  // none (it doesn't tax pay), county (the county tax in it, in %, or 0) }, or null for a state it doesn't know. income:
+  // the year's federal adjusted gross income; married: filing jointly; dependents: how many (kids: how many of them are
+  // under 17); benefits: the part of income that's Social Security benefits (most states leave them out); federalTax: the
+  // year's federal income tax (some take it off).
+  function yearStateTax(code, { income, married = false, dependents = 0, kids = 0, benefits = 0, federalTax = 0, year }) {
+    const table = Object.hasOwn(STATE_TABLES, code) ? STATE_TABLES[code] : null;
     if (!table) return null;
-    const pay = Math.max(0, yearPay);
-    if (table.none) return { tax: 0, how: "none" };
-    if (table.rules) return { tax: roundCents(stateTaxFromRules(table.rules, pay, married ? 1 : 0, dependents, federalYear)), how: "rules" };
-    if (table.years) {
-      const yearTable = tableYear(table.years, year);
-      const rows = yearTable[married ? "married" : "single"] || yearTable.single;
-      return { tax: roundCents(bracketTax(rows, Math.max(0, pay - dependents * (yearTable.allowance || 0)))), how: "table" };
-    }
-    if (table.elected) return { tax: roundCents(pay * table.elected.start / 100), how: "share" };
-    return null;
+    if (table.none) return { tax: 0, none: true, county: 0 };
+    const filing = married ? 1 : 0;
+    const past = table.benefits ? income - table.benefits.past[filing] : 0;
+    const taxedShare = past <= 0 ? 0 : table.benefits.over ? Math.min(1, past / table.benefits.over) : 1;
+    const counted = Math.max(0, income - benefits * (1 - taxedShare));
+    const rules = stateRules(table, year, true);
+    return { tax: roundCents(stateTaxFromRules(rules, counted, filing, dependents, federalTax, kids, income)), none: false, county: rules.county || 0 };
   }
 
   // A paycheck's taxes and deductions from its gross pay and its parts: { medical, retirement, fica, federal, state (with
@@ -1472,7 +1596,7 @@ const Calendars = (() => {
       state = roundCents(stateBase * share / 100 + version.stateExtra);
     } else if (table && table.rules) {
       const filing = version.stateFiling === "married" ? 1 : 0;
-      const yearTax = stateTaxFromRules(table.rules, stateBase * periods, filing, version.stateAllowances, federal * periods);
+      const yearTax = stateTaxFromRules(stateRules(table, year), stateBase * periods, filing, version.stateAllowances, federal * periods);
       state = roundCents(yearTax / periods + version.stateExtra);
     } else if (table && table.none) {
       state = roundCents(version.stateExtra);
