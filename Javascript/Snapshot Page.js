@@ -8,8 +8,9 @@
 // Add To Home Screen makes a no-login icon of the page (after saying who can see it), or shows how to put the page on a
 // phone's home screen as it is, with the login. Opened with an icon's key (window.SNAPSHOT_KEY), the page only shows its
 // cards: nothing on it changes the budget.
+// Another page can show one of its cards (window.SnapshotCards, the last part): there, nothing of this page's starts.
 
-(function snapshotPage() {
+window.SnapshotCards = (() => {
   "use strict";
 
   // =====================================================================
@@ -32,37 +33,6 @@
 
   // The cards as kept (or the ones it starts with)
   const cards = () => (Array.isArray(accountsData?.snapshot?.cards) ? accountsData.snapshot.cards : START);
-
-  // (An icon whose key stopped working: turned off in Settings, a new password, or its budget gone)
-  let keyGone = null;
-  document.addEventListener("snapshot:gone", (event) => {
-    keyGone = event.detail.gone
-      ? "The budget this icon shows was deleted, or isn't shared with you anymore."
-      : "This Snapshot icon doesn't work anymore: it was turned off in Settings, or the password changed. Log in to Prismal Planning and make a new one from Snapshot.";
-    const status = document.getElementById("dataStatus");
-    if (status) status.textContent = keyGone;
-  });
-
-  window.workspaceReady.then((loaded) => {
-    const status = document.getElementById("dataStatus");
-    if (!loaded) {
-      if (status) status.textContent = keyGone || "Couldn't load your budget data. Please refresh to try again.";
-      return;
-    }
-    if (status) status.hidden = true;
-    if (window.SNAPSHOT_KEY) {
-      startKeyed();
-    } else {
-      document.getElementById("snapshotEdit").addEventListener("click", () => {
-        editing = !editing;
-        draw();
-      });
-      document.getElementById("snapshotHomeScreen").addEventListener("click", (event) => openHomeScreenSetup(event.currentTarget));
-    }
-    draw();
-    // (Once the calendar is in, its cards draw again: fractals:changed, below)
-    if (window.Fractals && !window.SNAPSHOT_KEY) window.Fractals.load();
-  });
 
   // How to put the page on a home screen (with the login, or an icon's, just made)
   function showHomeScreenSteps() {
@@ -174,30 +144,6 @@
     }
   }
 
-  document.addEventListener("budget:updated", () => {
-    if (workspaceLoaded) draw();
-  });
-  // (A Snapshot icon's page showing what it had last, while the server's answer is on its way or can't come: its top card
-  // says so, see WHAT AN ICON'S PAGE SHOWED LAST in Process Budget.js)
-  const topCard = document.querySelector(".snapshotControls");
-  document.addEventListener("iconpage:freshness", (event) => showIconFreshness(topCard, event.detail.state));
-  showIconFreshness(topCard, snapshotFreshness);
-  // (Only the calendar's own cards show it, so only they're drawn again)
-  document.addEventListener("fractals:changed", () => {
-    const view = document.getElementById("snapshotView");
-    if (!workspaceLoaded || !view) return;
-    const kept = focusPlace(view);
-    const list = cards();
-    list.forEach((card, index) => {
-      if (card.type.startsWith("calendar.") && built.has(card.id)) cardEl(card, index, list);
-    });
-    putFocusBack(view, kept);
-  });
-  // (New From and To days in the Tracker window: Data's Tracker row and the tracker cards follow them)
-  document.addEventListener("tracker:range", () => {
-    if (workspaceLoaded) draw();
-  });
-
   //#endregion
 
   // =====================================================================
@@ -207,6 +153,7 @@
   // gem, or row is gone throws Gone, and says so in its card.
 
   class Gone extends Error {}
+  const GONE_WORDS = "What this card showed isn't in your budget anymore.";
 
   // A number, big, with a note under it (red below $0). open: what tapping its More opens (given the button).
   function numberBody(body, value, note = "", { amount = null, open = null } = {}) {
@@ -319,10 +266,11 @@
 
   // A single wavelength's card: whether its wavelength is still there (by its id, "none" for Undefined), its name, and
   // the card Bob Page.js's days work with (kept with the card between drawings: its own days on this device, and a redraw)
+  const answers = new Map(); // Each card made for another page (make), by its id: what draws it again
   const waveKnown = (id) => id === "none" || wavelengthList().some(wave => wave.id === id);
   const waveTitle = (id) => (id === "none" ? "Undefined" : waveKnown(id) ? wavelengthName(id) : "A Wavelength");
   function waveCardOf(keep, id) {
-    if (!keep.waveCard) keep.waveCard = { waveKey: `snapshot:${id}`, redraw: () => draw() };
+    if (!keep.waveCard) keep.waveCard = { waveKey: `snapshot:${id}`, redraw: () => (answers.get(id) || draw)() };
     keep.waveCard.waveDays = waveDaysOf(keep.waveCard.waveKey);
     return keep.waveCard;
   }
@@ -644,6 +592,9 @@
   // (Each of Bob's cards, Data and the Spectrum Graph too)
   for (const def of CARDS) TYPES[`bob.card.${def.id}`] = bobCardType(def.id);
 
+  // A kind of card by its name, or null for a name that isn't one
+  const kindOf = (type) => (Object.prototype.hasOwnProperty.call(TYPES, type) ? TYPES[type] : null);
+
   // A crystal's boxes, in words, for one without a name
   function describeCrystal(values) {
     return Object.entries(values).slice(0, 3).map(([key, value]) => {
@@ -822,7 +773,23 @@
   // graph's days, how its lines are drawn, a Bob card's boxes) stays.
   const built = new Map();
 
-  // One card: its title (in Edit, with ≡ to drag it and × to take it off) and what it shows
+  // Draw what a card shows into its body (entry: { body, keep }), or say why it can't: gone is the words for one whose
+  // account, goal, or row isn't there anymore. True once it's drawn.
+  function fillCard(entry, card, gone) {
+    try {
+      const type = kindOf(card.type);
+      if (!type) throw new Gone();
+      if (!type.keeps) entry.body.replaceChildren();
+      type.render(entry.body, card.ref, entry.keep, card.id);
+      return true;
+    } catch (error) {
+      entry.keep = {}; // (Made again from the start next time)
+      entry.body.replaceChildren(el("p", "panelHint", error instanceof Gone ? gone : "This card couldn't be worked out. Please refresh to try again."));
+      if (!(error instanceof Gone)) console.error(`The Snapshot card ${card.type} couldn't be drawn:`, error);
+      return false;
+    }
+  }
+
   // A Lowest card's own until, as its ref keeps it ("6months"): { count, unit } past the calendar, or null for as far as
   // this device's Lowest looks
   const SNAPSHOT_UNTILS = [{ count: 2, unit: "weeks" }, { count: 1, unit: "months" }, { count: 2, unit: "months" }, { count: 3, unit: "months" }, { count: 6, unit: "months" }, { count: 12, unit: "months" }];
@@ -885,11 +852,11 @@
   function cardTitle(card) {
     if (card.type === "compact") return "Compacted";
     if (card.type === "section") return card.ref || "Section";
-    try { return (TYPES[card.type] ? TYPES[card.type].title(card.ref) : "") || "A card"; } catch { return "A card"; }
+    try { return kindOf(card.type)?.title(card.ref) || "A card"; } catch { return "A card"; }
   }
 
+  // One card: its title (in Edit, with ≡ to drag it and × to take it off) and what it shows
   function cardEl(card, index, list) {
-    const type = TYPES[card.type];
     const key = `${card.type}|${card.ref}`;
     let entry = built.get(card.id);
     if (!entry || entry.key !== key) {
@@ -935,17 +902,7 @@
       section.insertBefore(head, daysField);
       section.append(body);
     } else section.replaceChildren(head, ...(untilField ? [untilField] : []), ...(daysField ? [daysField] : []), body);
-    try {
-      if (!type) throw new Gone();
-      if (!type.keeps) body.replaceChildren();
-      type.render(body, card.ref, entry.keep, card.id);
-    } catch (error) {
-      entry.keep = {}; // (Made again from the start next time)
-      body.replaceChildren(el("p", "panelHint", error instanceof Gone
-        ? "What this card showed isn't in your budget anymore (it was deleted or renamed). Take it off in Edit, and add it again."
-        : "This card couldn't be worked out. Please refresh to try again."));
-      if (!(error instanceof Gone)) console.error(`The Snapshot card ${card.type} couldn't be drawn:`, error);
-    }
+    fillCard(entry, card, "What this card showed isn't in your budget anymore (it was deleted or renamed). Take it off in Edit, and add it again.");
     return section;
   }
 
@@ -969,22 +926,13 @@
 
   // Draw a card whole into its own body (kept between drawings, like a card on the page): { body, title }
   function drawWhole(card) {
-    const type = TYPES[card.type];
     const key = `${card.type}|${card.ref}`;
     let entry = builtItems.get(card.id);
     if (!entry || entry.key !== key) {
       entry = { key, body: el("div", "snapshotBody"), keep: {} };
       builtItems.set(card.id, entry);
     }
-    try {
-      if (!type) throw new Gone();
-      if (!type.keeps) entry.body.replaceChildren();
-      type.render(entry.body, card.ref, entry.keep, card.id);
-    } catch (error) {
-      entry.keep = {};
-      entry.body.replaceChildren(el("p", "panelHint", error instanceof Gone ? "What this card showed isn't in your budget anymore." : "This card couldn't be worked out. Please refresh to try again."));
-      if (!(error instanceof Gone)) console.error(`The Snapshot card ${card.type} couldn't be drawn:`, error);
-    }
+    fillCard(entry, card, GONE_WORDS);
     return entry;
   }
 
@@ -1491,6 +1439,128 @@
     BudgetUI.closeAllPanels();
     save(list, host ? `Added ${choice.label} to a Compacted card` : `Added ${choice.label}`);
   }
+
+  //#endregion
+
+  // =====================================================================
+  // #region THE PAGE'S START
+  // =====================================================================
+
+  let keyGone = null; // What an icon whose key stopped working says (turned off in Settings, a new password, or its budget gone)
+
+  // (Only on the Snapshot page: another page that loads this file for its cards gets nothing drawn or wired by itself)
+  function startPage() {
+    document.addEventListener("snapshot:gone", (event) => {
+      keyGone = event.detail.gone
+        ? "The budget this icon shows was deleted, or isn't shared with you anymore."
+        : "This Snapshot icon doesn't work anymore: it was turned off in Settings, or the password changed. Log in to Prismal Planning and make a new one from Snapshot.";
+      const status = document.getElementById("dataStatus");
+      if (status) status.textContent = keyGone;
+    });
+
+    window.workspaceReady.then((loaded) => {
+      const status = document.getElementById("dataStatus");
+      if (!loaded) {
+        if (status) status.textContent = keyGone || "Couldn't load your budget data. Please refresh to try again.";
+        return;
+      }
+      if (status) status.hidden = true;
+      if (window.SNAPSHOT_KEY) {
+        startKeyed();
+      } else {
+        document.getElementById("snapshotEdit").addEventListener("click", () => {
+          editing = !editing;
+          draw();
+        });
+        document.getElementById("snapshotHomeScreen").addEventListener("click", (event) => openHomeScreenSetup(event.currentTarget));
+      }
+      draw();
+      // (Once the calendar is in, its cards draw again: fractals:changed, below)
+      if (window.Fractals && !window.SNAPSHOT_KEY) window.Fractals.load();
+    });
+
+    document.addEventListener("budget:updated", () => {
+      if (workspaceLoaded) draw();
+    });
+    // (A Snapshot icon's page showing what it had last, while the server's answer is on its way or can't come: its top card
+    // says so, see WHAT AN ICON'S PAGE SHOWED LAST in Process Budget.js)
+    const topCard = document.querySelector(".snapshotControls");
+    document.addEventListener("iconpage:freshness", (event) => showIconFreshness(topCard, event.detail.state));
+    showIconFreshness(topCard, snapshotFreshness);
+    // (Only the calendar's own cards show it, so only they're drawn again)
+    document.addEventListener("fractals:changed", () => {
+      const view = document.getElementById("snapshotView");
+      if (!workspaceLoaded || !view) return;
+      const kept = focusPlace(view);
+      const list = cards();
+      list.forEach((card, index) => {
+        if (card.type.startsWith("calendar.") && built.has(card.id)) cardEl(card, index, list);
+      });
+      putFocusBack(view, kept);
+    });
+    // (New From and To days in the Tracker window: Data's Tracker row and the tracker cards follow them)
+    document.addEventListener("tracker:range", () => {
+      if (workspaceLoaded) draw();
+    });
+  }
+  if (window.PAGE === "snapshot") startPage();
+
+  //#endregion
+
+  // =====================================================================
+  // #region A CARD ON ANOTHER PAGE
+  // =====================================================================
+  // Bob's page can load this file and show one of these cards with an answer. It has what they're drawn with (Line Graph.js,
+  // Budget Pages.js, and Bob Page.js), besides the calendar's and the lists', which need Fractals.js and Lists.js.
+
+  const NEEDS = [["calendar.", "Fractals"], ["lists.", "Lists"]]; // Kinds that need a script's part, by how they start
+  const canDraw = (type) => !!kindOf(type) && NEEDS.every(([start, part]) => !type.startsWith(start) || !!window[part]);
+  const newFigures = () => {
+    shared = sharedFigures();
+    figures = null;
+  };
+
+  // Every card this page can draw: [{ label, type, ref }], each goal, account, tracker row, and so on by its own ref
+  function choices() {
+    newFigures();
+    const flat = (items) => items.flatMap(item => (item.items ? flat(item.items) : [{ label: item.label, type: item.type, ref: item.ref || "" }]));
+    return flat(sections()).filter(card => canDraw(card.type));
+  }
+
+  let madeCards = 0; // (Each made card's own id)
+
+  // One card, drawn: { el, head (its title's row), title(), drawn() (false when what it shows is gone), draw() (again, after
+  // the budget changed), done() (put away: its days are let go) }, or null for a kind this page can't draw. from and to (days,
+  // both or neither): the ones a tracker's or a wavelength's card adds up, instead of its usual ones. They're its own while
+  // it's on the page, and nothing about it is kept on the device or with the budget.
+  function make({ type, ref = "", from = null, to = null }) {
+    if (!workspaceLoaded || !canDraw(type)) return null;
+    const card = { id: `answer${++madeCards}`, type, ref: String(ref ?? "") };
+    const daysKey = `snapshot:${card.id}`;
+    const days = from && to ? { from: formatToYMD(from), to: formatToYMD(to) } : null;
+    heldDays.set(daysKey, days ? { [TRACKER_DAYS_KEY]: days, [WAVE_DAYS_KEY]: { kind: "dates", ...days } } : {});
+    const section = el("section", "snapshotAnswer");
+    const head = el("div", "snapshotHead");
+    const heading = BudgetUI.noTranslate(el("h3", "snapshotTitle"));
+    const entry = { body: el("div", "snapshotBody"), keep: {} };
+    head.append(heading);
+    section.append(head, entry.body);
+    let drawn = false;
+    const drawIt = () => {
+      newFigures();
+      heading.textContent = cardTitle(card);
+      drawn = fillCard(entry, card, GONE_WORDS);
+    };
+    answers.set(card.id, drawIt);
+    drawIt();
+    const done = () => {
+      answers.delete(card.id);
+      heldDays.delete(daysKey);
+    };
+    return { el: section, head, title: () => heading.textContent, drawn: () => drawn, draw: drawIt, done };
+  }
+
+  return { choices, make };
 
   //#endregion
 })();

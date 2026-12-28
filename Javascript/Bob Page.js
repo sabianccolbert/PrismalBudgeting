@@ -3643,8 +3643,13 @@ function cardBook(storageKey = WAVE_DAYS_KEY) {
 // The open budget, as the book keeps it ("" before one has loaded)
 const waveDaysBudget = () => String(budgetInfo?.id ?? "");
 
+// Cards whose days stay on the page, never on the device (an answer's: SnapshotCards.make in Snapshot Page.js), by the
+// card's key: { <the storage key>: its days }
+const heldDays = new Map();
+
 // What a card keeps in a book for the open budget, or undefined
 function cardKept(storageKey, key) {
+  if (heldDays.has(key)) return heldDays.get(key)[storageKey];
   const kept = cardBook(storageKey)[waveDaysBudget()];
   return kept && typeof kept === "object" && Object.prototype.hasOwnProperty.call(kept, key) ? kept[key] : undefined;
 }
@@ -3671,8 +3676,12 @@ function readWaveDays(days) {
 }
 
 // Keep a card's days in this browser, as its budget's newest (the oldest past WAVE_DAYS_CARDS go). storageKey: the
-// tracker's book instead (TRACKER_DAYS_KEY), and days null takes the card's out.
+// tracker's book instead (TRACKER_DAYS_KEY), and days null takes the card's out. (heldDays' cards keep theirs on the page)
 function keepWaveDays(key, days, storageKey = WAVE_DAYS_KEY) {
+  if (heldDays.has(key)) {
+    heldDays.get(key)[storageKey] = days ?? undefined;
+    return;
+  }
   const book = cardBook(storageKey);
   const id = waveDaysBudget();
   const kept = book[id] && typeof book[id] === "object" && !Array.isArray(book[id]) ? book[id] : {};
