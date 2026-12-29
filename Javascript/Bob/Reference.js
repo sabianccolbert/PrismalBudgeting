@@ -261,11 +261,19 @@ export const PAIRS = freeze([
 //   A part: { id, name, names, says, at, open }. at: its place on the page, a selector, or [selector, words] for the one whose
 //   words or label start with those. open: what to tap first, in order, when it isn't showing: only ever something that opens
 //   or switches, never one that saves or changes. A style where it's elsewhere has its own: modern or classic: { at, open,
-//   page }, or none (null) when that style doesn't have it.
-//   A how-to: { id, name, names, read, steps: [{ says, part }] }. read: its steps on How It Works, whose words Bob shows.
+//   page }, or none (null) when that style doesn't have it. With no at, it's only told in words (an icon's own page, or one
+//   for people who aren't signed in); link is its section on How It Works.
+//   A how-to: { id, name, names, read, steps: [{ says, part }] }. read: its steps on How It Works. A step with no part is one
+//   that's done somewhere else, told in words.
+//   says can be another in a style: a part's modern or classic: { says }, and a step's modern or classic: "its words".
 //   The tour: the page's parts in order, each said with its own words.
 const DAY = "#calendarCard td.isToday", OPEN_DAY = [DAY], ENTRY_FORM = ["#addEntryButton"];
 const field = (words) => [".budgetPanel .panelField", words];
+const HELP = ["[data-toggle=\"helpView\"]"], TAX_NOW = "#taxesStartCard, #taxesQuestionCard, #taxesPlanCard";
+const BILLS_OPEN = ["#pageTitle .foldToggle"], BILL_FORM = [...BILLS_OPEN, "#pageToolbar button.primary"], ACCOUNT_FORM = ["#pageToolbar button.primary"];
+// A card that folds, once it's open, and one of Settings' cards, inside its group
+const opened = (card) => `${card}:not(.isFolded)`;
+const setting = (group, card, heading) => ({ at: opened(`#${card}`), open: [`#${group} > .foldHeading .foldToggle`, `#${heading} .foldToggle`] });
 
 export const SITE = freeze([
   {
@@ -296,8 +304,8 @@ export const SITE = freeze([
       { id: "shown", name: "What The Calendar Shows", names: ["what the calendar shows", "hide entries", "hide my calendar", "show meals"], says: "Three checks: your budget, your calendar's entries, and your meals, each on or off.", at: "#calendarView", modern: { open: ["#viewButton"] } },
       { id: "fractals", name: "Calendar Fractals", names: ["calendar fractals", "which calendars show", "pick calendars", "fractal picker"], says: "Picks which of your calendars show.", at: "#fractalPicker", modern: { open: ["#viewButton"] } },
       { id: "list-mode", name: "List Mode", names: ["list mode", "list view", "see it as a list"], says: "Shows the days as a list instead of weeks.", at: "label.listModeSwitch", modern: { open: ["#viewButton"] } },
-      { id: "zoom", name: "Zoom", names: ["zoom", "zoom in on the calendar", "bigger", "closer", "closest"], says: "Shows the days bigger: All Out, Closer, or Closest. In Classic, tapping a day zooms in on it instead.", at: ".is-editing", open: OPEN_DAY, modern: { at: "#zoomPick", open: ["#viewButton"] } },
-      { id: "always", name: "Always Visible", names: ["always visible", "show entries on every day", "see every entry"], says: "Shows each day's entries without opening it. In Classic, the days always do.", at: "#calendarCard", modern: { at: "label.alwaysVisibleSwitch", open: ["#viewButton"] } },
+      { id: "zoom", name: "Zoom", names: ["zoom", "zoom in on the calendar", "bigger", "closer", "closest"], says: "Tap a day to zoom in on it, with all of its entries.", at: ".is-editing", open: OPEN_DAY, modern: { says: "Shows the days bigger: All Out, Closer, or Closest.", at: "#zoomPick", open: ["#viewButton"] } },
+      { id: "always", name: "Always Visible", names: ["always visible", "show entries on every day", "see every entry"], says: "Shows each day's entries without opening it. This style's days always do.", at: "#calendarCard", modern: { says: "Shows each day's entries without opening it.", at: "label.alwaysVisibleSwitch", open: ["#viewButton"] } },
       { id: "undo", name: "Undo and Redo", names: ["undo", "redo", "undo button", "take it back"], says: "Takes back the last change, or puts it back.", at: "#undoButton", modern: { open: ["#changesButton"] } },
       { id: "search", name: "Search", names: ["search", "find", "magnifying glass", "look something up"], says: "Finds entries by their title, their type, or their days.", at: "#searchButton" },
       { id: "search-box", name: "Search's box", names: ["search title", "what to search"], says: "Type a title, or part of one, then tap Search.", at: "#searchTerms", open: ["#searchButton"] },
@@ -312,7 +320,7 @@ export const SITE = freeze([
       { id: "add-on-day", name: "Add something on a certain day", names: ["add to a day", "add an entry on another day", "add something to friday", "add to a past day"], read: "how-add-on-day", steps: [
         { part: "calendar", says: "Tap the day." }, { part: "day-add", says: "Tap its +. New Entry opens with that day filled in." },
       ] },
-      { id: "change-entry", name: "Change, move, copy, or delete an entry", names: ["edit an entry", "change an entry", "move an entry to a different day", "delete an entry", "remove an entry", "copy an entry", "fix a typo"], read: "how-change-entry", steps: [
+      { id: "change-entry", name: "Change, move, copy, or delete an entry", names: ["edit an entry", "change an entry", "move an entry to a different day", "delete an entry", "remove an entry", "copy an entry", "fix a typo", "fix a wrong amount"], read: "how-change-entry", steps: [
         { part: "calendar", says: "Tap the day it's on." }, { part: "entry", says: "Tap the entry to change it, or hold it down to move, copy, or delete it." },
       ] },
       { id: "match-bank", name: "Make In Bank match your bank", names: ["fix my balance", "correct in bank", "match my bank", "in bank is wrong", "set my balance", "reconcile"], read: "how-match-bank", steps: [
@@ -337,7 +345,7 @@ export const SITE = freeze([
         { part: "undo", says: "Tap Undo. It covers the changes made since this tab opened. Change Logs has the older ones." },
       ] },
       { id: "show-entries", name: "See every day's entries without opening them", names: ["show entries on the calendar", "see all the entries at once", "make the calendar bigger"], read: "how-show-entries", steps: [
-        { part: "always", says: "Turn on Always Visible, so each day shows its entries. Classic's days always do." }, { part: "zoom", says: "Zoom shows them bigger." },
+        { part: "always", says: "Turn on Always Visible, so each day shows its entries.", classic: "Each day on the calendar shows its entries already. Tap one to see the ones that don't fit." }, { part: "zoom", says: "Zoom shows them bigger." },
       ] },
       { id: "pick-shown", name: "Pick what the calendar shows", names: ["hide my appointments", "hide my bills", "show only my budget", "show my meals", "pick which calendars show"], read: "how-pick-shown", steps: [
         { part: "shown", says: "Turn your budget, your calendar's entries, and your meals on or off." }, { part: "fractals", says: "Pick which of your calendars show." },
@@ -357,24 +365,511 @@ export const SITE = freeze([
     ],
     tour: ["calendar", "in-bank", "lowest", "today", "new-entry", "months", "shown", "search", "undo", "budgets", "bob", "help"],
   },
-  { guide: "Using Bob", page: "bob", name: "Bob", names: ["bobs page", "bob page", "goals", "wavelengths", "the tracker"], read: "bob-page", says: "What to keep in mind, worked out from your budget: your goals, your wavelengths, the tracker, and Bob's tips." },
-  { guide: "Using Taxes", page: "taxes", name: "Taxes", names: ["taxes", "tax page"], read: "taxes", says: "Bob's questions about your year, then a step-by-step plan for filing your taxes yourself." },
-  { guide: "Using Recurring Entries", page: "recurring", name: "Recurring Entries", names: ["recurring", "recurring entries", "repeating bills", "my bills", "subscriptions page"], read: "recurring", says: "Everything that repeats: your paychecks and bills, your calendar's entries, and your meals." },
-  { guide: "Using Equity", page: "accounts", name: "Equity", names: ["equity", "accounts", "my accounts", "savings page", "loans page"], read: "other-accounts", says: "Your savings, cash, loans, and cards: what each has now, and what it'll have in six months." },
-  { guide: "Using the Accrual Calculator", page: "payments", name: "Accrual Calculator", names: ["accrual calculator", "debt calculator", "loan calculator", "interest calculator", "payoff calculator"], read: "payment-calculator", says: "When a loan or a card is paid off, or savings reach a goal, and what paying extra does." },
-  { guide: "Using the Paycheck Calculator", page: "calculator", name: "Paycheck Calculator", names: ["paycheck calculator", "pay calculator", "take home calculator"], read: "calculator", says: "Your take-home pay, from your hours, your rates, and your taxes." },
-  { guide: "Using Business", page: "business", name: "Business", names: ["business page", "business", "business mode"], read: "business-mode", says: "For a budget with Business Mode on: revenue, expenses, profit, assets, and what each owner put in and took out." },
-  { guide: "Using Snapshot", page: "snapshot", href: "/snapshot.html", name: "Snapshot", names: ["snapshot", "my numbers", "graphs page"], read: "snapshot", says: "The numbers and graphs you pick, on one page." },
-  { guide: "Using Recipes", page: "recipes", name: "Kitchen", names: ["kitchen", "recipes", "pantry", "the pantry", "my foods"], read: "recipes", says: "Your Pantry, your recipes, and the foods you use." },
-  { guide: "Using Lists", page: "lists", name: "Lists", names: ["lists", "shopping list", "grocery list", "to do list"], read: "lists", says: "Shopping, and anything else to get or do, in groups." },
-  { guide: "Using Change Logs", page: "logs", name: "Change Logs", names: ["change logs", "logs", "history page", "what changed"], read: "change-logs", says: "Every change to your budget, and who made it." },
-  { guide: "Using Budgets, Calendars & Spreadsheets", page: "spreadsheets", name: "Budgets, Calendars & Spreadsheets", names: ["spreadsheets", "connect a calendar", "connected calendars", "manage budgets", "calendar links"], read: "budgets", says: "Your budgets and who they're shared with, your calendars, and connecting a work calendar or a spreadsheet." },
-  { guide: "Using Settings", page: "settings", name: "Settings", names: ["settings", "preferences", "options", "my account"], read: "themes", says: "Reminders, home screen icons, the style and theme, sounds, signing in, and your account." },
-  { guide: "Using Menu", page: "menu", href: "/menu/", name: "Menu", names: ["menu", "the menu", "more pages"], read: "layouts", says: "Every page that isn't one of your tabs, the home screen icons, and Logout." },
-  { guide: "Using Quick Budget", page: "quick", href: "/quick.html", name: "Quick Budget", names: ["quick budget", "quick entry", "home screen icon"], read: "quick-entry", says: "An icon for your phone's home screen that adds an entry with no login." },
-  { guide: "Using Quick Calendar", page: "quickcal", href: "/quickcal.html", name: "Quick Calendar", names: ["quick calendar", "calendar icon"], read: "quick-calendar", says: "An icon for your phone's home screen that opens your calendar with no login." },
-  { guide: "Using Quick Lists", page: "quicklists", href: "/quicklists.html", name: "Quick Lists", names: ["quick lists", "lists icon"], read: "quick-lists", says: "An icon for your phone's home screen that opens your lists with no login." },
-  { guide: "Using How It Works", page: "how", href: "/how-it-works.html", name: "How Prismal Planning Works", names: ["how it works", "guide", "manual", "instructions"], read: "overview", says: "Every page, feature, and rule, explained in full." },
-  { guide: "Using Privacy and Terms", page: "privacy", href: "/privacy%20and%20terms.html", name: "Privacy Policy & Terms", names: ["privacy policy", "terms", "terms of use", "privacy page"], read: "", says: "What's kept about you, what's shared, and the rules for using the site." },
-  { guide: "Using Login", page: "login", href: "/login.html", name: "Login", names: ["login", "log in page", "sign in page", "sign in", "create an account"], read: "account-security", says: "Signing in, making an account, and getting back in when you forgot your password." },
+  {
+    guide: "Using Bob", page: "bob", name: "Bob", names: ["bobs page", "bob page", "goals", "wavelengths", "the tracker"], read: "bob-page",
+    says: "What to keep in mind, worked out from your budget: your goals, your wavelengths, the tracker, and Bob's tips.",
+    parts: [
+      { id: "highlights", name: "Bob's Highlights", names: ["highlights", "bobs highlights", "quick look"], says: "A line from each of Bob's cards that's on. A red-orange one needs a look.", at: "#bobTop" },
+      { id: "bits", name: "Bob's Bits", names: ["bobs bits", "bobs cards", "tips", "turn on a card"], says: "A row for each of Bob's cards. Tap one to see what it's for, and to turn it on or off. They start off.", at: "#bobCardsCard" },
+      { id: "goals", name: "Goals", names: ["goals", "goal", "my goals", "savings goal", "new goal"], says: "Amounts for In Bank, the Total, or an Equity account to reach. Tap it to open it. Once it's on, New Goal is in it.", at: "#goalsRow" },
+      { id: "goals-window", name: "Goals' switch", names: ["turn goals on", "goals switch", "goals window"], says: "Turns Goals on or off. Off keeps every goal, and only hides them.", at: "#goalsCard", open: ["#goalsRow"] },
+      { id: "payday", name: "Payday", names: ["payday card", "payday tip"], says: "About how much usually goes out between paychecks besides your bills, and a heads-up on payday.", at: "#paydayRow" },
+      { id: "pace", name: "Spending Pace", names: ["spending pace", "pace"], says: "The last 7 days next to a usual week.", at: "#paceRow" },
+      { id: "big-bills", name: "Big Bills", names: ["big bills", "large bills", "yearly bills"], says: "Bills of $200 or more in the next 60 days that don't come every month, and what to set aside for them.", at: "#billsRow" },
+      { id: "weekly", name: "Weekly Check", names: ["weekly check", "sunday reminder"], says: "A Sunday reminder to compare In Bank with your bank.", at: "#weeklyRow" },
+      { id: "catchup", name: "Catchup Entries", names: ["catchup entries", "catch up", "what slipped by"], says: "What slipped by in the last 30 days, from the Catchup entries.", at: "#catchupRow" },
+      { id: "refunds", name: "Refunds", names: ["refunds", "refunds card", "what could i return"], says: "When In Bank is headed below $0, the purchases a refund would cover it with.", at: "#refundRow" },
+      { id: "wavelengths", name: "Wavelength Planning", names: ["wavelength planning", "wavelengths", "needs wants and future", "needs", "wants", "spectrum"], says: "What your money is for. Its switch turns it on, and its spectrum shows what each wavelength cost.", at: "#purposesCard" },
+      { id: "wavelength-edit", name: "Add Or Change Wavelengths", names: ["add a wavelength", "rename a wavelength", "a wavelengths goal", "a wavelengths max", "wavelength limit"], says: "Names your wavelengths, puts them in order, and gives each a goal or a max.", at: ["#purposesBody button", "Add Or Change"], open: ["#purposesTitle .foldToggle"] },
+      { id: "wavelength-days", name: "The spectrum's Days", names: ["wavelength days", "which days the spectrum adds up"], says: "Picks which days the spectrum adds up, on this device.", at: "#purposeDays1Kind", open: ["#purposesTitle .foldToggle"] },
+      { id: "spectrum-graph", name: "The Spectrum Graph", names: ["spectrum graph", "graph", "compare on a graph", "line graph"], says: "One graph to compare anything on this page.", at: "#spectrumCard" },
+      { id: "spectrum-add", name: "A line to add", names: ["add a line to the graph", "pick what the graph shows"], says: "Pick what to add, then tap Add. The × beside a line takes it off.", at: "#spectrumBody select.spectrumWhat", open: ["#spectrumTitle .foldToggle"] },
+      { id: "balances", name: "In Bank And Equity", names: ["in bank and equity", "looking ahead", "equity ahead", "net worth later"], says: "In Bank today, the lowest it gets, and what your Equity accounts hold, now and on a later day.", at: "#balancesCard" },
+      { id: "lowest-counts", name: "What Lowest counts", names: ["what lowest counts", "whose lowest"], says: "Picks whose balance Lowest looks at: In Bank's, or an Equity account's.", at: "#balancesBody select.selectInput", open: ["#balancesTitle .foldToggle"] },
+      { id: "spending", name: "Paydays And Spending", names: ["paydays and spending", "purchases", "spent besides bills"], says: "Your paydays, what usually goes out between them, and your purchases.", at: "#spendingCard" },
+      { id: "bills", name: "Bills And The Tracker", names: ["bills and the tracker", "monthly bills"], says: "What your recurring entries come to each month, big bills ahead, and the tracker.", at: "#billsCard" },
+      { id: "tracker", name: "The tracker", names: ["tracker", "the tracker", "categories", "tracker row"], says: "Adds up what you spend and earn on the things you pick, like Food or Gas.", at: ["#billsBody button.bobDataRow", "Tracker"], open: ["#billsTitle .foldToggle"] },
+      { id: "tracker-new", name: "New Row", names: ["new row", "add a tracker row", "add a category"], says: "Adds a row to the tracker. Its aliases are the entry titles it counts.", at: [".budgetPanel button", "New Row"], open: ["#billsTitle .foldToggle", ["#billsBody button.bobDataRow", "Tracker"]] },
+      { id: "help", name: "Bob Help", names: ["help", "question mark"], says: "Everything on Bob's page, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "set-goal", name: "Set a goal", names: ["set a goal", "add a savings goal", "make a goal", "save for something", "new goal"], read: "how-set-goal", steps: [
+        { part: "goals", says: "Tap Goals, under Bob's Bits." }, { part: "goals-window", says: "Turn it on with its switch, then tap New Goal. Pick what it's for, the amount, and a day to reach it by." },
+      ] },
+      { id: "change-goal", name: "Change or delete a goal", names: ["change a goal", "delete a goal", "edit a goal", "raise a goals amount", "get rid of a goal"], read: "how-set-goal", steps: [
+        { part: "goals", says: "Tap Goals to open it, then tap the goal. Change Goal has its amount and its day, and Delete." },
+      ] },
+      { id: "turn-on-card", name: "Turn one of Bob's cards on or off", names: ["turn on a card", "turn on bobs tips", "turn off a tip", "get warnings on home"], read: "bob-cards", steps: [
+        { part: "bits", says: "Tap the card's row under Bob's Bits, then its switch. Warnings, beside the switch, lets it speak up on Home." },
+      ] },
+      { id: "use-wavelengths", name: "Sort your money into Needs, Wants, and Future", names: ["use wavelengths", "sort my spending", "set up needs and wants", "budget by category", "put a limit on spending"], read: "wavelength-planning", steps: [
+        { part: "wavelengths", says: "Turn Wavelength Planning on. Every entry's form then asks for its wavelength." }, { part: "wavelength-edit", says: "Add Or Change Wavelengths names them, and gives each a goal or a max." },
+      ] },
+      { id: "add-tracker-row", name: "Track what you spend on something", names: ["add a row to the tracker", "track my spending on food", "add a category", "track groceries"], read: "tracker", steps: [
+        { part: "tracker", says: "Open Bills And The Tracker, then tap Tracker." }, { part: "tracker-new", says: "Tap New Row, name it, and add the entry titles it should count." },
+      ] },
+      { id: "compare", name: "Compare things on one graph", names: ["compare on a graph", "graph two things", "add something to the spectrum graph"], read: "spectrum-graph", steps: [
+        { part: "spectrum-graph", says: "Open the Spectrum Graph by its title." }, { part: "spectrum-add", says: "Pick what to add, then tap Add. It holds up to 12 lines." },
+      ] },
+    ],
+    tour: ["highlights", "bits", "goals", "wavelengths", "spectrum-graph", "balances", "spending", "bills", "help"],
+  },
+  {
+    guide: "Using Taxes", page: "taxes", name: "Taxes", names: ["taxes", "tax page"], read: "taxes",
+    says: "Bob's questions about your year, then a step-by-step plan for filing your taxes yourself.",
+    parts: [
+      { id: "questions", name: "Bob's questions", names: ["questions", "tax questions", "start", "filing status", "my filing status", "dependents", "itemize question", "deductions question"], says: "Tap Start, and Bob asks about your year one question at a time. Not Sure is always fine, and any answer can be changed later.", at: TAX_NOW },
+      { id: "w2", name: "Your W-2", names: ["w2", "w-2", "upload my w2", "enter my w-2", "1099"], says: "Bob asks for it when he gets to your work. Upload Your W-2 reads a PDF right on your device, or type its boxes in.", at: TAX_NOW },
+      { id: "plan", name: "Your Filing Plan", names: ["filing plan", "the plan", "my tax plan", "what to gather", "which forms", "tax forms", "deadlines"], says: "After the questions: what to gather, which forms, the deadlines, and ways to file for free, each with its official page.", at: TAX_NOW },
+      { id: "estimate", name: "The estimate", names: ["tax estimate", "estimate", "my refund estimate", "state estimate"], says: "It's in Your Filing Plan: about what you'd get back or owe, for the IRS and your state. It's only an estimate.", at: TAX_NOW },
+      { id: "checked", name: "The pages Bob checked", names: ["pages bob checked", "sources", "where the tax figures come from"], says: "The official pages the year's figures come from.", at: "#transitionContainer details.taxesWhy" },
+      { id: "answers", name: "Your Answers", names: ["my tax answers", "where my answers are kept", "saved answers"], says: "Your answers stay in this browser. Here they can be saved as a file, opened again, or deleted.", at: "#taxesFilesCard" },
+      { id: "save-answers", name: "Save My Answers", names: ["save my answers", "download my answers"], says: "Downloads your answers as a file, to open here or on another device.", at: ["#taxesFilesCard button", "Save My Answers"] },
+      { id: "delete-answers", name: "Delete My Answers", names: ["delete my answers", "start my taxes over", "clear my answers"], says: "Takes your answers off this device. It asks first.", at: ["#taxesFilesCard button", "Delete My Answers"] },
+      { id: "help", name: "Taxes Help", names: ["help", "question mark"], says: "Everything on Taxes, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "file-taxes", name: "Get a plan for filing your taxes", names: ["file my taxes", "get a tax plan", "start my taxes", "use the taxes page", "see my refund"], read: "how-file-taxes", steps: [
+        { part: "questions", says: "Tap Start, and answer Bob's questions. Not Sure is always fine." }, { part: "plan", says: "He makes Your Filing Plan from them: what to gather, the forms, the deadlines, and an estimate." },
+      ] },
+      { id: "move-answers", name: "Move your tax answers to another device", names: ["move my answers", "use my answers on my computer", "back up my tax answers"], read: "taxes", steps: [
+        { part: "save-answers", says: "Tap Save My Answers for a file of them." }, { part: "answers", says: "On the other device, tap Open Saved Answers here and pick that file." },
+      ] },
+    ],
+    tour: ["questions", "checked", "answers", "help"],
+  },
+  {
+    guide: "Using Recurring Entries", page: "recurring", name: "Recurring Entries", names: ["recurring", "recurring entries", "repeating bills", "my bills", "subscriptions page"], read: "recurring",
+    says: "Everything that repeats: your paychecks and bills, your calendar's entries, and your meals.",
+    parts: [
+      { id: "bills", name: "Recurring Budget Entries", names: ["recurring budget entries", "paychecks and bills", "a recurring entry", "my subscriptions", "monthly total", "monthly and yearly"], says: "Your paychecks, bills, and anything else that repeats, with what they come to each month and year. Tap one to change it.", at: "#recurringBudgetCard", open: BILLS_OPEN },
+      { id: "new", name: "New Entry", names: ["new recurring entry", "add a bill", "add a paycheck", "add a subscription"], says: "Adds a paycheck, a bill, or anything else that repeats.", at: "#pageToolbar button.primary", open: BILLS_OPEN },
+      { id: "frequency", name: "Frequency", names: ["frequency", "how often", "every two weeks", "every month"], says: "How often it lands: every so many days, weeks, or months, counted from its Start Date.", at: ".budgetPanel input.frequencyCount", open: BILL_FORM },
+      { id: "start", name: "Start Date", names: ["start date", "first day"], says: "The first day it lands. Every other one is counted from it.", at: [".budgetPanel input.dateInput", "Start Date"], open: BILL_FORM },
+      { id: "end", name: "End Date", names: ["end date", "stop repeating", "last payment", "until zero"], says: "The last day it can land. Blank keeps it going.", at: [".budgetPanel input.dateInput", "End Date"], open: BILL_FORM },
+      { id: "edit", name: "Edit", names: ["edit recurring entries", "delete several", "reorder"], says: "Moves the rows, puts them in sections, and deletes the ones you pick.", at: ["#pageToolbar button", "Edit"], open: BILLS_OPEN },
+      { id: "calendar", name: "Recurring Calendar Entries", names: ["recurring calendar entries", "repeating appointments", "repeating events", "birthdays"], says: "Your calendar's entries that repeat. New Calendar Entry adds one.", at: "#calendarRepeatsCard" },
+      { id: "meals", name: "Recurring Meal Entries", names: ["recurring meals", "repeating meals"], says: "Meals that repeat. New Meal Entry adds one.", at: "#mealsCard" },
+      { id: "lists", name: "Recurring List Items", names: ["recurring list items", "repeating list items"], says: "List items that come back every so often. They're made on Lists, with Repeat in the item's window.", at: "#listsRepeatsCard" },
+      { id: "help", name: "Recurring Entries Help", names: ["help", "question mark"], says: "Everything about entries that repeat, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "add-recurring", name: "Add a paycheck, a bill, or anything that repeats", names: ["add a yearly bill", "add a monthly bill", "add a recurring entry", "make a bill repeat", "add a subscription", "add my paycheck", "add rent every month", "repeat every two weeks"], read: "how-add-recurring", steps: [
+        { part: "bills", says: "Tap Recurring Budget Entries to open it." }, { part: "new", says: "Tap New Entry, then type its title and amount, and pick Cost or Gain." }, { part: "frequency", says: "Pick how often it lands." }, { part: "start", says: "Pick the first day it lands, then tap Add Entry." },
+      ] },
+      { id: "change-recurring", name: "Change or stop something that repeats", names: ["change a recurring entry", "change my rent", "cancel a subscription", "stop a bill", "end a recurring entry", "delete a recurring entry"], read: "recurring", steps: [
+        { part: "bills", says: "Tap its row to change it or delete it. Only today and later change." }, { part: "end", says: "Or give it an End Date, the last day it can land." },
+      ] },
+      { id: "skip-one", name: "Skip or change just one day of a bill", names: ["skip a recurring bill once", "change one paycheck", "move one payment", "change just one day"], read: "recurring-on-the-calendar", steps: [
+        { says: "On Home, tap the day, then the entry. What you change there is for that day only, and the rest go on as they were." },
+      ] },
+      { id: "twice-a-month", name: "Add a paycheck on the 1st and the 15th", names: ["paid twice a month", "1st and 15th", "semimonthly"], read: "frequency-every-n-days-weeks-or-months", steps: [
+        { part: "new", says: "Add two entries that come every month, one starting on the 1st and one on the 15th." }, { part: "frequency", says: "Give each its own title, like Paycheck 1st and Paycheck 15th." },
+      ] },
+    ],
+    tour: ["bills", "new", "calendar", "meals", "lists", "help"],
+  },
+  {
+    guide: "Using Equity", page: "accounts", name: "Equity", names: ["equity", "accounts", "my accounts", "savings page", "loans page"], read: "other-accounts",
+    says: "Your savings, cash, loans, and cards: what each has now, and what it'll have in six months.",
+    parts: [
+      { id: "accounts", name: "Your accounts", names: ["my accounts", "savings", "cash", "an account", "a loan", "a card", "in 6 months"], says: "Each account outside your budget's bank account, with its balance today and in six months.", at: "#accountsCard" },
+      { id: "account", name: "An account", names: ["change an account", "fix a balance", "account balance", "balance is off", "rename an account", "delete an account", "its entries"], says: "Tap an account to change its balance, its name, its limit, or its interest, and to see its entries.", at: "#accountsCard tbody tr.clickable" },
+      { id: "new", name: "New Account", names: ["new account", "add an account", "add a savings account", "add a loan", "add a credit card"], says: "Adds an account. It asks what kind it is first, then shows only the boxes that kind needs.", at: "#pageToolbar button.primary" },
+      { id: "balance", name: "Balance today", names: ["balance today", "starting balance", "money owed"], says: "What's in it today. For money owed, tap Negative.", at: [".budgetPanel .panelField", "Balance today"], open: ACCOUNT_FORM },
+      { id: "max", name: "Max", names: ["max", "credit limit", "limit"], says: "The most it can hold, like a credit card's limit.", at: [".budgetPanel .panelField", "Max"], open: ACCOUNT_FORM },
+      { id: "interest", name: "Add interest", names: ["interest", "apr", "add interest", "yearly rate"], says: "Turns on interest for a card, a loan, or savings. Then type its yearly rate.", at: [".budgetPanel label", "Add interest"], open: ACCOUNT_FORM },
+      { id: "escrow", name: "Take out escrow", names: ["escrow", "taxes and insurance on a mortgage"], says: "For a mortgage: the part of each payment that goes to taxes and insurance.", at: [".budgetPanel label", "Take out escrow"], open: ACCOUNT_FORM },
+      { id: "edit", name: "Edit", names: ["edit accounts", "move accounts", "sections"], says: "Puts your accounts in order and in sections, and deletes the ones you pick.", at: ["#pageToolbar button", "Edit"] },
+      { id: "help", name: "Equity Help", names: ["help", "question mark"], says: "Everything on Equity, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "add-account", name: "Add a savings account, a card, a car loan, or a mortgage", names: ["add an account", "add a savings account", "add my car loan", "put in my credit card", "add a mortgage", "add a loan"], read: "how-add-account", steps: [
+        { part: "new", says: "Tap New Account, and pick what kind it is." }, { part: "balance", says: "Type what's in it today. For money owed, tap Negative." }, { part: "interest", says: "Turn on interest if it has any, then tap Add Account." },
+      ] },
+      { id: "fix-balance", name: "Make an account match the real one", names: ["fix an account balance", "correct my savings balance", "change what i owe", "update my loan balance", "balance is off"], read: "account-catchup", steps: [
+        { part: "account", says: "Tap the account, type what's really in it, and tap Save. The difference goes on today as an entry titled Catchup." },
+      ] },
+      { id: "move-money", name: "Put money in an account, or take it out", names: ["add money to savings", "pay my loan", "pay my card", "take money out of savings"], read: "how-use-savings", steps: [
+        { says: "On Home, tap New Entry. Type the amount as a Cost to put money in, or a Gain to take it out." }, { says: "Pick Transfer as its Refraction Type, then the account, and tap Add Entry." },
+      ] },
+      { id: "add-interest", name: "Give an account interest", names: ["add interest", "set up interest", "put in my apr"], read: "interest", steps: [
+        { part: "account", says: "Tap the account." }, { part: "interest", says: "Turn on Add interest, then type its yearly rate and how often it compounds. A statement says both." },
+      ] },
+    ],
+    tour: ["accounts", "account", "new", "edit", "help"],
+  },
+  {
+    guide: "Using the Accrual Calculator", page: "payments", name: "Accrual Calculator", names: ["accrual calculator", "debt calculator", "loan calculator", "interest calculator", "payoff calculator"], read: "payment-calculator",
+    says: "When a loan or a card is paid off, or savings reach a goal, and what paying extra does.",
+    parts: [
+      { id: "kind", name: "Owed or Saved", names: ["owed", "saved", "loan or savings"], says: "Pick Owed for a loan or a card, or Saved for savings.", at: ["#accrualCalculatorCard button", "Owed"] },
+      { id: "account", name: "Account", names: ["account", "fill in from an account"], says: "Fills in what In Bank or an Equity account holds today, and its interest. None lets you type your own.", at: ["#accrualCalculatorCard select", "Account"] },
+      { id: "balance", name: "The balance", names: ["balance owed", "how much i owe", "goal amount"], says: "What's owed or saved today.", at: ["#accrualCalculatorCard input", "Balance"] },
+      { id: "rate", name: "Interest rate", names: ["interest rate", "apr", "compounds"], says: "The yearly rate, as a percent. Blank is none.", at: ["#accrualCalculatorCard input", "Interest rate"] },
+      { id: "payment", name: "Payment", names: ["payment", "deposit", "how much i pay"], says: "What goes in each time, and how often.", at: ["#accrualCalculatorCard input", "Payment"] },
+      { id: "extra", name: "Extra each payment", names: ["extra payment", "paying extra", "pay more"], says: "Shows how much sooner it's done with that much more each time, and the interest it saves.", at: ["#accrualCalculatorCard input", "Extra each"] },
+      { id: "by", name: "Pay it off by", names: ["pay it off by", "reach it by", "by a date"], says: "Works out the payment it takes to be done by that day.", at: ["#accrualCalculatorCard input.dateInput", "Pay it off by"] },
+      { id: "results", name: "When It's Paid Off", names: ["results", "paid off date", "total interest"], says: "The day it's done, how many payments, and the interest. It changes as you type.", at: "#accrualResultsCard" },
+      { id: "to-goals", name: "Add To Goals", names: ["add to goals", "make it a goal"], says: "Makes a goal on Bob's page that follows these boxes.", at: "#accrualResultsCard button.paymentsGoal" },
+      { id: "gems", name: "Gems", names: ["gems", "a gem", "saved balances"], says: "Balances you look at often, saved so you don't type them each time. Tap one to fill the boxes in.", at: "#gemCard" },
+      { id: "add-gem", name: "Add Gem", names: ["add a gem", "save a gem", "new gem"], says: "Makes the calculator glow. Fill in only what the gem should keep, name it, then tap Save Gem.", at: ["#gemCard button", "Add Gem"] },
+      { id: "help", name: "Accrual Calculator Help", names: ["help", "question mark"], says: "Everything in the Accrual Calculator, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "payoff", name: "See when a loan or a card is paid off", names: ["see when my loan is paid off", "work out a payoff date", "see what paying extra does", "how long to pay off my card"], read: "payment-calculator", steps: [
+        { part: "account", says: "Pick the account, or type the balance and the rate yourself." }, { part: "payment", says: "Type what you pay each time." }, { part: "results", says: "The results say when it's done, and the interest." }, { part: "extra", says: "Extra each payment shows what paying more would do." },
+      ] },
+      { id: "save-gem", name: "Save a gem", names: ["save a gem", "add a gem", "keep my loan in the calculator"], read: "gems", steps: [
+        { part: "add-gem", says: "Tap Add Gem, fill in only what it should keep, name it, then tap Save Gem." },
+      ] },
+    ],
+    tour: ["kind", "account", "balance", "payment", "extra", "results", "gems", "help"],
+  },
+  {
+    guide: "Using the Paycheck Calculator", page: "calculator", name: "Paycheck Calculator", names: ["paycheck calculator", "pay calculator", "take home calculator"], read: "calculator",
+    says: "Your take-home pay, from your hours, your rates, and your taxes.",
+    parts: [
+      { id: "pay", name: "Base Pay", names: ["base pay", "hourly pay", "my rate"], says: "What you make an hour.", at: ["#paycheckCalculatorCard input", "Base Pay"] },
+      { id: "hours", name: "Hours", names: ["hours", "my hours", "regular hours", "overtime", "overtime hours"], says: "Your regular hours. Overtime's are under them, with its multiplier.", at: ["#paycheckCalculatorCard input", "Regular Hours"] },
+      { id: "deductions", name: "Pre-tax Deductions", names: ["deductions", "pre-tax", "health insurance", "401k"], says: "What comes out before tax, like health insurance or a 401(k).", at: ["#paycheckCalculatorCard legend", "Pre-tax"] },
+      { id: "taxes", name: "Taxes", names: ["taxes", "fica", "withholding", "state tax"], says: "FICA, federal, and state, each as a percent of what it's taken from.", at: ["#paycheckCalculatorCard legend", "Taxes"] },
+      { id: "calculate", name: "Calculate", names: ["calculate", "take home pay"], says: "Shows your take-home pay, and how it adds up step by step.", at: ["#paycheckCalculatorCard button", "Calculate"] },
+      { id: "crystals", name: "Crystals", names: ["crystals", "a crystal", "saved paychecks"], says: "Paychecks you calculate often. Tap one to fill the boxes in.", at: "#crystalCard" },
+      { id: "add-crystal", name: "Add Crystal", names: ["add a crystal", "save a crystal", "new crystal"], says: "Makes the calculator glow. Fill in only what the crystal should keep, name it, then tap Save Crystal.", at: ["#crystalCard button", "Add Crystal"] },
+      { id: "help", name: "Paycheck Calculator Help", names: ["help", "question mark"], says: "How to set it up, and how the math works.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "take-home", name: "Work out your take-home pay", names: ["work out my paycheck", "enter my hours", "figure out my take home", "set up the paycheck calculator"], read: "calculator", steps: [
+        { part: "pay", says: "Type what you make an hour. A recent paycheck says it." }, { part: "hours", says: "Type your hours." }, { part: "deductions", says: "Fill in what comes out before tax: $ for a set amount, or % for a share of your pay." }, { part: "taxes", says: "Fill in your taxes, as percents." }, { part: "calculate", says: "Tap Calculate, and compare it with a real paycheck." },
+      ] },
+      { id: "save-crystal", name: "Save a crystal", names: ["save a crystal", "add a crystal", "keep a paycheck"], read: "crystals", steps: [
+        { part: "add-crystal", says: "Tap Add Crystal, fill in only what it should keep, name it, then tap Save Crystal." },
+      ] },
+    ],
+    tour: ["crystals", "pay", "hours", "deductions", "taxes", "calculate", "help"],
+  },
+  {
+    guide: "Using Business", page: "business", name: "Business", names: ["business page", "business", "business mode"], read: "business-mode",
+    says: "For a budget with Business Mode on: revenue, expenses, profit, assets, and what each owner put in and took out.",
+    parts: [
+      { id: "year", name: "The year", names: ["year", "profit", "another year", "last years business"], says: "Profit, revenue, and expenses for a year. Pick another year here.", at: "#businessYearCard" },
+      { id: "taxes", name: "Taxes", names: ["business taxes", "taxes card", "schedule c"], says: "The figures whoever does the business's taxes asks for.", at: "#businessTaxesCard" },
+      { id: "download", name: "Download For An Accountant", names: ["download for an accountant", "export my business", "csv", "accountant"], says: "Saves those figures, with the year's entries, as a file.", at: ["#businessTaxesCard button", "Download"] },
+      { id: "revenue", name: "Revenue", names: ["revenue", "sales", "business income"], says: "What the business made. Tap it to see its entries.", at: "#business-revenue" },
+      { id: "expenses", name: "Expenses", names: ["expenses", "business costs", "write offs"], says: "What the business spent. Tap it to see its entries.", at: "#business-expenses" },
+      { id: "assets", name: "Assets", names: ["assets", "equipment", "things the business owns"], says: "What the business bought to keep, and sold.", at: "#business-assets" },
+      { id: "owners", name: "Owners", names: ["owners", "contributions", "distributions", "owners draw", "edit owners"], says: "What each owner put in and took out. Edit Owners adds or renames them.", at: "#businessOwnersCard" },
+      { id: "help", name: "Business Help", names: ["help", "question mark"], says: "Everything on Business, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "enter-business", name: "Put in a business's money", names: ["add a business expense", "add a sale", "enter an asset", "enter a contribution", "enter a distribution", "add business income"], read: "business-entries-help", steps: [
+        { says: "On Home, tap New Entry, and add it like any other: a Gain is revenue, and a Cost is an expense." }, { says: "For something the business keeps, or money an owner put in or took out, pick Asset, Contribution, or Distribution as its Refraction Type." },
+      ] },
+      { id: "add-owner", name: "Add an owner", names: ["add an owner", "rename an owner", "add my partner to the business"], read: "business-mode", steps: [
+        { part: "owners", says: "Tap Edit Owners, then Add An Owner, type the name, and tap Save Owners." },
+      ] },
+      { id: "turn-on", name: "Turn Business Mode on", names: ["turn on business mode", "start business mode", "use this for my business"], read: "business-mode", steps: [
+        { says: "Open Budgets, Calendars & Spreadsheets, then Budgets, and tap Business Mode beside the budget. Only the budget's owner can." },
+      ] },
+    ],
+    tour: ["year", "taxes", "revenue", "expenses", "assets", "owners", "help"],
+  },
+  {
+    guide: "Using Snapshot", page: "snapshot", href: "/snapshot.html", name: "Snapshot", names: ["snapshot", "my numbers", "graphs page"], read: "snapshot",
+    says: "The numbers and graphs you pick, on one page.",
+    parts: [
+      { id: "cards", name: "Your cards", names: ["snapshot cards", "my cards", "a card", "show more", "more button"], says: "The numbers and graphs you've picked. More on a card opens what's behind it.", at: "#snapshotView" },
+      { id: "edit", name: "Edit", names: ["edit snapshot", "change the cards", "move a card", "take a card off", "remove a card"], says: "Lets you add cards, move them, and take them off. Tap Done when you're finished.", at: "#snapshotEdit" },
+      { id: "add", name: "Add a card", names: ["add a card", "new card", "add a graph", "pick my cards"], says: "Adds a card at that spot. Pick a part of the site, then what to show from it.", at: "#snapshotView button.snapshotAdd", open: ["#snapshotEdit"] },
+      { id: "compacted", name: "A Compacted card or a Section", names: ["compacted", "compacted card", "section", "a heading", "several numbers in one card"], says: "A Compacted card holds several others, a line for each. A Section is a heading that folds the cards after it. Tap Edit, then a +, and they're the first two choices.", at: ["button.snapshotChoice", "Compacted"], open: ["#snapshotEdit", "#snapshotView button.snapshotAdd"] },
+      { id: "icon", name: "Add To Home Screen", names: ["add to home screen", "snapshot icon", "quick snapshot"], says: "Puts this page one tap away on your phone, with no login if you like.", at: "#snapshotHomeScreen" },
+      { id: "help", name: "Snapshot Help", names: ["help", "question mark"], says: "Everything on Snapshot, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "change-cards", name: "Pick what Snapshot shows", names: ["add a card to snapshot", "change my snapshot", "put a graph on snapshot", "take a card off snapshot", "customize snapshot"], read: "snapshot", steps: [
+        { part: "edit", says: "Tap Edit." }, { part: "add", says: "Tap a + to add a card there. The × on a card takes it off, and ≡ moves it." }, { part: "edit", says: "Tap Done." },
+      ] },
+      { id: "make-icon", name: "Put Snapshot on your home screen", names: ["snapshot on my phone", "make a snapshot icon", "add snapshot to my home screen"], read: "snapshot-icon", steps: [
+        { part: "icon", says: "Tap Add To Home Screen, pick how the icon looks, then follow the steps for your phone." },
+      ] },
+    ],
+    tour: ["cards", "edit", "add", "icon", "help"],
+  },
+  {
+    guide: "Using Recipes", page: "recipes", name: "Kitchen", names: ["kitchen", "recipes", "pantry", "the pantry", "my foods"], read: "recipes",
+    says: "Your Pantry, your recipes, and the foods you use.",
+    parts: [
+      { id: "pantry", name: "The Pantry", names: ["pantry", "food i have", "whats in the pantry", "low at", "expiration"], says: "The food you have on hand. Tap one to change how much there is, when it runs low, or the day it expires.", at: "#pantryCard:has(#pantryToggle[aria-expanded=\"true\"])", open: ["#pantryToggle"] },
+      { id: "add-food", name: "+ Food", names: ["add a food", "add food", "new pantry item", "add to the pantry"], says: "Adds a food to the Pantry. Only its name has to be filled in.", at: ["#pantryToolbar button", "+ Food"], open: ["#pantryToggle"] },
+      { id: "recipes", name: "Recipes", names: ["recipes", "a recipe", "my recipes"], says: "Your recipes. Tap one to open it, or the + at its right to put it on your calendar as a meal.", at: "#recipesCard:has(#recipesToggle[aria-expanded=\"true\"])", open: ["#recipesToggle"] },
+      { id: "new-recipe", name: "New Recipe", names: ["new recipe", "add a recipe"], says: "Adds a recipe: its title, its foods, and its notes.", at: ["#recipesToolbar button", "New Recipe"], open: ["#recipesToggle"] },
+      { id: "find-recipe", name: "Search recipes", names: ["search recipes", "find a recipe"], says: "Finds your recipes by title.", at: "input.recipeSearchBox", open: ["#recipesToggle"] },
+      { id: "foods", name: "Your Foods", names: ["your foods", "food names", "other names for a food"], says: "Every food you've used, with its unit. Give one other names, so they count as the same food.", at: "#foodsCard:has(#foodsToggle[aria-expanded=\"true\"])", open: ["#foodsToggle"] },
+      { id: "settings", name: "Kitchen Settings", names: ["kitchen settings", "turn off low food", "meals use the pantry"], says: "Goes to the Kitchen's switches in Settings, like whether meals use up the Pantry.", at: ["#mainContent a", "Kitchen Settings"] },
+      { id: "help", name: "Kitchen Help", names: ["help", "question mark"], says: "Everything in the Kitchen, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "stock-pantry", name: "Keep track of the food you have", names: ["add food to the pantry", "keep track of my food", "set when a food runs low", "add an expiration date"], read: "how-add-meal", steps: [
+        { part: "pantry", says: "Tap Pantry to open it." }, { part: "add-food", says: "Tap + Food, and type its name. Low At puts it on the Shopping list once it runs low." },
+      ] },
+      { id: "add-recipe", name: "Add a recipe", names: ["add a recipe", "save a recipe", "put in a recipe"], read: "the-kitchen-tab", steps: [
+        { part: "recipes", says: "Tap Recipes to open it." }, { part: "new-recipe", says: "Tap New Recipe, then fill in its title, its foods, and any notes." },
+      ] },
+      { id: "plan-recipe", name: "Put a recipe on your calendar", names: ["plan a meal from a recipe", "make a recipe on friday", "add a recipe to my calendar"], read: "meal-entries", steps: [
+        { part: "recipes", says: "Tap the + at the recipe's right, and pick its day." },
+      ] },
+    ],
+    tour: ["pantry", "add-food", "recipes", "new-recipe", "foods", "settings", "help"],
+  },
+  {
+    guide: "Using Lists", page: "lists", name: "Lists", names: ["lists", "shopping list", "grocery list", "to do list"], read: "lists",
+    says: "Shopping, and anything else to get or do, in groups.",
+    parts: [
+      { id: "groups", name: "The group", names: ["groups", "pick a group", "another group"], says: "Picks which group of lists shows.", at: "#listsGroupPick" },
+      { id: "list", name: "A list", names: ["a list", "shopping list", "the shopping list", "my list", "check something off"], says: "Its items. Check one off when it's done, and tap one to change it.", at: "#listsView [id^=\"list-\"]" },
+      { id: "add-box", name: "The box at the bottom of a list", names: ["add an item", "add to the list", "add milk"], says: "Type what to add, then tap Add.", at: "input.listAddBox" },
+      { id: "new-item", name: "New Item", names: ["new item", "add to any list", "item with a day", "repeat an item"], says: "Adds an item to any list, with a day, a reminder, or a repeat if you like.", at: "#newItemButton" },
+      { id: "remove", name: "Remove", names: ["remove", "clear checked items", "take off checked items"], says: "Shows at the bottom of a list once something's checked. It takes the checked ones off.", at: "#listsView [id^=\"list-\"]" },
+      { id: "edit-lists", name: "Edit Lists", names: ["edit lists", "new list", "add a list", "rename a list", "delete a list"], says: "Adds, renames, moves, and deletes this group's lists.", at: "#editListsButton" },
+      { id: "edit-groups", name: "Edit Groups", names: ["edit groups", "new group", "add a group"], says: "Adds, renames, moves, and deletes groups.", at: "#editGroupsButton" },
+      { id: "icon", name: "Quick Lists", names: ["quick lists", "lists icon", "lists on my phone"], says: "Makes an icon for your phone's home screen that opens your lists with no login.", at: "#quickListsButton" },
+      { id: "help", name: "Lists Help", names: ["help", "question mark"], says: "Everything on Lists, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "add-item", name: "Add something to a list", names: ["add to my shopping list", "put milk on the list", "add an item", "add something to buy"], read: "how-add-to-list", steps: [
+        { part: "add-box", says: "Type it in the box at the bottom of the list, then tap Add." }, { part: "new-item", says: "Or tap New Item, to give it a day, a reminder, or a repeat." },
+      ] },
+      { id: "check-off", name: "Check something off", names: ["check something off", "mark it done", "clear my list", "take something off the list"], read: "lists", steps: [
+        { part: "list", says: "Tap the box beside an item to check it off." }, { part: "remove", says: "Tap Remove to take the checked ones off." },
+      ] },
+      { id: "new-list", name: "Make another list", names: ["make a new list", "add a to do list", "rename a list", "delete a list"], read: "lists", steps: [
+        { part: "edit-lists", says: "Tap Edit Lists, then + List, and type its name." },
+      ] },
+    ],
+    tour: ["groups", "list", "add-box", "new-item", "edit-lists", "edit-groups", "help"],
+  },
+  {
+    guide: "Using Change Logs", page: "logs", name: "Change Logs", names: ["change logs", "logs", "history page", "what changed"], read: "change-logs",
+    says: "Every change to your budget, and who made it.",
+    parts: [
+      { id: "changes", name: "The changes", names: ["changes", "a change", "who changed it", "when it changed", "what changed"], says: "Every change, newest first. Tap one to see everything it changed.", at: "#logsCard" },
+      { id: "undo", name: "Undo on a change", names: ["undo a change", "undo an older change", "take back a change"], says: "Puts back what was there before that change.", at: "#dataView button.logUndo" },
+      { id: "search", name: "Search", names: ["search changes", "find a change", "search the logs"], says: "Finds the changes with every word you type.", at: "#pageSearchButton" },
+      { id: "help", name: "Change Logs Help", names: ["help", "question mark"], says: "Everything on Change Logs, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "undo-older", name: "Undo an older change", names: ["undo something from yesterday", "undo an old change", "bring back a deleted entry", "restore something i deleted"], read: "log-undo", steps: [
+        { part: "search", says: "Find the change: scroll to it, or tap Search and type a word from it." }, { part: "undo", says: "Tap Undo beside it." },
+      ] },
+      { id: "see-who", name: "See what changed, and who did it", names: ["see who changed my budget", "see what changed", "check on a change"], read: "log-window", steps: [
+        { part: "changes", says: "Tap a change to see all of it, with when it was made and on which device." },
+      ] },
+    ],
+    tour: ["changes", "undo", "search", "help"],
+  },
+  {
+    guide: "Using Budgets, Calendars & Spreadsheets", page: "spreadsheets", name: "Budgets, Calendars & Spreadsheets", names: ["spreadsheets", "connect a calendar", "connected calendars", "manage budgets", "calendar links"], read: "budgets",
+    says: "Your budgets and who they're shared with, your calendars, and connecting a work calendar or a spreadsheet.",
+    parts: [
+      { id: "budgets", name: "Budgets", names: ["budgets", "my budgets", "rename a budget", "delete a budget", "leave a budget"], says: "Your budgets, and the ones shared with you: open, share, rename, or delete one.", at: opened("#budgets"), open: ["#budgetsHeading .foldToggle"] },
+      { id: "new-budget", name: "New Budget", names: ["new budget", "another budget", "second budget"], says: "Makes another budget, with a calendar of its own.", at: "#newBudgetButton", open: ["#budgetsHeading .foldToggle"] },
+      { id: "business", name: "Business Mode", names: ["business mode", "turn on business mode"], says: "Gives a budget a Business page. Only its owner can turn it on.", at: ["#budgetManager button", "Business Mode"], open: ["#budgetsHeading .foldToggle"] },
+      { id: "fractals", name: "Calendar Fractals", names: ["calendar fractals", "my calendars", "calendar colors", "default calendar", "per budget", "export a calendar"], says: "Your calendars: their names, colors, and order, which one new entries start in, and which are this budget's.", at: opened("#fractals"), open: ["#fractalsHeading .foldToggle"] },
+      { id: "new-fractal", name: "New Calendar Fractal", names: ["new calendar", "add a calendar fractal", "make another calendar"], says: "Makes another calendar.", at: "#newFractalButton", open: ["#fractalsHeading .foldToggle"] },
+      { id: "links", name: "Calendar Fractals' Links", names: ["calendar link", "subscribe", "google calendar", "apple calendar", "outlook", "see my calendar in another app"], says: "Makes a private link, so another calendar app can show your calendar's entries.", at: opened("#fractalLinksCard"), open: ["#fractalLinksHeading .foldToggle"] },
+      { id: "sharing", name: "Shared Users", names: ["shared users", "who can see my budget", "stop sharing", "can edit", "remove someone"], says: "Everyone each of your budgets and calendars is shared with, and whether they can edit.", at: "#sharedUsersButton", open: ["#sharingHeading .foldToggle"] },
+      { id: "calendars", name: "Automated Calendars & Paychecks", names: ["automated calendars", "work calendar", "paychecks from my shifts", "add calendar", "connected calendar"], says: "Works out your paychecks from the calendar your shifts are on, or shows another calendar's events on yours.", at: opened("#calendarsView"), open: ["#calendarsHeading .foldToggle"] },
+      { id: "sheets", name: "Connected Spreadsheets", names: ["connected spreadsheets", "spreadsheet", "google sheets", "excel", "add spreadsheet"], says: "Puts the entries in a spreadsheet you keep on your calendar, and follows it as it changes.", at: opened("#sheetsView"), open: ["#sheetsHeading .foldToggle"] },
+      { id: "help", name: "Budgets, Calendars & Spreadsheets Help", names: ["help", "question mark"], says: "Everything on this page, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "add-budget", name: "Make another budget", names: ["make another budget", "add a second budget", "start a new budget"], read: "how-new-budget", steps: [
+        { part: "budgets", says: "Tap Budgets to open it." }, { part: "new-budget", says: "Tap New Budget, and give it a name. The budget's name at the top of any page switches between them." },
+      ] },
+      { id: "connect-paychecks", name: "Get your paychecks from your work calendar", names: ["connect my work calendar", "get paychecks from my shifts", "connect google calendar", "add my schedule", "import my shifts"], read: "how-connect-paychecks", steps: [
+        { says: "Verify your email first, in Settings, under Email. Then copy your work calendar's subscription link." }, { part: "calendars", says: "Tap Automated Calendars & Paychecks, then Add Calendar. Paste the link, fill in your pay, check the paychecks it finds, and tap Save Calendar." },
+      ] },
+      { id: "connect-sheet", name: "Connect a spreadsheet", names: ["connect a spreadsheet", "connect google sheets", "use my excel file", "import my bills"], read: "adding-one", steps: [
+        { says: "Verify your email first, in Settings, under Email. Then let anyone with the spreadsheet's link view it." }, { part: "sheets", says: "Tap Connected Spreadsheets, then Add Spreadsheet. Paste its link, pick the cells for each part of an entry, and tap Save." },
+      ] },
+      { id: "link-calendar", name: "See your calendar in another app", names: ["see my calendar in google calendar", "subscribe to my calendar", "get a calendar link", "put my calendar on my iphone"], read: "calendar-links", steps: [
+        { part: "links", says: "Tap Calendar Fractals' Links, then Make A Link. It has buttons for Apple and Google Calendar." },
+      ] },
+      { id: "stop-sharing", name: "Change who can see a budget", names: ["stop sharing a budget", "remove someone from my budget", "make someone view only", "turn off can edit"], read: "can-edit", steps: [
+        { part: "sharing", says: "Tap Sharing, then Shared Users. Turn off someone's Can Edit, or take them off." },
+      ] },
+      { id: "business-mode", name: "Turn on Business Mode", names: ["turn on business mode", "use this for my business"], read: "business-mode", steps: [
+        { part: "business", says: "Under Budgets, tap Business Mode beside the budget." },
+      ] },
+    ],
+    tour: ["budgets", "fractals", "links", "sharing", "calendars", "sheets", "help"],
+  },
+  {
+    guide: "Using Settings", page: "settings", name: "Settings", names: ["settings", "preferences", "options", "my account"], read: "settings",
+    says: "Reminders, home screen icons, the style and theme, sounds, signing in, and your account.",
+    parts: [
+      { id: "reminders", name: "Reminders", names: ["reminders", "notifications", "daily update", "low balance warning", "reminder time"], says: "Turns reminders on for this device or your calendar app, and picks what gets one and when.", ...setting("budgetGroup", "reminderCard", "reminderHeading") },
+      { id: "kitchen", name: "Kitchen Settings", names: ["kitchen settings", "low food", "expiring food", "pantry switches"], says: "Whether meals use up the Pantry, what goes on the Shopping list by itself, and what shows in orange.", ...setting("budgetGroup", "recipesCard", "recipesSettingsHeading") },
+      { id: "icons", name: "Home Screen Icons", names: ["home screen icons", "turn off my icons", "full editing", "show balances", "lost phone icon"], says: "What your icons can show and do, and turning them all off.", ...setting("budgetGroup", "iconsCard", "iconsHeading") },
+      { id: "outside", name: "Outside Apps", names: ["outside apps", "api key", "key for another app", "revoke a key"], says: "Makes a key that lets another app use your budget, and takes one back.", ...setting("budgetGroup", "outsideCard", "outsideHeading") },
+      { id: "theme", name: "Style And Theme", names: ["theme", "dark mode", "colors", "style", "modern", "classic", "old look", "new look", "custom theme"], says: "The style (Modern or Classic) is where everything is. The theme is the colors, and New Custom Theme makes your own.", ...setting("lookGroup", "themeView", "themeHeading") },
+      { id: "tabs", name: "Front Page Tabs", names: ["front page tabs", "dock pages", "change my tabs", "pick the tabs"], says: "Picks the three pages beside Home.", ...setting("lookGroup", "tabsView", "tabsHeading") },
+      { id: "language", name: "Language And Dates", names: ["language", "date format", "day first", "clock"], says: "How dates and times are written.", ...setting("lookGroup", "languageView", "languageHeading") },
+      { id: "sounds", name: "Sounds", names: ["sounds", "music", "mute", "turn off the sound"], says: "The sounds for what you tap, and the music, each with its own volume.", ...setting("lookGroup", "soundView", "soundHeading") },
+      { id: "motion", name: "Reduced Motion", names: ["reduced motion", "animations", "too much movement", "waves", "turn off animations"], says: "Holds things still on this device.", ...setting("lookGroup", "motionView", "motionHeading") },
+      { id: "email", name: "Email", names: ["email", "change my email", "verify my email", "add an email", "default email"], says: "Your emails: add one, verify it, and pick which gets password reset links.", ...setting("signInGroup", "email", "emailHeading") },
+      { id: "password", name: "Password", names: ["password", "change my password", "new password"], says: "Changes your password. Your other devices are signed out.", ...setting("signInGroup", "passwordCard", "passwordHeading") },
+      { id: "passkeys", name: "Passkeys", names: ["passkeys", "passkey", "face id", "fingerprint", "touch id", "windows hello"], says: "Lets you sign in with your face, your fingerprint, or your device's PIN.", ...setting("signInGroup", "passkeysCard", "passkeyHeading") },
+      { id: "devices", name: "Signed-In Devices", names: ["signed in devices", "sign out everywhere", "lost phone", "log out other devices"], says: "Where you're signed in, and signing out everywhere at once.", ...setting("signInGroup", "devicesCard", "devicesHeading") },
+      { id: "device-name", name: "Device Name", names: ["device name", "name this device"], says: "What Change Logs calls this device.", ...setting("signInGroup", "deviceNameView", "deviceNameHeading") },
+      { id: "data", name: "Your Data And Privacy", names: ["my data", "download my data", "backup", "upload a backup", "analytics", "export"], says: "Downloads a copy of everything, and brings one back.", ...setting("accountView", "privacyCard", "privacyHeading") },
+      { id: "delete", name: "Delete Account", names: ["delete my account", "close my account", "delete account"], says: "Deletes your account and everything in it, for good. It asks for your password.", ...setting("accountView", "deleteCard", "deleteHeading") },
+      { id: "updates", name: "Updates", names: ["updates", "whats new", "version", "coming next"], says: "What's new in each version, and what's coming next.", at: "#updatesHeading" },
+      { id: "help", name: "Settings Help", names: ["help", "question mark"], says: "Everything in Settings, explained.", at: "#helpView", open: HELP },
+    ],
+    howTos: [
+      { id: "add-reminders", name: "Turn reminders on or off", names: ["turn off notifications", "stop the reminders", "turn on reminders", "turn on notifications", "get notified about bills", "get a daily reminder", "warn me when im low"], read: "how-add-reminders", steps: [
+        { part: "reminders", says: "Open Budget And Calendar, then Reminders. Notifications On This Device and the Calendar Link each turn on and off there, with what gets a reminder under them." },
+      ] },
+      { id: "change-look", name: "Change the theme, or switch between Modern and Classic", names: ["change the theme", "turn on dark mode", "go back to the old look", "switch to classic", "switch to modern", "change the colors", "make my own theme"], read: "how-change-look", steps: [
+        { part: "theme", says: "Open Look And Feel, then Style And Theme. Tap a style, and any theme for its colors." },
+      ] },
+      { id: "change-tabs", name: "Pick the pages beside Home", names: ["change my tabs", "change the dock", "put taxes on my dock", "pick my tabs"], read: "settings", steps: [
+        { part: "tabs", says: "Open Look And Feel, then Front Page Tabs, and pick your three. They're the same on every device." },
+      ] },
+      { id: "stop-motion", name: "Stop things from moving", names: ["turn off animations", "stop the waves", "less motion", "its making me dizzy"], read: "reduced-motion", steps: [
+        { part: "motion", says: "Open Look And Feel, then Reduced Motion, and turn it on." },
+      ] },
+      { id: "add-passkey", name: "Sign in with your face or fingerprint", names: ["set up a passkey", "sign in with face id", "use my fingerprint", "turn on passkeys"], read: "passkeys", steps: [
+        { part: "passkeys", says: "Open Signing In And Devices, then Passkeys, and turn it on. It asks for your password once." },
+      ] },
+      { id: "change-password", name: "Change your password", names: ["change my password", "make a new password", "reset my password"], read: "account-security", steps: [
+        { part: "password", says: "Open Signing In And Devices, then Password. Type the old one, then the new one." },
+      ] },
+      { id: "sign-out-all", name: "Sign out of a lost phone", names: ["sign out everywhere", "i lost my phone", "log out my other devices", "turn off a lost phones icons"], read: "account-security", steps: [
+        { part: "devices", says: "Open Signing In And Devices, then Signed-In Devices, and tap Sign Out Everywhere. It stops your home screen icons too." },
+      ] },
+      { id: "save-copy", name: "Save a copy of everything", names: ["download my data", "back up my budget", "export my budget", "save a copy", "restore a backup"], read: "how-save-copy", steps: [
+        { part: "data", says: "Open Your Account, then Your Data And Privacy, and tap Download My Data. Upload A Backup, under it, brings one back." },
+      ] },
+      { id: "delete-account", name: "Delete your account", names: ["delete my account", "close my account", "erase everything"], read: "settings", steps: [
+        { part: "data", says: "Download your data first, if you might want it." }, { part: "delete", says: "Open Your Account, then Delete Account. It can't be undone." },
+      ] },
+    ],
+    tour: ["reminders", "icons", "theme", "tabs", "sounds", "motion", "email", "passkeys", "data", "updates", "help"],
+  },
+  {
+    guide: "Using Menu", page: "menu", href: "/menu/", name: "Menu", names: ["menu", "the menu", "more pages"], read: "layouts",
+    says: "Every page that isn't one of your tabs, the home screen icons, and Logout.",
+    parts: [
+      { id: "money", name: "Money", names: ["money pages", "other pages", "all the pages", "calculators"], says: "Recurring Entries, Equity, the calculators, and Taxes, unless they're one of your tabs.", at: "#menuMoney", classic: { at: "#mainContent a.menuLink" } },
+      { id: "budget", name: "Your Budget", names: ["budgets page link", "change logs link"], says: "Budgets, Calendars & Spreadsheets, and Change Logs.", at: "#menuBudget", classic: { at: ["#mainContent a.menuLink", "Budgets"] } },
+      { id: "icons", name: "For Your Home Screen", names: ["home screen icons", "icon", "quick icons", "put it on my phone", "add to home screen"], says: "Icons for your phone that open with no login: Quick Budget, Quick Calendar, Quick Lists, and Snapshot.", at: "#menuIcons", classic: null },
+      { id: "settings", name: "Settings", names: ["settings link", "open settings"], says: "Goes to Settings.", at: ["#menuMore a.menuLink", "Settings"], classic: { at: ["#mainContent a.menuLink", "Settings"] } },
+      { id: "logout", name: "Logout", names: ["logout", "log out", "sign out"], says: "Signs you out on this device.", at: "#logoutButton" },
+      { id: "help", name: "Menu Help", names: ["help", "question mark"], says: "What's in the Menu, and how the pages are laid out.", at: "#helpView", open: HELP, classic: null },
+    ],
+    howTos: [
+      { id: "add-icon", name: "Put an icon on your phone's home screen", names: ["add an icon to my phone", "make a quick budget icon", "put it on my home screen", "add the app to my phone", "download the app", "install the app"], read: "how-add-icon", steps: [
+        { part: "icons", says: "Pick one under For Your Home Screen: Quick Budget, Quick Calendar, Quick Lists, or Snapshot.", classic: "Pick one: Quick Budget and Quick Calendar are buttons on Home, Quick Lists is on Lists, and Snapshot has Add To Home Screen." }, { says: "Pick its picture and colors, then follow the steps for your phone." },
+      ] },
+      { id: "sign-out", name: "Sign out", names: ["log out", "sign out", "log off"], read: "account-security", steps: [
+        { part: "logout", says: "Tap Logout, at the bottom of the Menu.", classic: "Tap Logout, at the top of any page." },
+      ] },
+    ],
+    tour: ["money", "budget", "icons", "settings", "logout", "help"],
+  },
+  {
+    // (The icons' own pages, and Login, can't be shown to someone signed in: their parts are told in words)
+    guide: "Using Quick Budget", page: "quick", href: "/quick.html", name: "Quick Budget", names: ["quick budget", "quick entry", "home screen icon"], read: "quick-entry",
+    says: "An icon for your phone's home screen that adds an entry with no login.",
+    parts: [
+      { id: "form", name: "Its form", names: ["add from my phone", "quick entry form", "add an entry with no login"], says: "Fill it in like New Entry, or tap a prism, then tap Add Entry. It joins your budget the next time Prismal Planning opens on that device." },
+      { id: "waiting", name: "Waiting", names: ["waiting", "waiting entries", "entries that didnt join"], says: "Lists the entries that haven't joined your budget yet, to change or delete." },
+      { id: "prisms", name: "Prisms", names: ["prisms", "prism on the icon", "add a prism"], says: "Entries you add often. Add Prism saves one, and tapping it fills the form in." },
+      { id: "customize", name: "Customize", names: ["customize", "change the icons theme", "icons colors", "icons style", "change the icon"], says: "At the bottom of the icon's own page: its theme and its style. The picture on your home screen is set when the icon's made, so for another one, make the icon again and delete the old one." },
+    ],
+    howTos: [
+      { id: "make-icon", name: "Make a Quick Budget icon", names: ["make a quick budget icon", "add quick budget to my phone", "set up quick budget"], read: "how-add-icon", steps: [
+        { says: "Tap Menu, then Quick Budget, under For Your Home Screen.", classic: "Tap Quick Budget, on Home." }, { says: "Pick its picture and colors, then follow the steps for your phone." },
+      ] },
+      { id: "icon-look", name: "Change how an icon looks", names: ["change an icon", "change the icons picture", "give an icon another theme", "icon looks wrong"], read: "icon-looks", steps: [
+        { says: "Open the icon, and scroll to Customize at the bottom for its theme and style." }, { says: "For another picture, make the icon again with the picture you want, then delete the old one from your home screen." },
+      ] },
+    ],
+    tour: ["form", "waiting", "prisms", "customize"],
+  },
+  {
+    guide: "Using Quick Calendar", page: "quickcal", href: "/quickcal.html", name: "Quick Calendar", names: ["quick calendar", "calendar icon"], read: "quick-calendar",
+    says: "An icon for your phone's home screen that opens your calendar with no login.",
+    parts: [
+      { id: "calendar", name: "Its calendar", names: ["calendar on my phone", "see my calendar with no login"], says: "Five weeks of your calendar, moved like Home's. It never shows your budget's money." },
+      { id: "entries", name: "An entry on it", names: ["change an entry on the icon", "delete an entry there", "full editing", "dashed edge"], says: "Tap an entry to change it, or hold it down for more. One with a dashed edge hasn't joined your calendar yet." },
+      { id: "shards", name: "Shards", names: ["shards", "a shard", "saved calendar entries"], says: "Calendar entries you add often. Tapping one fills New Entry in." },
+      { id: "customize", name: "Customize", names: ["customize", "calendar icons theme"], says: "At the bottom of the icon's own page: its theme and its style." },
+    ],
+    howTos: [
+      { id: "make-icon", name: "Make a Quick Calendar icon", names: ["make a quick calendar icon", "put my calendar on my phone", "set up quick calendar"], read: "how-add-icon", steps: [
+        { says: "Tap Menu, then Quick Calendar, under For Your Home Screen.", classic: "Tap Quick Calendar, on Home." }, { says: "Pick its picture and colors, then follow the steps for your phone." },
+      ] },
+    ],
+    tour: ["calendar", "entries", "shards", "customize"],
+  },
+  {
+    guide: "Using Quick Lists", page: "quicklists", href: "/quicklists.html", name: "Quick Lists", names: ["quick lists", "lists icon"], read: "quick-lists",
+    says: "An icon for your phone's home screen that opens your lists with no login.",
+    parts: [
+      { id: "lists", name: "Its lists", names: ["lists on my phone", "check things off on my phone", "shopping list icon"], says: "Your lists, changed like the Lists page. Each change is saved right away, and there's no Undo." },
+      { id: "offline", name: "With no connection", names: ["offline", "no signal", "no connection", "wont let me change it"], says: "It shows the lists as they were, and they can be changed again once you're back online." },
+      { id: "customize", name: "Customize", names: ["customize", "lists icons theme"], says: "At the bottom of the icon's own page: its theme and its style." },
+    ],
+    howTos: [
+      { id: "make-icon", name: "Make a Quick Lists icon", names: ["make a quick lists icon", "put my shopping list on my phone", "set up quick lists"], read: "how-add-icon", steps: [
+        { says: "Tap Menu, then Quick Lists, under For Your Home Screen.", classic: "Tap Quick Lists, on Lists." }, { says: "Pick its picture and colors, then follow the steps for your phone." },
+      ] },
+    ],
+    tour: ["lists", "offline", "customize"],
+  },
+  {
+    guide: "Using How It Works", page: "how", href: "/how-it-works.html", name: "How Prismal Planning Works", names: ["how it works", "guide", "manual", "instructions"], read: "overview",
+    says: "Every page, feature, and rule, explained in full.",
+    parts: [
+      { id: "how-to", name: "Step by step", names: ["step by step", "how to do things", "instructions", "tutorial"], says: "The things people do most, one step at a time, in both styles.", link: "how-to" },
+      { id: "glossary", name: "Glossary", names: ["glossary", "what words mean", "terms"], says: "What each of the site's own words means.", link: "glossary" },
+      { id: "faq", name: "Common questions", names: ["common questions", "faq", "questions"], says: "What people ask most, answered.", link: "faq" },
+      { id: "limits", name: "Limits at a glance", names: ["limits", "how many can i have", "maximum"], says: "How many of each thing you can have.", link: "limits" },
+    ],
+    howTos: [],
+    tour: ["how-to", "faq", "glossary", "limits"],
+  },
+  {
+    guide: "Using Privacy and Terms", page: "privacy", href: "/privacy%20and%20terms.html", name: "Privacy Policy & Terms", names: ["privacy policy", "terms", "terms of use", "privacy page"], read: "",
+    says: "What's kept about you, what's shared, and the rules for using the site.",
+    parts: [
+      { id: "policy", name: "The Privacy Policy", names: ["privacy policy", "whats kept", "whats shared", "do you sell my data", "my information"], says: "What's kept about you, why, who else ever sees any of it, and how to have it deleted." },
+      { id: "terms", name: "The Terms of Use", names: ["terms of use", "terms of service", "rules"], says: "The rules for using the site, and what it does and doesn't promise." },
+      { id: "contact", name: "Reaching us", names: ["contact", "email you", "reach you", "customer service", "support", "get in touch"], says: "Write to admin@prismalplanning.org. The address is at the bottom of every page too." },
+    ],
+    howTos: [],
+    tour: ["policy", "terms", "contact"],
+  },
+  {
+    guide: "Using Login", page: "login", href: "/login.html", name: "Login", names: ["login", "log in page", "sign in page", "sign in", "create an account"], read: "login",
+    says: "Signing in, making an account, and getting back in when you forgot your password.",
+    parts: [
+      { id: "sign-in", name: "Signing in", names: ["sign in", "log in", "username"], says: "Type your username or email and your password, or tap Sign In With A Passkey." },
+      { id: "new", name: "New Account", names: ["new account", "sign up", "create an account", "register", "make my wife an account"], says: "Tap New Account? on Login. It's free, for people 18 and older." },
+      { id: "forgot", name: "Forgot Password", names: ["forgot password", "reset my password", "cant get in", "locked out"], says: "Tap Forgot Password? on Login, and a link to make a new one goes to your Default email." },
+    ],
+    howTos: [
+      { id: "get-back-in", name: "Get back in when you forgot your password", names: ["forgot my password", "reset my password", "i cant log in", "get back into my account"], read: "account-security", steps: [
+        { part: "forgot", says: "On Login, tap Forgot Password? and type your username or email." }, { says: "Open the link in the email it sends to your Default email, and make a new password." },
+      ] },
+      { id: "sign-up", name: "Make an account", names: ["make an account", "sign up", "create an account for someone"], read: "login", steps: [
+        { part: "new", says: "Sign out first if you're signed in. Then on Login, tap New Account? and fill it in." }, { says: "Tap the link in the email it sends, to verify your address." },
+      ] },
+    ],
+    tour: ["sign-in", "new", "forgot"],
+  },
 ]);

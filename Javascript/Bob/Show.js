@@ -25,11 +25,12 @@ export function find(at) {
   return [...document.querySelectorAll(css)].find(el => showing(el) && (!words || [el.textContent, el.getAttribute("aria-label")].some(text => plain(text).startsWith(plain(words))))) || null;
 }
 
-// Where a part is in this style: { at, open, page }, or null when the style doesn't have it (page: one it's on instead)
+// Where a part is in this style: { at, open, page }, or null when the style doesn't have it, or it's only told in words
+// (page: one it's on instead)
 export function placeOf(part, style) {
-  if (part[style] === null) return null;
-  const { at = part.at, open = part.open || [], page = part.page } = part[style] || {};
-  return { at, open, page };
+  if (part?.[style] === null) return null;
+  const { at = part?.at, open = part?.open || [], page = part?.page } = part?.[style] || {};
+  return at ? { at, open, page } : null;
 }
 
 // The windows a part can be in, each with what closes it
@@ -64,10 +65,14 @@ export async function reveal(part, style, { wait = 5000, smooth = false } = {}) 
   // (What an earlier part opened would be over this one)
   if (mine.length && !mine.some(([box]) => find(place.at)?.closest(box))) await leave();
   const before = openNow().map(([box]) => box);
-  for (const step of place.open) {
-    const opener = await until(() => find(place.at) || find(step), wait);
-    if (!opener || find(place.at)) break;
-    opener.click();
+  // (From the furthest along that's showing: the ones before it are done already, and another tap could undo them. A fold
+  // that's open stays open: a tab keeps the ones a person opened)
+  for (let next = 0; next < place.open.length && !find(place.at);) {
+    const step = await until(() => find(place.at) ? "there" : place.open.map((opener, at) => at >= next && find(opener) ? at + 1 : 0).reduce((most, at) => Math.max(most, at), 0), wait);
+    if (!step || step === "there") break;
+    const opener = find(place.open[step - 1]);
+    if (opener?.getAttribute("aria-expanded") !== "true") opener?.click();
+    next = step;
   }
   let el = await still(place.at, wait);
   mine.push(...openNow().filter(([box]) => !before.includes(box) && !mine.some(([one]) => one === box)));

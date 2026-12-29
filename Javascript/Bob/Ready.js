@@ -1,9 +1,11 @@
 // What some of Ask Bob's tools need that his page doesn't have until they're asked: the calendar, the year's tax figures,
 // the site's updates, what How It Works says, his reference, and what an answer's cards are drawn with. Each is brought in the first time
 // it's needed, and only reads.
-//   const found = await ready("Home/Calendar", { question, pages });
-//     the tool's id (index.json); pages(question) is his worker's read(), what the site's pages say about the question
-//     found: { pages, updates, knows, daysOff } for the tool's run(), each only for the tools that use it
+//   const found = await ready("Home/Calendar", { way, question, pages, places });
+//     the tool's id and the way it was asked (index.json); pages(question) is his worker's read(), what the site's pages say
+//     about the question, and places(question, page) its place(), the parts and how-tos nearest it
+//     found: { pages, places, updates, knows, daysOff } for the tool's run(), each only for the tools that use it
+//     places: { page (those of the page whose guide was picked), all (any page's) }
 //     knows: Reference.js's { words, pairs, figures (each one's work by its id), site }; daysOff(from, to): Holidays.js's
 //   await readyCards(answer.cards);      before they're drawn (SnapshotCards.make, Snapshot Page.js)
 //   await holidays(from, to);            the holidays' days, which Details.js knows their names by
@@ -59,13 +61,18 @@ export async function holidays(from, to) {
   return await script("Holidays", () => !!window.Holidays) ? Holidays.between(from, to) : [];
 }
 
-export async function ready(tool, { question = "", pages = null } = {}) {
+export async function ready(tool, { way = "", question = "", pages = null, places = null } = {}) {
   const found = {};
   if (tool === "Home/Calendar") await calendar();
   if (tool.startsWith("Taxes/")) await taxes();
   if (tool === "Settings/What's new") found.updates = await updates();
   if (/^(How It Works\/How it works|Money basics\/Words)$/.test(tool) && pages) found.pages = await pages(question).catch(() => null);
   if (/^(Money basics|Page guides)\//.test(tool)) found.knows = await knows();
+  if (tool === "Page guides/Guide" && places) {
+    const mine = way === "Page guides/Changing an icon" ? "quick" : found.knows?.site.find(one => way === `Page guides/${one.guide}`)?.page;
+    const [page, all] = await Promise.all([mine ? places(question, mine) : [], places(question)].map(asked => Promise.resolve(asked).catch(() => [])));
+    found.places = { page, all };
+  }
   if (tool === "Money basics/Date math") found.daysOff = await script("Holidays", () => !!window.Holidays) ? window.Holidays.daysOff : null;
   return found;
 }

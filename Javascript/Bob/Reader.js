@@ -11,7 +11,7 @@
 //   reads.ask(question, meaning)  { sure, passages: [3 of them, the nearest first] }. sure is false when the page doesn't seem
 //                                 to say
 //   reads.word(question)          the glossary's entry for a word named in it, or null
-//   reads.place(question, meaning, page)  the parts and how-tos nearest it: [{ page, kind, id, near }], of that page alone
+//   reads.place(question, meaning, page)  the 8 parts and how-tos nearest it: [{ page, kind, id, near }], of that page alone
 //                                 when it's given
 // A passage comes as { page, address, name, heads, text }: address goes right to it, and text is its paragraphs.
 
@@ -112,7 +112,7 @@ export function reader(known, { rows, layer }, { stem, wordsOf }) {
     return null;
   }
 
-  const place = (question, from, page = null) => nearest(question, from, one => !isPassage(one) && (page === null || one.page === page)).slice(0, 3)
+  const place = (question, from, page = null) => nearest(question, from, one => !isPassage(one) && (page === null || one.page === page)).slice(0, 8)
     .map(({ one, near }) => ({ page: one.page, kind: one.kind, id: one.id, near }));
 
   return { meaning, ask, word, place };

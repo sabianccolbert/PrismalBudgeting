@@ -133,6 +133,15 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
     reminders: [...[...remindedEntries().values()].map(one => ({ title: one.title, date: one.date, words: reminderWords(one.days) })), ...listReminders(addDays(today, 365)).map(one => ({ title: one.title, date: one.date, words: reminderWords([one.days]) }))].sort((a, b) => a.date - b.date)
   }));
 
+  // ---- The site itself ----
+
+  // { style ("modern" or "classic"), tabs (the pages beside Home, and Home, as this account picked them), business (whether
+  // Business Mode is on, so its page is in the Menu), address(page) (its address, or "") }
+  const site = () => once("site", () => ({
+    style: typeof STYLE === "undefined" ? "modern" : STYLE, tabs: typeof BUDGET_TABS === "undefined" ? ["home", "recipes", "lists", "bob"] : [...BUDGET_TABS], business: businessOn(),
+    address: (page) => (typeof PAGE_INFO === "undefined" ? "" : PAGE_INFO[page]?.href || "")
+  }));
+
   // ---- A year's taxes ----
 
   // { year (the plan's: this year in December, else the last), now (this calendar year), years (the ones there are figures
@@ -164,5 +173,5 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
   // Amounts without cents when there are none ("$16,100"): tax figures and a year's pay are said this way
   const whole = (amount) => (Number.isInteger(cents(amount)) ? `${amount < 0 ? "-" : ""}$${Math.abs(cents(amount)).toLocaleString("en-US")}` : read.money(amount));
 
-  return Object.assign(read, { calendar, equity, pay, gems, business, kitchen, lists, changes, setup, taxes, named, alike, few, whole, aMonth });
+  return Object.assign(read, { calendar, equity, pay, gems, business, kitchen, lists, changes, setup, site, taxes, named, alike, few, whole, aMonth });
 }

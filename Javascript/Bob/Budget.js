@@ -8,7 +8,7 @@
 //                                                           pages)
 // A tool has sections, so nobody gets all of it at once: each way of asking it (index.json), and a way with a lot in it has
 // smaller ones of its own. named(list) gives the ones a question names (Matcher.js sectionsNamed), or the one a button did.
-// A tool answers with { understood, text, cards, offers, figures, ask, links, suggest, fresh }:
+// A tool answers with { understood, text, cards, offers, figures, ask, links, show, suggest, fresh }:
 //   understood  what he took the question to mean, with the days he used
 //   text        six lines at most: what was asked first, then what's near it
 //   cards       up to three: { type, ref } is one of Snapshot's, { type: "entries", title, entries } a list of entries, and
@@ -18,6 +18,8 @@
 //   figures     the numbers in it, for a follow-up and for the tests
 //   ask         with what there is to say, the one thing that's missing: { says }
 //   links       pages of the site, or official ones, that have more: [{ name, url }]
+//   show        what Show Me opens: { page, url, kind ("part", "how", or "tour"), id }, one of Reference.js's SITE (Show.js
+//               finds it on the page, a step at a time)
 //   suggest     true when there's nothing he can do with it yet: the card has Suggest This, with what was asked
 //   fresh       true when the conversation starts over
 // It imports nothing, for the same reason as Matcher.js.
