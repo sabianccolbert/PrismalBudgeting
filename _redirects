@@ -1,0 +1,27 @@
+# The addresses that show a page without naming its file. Every page has a line here, so an address typed without .html
+# still opens it
+/ /index.html 200
+/menu /menu/ 301
+/menu/ /menu/index.html 200
+/bob-test /bob-test.html 200
+/how-it-works /how-it-works.html 200
+/index /index.html 200
+/login /login.html 200
+/menu/accounts /menu/accounts.html 200
+/menu/bob /menu/bob.html 200
+/menu/business /menu/business.html 200
+/menu/calculator /menu/calculator.html 200
+/menu/index /menu/index.html 200
+/menu/lists /menu/lists.html 200
+/menu/logs /menu/logs.html 200
+/menu/payments /menu/payments.html 200
+/menu/recipes /menu/recipes.html 200
+/menu/recurring /menu/recurring.html 200
+/menu/spreadsheets /menu/spreadsheets.html 200
+/menu/taxes /menu/taxes.html 200
+/privacy%20and%20terms /privacy%20and%20terms.html 200
+/quick /quick.html 200
+/quickcal /quickcal.html 200
+/quicklists /quicklists.html 200
+/settings /settings.html 200
+/snapshot /snapshot.html 200

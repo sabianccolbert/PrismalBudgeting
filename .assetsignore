@@ -1,0 +1,7 @@
+# Files in this folder that aren't part of the site
+.*
+_tools
+CNAME
+wrangler.jsonc
+node_modules
+real2.html

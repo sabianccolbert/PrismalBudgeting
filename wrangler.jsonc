@@ -1,0 +1,12 @@
+{
+  // How Cloudflare serves this site: the files as they are, with nothing to build
+  "name": "prismal-planning",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": false, // Only prismalplanning.org shows the live site
+  "preview_urls": true, // A branch can be tried at an address of its own first
+  "assets": {
+    "directory": "./",
+    "html_handling": "none", // Pages keep their .html addresses, which home screen icons and emailed links use
+    "not_found_handling": "404-page"
+  }
+}
