@@ -5753,6 +5753,31 @@ html.lessMotion .calculatorForm.prismFlash {
   }
 }
 
+/* Help Bob Learn: its switch, and what it sends */
+.askHelps {
+  display: grid;
+  gap: 0.4em;
+}
+
+.askSetup .askHelps {
+  padding: 0.8em 0.9em;
+  text-align: left;
+  border: 1px solid var(--GLASS_LINE);
+  border-radius: 14px;
+}
+
+.askHelps .checkboxField {
+  margin: 0;
+}
+
+.askHelps p {
+  margin: 0;
+}
+
+.askHelps + .askOption {
+  margin-top: 18px;
+}
+
 /* (His Options: what each one does, then its button) */
 .askOption {
   display: grid;

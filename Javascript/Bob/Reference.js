@@ -370,7 +370,7 @@ export const SITE = freeze([
     says: "Ask Bob, and what to keep in mind, worked out from your budget: your goals, your wavelengths, the tracker, and Bob's tips.",
     parts: [
       { id: "ask", name: "Ask Bob", names: ["ask bob", "talk to bob", "chat with bob", "the question box", "bobs chat"], says: "Type a question in your own words, or tap Search to find what you typed in your entries.", at: "#askBob" },
-      { id: "ask-options", name: "Ask Bob's Options", names: ["ask bobs options", "bobs settings"], says: "Start Over clears the conversation, and Remove The Download takes Bob's download off this device.", at: "#askOptions" },
+      { id: "ask-options", name: "Ask Bob's Options", names: ["ask bobs options", "bobs settings", "help bob learn"], says: "Start Over clears the conversation, Help Bob Learn is a switch, and Remove The Download takes Bob's download off this device.", at: "#askOptions" },
       { id: "highlights", name: "Bob's Highlights", names: ["highlights", "bobs highlights", "quick look"], says: "A line from each of Bob's cards that's on. A red-orange one needs a look.", at: "#bobTop" },
       { id: "bits", name: "Bob's Bits", names: ["bobs bits", "bobs cards", "tips", "turn on a card"], says: "A row for each of Bob's cards. Tap one to see what it's for, and to turn it on or off. They start off.", at: "#bobCardsCard" },
       { id: "goals", name: "Goals", names: ["goals", "goal", "my goals", "savings goal", "new goal"], says: "Amounts for In Bank, the Total, or an Equity account to reach. Tap it to open it. Once it's on, New Goal is in it.", at: "#goalsRow" },
@@ -406,6 +406,12 @@ export const SITE = freeze([
       ] },
       { id: "start-over", name: "Clear your conversation with Bob", names: ["clear our conversation", "delete the chat with bob", "erase what i asked bob"], read: "bob-page", steps: [
         { part: "ask-options", says: "Tap Options, beside Ask Bob, then Start Over. Closing the tab or signing out clears it too." },
+      ] },
+      { id: "help-bob", name: "Turn Help Bob Learn on or off", names: ["turn off help bob learn", "stop sending my questions", "stop bob sending things", "help bob learn", "let bob learn from me"], read: "bob-page", steps: [
+        { part: "ask-options", says: "Tap Options, beside Ask Bob. Help Bob Learn is a switch, for your account on this device." },
+      ] },
+      { id: "forget-learned", name: "Have Bob forget what he learned", names: ["forget what you learned", "forget what i taught you", "make bob forget", "reset what bob learned"], read: "bob-page", steps: [
+        { part: "ask-options", says: "Tap Options, beside Ask Bob, then Forget What You Learned. It's there once you've picked an answer for him." },
       ] },
       { id: "remove-bob", name: "Take Bob's download off this device", names: ["remove bobs download", "delete bobs download", "uninstall bob", "free up the space bob takes"], read: "bob-page", steps: [
         { part: "ask-options", says: "Tap Options, beside Ask Bob, then Remove The Download. You can get it again any time." },

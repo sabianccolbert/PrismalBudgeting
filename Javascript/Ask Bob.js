@@ -1,7 +1,7 @@
 // Ask Bob: the first card on Bob's page (menu/bob.html #askBob), where someone asks him in their own words, or searches
 // their entries. What he says comes from his tools (Bob Tools/), and which tool a question is for from his sentence model
-// (Bob/Worker.js, in a thread of its own). Nothing here changes the budget, and only two buttons send anything: Suggest
-// This, and Help Bob Learn, once it's been answered (see SENDING).
+// (Bob/Worker.js, in a thread of its own). Nothing here changes the budget, and only two things send anything: Suggest This,
+// and Help Bob Learn, once it's been answered (see LEARNING and SENDING).
 //
 // A message, step by step:
 //   1. hear()     which tool it's for, and the details in it (Bob/Matcher.js's conversation): in the worker, or before his
@@ -14,8 +14,9 @@
 // tab closes or the account signs out (Layout.js clearTabData).
 //
 // A turn is { said (what the person asked), blocks: [...] }, and a block is one of these, as kept:
-//   { kind: "answer", way, tool, asked, near, sure, section, ...what the tool gave }   (right: what they said of it)
-//   { kind: "choices", lead, asked, ways, details, none }                              (closed: none of them was it)
+//   { kind: "answer", way, tool, asked, near, sure, section, ...what the tool gave }   (right: what they said of it, and taught: they
+//                                                                                      picked it for one like this before)
+//   { kind: "choices", lead, asked, ways, details, none, unsure }                      (closed: none of them was it)
 //   { kind: "search", words, count, spent, got, some, note }
 //   { kind: "parts", parts }                                                           the rest of what one message asked
 //   { kind: "note", text, retry }
@@ -149,6 +150,7 @@
     mine.onmessage = ({ data }) => { if (worker === mine) heardFrom(data, again); };
     mine.postMessage({ files: Object.fromEntries(Object.entries(FILES).map(([name, file]) => [name, assetUrl(file)])), index: made.index });
     await tellBudget(made);
+    worker?.postMessage({ lessons: lessonsOf(made) });
   }
 
   async function heardFrom(data, again) {
@@ -239,9 +241,10 @@
     const was = state;
     state = now;
     card.dataset.bob = now;
+    showHelps();
     // (Starting from what's kept here takes a moment, and says nothing unless a question is waiting)
     const says = {
-      needed: ["First, I need a one-time download, so I can understand questions in your own words. It stays on this device, and I work out what you mean right here.", button(`Download (${DOWNLOAD_MB} MB)`, () => { box.focus({ preventScroll: true }); startBob(); }, "primary"), "Until then, Search works, and I go by a question's words alone."],
+      needed: ["First, I need a one-time download, so I can understand questions in your own words. It stays on this device, and I work out what you mean right here.", button(`Download (${DOWNLOAD_MB} MB)`, () => { box.focus({ preventScroll: true }); if (helps() === undefined) setHelps(setup.querySelector(".askHelps input").checked); startBob(); }, "primary"), "Until then, Search works, and I go by a question's words alone."],
       downloading: ["Downloading what I need. You can keep using this page.", el("progress"), ""],
       failed: ["I couldn't get ready. Check your connection, then try again.", button("Try Again", () => startBob(), "primary"), "Until then, Search works, and I go by a question's words alone."],
       old: ["This browser can't run the part of me that understands whole questions. Updating it may help.", null, "Search works, and I go by a question's words alone."]
@@ -255,7 +258,7 @@
       control.value = 0;
       control.setAttribute("aria-label", "Bob's download");
     }
-    setup.replaceChildren(el("p", "", text), ...(control ? [control] : []), el("p", "askSetupNote askSmall", note));
+    setup.replaceChildren(el("p", "", text), ...(now === "needed" && helps() === undefined ? [helpsPart(startsOn())] : []), ...(control ? [control] : []), el("p", "askSetupNote askSmall", note));
   }
   const mb = (bytes) => (bytes / 1e6).toFixed(1);
 
@@ -336,19 +339,19 @@
   }
 
   // One question, matched to a tool, or to a few, or to none
-  async function matched(blocks, made, { does, tools = [], near = [], sure, details = [], byWords: words }, text) {
+  async function matched(blocks, made, { does, tools = [], near = [], sure, details = [], taught = false, byWords: words }, text) {
     const others = near.filter(way => !UNOFFERED.test(way));
-    if (does === "run") return answer(blocks, made, { way: tools[0], asked: text, details: details[0], near: others, sure });
+    if (does === "run") return answer(blocks, made, { way: tools[0], asked: text, details: details[0], near: others, sure, taught });
     const ways = [...new Set([...tools.filter(way => !UNOFFERED.test(way)), ...others])].slice(0, tools.length);
     if (!ways.length) {
       blocks.push({ kind: "note", text: [words ? "I can't tell what that's about from its words alone." : "I can't do that yet."] });
       return answer(blocks, made, { way: ABLE, asked: "what can you do", about: text });
     }
-    return blocks.push({ kind: "choices", lead: does === "ask" ? "Did you mean one of these?" : "I can't do that yet. These come nearest:", none: does !== "ask", asked: text, ways, details: ways.map(way => details[tools.indexOf(way)] || null) });
+    return blocks.push({ kind: "choices", unsure: !words, lead: does === "ask" ? "Did you mean one of these?" : "I can't do that yet. These come nearest:", none: does !== "ask", asked: text, ways, details: ways.map(way => details[tools.indexOf(way)] || null) });
   }
 
   // A tool's answer. section: the part of it a button asked for
-  async function answer(blocks, made, { way, asked: text, details = null, near = [], sure = true, section = "", about = "" }) {
+  async function answer(blocks, made, { way, asked: text, details = null, near = [], sure = true, taught = false, section = "", about = "" }) {
     const tool = made.index.tools[way]?.in || way, { last } = where();
     const [{ run }, found, [its]] = await Promise.all([import(assetUrl(`${TOOLS}/${tool}.js`)), made.ready.ready(tool, { way, question: text, pages: pagesOn, places: placesOn }), details ? [details] : read(made, text, [way])]);
     if (last) found.last = { asked: last.asked, way: last.way, tools: last.near };
@@ -356,14 +359,14 @@
     await made.ready.readyCards(given.cards || []);
     // (The same thing said twice reads like he didn't hear)
     const same = last?.kind === "answer" && last.way === way && last.understood === given.understood && last.text.join() === given.text.join();
-    const block = { kind: "answer", way, tool, asked: about || text, near: near.filter(one => one !== way), sure, section, ...given, ...(same ? { same } : {}) };
+    const block = { kind: "answer", way, tool, asked: about || text, near: near.filter(one => one !== way), sure, section, ...given, ...(same ? { same } : {}), ...(taught ? { taught } : {}) };
     blocks.push(block);
     return block;
   }
 
   // One of "Did you mean ...?", tapped or named
-  async function chosen(blocks, made, { asked: text, ways, details }, at) {
-    learn(text, ways[at]);
+  async function chosen(blocks, made, { asked: text, ways, details, unsure }, at) {
+    learn(text, ways[at], { unsure });
     return answer(blocks, made, { way: ways[at], asked: text, details: details?.[at], near: ways });
   }
 
@@ -509,7 +512,7 @@
     if (block.way === CRISIS || block.how) return void (more.childElementCount && box.append(more));
     if (block.sure === false && block.right === undefined) more.append(el("span", "askAsks", "Did I get that right?"), button("Yes", () => right(one, block)), button("No", () => notThat(one, block)));
     else if (block.right === true) more.append(el("span", "askAsks", "Good to know. I'll remember that."));
-    else if (block.right === undefined && !/^(About Bob|Can't do)\//.test(block.way)) more.append(button("Not What I Asked", () => notThat(one, block), "askQuiet"));
+    else if (block.right === undefined && (block.taught || !/^(About Bob|Can't do)\//.test(block.way))) more.append(button("Not What I Asked", () => notThat(one, block), "askQuiet"));
     if (block.suggest) more.append(suggestButton(one, block));
     if (more.childElementCount) box.append(more);
     drawSuggest(box, one, block);
@@ -642,21 +645,22 @@
   // =====================================================================
 
   function right(one, block) {
-    learn(block.asked, block.way);
+    learn(block.asked, block.way, { unsure: true });
     change(one, block, { right: true });
   }
   // (Typed, not tapped)
   function thank(blocks, block) {
-    learn(block.asked, block.way);
+    learn(block.asked, block.way, { unsure: true });
     block.right = true;
     showTurn(turns.find(one => one.blocks.includes(block)), { quiet: true });
     return blocks.push({ kind: "note", text: ["Good to know. I'll remember that."] });
   }
 
   // Not what they asked: his next nearest tools, for the same question
-  const others = (block) => ({ kind: "choices", lead: "Sorry about that. Was it one of these?", asked: block.asked, ways: block.near.slice(0, 3), details: [], closed: !block.near.length });
+  const others = (block) => ({ kind: "choices", lead: "Sorry about that. Was it one of these?", asked: block.asked, ways: block.near.slice(0, 3), details: [], closed: !block.near.length, unsure: block.sure === false });
   function wrong(blocks, block) {
     block.right = false;
+    learn(block.asked, "");
     showTurn(turns.find(one => one.blocks.includes(block)), { quiet: true });
     return blocks.push(others(block));
   }
@@ -664,11 +668,92 @@
     const next = others(block);
     one.blocks.splice(one.blocks.indexOf(block) + 1, 0, next);
     block.right = false;
+    learn(block.asked, "");
     change(one, next, {});
   }
 
-  // What someone picked for a question, or said was right
-  function learn() {}
+  //#endregion
+
+  // =====================================================================
+  // #region LEARNING
+  // =====================================================================
+  // Two ways, both from what someone picked for a question, or said was right:
+  //   - On this device, always: a question nearly the same goes to that tool from then on (Matcher.js's lessons). It's kept as
+  //     its meaning, not its words, for whoever uses this browser, through signing out (Layout.js DEVICE_SETTINGS)
+  //   - Help Bob Learn, once the account has answered it here, and while it's on: a question he wasn't sure about is sent with
+  //     the tool picked (the API's src/suggest.js keeps no name with it), its private details covered and its numbers and the
+  //     budget's own names taken out (Details.js nameless)
+
+  const LEARNED_KEY = "prismal_bob_learned", HELPS_KEY = "prismal_bob_helps";
+  const kept = (key) => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } };
+  const setKept = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }; // (No room, or a private window: nothing's kept)
+
+  // What's learned here: { model, lessons: [[way, its 384 numbers as letters]] }, for the model it was learned with
+  function lessonsOf({ index }) {
+    const { model, lessons } = kept(LEARNED_KEY) || {};
+    if (model !== index.matching.model || !Array.isArray(lessons)) return [];
+    return lessons.flatMap(([way, letters]) => { try { return [{ way, meaning: Int8Array.from(atob(letters), letter => letter.charCodeAt(0) << 24 >> 24) }]; } catch { return []; } }).filter(({ meaning }) => meaning.length === 384);
+  }
+  // A question goes to this way of asking from now on (with no way, what was learned about it is forgotten)
+  async function learn(text, way, { unsure = false } = {}) {
+    try {
+      const made = await files();
+      if (way && unsure) helpLearn(made, text, way);
+      const meaning = worker && (await tell({ mean: text }))?.meaning;
+      if (!meaning) return;
+      const before = lessonsOf(made), lessons = made.matcher.taught(before, meaning, way);
+      if (!way && lessons.length === before.length) return;
+      setKept(LEARNED_KEY, { model: made.index.matching.model, lessons: lessons.map(one => [one.way, btoa(String.fromCharCode(...new Uint8Array(one.meaning.buffer, one.meaning.byteOffset, 384)))]) });
+      worker?.postMessage({ lessons });
+    } catch (error) {
+      console.warn("Bob couldn't learn that:", error); // (The answer they picked still comes)
+    }
+  }
+  function forget() {
+    try { localStorage.removeItem(LEARNED_KEY); } catch {}
+    worker?.postMessage({ lessons: [] });
+    BudgetUI.showToast("Bob forgot what he learned on this device.");
+  }
+
+  // Whether this account helps Bob learn, on this device: true, false, or undefined before it's answered
+  const account = () => String(localStorage.getItem("prismal_username") || "").toLowerCase();
+  const helps = () => { const all = kept(HELPS_KEY); return all && Object.hasOwn(all, account()) ? all[account()] === true : undefined; };
+  function setHelps(on) {
+    setKept(HELPS_KEY, { ...kept(HELPS_KEY), [account()]: on });
+    setup.querySelector(".askHelps")?.remove();
+    showHelps();
+  }
+  // The switch starts on in the United States (by this device's time zone), and off anywhere else, where a switch that's
+  // already on may not count as a yes, and in a browser that asks sites not to track it
+  function startsOn() {
+    if (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || window.doNotTrack === "1") return false;
+    return /^(US\/.+|America\/(New_York|Chicago|Denver|Phoenix|Los_Angeles|Detroit|Boise|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Menominee|Puerto_Rico|Fort_Wayne|Indianapolis|Louisville|(Indiana|Kentucky|North_Dakota)\/.+)|Pacific\/(Honolulu|Johnston))$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+  }
+  // The switch, and what it sends
+  function helpsPart(on, onChange = null) {
+    const part = el("div", "askHelps"), label = el("label", "checkboxField"), input = el("input", "pillSwitch");
+    Object.assign(input, { type: "checkbox", checked: on });
+    input.setAttribute("role", "switch");
+    if (onChange) input.addEventListener("change", () => onChange(input.checked));
+    label.append(input, el("span", "", "Help Bob Learn"));
+    part.append(label, el("p", "askSmall", `When I'm not sure what you mean, this sends Prismal Planning that one question and the answer you picked, so I can learn from it. It goes without your name or anything from your budget: numbers, and names from your budget, are taken out first.${onChange ? "" : " You can change this any time in Options."}`));
+    return part;
+  }
+  // Asked over the box, until it's answered. (Before his download, it's asked with that: showState)
+  const helpsAsk = card.querySelector("#askHelps");
+  function showHelps() {
+    const asks = /^(waiting|starting|ready)$/.test(state) && helps() === undefined;
+    if (asks === !helpsAsk.hidden) return;
+    helpsAsk.hidden = !asks;
+    if (!asks) return void helpsAsk.replaceChildren();
+    const part = helpsPart(startsOn());
+    helpsAsk.replaceChildren(part, button("Okay", () => { setHelps(part.querySelector("input").checked); box.focus({ preventScroll: true }); }, "primary"));
+  }
+  async function helpLearn(made, text, way) {
+    if (helps() !== true) return;
+    const words = (await byWords(made)).nameless(text).slice(0, LONGEST);
+    fetch(`${window.API_BASE_URL}/api/bob/learn`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("prismal_jwt")}` }, body: JSON.stringify({ words, way }), keepalive: true }).catch(() => {}); // (No connection: that one isn't sent)
+  }
 
   //#endregion
 
@@ -827,6 +912,8 @@
           form.append(part);
         };
         if (turns.length) option("Clear this conversation. Your budget isn't touched.", "Start Over", startOver);
+        if (!/^(old|unknown)$/.test(state)) form.append(helpsPart(helps() ?? startsOn(), setHelps));
+        if (kept(LEARNED_KEY)) option("When you pick an answer, I remember it on this device for the next question like it.", "Forget What You Learned", forget);
         if (/^(waiting|starting|ready)$/.test(state)) option("Take Bob's download off this device. You can get it again any time.", "Remove The Download", removeBob);
         if (!form.childElementCount) form.append(el("p", "", "Nothing to change yet. Ask me something first."));
         form.append(BudgetUI.buttonRow([{ label: "Done", onClick: () => panel.close(), kind: "primary" }]));

@@ -1496,13 +1496,14 @@ document.addEventListener("focusin", warmLink);
 // calendar shows here: the budget, the calendar, or both, which Calendar Fractals are checked, whether a zoomed day
 // lists its calendar entries, and the Quick Calendar icons this device made or used (Fractals.js), whether Home's
 // calendar is in List Mode, each account's Taxes page answers (Taxes.js: they're kept only here), which Change Logs
-// rows it has seen (Home's count of other devices' edits, see markLogsSeen in Process Budget.js), and the Snapshot and
-// Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there).
+// rows it has seen (Home's count of other devices' edits, see markLogsSeen in Process Budget.js), the Snapshot and
+// Quick Lists icons it made or used (rememberSnapshotIcon and rememberListsIcon there), and what Bob learned from the
+// answers picked here, with each account's Help Bob Learn (Ask Bob.js).
 const DEVICE_SETTINGS = ["prismal_analytics", "prismal_date_format", "prismal_time_format", "prismal_look_ahead", "prismal_music", "prismal_sound_effects", "prismal_device", "prismal_last_passkey", "prismal_quick_icons", "prismal_bob_accounts_day", "prismal_wave_days", "prismal_tracker_days",
   "prismal_theme", "prismal_custom_theme", "prismal_style", "prismal_look_seen", "prismal_still_stars", "prismal_less_motion", "prismal_gentle_waves", "prismal_push_off", "prismal_push_asked",
   "prismal_calendar_view", "prismal_fractals_off", "prismal_folded_sections", "prismal_calendar_list", "prismal_day_hours", "prismal_quickcal_icons", "prismal_list_mode", "prismal_always_visible", "prismal_logs_seen", "prismal_bob_okayed",
   "prismal_kitchen", "prismal_reminders_ok", "prismal_quickcal_list", "prismal_device_name", "prismal_taxes", "prismal_snapshot_icons",
-  "prismal_browser", "prismal_icon_theme", "prismal_icon_own_themes", "prismal_quicklists_icons"];
+  "prismal_browser", "prismal_icon_theme", "prismal_icon_own_themes", "prismal_quicklists_icons", "prismal_bob_learned", "prismal_bob_helps"];
 function clearSignedInData() {
   try {
     Object.keys(localStorage).filter(KEY => !DEVICE_SETTINGS.includes(KEY)).forEach(KEY => localStorage.removeItem(KEY));

@@ -283,7 +283,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   // or an entry named like a tool would be taken for one.
   // meaningOf(text) gives a meaning, or nothing before the model is there
   async function hear(text, meaningOf, { waits = false, buttons = [], after = "" } = {}, { only = false, own = [], beside = "", leaning = false, typed = text } = {}) {
-    const plainly = (said) => own.reduce((all, name) => all.replaceAll(name, PLAIN), said);
+    const plainly = (said) => withoutNames(said, own);
     const alone = async (said) => match(plainly(said), await meaningOf(plainly(said)));
     const ask = async (said) => {
       const look = await sought(plainly(said), { beside: plainly(beside), leaning }, meaningOf);
@@ -353,6 +353,26 @@ function blend(one, other, share) {
   return both.map(value => value / length);
 }
 
+// ---- What the person taught him ----
+
+// A question whose tool the person picked, or said was right, is kept on their device as its meaning and that way of asking:
+// { way, meaning (384 whole numbers from -127 to 127) }. Its words aren't kept. One that's nearly the same goes the same way
+// from then on.
+const NEARLY = 0.92; // Past this, two of the test questions want the same tool 98% of the time (site-tests/bob-routing.mjs --lessons)
+const LESSONS = 100; // The newest kept
+
+export function nearness(one, other) {
+  let both = 0, ones = 0, others = 0;
+  for (let at = 0; at < SIZE; at++) { both += one[at] * other[at]; ones += one[at] ** 2; others += other[at] ** 2; }
+  return both / Math.sqrt(ones * others);
+}
+export const lessonFor = (lessons, meaning) => lessons.map(one => ({ ...one, near: nearness(one.meaning, meaning) })).filter(one => one.near >= NEARLY).sort((a, b) => b.near - a.near)[0] || null;
+// The lessons with one more, in place of any about nearly the same question. With no way, only without those
+export function taught(lessons, meaning, way = "") {
+  const rest = lessons.filter(one => nearness(one.meaning, meaning) < NEARLY);
+  return way ? [...rest, { way, meaning }].slice(-LESSONS) : rest;
+}
+
 // ---- A conversation ----
 
 // Hearing a message whole: which tool it's for, and the details in it. finders and ears are Details.js and Listen.js as they
@@ -363,22 +383,44 @@ function blend(one, other, share) {
 //                           each of tools, in their order (each of several parts has its own), or one for a reply or a follow-up }
 //   read(text, ways)        the details in a question for each of those ways
 //   follow(last, said, way) the last question with what a follow-up changes: { text, details: [the ones for way] }
+//   teach(lessons)          what the person taught him, instead of any before
+//   meant(text)             a question's meaning as a lesson keeps it, or null while there's no model
+//   nameless(text)          a question as it may leave the device (Details.js)
 export function conversation(finders, ears, { index, points = null, layer = null, isWord, meaning }) {
   const bob = matcher(index, { points, layer, isWord });
   let reader = null;
-  const know = (budget) => { reader = finders.details({ stem, oneOff, isWord }, budget); };
+  const known = new Set(Object.keys(index.keywords).flatMap(phrase => wordsOf(phrase).map(stem)));
+  const know = (budget) => { reader = finders.details({ stem, oneOff, isWord, isKeyword: (word) => known.has(stem(word)) }, budget); };
   // (A day said with no year is the last one for some tools, and the next one for others)
   const leaning = (way) => ({ lean: index.tools[way]?.lean });
   const read = (text, ways, beside = "") => ways.map(way => reader.read(text, { ...leaning(way), beside }));
   const nearest = (ranked) => ranked ? apart(ranked, bob.alike, 4) : [];
+  let lessons = [];
+  const teach = (list) => { lessons = list.filter(({ way }) => bob.kinds.has(way)); };
+  const meaningFor = async (text) => meaning(withoutNames(text, reader.read(text).own));
+  async function meant(text) {
+    const its = await meaningFor(finders.clean(text));
+    return its ? Int8Array.from(its, value => Math.max(-127, Math.min(127, Math.round(value * 127 / WIDEST)))) : null;
+  }
+  // What he makes of a question, or what the person taught him about one nearly the same
+  async function recalled(did, text) {
+    if (!lessons.length || did.crisis || did.what === "reply" || did.what === "followup") return did;
+    const its = await meaningFor(text), lesson = its && lessonFor(lessons, its);
+    return lesson ? { ...did, does: "run", tools: [lesson.way], sure: true, taught: true } : did;
+  }
   async function hear(question, before = {}) {
     if (!reader) throw new Error("Bob was asked before he was told what day it is");
     const asked = finders.clean(question);
     // (Nothing but punctuation, or a face: what he can do)
     if (!asked) return { asked, said: ears.listen(asked), what: "question", does: "run", tools: ["About Bob/What can you do"], near: [], sure: true, crisis: false, details: read("", [""]) };
     const said = ears.listen(asked), { ask, beside } = said, leans = ears.leans(ask);
-    const { ranked, ...did } = await bob.hear(ask, meaning, before, { only: reader.only(ask), own: reader.read(ask).own, beside, leaning: leans, typed: asked });
-    if (did.what === "several") return { asked, said, ...did, parts: did.parts.map(({ ranked: all, ...part }) => ({ ...part, near: nearest(all), details: read(part.text, part.tools) })) };
+    const { ranked, ...heard } = await bob.hear(ask, meaning, before, { only: reader.only(ask), own: reader.read(ask).own, beside, leaning: leans, typed: asked });
+    if (heard.what === "several") {
+      const parts = [];
+      for (const { ranked: all, ...part } of heard.parts) parts.push({ ...await recalled(part, part.text), near: nearest(all) });
+      return { asked, said, ...heard, parts: parts.map(part => ({ ...part, details: read(part.text, part.tools) })) };
+    }
+    const did = await recalled(heard, heard.text || ask);
     // (What the request leaves out can be in what was said beside it: "it's 900. can I afford it")
     return { asked, said, ...did, near: nearest(ranked), details: read(did.text || ask, did.tools || [before.after || ""], leans ? beside : "") };
   }
@@ -386,7 +428,7 @@ export function conversation(finders, ears, { index, points = null, layer = null
     const text = reader.follow(last, said, leaning(way));
     return { text, details: read(text, [way]) };
   }
-  return { know, hear, read, follow };
+  return { know, hear, read, follow, teach, meant, nameless: (text) => reader.nameless(text) };
 }
 
 // ---- Replies, follow-ups, and several parts ----
@@ -396,6 +438,7 @@ const PLACES = [/\b(first|1st|former|top)\b|^((number|option|choice) )?(1|one)$/
 const YES = /^(y|ya|ye|yes|yep|yeah|yup|sure|ok|okay|correct|right|please|yes please|yeah please|thats it|thats right|that one|exactly)$/;
 const NO = /^(n|no|nah|nope|no thanks|no thank you|not really|not that|no not that|neither|wrong)$/;
 const PLAIN = "coffee"; // What a name of the person's own is heard as: a thing people buy, and no tool's keyword
+const withoutNames = (said, own) => own.reduce((all, name) => all.replaceAll(name, PLAIN), said);
 // What's asked after a "no" or a "yes" ("no, how much is in savings"), or the message as it is
 const afterNo = (text) => { const rest = text.replace(/^\s*(no|nah|nope|yes|yeah|actually)\b[\s,.!-]*/i, ""); return rest !== text && asksItself(rest) && wordsOf(rest).length > 2 ? rest : text; };
 

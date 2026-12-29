@@ -1,12 +1,14 @@
 // The details in a question to Ask Bob, which his sentence model can't pull out: days and periods, amounts, percents,
 // lengths of time, how often, what to leave out, a "not", the person's own names, and the words the question is about.
 // Everything here is found by rule, reads only what it's given, and changes nothing.
-//   const reader = details({ stem, oneOff, isWord }, budget);   (Matcher.js's, and whether a word is a real one)
+//   const reader = details({ stem, oneOff, isWord, isKeyword }, budget);   (Matcher.js's, and whether a word is a real one, and
+//                                                                           one of his keywords)
 //   reader.read("coffee last month, not counting the 5th", { lean: "past", beside: "" })
 //     { dates, money, percents, numbers, lengths, count, every, out, not, names, own, words, status, state, year, order, digits }
 //   reader.only("what about last month?")   whether it's nothing but details, so it changes the last question
 //   reader.follow("coffee this month", "what about last month?")
 //     the last question with that changed in it, to be read like any other: "coffee last month"
+//   reader.nameless("how is Chase doing")   a question as it may leave the device: "how is {account} doing"
 //   clean(text)                             the question as the model reads it: emoji as words, plain quotes
 //   privateDetails(text), masked(text)      a card, account, or Social Security number, or a password, typed by mistake
 // budget: everything about the person that's needed, all of it optional but today:
@@ -231,7 +233,7 @@ const WORDY = /^(in|or|me|hi|ok|oh|la|ma|pa|de|co|id|al|ar|mo|ms|mt|nd|ne|ct|va|
 // Words in a goal's or an account's name that many share, so they don't name one
 const SHARED = new Set("a an the my our your new old for of to and fund funds goal goals account accounts acct savings saving save loan loans card cards payment payments bill bills bank money budget plan".split(" "));
 
-export function details({ stem, oneOff, isWord = () => true }, { states = STATES, ...budget }) {
+export function details({ stem, oneOff, isWord = () => true, isKeyword = () => false }, { states = STATES, ...budget }) {
   const today = timeOf(budget.today), now = partsOf(today);
   const paydays = (budget.paydays || []).map(timeOf).sort((a, b) => a - b);
   const alike = (a, b) => a === b || stem(a) === stem(b) || (a.length > 4 && b.length > 4 && oneOff(a, b));
@@ -994,6 +996,25 @@ export function details({ stem, oneOff, isWord = () => true }, { states = STATES
     };
   }
 
+  // A question as it may leave the device (Help Bob Learn): private details covered, a name from the budget as what it is
+  // ("what's in {account}"), and every digit as #. One word of a longer name counts too, unless it's an everyday word or one
+  // of his keywords
+  function nameless(question) {
+    const text = masked(clean(question)), list = pieces(text).filter(one => /[\p{L}\p{N}]/u.test(one.word)), found = namesIn(list);
+    list.forEach(({ word }, at) => {
+      if (word.length < 3 || SHARED.has(word) || KIND.has(word) || FRAME.has(word) || isKeyword(word) || found.some(one => at >= one.at[0] && at < one.at[1])) return;
+      const whose = names.find(one => one.words.length > 1 && one.words.some(other => other.length > 2 && alike(word, other)));
+      if (whose) found.push({ kind: whose.kind, at: [at, at + 1] });
+    });
+    let out = text, start = Infinity;
+    for (const { kind, at: [from, to] } of found.sort((a, b) => b.at[0] - a.at[0])) {
+      if (list[to - 1].to > start) continue;
+      start = list[from].from;
+      out = `${out.slice(0, start)}{${kind}}${out.slice(list[to - 1].to)}`;
+    }
+    return out.replace(/\d/g, "#");
+  }
+
   // Whether a message is nothing but details, with at most a word like "what about" around them
   const AROUND = /^(and|or|but|what|whats|how|about|same|thing|for|the|a|an|in|on|at|of|to|from|with|instead|ok|okay|so|then|now|also|too|just|only|no|i|we|meant|mean|my|our|it|is|if|its|was|this|that|try|do|make|show|me|see|well|maybe|please|say|said|rather|than|put|use|be|bob|hey|by|as|would|with|down)$/;
   const SUM = /\d\s*(%|percent)?\s*(of|off|x|times|plus|minus|divided by|over|[+*\/\u00d7\u00f7-])\s*\$?\s*\d/i; // (A sum is a question of its own: "15% of 80")
@@ -1075,5 +1096,5 @@ export function details({ stem, oneOff, isWord = () => true }, { states = STATES
     return `${text.replace(/[?.!\s]+$/, "")} ${extra.join(" ")}`.replace(/\s+/g, " ").trim();
   }
 
-  return { follow, read: (question, { beside = "", ...options } = {}) => { const { covered, list, spots, ...found } = read(question, options); return beside ? withBeside(found, beside, options) : found; }, only };
+  return { follow, read: (question, { beside = "", ...options } = {}) => { const { covered, list, spots, ...found } = read(question, options); return beside ? withBeside(found, beside, options) : found; }, only, nameless };
 }

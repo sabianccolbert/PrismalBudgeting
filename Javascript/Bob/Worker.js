@@ -12,7 +12,8 @@
 // (Matcher.js's hear). { id, read: a question } asks what How It Works and the Privacy and Terms page say about it, and
 // { id, place: a question, page } which part of a page it means (any page's, with no page). { id, details: a question, ways }
 // asks only for the details in it, and { id, follow: a follow-up, last: the last question, way } for the last question with
-// what the follow-up changes (Matcher.js's conversation).
+// what the follow-up changes (Matcher.js's conversation). { lessons } is what the person taught him (Matcher.js), sent again when
+// that changes, and { id, mean: a question } asks for its meaning as a lesson keeps it.
 // The speed test (/bob-test.html) sends { files, sentences } instead, with only the first four files.
 // It answers with messages, each with a kind:
 //   blocked    the site's Content-Security-Policy doesn't let WebAssembly run in this file. (A worker goes by the policy
@@ -24,6 +25,7 @@
 //              milliseconds it took
 //   detailed   { id, details, took }, one for each of the ways
 //   followed   { id, text, details, took }: the question it makes, and its details
+//   meant      { id, meaning, took }: a question's meaning, 384 whole numbers
 //   read       { id, sure, passages, word, took }: Reader.js's ask, and the glossary's entry for a word in it (or null)
 //   placed     { id, places, took }: Reader.js's place
 //   unread     { id, why }        what he reads couldn't be downloaded. Everything else still works, and the next one tries again
@@ -146,7 +148,7 @@ async function meaningOf(text, { ort, session, words }) {
   return { first: whole(hidden.data.slice(0, size)), middle: whole(middle) };
 }
 
-// Bob, ready to be asked: { meaning(text), know, hear, read, and follow (Matcher.js's conversation), pages(question), and
+// Bob, ready to be asked: { meaning(text), know, hear, read, follow, teach, and meant (Matcher.js's conversation), pages(question), and
 // place(question, page) }, or nothing when WebAssembly may not run
 async function start({ files, index }, times) {
   const began = performance.now();
@@ -220,13 +222,15 @@ async function begin(data) {
   else if (bob) say("ready", { times });
 }
 
-async function answer({ id, question, before, budget, details, ways, follow, last, way, read, place, page }) {
+async function answer({ id, question, before, budget, lessons, details, ways, follow, last, way, mean, read, place, page }) {
   if (!bob) return; // (He couldn't start, and the page was told)
   if (budget) return bob.know(budget);
+  if (lessons) return bob.teach(lessons);
   const from = performance.now(), tell = (kind, more) => say(kind, { id, ...more, took: performance.now() - from });
   if (question !== undefined) return tell("heard", await bob.hear(question, before));
   if (details !== undefined) return tell("detailed", { details: bob.read(details, ways) });
   if (follow !== undefined) return tell("followed", bob.follow(last, follow, way));
+  if (mean !== undefined) return tell("meant", { meaning: await bob.meant(mean) });
   try {
     if (read !== undefined) tell("read", await bob.pages(read));
     else tell("placed", await bob.place(place, page));
