@@ -184,7 +184,7 @@ function conversation(tools, finders, ears, { index, points, layer, isWord, mean
     const { ranked, ...did } = await bob.hear(ask, meaning, before, { only: reader.only(ask), own: reader.read(ask).own, beside, leaning, typed: asked });
     if (did.what === "several") return { asked, said, ...did, parts: did.parts.map(({ ranked: all, ...part }) => ({ ...part, details: detailsFor(part.text, part.tools) })) };
     // (What the request leaves out can be in what was said beside it: "it's 900. can I afford it")
-    return { asked, said, ...did, details: detailsFor(ask, did.tools || [before.after || ""], leaning ? beside : "") };
+    return { asked, said, ...did, details: detailsFor(did.text || ask, did.tools || [before.after || ""], leaning ? beside : "") };
   }
   return { hear, know };
 }

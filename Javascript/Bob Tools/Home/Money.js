@@ -61,7 +61,7 @@ export function run(details, { way, asked, read }) {
   // Whether it's about what came in: its way, or what was named only ever comes in
   // (Nothing in those days: what it's ever been)
   const ever = named && !now.costs.length && !coming.costs.length && !now.gains.length ? read.totals(read.entries(read.oldest(), read.addMonths(read.today, 12)).filter(mine)) : null;
-  const income = kind === "Income" || (!!ever?.gains.length && !ever.costs.length) || (["Biggest", "Compare", "Usual spending", "Search"].includes(kind) && GAINS.test(said.replace(/\bmake sure\b/g, "")) && !/\b(spen[dt]|cost|bill|expens|bought|paid for)/.test(said)) || (named && !now.costs.length && !coming.costs.length && now.gains.length > 0);
+  const income = kind === "Income" || (!!ever?.gains.length && !ever.costs.length) || (["Biggest", "Compare", "Usual spending", "Search"].includes(kind) && GAINS.test(said.replace(/\bmake sure\b/g, "")) && !/\b(spen[dt]|cost|bill|expens|bought|paid for)/.test(said)) || ((wanted.things.length > 0 || !/\b(spen[dt]|cost|bought|paid)\b/.test(said)) && named && !now.costs.length && !coming.costs.length && now.gains.length > 0);
   // (Or only ever moved: what went into an Equity account, or out of it when that's below $0)
   const moving = named && !income && !now.costs.length && !coming.costs.length && !now.gains.length && (now.moves.length + coming.moves.length > 0 || (!!ever?.moves.length && !ever.costs.length && !coming.gains.length)), account = wanted.things.find(thing => thing.kind === "account")?.label.toLowerCase();
   const into = (one) => (one.from && one.from.toLowerCase() === account ? one.amount : -one.amount), moved = (some) => read.sum(some.moves, into);
@@ -75,7 +75,7 @@ export function run(details, { way, asked, read }) {
   const say = (line) => { if (line && !lines.includes(line)) lines.push(line); };
   const upper = (words) => words.replace(/^./, letter => letter.toUpperCase()), first = upper;
   const headline = (some, where) => income
-    ? `${first(where)}, ${money(some.got)} came in${what ? ` from ${what}` : ""}${sized} (${plural(some.gains.length, "entry", "entries")}).`
+    ? `${first(where)}, ${money(some.got)} came in${what ? ` from ${what}` : ""}${sized && !what ? "," : ""}${sized} (${plural(some.gains.length, "entry", "entries")}).`
     : moving ? `You moved ${money(side(some))} ${moved(some) < 0 ? "out of" : "into"} ${what} ${where} (${plural(some.moves.length, "transfer")}). Transfers aren't counted as spending.`
     : `You spent ${money(some.spent)}${on} ${where} (${plural(some.costs.length, "entry", "entries")}${some.costs.length > 1 ? `, about ${money(some.spent / some.costs.length)} each` : ""}).`;
 
@@ -153,7 +153,7 @@ export function run(details, { way, asked, read }) {
     const close = wanted.missing.flatMap(read.near), waves = read.waves().map(one => one.name);
     if (kind === "Wavelengths" && waves.length) say(`You don't have a wavelength called ${list(lost, "or")}. Yours: ${list(waves.slice(0, 8))}.`);
     else say(`I didn't find ${list(lost, "or")} in any entry's title${close.length ? `. Close to it: ${list([...new Set(close)].slice(0, 3))}` : ""}.`);
-    offers.push(...[...new Set(close)].slice(0, 2).map(title => ({ says: title, way, asks: `find ${title.toLowerCase()} ${days.given ? days.words : ""}`.trim() })));
+    offers.push(...[...new Set(close)].slice(0, 2).map(title => ({ says: title, way, asks: `find ${title.toLowerCase()} ${daysAgain()}`.trim() })));
     if (kind === "Search" && !size.words) return { understood: `Entries with ${list(lost, "or")}, ${days.words}`, text: lines, cards, offers, figures: { ...figures, count: 0 } };
     say(`Everything ${days.words}, whatever its title:`);
   } else if (lost.length) say(`(I didn't find ${list(lost, "or")} in any title, so that isn't counted.)`);
@@ -230,10 +230,16 @@ export function run(details, { way, asked, read }) {
   if (wave && cards.length < 3) cards.push({ type: "bob.wavelength", ref: wave.id });
   return { understood: understood(), text: lines.slice(0, 6), cards, offers: nextTo(), figures };
 
+  // The days, as a button asks for them again: with their years, when they aren't all behind them this year
+  function daysAgain() {
+    const latest = days.spans.reduce((a, b) => (b.from > a.from ? b : a)), said2 = when(latest.from, latest.to);
+    if (!days.given) return "";
+    if (!/\d\d\/\d\d/.test(said2) || (latest.to <= read.today && latest.to.getFullYear() === latest.from.getFullYear())) return said2;
+    return +latest.from === +latest.to ? `on ${written(latest.from)}` : `from ${written(latest.from)} through ${written(latest.to)}`;
+  }
+
   function nextTo() {
-    const about = wanted.things.length ? ` on ${wanted.things.map(thing => thing.label.toLowerCase()).join(" and ")}` : "", latest = days.spans.reduce((a, b) => (b.from > a.from ? b : a)), said2 = when(latest.from, latest.to);
-    // (With its years, when it isn't all behind them this year)
-    const these = !days.given ? "" : /\d\d\/\d\d/.test(said2) && (latest.to > read.today || latest.to.getFullYear() !== latest.from.getFullYear()) ? (+latest.from === +latest.to ? `on ${written(latest.from)}` : `from ${written(latest.from)} through ${written(latest.to)}`) : said2;
+    const about = wanted.things.length ? ` on ${wanted.things.map(thing => thing.label.toLowerCase()).join(" and ")}` : "", these = daysAgain();
     const next = [...new Set([...NEXT[kind], "Home/Compare"])].filter(id => id !== way && !(named && WHOLE.has(id)) && (named || id !== "Home/Search")).slice(0, 3);
     return [...offers, ...next.map(id => ({ says: SECTIONS[id][0], way: id, asks: SECTIONS[id][1](about, these).trim() }))].slice(0, 4);
   }

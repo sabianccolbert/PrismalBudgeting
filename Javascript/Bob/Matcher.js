@@ -259,7 +259,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   //   { what: "followup", asks }     it's about his last answer: "change" for the same thing with a detail changed, "why" for
   //                                  how it was worked out, or "more" for something else about it
   //   { what: "several", parts }     more than one ask, each { text, does, tools, ... }, in order
-  //   { what: "question", ... }      one ask, matched
+  //   { what: "question", ... }      one ask, matched (text: the one sentence it came from, when only that was gone by)
   // text is the request alone, as Listen.js hears it. beside is what was said around it, and typed the whole message, which
   // the crisis line goes by too, whatever was taken off it.
   // With crisis true in any of them, the crisis line comes first. before: { waits (he asked something), buttons (its
@@ -300,7 +300,8 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
       // (Each reaches a tool of its own, or another part of the pages' guides)
       if (each.every(one => one.does !== "decline") && new Set(each.map(one => isGuide(one.tools[0]) ? one.text : one.tools[0])).size === each.length) return { what: "several", parts: each, crisis: each.some(one => one.crisis) };
     }
-    return { what: "question", ...did };
+    const named = ASIDE.test(first) && await sentenceIn(text, alone);
+    return { what: "question", ...(named || did) };
   }
   return { match, hear, look, likely, weigh, choose, same, alike, kinds, ways };
 }
@@ -310,6 +311,16 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
 export function saidIn(typed, text, beside) {
   const parts = typed.split(/[.!?,;\n]+/).map(part => part.trim()).filter(part => wordsOf(part).length > 2);
   return [...new Set([beside, typed, ...(parts.length > 1 ? parts.slice(0, 8) : [])])].filter(said => said && said !== text);
+}
+
+// The one sentence that clearly asks for something, when the whole message sounds like nothing his tools are for: "That looks
+// really good. hsa limit". (In `text`, so its details come from it too)
+const ASIDE = /^(Can't do\/Off topic|About Bob\/(Hello and thanks|Never mind))$/;
+async function sentenceIn(text, alone) {
+  const said = text.replace(/\b(jr|sr|mr|mrs|ms|dr|st|vs)\./gi, "$1").split(/\n|[.!?;]+\s+/).map(part => part.trim()).filter(part => wordsOf(part).length), clear = [];
+  if (said.length > 1 && said.length < 5) for (const part of said) clear.push({ text: part, ...await alone(part) });
+  const [one, another] = clear.filter(part => part.does === "run" && !ASIDE.test(part.tools[0]));
+  return another ? null : one;
 }
 
 // What's looked up for a request: its words, and its meaning, where what was said beside it counts a little, or more when the
