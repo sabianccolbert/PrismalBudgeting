@@ -23,7 +23,7 @@ export function run(details, { way, asked, named }) {
   if (way.endsWith("Who is Bob")) {
     // (A question that asks what he keeps is about that, whoever made him)
     const some = WHO.filter(one => one.id !== "what" && one.words.test(said)), first = some.find(one => one.id === "keeps") || some[0] || WHO.at(-1), next = some.find(one => one !== first), person = /\b(ai|bot|robot|human|person|people|real|computer|program|machine|someone)\b/.test(said) && first.id !== "what";
-    return { understood: "Who I am", text: [...(person ? ["I'm AI, not a person, and nobody is reading along."] : []), ...first.says, ...(next ? [next.says[0]] : [])].slice(0, 5), cards: [], offers: [to("What Can You Do?", "About Bob/What can you do", "what can you do"), ...(first.id === "keeps" ? [] : [to("What Do You Keep?", "About Bob/Who is Bob", "do you save what i type")])], figures: { part: first.id }, links: [{ name: "Privacy Policy", url: "/privacy%20and%20terms.html" }] };
+    return { understood: "Who I am", text: [...(person ? ["I'm AI, not a person, and nobody is reading along."] : []), ...first.says, ...(next ? [next.says[0]] : [])].slice(0, 5), cards: [], offers: [to("What Can You Do?", "About Bob/What can you do", "what can you do"), ...(first.id === "keeps" ? [] : [to("What Do You Keep?", "About Bob/Who is Bob", "do you save what i type")])], figures: { part: first.id }, links: [{ name: "Privacy Policy", url: "/privacy%20and%20terms.html#ask-bob" }] };
   }
   const [area] = named(AREAS);
   if (area) return { understood: `What I can do: ${area.name.toLowerCase()}`, text: area.says, cards: [], offers: area.offers.slice(0, 4), figures: { area: area.id } };

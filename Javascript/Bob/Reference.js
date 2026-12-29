@@ -404,16 +404,16 @@ export const SITE = freeze([
       { id: "turn-on-card", name: "Turn one of Bob's cards on or off", names: ["turn on a card", "turn on bobs tips", "turn off a tip", "get warnings on home"], read: "bob-cards", steps: [
         { part: "bits", says: "Tap the card's row under Bob's Bits, then its switch. Warnings, beside the switch, lets it speak up on Home." },
       ] },
-      { id: "start-over", name: "Clear your conversation with Bob", names: ["clear our conversation", "delete the chat with bob", "erase what i asked bob"], read: "bob-page", steps: [
+      { id: "start-over", name: "Clear your conversation with Bob", names: ["clear our conversation", "delete the chat with bob", "erase what i asked bob"], read: "ask-bob-options", steps: [
         { part: "ask-options", says: "Tap Options, beside Ask Bob, then Start Over. Closing the tab or signing out clears it too." },
       ] },
-      { id: "help-bob", name: "Turn Help Bob Learn on or off", names: ["turn off help bob learn", "stop sending my questions", "stop bob sending things", "help bob learn", "let bob learn from me"], read: "bob-page", steps: [
+      { id: "help-bob", name: "Turn Help Bob Learn on or off", names: ["turn off help bob learn", "stop sending my questions", "stop bob sending things", "help bob learn", "let bob learn from me"], read: "help-bob-learn", steps: [
         { part: "ask-options", says: "Tap Options, beside Ask Bob. Help Bob Learn is a switch, for your account on this device." },
       ] },
-      { id: "forget-learned", name: "Have Bob forget what he learned", names: ["forget what you learned", "forget what i taught you", "make bob forget", "reset what bob learned"], read: "bob-page", steps: [
+      { id: "forget-learned", name: "Have Bob forget what he learned", names: ["forget what you learned", "forget what i taught you", "make bob forget", "reset what bob learned"], read: "ask-bob-learns", steps: [
         { part: "ask-options", says: "Tap Options, beside Ask Bob, then Forget What You Learned. It's there once you've picked an answer for him." },
       ] },
-      { id: "remove-bob", name: "Take Bob's download off this device", names: ["remove bobs download", "delete bobs download", "uninstall bob", "free up the space bob takes"], read: "bob-page", steps: [
+      { id: "remove-bob", name: "Take Bob's download off this device", names: ["remove bobs download", "delete bobs download", "uninstall bob", "free up the space bob takes"], read: "ask-bob-download", steps: [
         { part: "ask-options", says: "Tap Options, beside Ask Bob, then Remove The Download. You can get it again any time." },
       ] },
       { id: "use-wavelengths", name: "Sort your money into Needs, Wants, and Future", names: ["use wavelengths", "sort my spending", "set up needs and wants", "budget by category", "put a limit on spending"], read: "wavelength-planning", steps: [

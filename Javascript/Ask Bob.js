@@ -736,7 +736,9 @@
     input.setAttribute("role", "switch");
     if (onChange) input.addEventListener("change", () => onChange(input.checked));
     label.append(input, el("span", "", "Help Bob Learn"));
-    part.append(label, el("p", "askSmall", `When I'm not sure what you mean, this sends Prismal Planning that one question and the answer you picked, so I can learn from it. It goes without your name or anything from your budget: numbers, and names from your budget, are taken out first.${onChange ? "" : " You can change this any time in Options."}`));
+    const says = el("p", "askSmall", `When I'm not sure what you mean, this sends Prismal Planning that question and the answer you picked, so I can learn from it. It leaves out your name, numbers, and the names in your budget.${onChange ? "" : " Change it any time in Options."} The `);
+    says.append(Object.assign(el("a", "", "Privacy Policy"), { href: "/privacy%20and%20terms.html#ask-bob" }), " has more.");
+    part.append(label, says);
     return part;
   }
   // Asked over the box, until it's answered. (Before his download, it's asked with that: showState)
