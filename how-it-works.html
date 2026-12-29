@@ -5,7 +5,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=a1fec524b3">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=2ea2024eb2">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=cebe1445a8">
     <link rel="stylesheet" data-style="modern" href="/tide.css?v=814f144a36">
     <title>How Prismal Planning Works: Pages, Features, Rules, and Data</title>
     <meta name="description" content="A complete guide to Prismal Planning, the calendar budget that shows your bank balance for every day ahead: how to do things step by step in both of its styles, Modern and Classic, every page and feature, how the math works, and how the data is stored.">
@@ -1029,7 +1029,7 @@
             <h3 id="ask-bob">Ask Bob</h3>
             <p><strong>Ask Bob</strong>, the first card on Bob's page, answers questions in your own words. He's AI that runs on your own device, and he only looks things up: he can't add, change, pay, or send anything. He can misunderstand, so each answer starts with what he took you to mean. What he says is general information, not financial, tax, or legal advice.</p>
             <ul>
-              <li id="ask-bob-questions"><strong>What he can answer:</strong> what you spent or made on anything, for any days, and two times side by side; what's due; what's in the bank on a day and how low it gets; whether something fits; your goals, Equity accounts, paychecks, calendar, recipes, Pantry, and lists; a tax year's figures and deadlines; a loan's payment, savings, percents, and days between dates; what money words mean; what changed in the budget lately; and where things are on this site and how to do them.</li>
+              <li id="ask-bob-questions"><strong>What he can answer:</strong> what you spent or made on anything, for any days, and two times side by side; what's due; what's in the bank on a day and how low it gets; whether something fits; your goals, Equity accounts, paychecks, calendar, recipes, Pantry, and lists; a tax year's figures and deadlines; a loan's payment, savings, percents, and days between dates; what money words mean; how budgeting, money, and planning a calendar go in general; what changed in the budget lately; and where things are on this site and how to do them.</li>
               <li id="ask-bob-answers"><strong>An answer</strong> has a line that says what he understood (with the days he used), the answer, and often a card or a list, links to pages that have more, and buttons for what's near it. <strong>Show Me</strong> opens the page an answer is about and points to each step in turn.</li>
               <li><strong>Follow-ups:</strong> say only what changes, like "what about gas?", "and in March?", or "no, last month". He keeps the rest of the last question.</li>
               <li><strong>When he isn't sure,</strong> he shows up to three things you might mean, or answers and asks whether he got it right. <strong>Not What I Asked</strong>, under an answer, shows the next closest ones.</li>
@@ -2054,6 +2054,10 @@ curl -X POST https://prismal-budget-api.prismalbudget.workers.dev/api/v1/budget/
             <dl>
               <dt>In Bank</dt>
               <dd>The money in the budget's bank account at the end of a day, worked out from the last History balance and each day's entries.</dd>
+              <dt>Lowest</dt>
+              <dd>The lowest In Bank gets in the days ahead, with the day it happens: what's free to spend without going below $0.00, as long as nothing else comes up. Home says it for the five weeks showing, and for the days after them through Lowest's last day (see <a href="#look-ahead">Lowest's Look Ahead</a>).</dd>
+              <dt>Look Ahead</dt>
+              <dd>How far past the calendar's last day Lowest counts: 2 months to start, up to a year, picked on each device.</dd>
               <dt>Entry</dt>
               <dd>One line on a day: an emoji, an amount, and a title, like <code>❗️ -$6.50 Coffee</code>.</dd>
               <dt>Refraction type</dt>
@@ -2066,6 +2070,8 @@ curl -X POST https://prismal-budget-api.prismalbudget.workers.dev/api/v1/budget/
               <dd>A unique entry made from a recurring entry on one day (❗️✔️, ✖️✔️, ⭕️✔️). It keeps the recurring entry of its type from being written again that day, and becomes a plain unique entry once that recurring entry can't land there anymore.</dd>
               <dt>Placeholder</dt>
               <dd>An entry that stands in for one you expect, like an estimate, made with the Placeholder switch. It counts like any entry, shows in yellow, and is deleted once its day passes (or a later day picked for it).</dd>
+              <dt>Catchup</dt>
+              <dd>An entry that makes a balance match the real one: type what the bank says over a day's In Bank, and the difference goes on that day as a Regular entry titled Catchup. An Equity account's is a Hidden entry, made by typing its real balance.</dd>
               <dt>% entry</dt>
               <dd>An entry for an Equity account whose amount is a percent of that account's balance as its day starts, worked out again with every change until its day passes.</dd>
               <dt>Goal</dt>
@@ -2090,6 +2096,8 @@ curl -X POST https://prismal-budget-api.prismalbudget.workers.dev/api/v1/budget/
               <dd>A <code>⭕️</code> entry: money changing places (like between In Bank and an Equity account, or depositing cash) without being gained or spent. It changes In Bank, but isn't a cost or gain; one from another Equity account changes the two accounts and leaves In Bank alone.</dd>
               <dt>Max</dt>
               <dd>An Equity account's optional limit, like a credit card's, shown after its balance: "$500.00/$2000.00".</dd>
+              <dt>Until $0</dt>
+              <dd>The button under End Date that ends an account's payments, like a loan's, on the day the account gets to $0.00, with a last payment of only what's left.</dd>
               <dt>Live updates</dt>
               <dd>Another device's changes showing up on an open page within about 5 seconds, without a reload.</dd>
               <dt>Equity account</dt>
@@ -2133,7 +2141,13 @@ curl -X POST https://prismal-budget-api.prismalbudget.workers.dev/api/v1/budget/
               <dt>Quick Budget key</dt>
               <dd>The secret in a home screen icon's link that lets it add entries (and change or take back ones still waiting), keep prisms, and show balances (when Settings allows it), and nothing else, without logging in.</dd>
               <dt>Prism</dt>
-              <dd>A saved entry on the Quick Budget page that fills in New Entry with what it keeps (a title, an amount, a type, or an Equity account), leaving the rest to fill in. Crystals (Paycheck Calculator) and gems (Accrual Calculator) do the same for the calculators' boxes.</dd>
+              <dd>A saved entry on the Quick Budget page that fills in New Entry with what it keeps (a title, an amount, a type, or an Equity account), leaving the rest to fill in.</dd>
+              <dt>Shard</dt>
+              <dd>A saved calendar entry on the Quick Calendar page that fills in New Entry with what it keeps (a title, a Calendar Fractal, times, a location, and alerts, never a day).</dd>
+              <dt>Crystal</dt>
+              <dd>The Paycheck Calculator's boxes, saved to fill in again with a tap, like a usual week's hours and pay.</dd>
+              <dt>Gem</dt>
+              <dd>The Accrual Calculator's boxes, saved to fill in again with a tap, like a loan or a savings goal.</dd>
               <dt>Session</dt>
               <dd>One signed-in device or browser, good for up to 24 hours. Logout ends it.</dd>
               <dt>Undo step</dt>

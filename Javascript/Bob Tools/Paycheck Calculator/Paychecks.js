@@ -10,6 +10,8 @@ const SECTIONS = [
   { id: "overtime", name: "What Overtime Pays", words: ["overtime", "ot", "time and a half", "double time"] },
   { id: "hours", name: "Take-Home By Hours", words: ["take home", "after taxes", "after tax", "net", "gross", "hours", "hrs", "hour", "shift", "crystal", "crystals", "calculator", "clear", "deductions", "taken out"] }
 ];
+const NEEDED = /\bhow (many|much) (more |extra )?(hours?|hrs?|time)\b|\bhow long (do|would|will|should|must) i (have to |need to |gotta )?work\b/;
+const A_TIME = /\d\s*(?:dollars?|bucks?)?\s*(?:more |extra |raise )?(?:a|an|per|every|each|\/)\s*(week|month|year|pay ?check|check|pay ?day)\b/;
 const LAST = /\b(last|previous|latest) (paycheck|pay ?day|check|deposit)|\blast paid\b|\bwas i paid\b|\bdid i get paid\b/;
 const RATE = /\$?(\d[\d,]*(?:\.\d+)?)\s*(?:dollars?|bucks?)?\s*(?:an|a|per|\/|each)\s*(?:hour|hr)\b/, OVERTIME = /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)?\s*(?:of\s+)?(?:overtime|ot)\b(?! rate| pay)/, HOURS = /(\d+(?:\.\d+)?)[\s-]*(?:hours?|hrs?|h)\b(?!\s*(?:of\s+)?(?:overtime|ot)\b)/;
 
@@ -35,7 +37,7 @@ export function run(details, { asked, read, named }) {
   Object.assign(figures, { next: next?.date || null, amount: next ? sum(on(next.date)) : null, last: last?.date || null });
 
   const parts = { raise, extra, year, overtime: over, hours: takeHome };
-  if (first && !(first === "hours" && !given && next && !/\bcrystals?\b|\bcalculator\b/.test(said))) { parts[first](); if (first !== "extra" && lines.length < 4) nextOne(); } else { nextOne(); if (pay.used) takeHome(); }
+  if (first && !(first === "hours" && !given && next && !/\bcrystals?\b|\bcalculator\b/.test(said) && !NEEDED.test(said))) { parts[first](); if (first !== "extra" && lines.length < 4) nextOne(); } else { nextOne(); if (pay.used) takeHome(); }
 
   // When it lands, and how much
   function nextOne() {
@@ -48,8 +50,22 @@ export function run(details, { asked, read, named }) {
     if (!cards.length) cards.push({ type: "entries", title: "Paychecks Ahead", entries: soon.slice(0, 8) });
   }
 
+  // The hours an amount takes, before taxes and to take home, to the quarter hour
+  function hoursFor(target) {
+    const base = rate || usual.basePay, up = (many) => Math.ceil(many * 4 - 1e-6) / 4;
+    if (!(base > 0)) { say("Tell me your pay an hour, and I'll work out how many hours that takes."); ask = { says: "How much do you make an hour?" }; return; }
+    const before = up(target / base), net = (many) => pay.of({ ...usual, basePay: base, regularHours: many, overtimeHours: 0, premiumHours: 0 }).net;
+    let home = before; while (home < 1000 && net(home) < target) home += 0.25;
+    Object.assign(figures, { hours: before, home: home < 1000 ? home : null });
+    say(`Earning ${money(target)} takes ${plural(before, "hour")} at ${money(base)} an hour, before taxes.`);
+    if (home < 1000) say(`Taking home ${money(target)} takes about ${plural(home, "hour")}, ${pay.used ? "by the taxes and deductions in your Paycheck Calculator" : "with only Social Security and Medicare taken out"}.`);
+    if (home > 40) say("Hours past 40 in a week usually pay time and a half, so it can take fewer.");
+  }
+
   // What the hours come to
   function takeHome() {
+    // (The amount, with or without a dollar sign: "how many hours to make 500")
+    const target = NEEDED.test(said) && [...details.money, ...(details.order || []).filter(one => one.kind === "number")].find(one => one.value > 0 && one.value !== rate)?.value; if (target) return hoursFor(target);
     if (!worked) {
       if (pay.crystals.length || pay.used) say("Your Paycheck Calculator has no hours or pay in it to work from.");
       if (given || !next) { say("Tell me your pay an hour and your hours, like \"40 hours at $20 an hour\", and I'll work out what you take home."); ask = { says: "How much do you make an hour, and for how many hours?" }; }
@@ -78,16 +94,25 @@ export function run(details, { asked, read, named }) {
 
   // A raise, as a percent or an amount an hour (or a new pay)
   function raise() {
-    const percent = details.percents[0]?.value || null, more = /\bto \$?\d/.test(said) && rate ? null : rate || (!percent && details.money[0]?.value < 60 ? details.money[0].value : null), to = /\bto \$?\d/.test(said) ? rate || details.money[0]?.value : null, base = pay.inputs.basePay;
-    if (base > 0 && (percent || more || to)) {
+    const percent = details.percents[0]?.value || null, by = !rate && !percent && !/\bto \$?\d/.test(said) && details.money[0]?.value > 0 && said.match(A_TIME)?.[1], more = by || (/\bto \$?\d/.test(said) && rate) ? null : rate || (!percent && details.money[0]?.value < 20 ? details.money[0].value : null), to = /\bto \$?\d/.test(said) ? rate || details.money[0]?.value : null, base = pay.inputs.basePay;
+    if (by) {
+      // (By the paydays in the budget; one or two in a year aren't regular pay)
+      const paydays = read.paydays(addDays(today, 1), addMonths(today, 12)).length, each = details.money[0].value, one = /^(week|month|year)$/.test(by) ? by : "paycheck", times = { week: 52, month: 12, year: 1, paycheck: paydays > 3 ? paydays : pay.count }[one], whole = cents(each * times);
+      Object.assign(figures, { month: cents(whole / 12), year: whole });
+      say(`${money(each)} more a ${one} is ${[one !== "month" && `${money(figures.month)} a month`, one !== "year" && `${money(whole)} a year`].filter(Boolean).join(", or ")}${one === "paycheck" ? `, at ${times} paychecks a year` : ""}, before taxes.`);
+    } else if (base > 0 && (percent || more || to)) {
       const now = pay.of({}), up = cents(to || (percent ? base * (1 + percent / 100) : base + more)), then = pay.of({ basePay: up }), each = cents(then.net - now.net);
       Object.assign(figures, { up, net: then.net, each });
       say(`At ${money(up)} an hour instead of ${money(base)}, ${plural(pay.inputs.regularHours, "hour")} comes to about ${money(then.net)} to take home: ${money(Math.abs(each))} ${each < 0 ? "less" : "more"} a paycheck.`);
-      if (pay.count > 1) { const year2 = cents(each * pay.count); figures.year = year2; say(`Over a year (${pay.count} paychecks, by your calculator) that's about ${money(Math.abs(year2))} ${each < 0 ? "less" : "more"}.`); }
+      if (pay.count > 1) { const year2 = cents(each * pay.count); figures.year = year2; say(`Over a year (${pay.count} paychecks, by your calculator) that's about ${money(Math.abs(year2))} ${each < 0 ? "less" : "more"}, or ${money(cents(Math.abs(year2) / 12))} a month.`); }
+    } else if (more) {
+      const week = cents(more * 40); figures.month = cents(week * 52 / 12);
+      say(`${money(more)} more an hour is about ${money(week)} more a week at 40 hours, or ${money(figures.month)} a month, before taxes.`);
+      say("With your pay in the Paycheck Calculator, I can say what you'd take home of it.");
     } else if (rows.length && percent) {
       const row = rows[0], each = cents(row.amount * percent / 100); Object.assign(figures, { each });
       say(`${percent}% more on ${row.title} is about ${money(each)} more each time, or ${money(cents(row.monthly * percent / 100))} a month, if taxes and deductions rise with it.`);
-    } else { say("Tell me the raise, like \"a 3% raise\" or \"$1.50 more an hour\", and I'll work out what it adds to a paycheck."); ask = { says: "How much is the raise?" }; }
+    } else { say("Tell me the raise and what it's by, like \"a 3% raise\", \"$1.50 more an hour\", or \"$50 a week\", and I'll work out what it adds to a paycheck."); ask = { says: "How much is the raise?" }; }
     if (/\b(what should|what to do|how should)\b/.test(said)) say("A raise is a good time to raise a transfer to savings by part of it, before the rest gets used to being spent.");
   }
 

@@ -46,16 +46,26 @@ export async function leave(wait = 3000) {
   }
 }
 
+// Whether something it's in is still sliding or growing into place. (A slow phone can hold the first moment of that for a
+// while, so where it is says nothing yet)
+function arriving(el) {
+  for (let one = el; one; one = one.parentElement) if (one.getAnimations?.().some(move => move.playState === "running" && move.effect?.getComputedTiming().endTime < 2000)) return true;
+  return false;
+}
+
 // Whether it has stopped moving (a window slides in, and a page scrolls)
 async function still(at, wait) {
+  const from = performance.now();
   let was = "", same = 0;
   return until(() => {
     const el = find(at), { left = 0, top = 0, height = 0 } = el?.getBoundingClientRect() || {}, now = `${Math.round(left)} ${Math.round(top)} ${Math.round(height)}`;
     same = el && now === was ? same + 1 : 0;
     was = now;
-    return same > 2 && el;
+    return same > 2 && (!arriving(el) || performance.now() - from > 2000) && el;
   }, wait);
 }
+
+const onScreen = (el) => { const { top, height } = el.getBoundingClientRect(), middle = top + Math.min(height, innerHeight) / 2; return middle > 0 && middle < innerHeight; };
 
 // The part itself, on the screen (null: it isn't on this page, or nothing opened it in time)
 export async function reveal(part, style, { wait = 5000, smooth = false } = {}) {
@@ -77,8 +87,10 @@ export async function reveal(part, style, { wait = 5000, smooth = false } = {}) 
   let el = await still(place.at, wait);
   mine.push(...openNow().filter(([box]) => !before.includes(box) && !mine.some(([one]) => one === box)));
   if (!el) return null;
-  // (One taller than the screen starts at its top)
-  el.scrollIntoView({ block: el.getBoundingClientRect().height > innerHeight * 0.8 ? "start" : "center", inline: "nearest", behavior: smooth ? "smooth" : "instant" });
-  el = await still(place.at, wait);
+  // (One taller than the screen starts at its top. And once more, when the page moved under it as it scrolled)
+  for (let tries = 0; el && tries < 2 && (!tries || !onScreen(el)); tries++) {
+    el.scrollIntoView({ block: el.getBoundingClientRect().height > innerHeight * 0.8 ? "start" : "center", inline: "nearest", behavior: smooth && !tries ? "smooth" : "instant" });
+    el = await still(place.at, wait);
+  }
   return el;
 }

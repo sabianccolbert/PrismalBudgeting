@@ -793,8 +793,11 @@ export function details({ stem, oneOff, isWord = () => true, isKeyword = () => f
     const money = [], percents = [], numbers = [], lengths = [];
     let count = null;
     const taken = new Set();
-    // (401k, 403b, 529, 1099, and W-2 are names)
-    const isName = (at) => (/^(401|403|457|529|1040|1095|1098|1099)$/.test(list[at].raw) && list[at - 1]?.raw !== "$" && !MONEY.test(word(at + 1))) || (/^(w|q|i|h)$/.test(word(at - 1)) && list[at].glued) || (list[at - 1]?.raw === "-" && list[at].glued && list[at - 1].glued && /^\p{L}$/u.test(word(at - 2)));
+    // (401k, 403b, 529, 1099, and W-2 are names, but not in a sum, or as what's paid: "split 457 6 ways", "paying 457", "529 a month")
+    const isSum = list.some(({ word: one }) => /^(split|add|added|plus|minus|times|multiply|multiplied|divide|divided|subtract|average|sum|tip|percent)$/.test(one)) && !list.some(({ word: one }) => /^(plans?|forms?|limits?|contribute|contributions?|taxes|ira|k|b)$/.test(one));
+    const isPlan = list.some(({ word: one }) => /^(plans?|balances?|limits?|rules?|contribut\w*|withdraw\w*|ira|k|b)$/.test(one));
+    const isPaid = (at) => (/^(a|per|each|every)$/.test(word(at + 1)) && /^(day|week|month|year|paycheck|check|payday)$/.test(word(at + 2))) || (!isPlan && /^(401|403|457|529)$/.test(list[at].raw) && /^(pay|paying|paid|payments?|spend|spent|spending|costs?|owed?|owes|earn|earned|save|saved|saving|of|about|around|only|extra|log|enter)$/.test(word(at - 1)));
+    const isName = (at) => (/^(401|403|457|529|1040|1095|1098|1099)$/.test(list[at].raw) && !isSum && !isPaid(at) && list[at - 1]?.raw !== "$" && !MONEY.test(word(at + 1))) || (/^(w|q|i|h)$/.test(word(at - 1)) && list[at].glued) || (list[at - 1]?.raw === "-" && list[at].glued && list[at - 1].glued && /^\p{L}$/u.test(word(at - 2)));
     for (let at = 0; at < list.length; at++) {
       const dollar = list[at].raw === "$", start = dollar ? at + 1 : at;
       if (list[at].n !== undefined && isName(at)) { if (list[at + 1]?.glued && /^[a-z]$/.test(word(at + 1))) at++; continue; }

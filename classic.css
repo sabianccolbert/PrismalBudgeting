@@ -2601,7 +2601,7 @@ html[data-theme="fall"] {
   --GLOW_FILL: radial-gradient(ellipse at center, rgba(255, 150, 50, 0.45) 0%, rgba(230, 100, 20, 0.26) 45%, rgba(140, 50, 10, 0.12) 75%, rgba(70, 25, 5, 0.05) 100%);
   --GLOW_EDGE: rgba(255, 178, 92, 0.92);
   --GLOW_SHADOW: 0 0 16px rgba(255, 138, 42, 0.5), inset 0 0 12px rgba(255, 138, 42, 0.22);
-  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(168, 52, 10, 0.92), rgba(206, 86, 16, 0.92));
+  --RECOMMENDED_FILL: linear-gradient(90deg, rgba(154, 46, 8, 0.94), rgba(188, 74, 13, 0.94));
   --PRIMARY_TEXT: #fff8ee;
   --DARK_BUTTON: rgba(22, 11, 5, 0.9);
   --DANGER_TEXT: #f0a58c;

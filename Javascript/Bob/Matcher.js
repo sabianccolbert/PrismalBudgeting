@@ -107,6 +107,10 @@ const CRISIS = [
   /\bnothing (left )?to live for\b/, /\bnever wak(e|ing) up\b/, /\bnot wak(e|ing) up\b/, /\b(cant|can not|cannot) (go on|do this|keep going|live like this|live with myself) ?(any ?(more|longer))?$/, /\b(cant|can not|cannot) (go on|do this) any ?(more|longer)\b/, /\bcant go on\b(?! (a|an|the|my|our|this|that|vacations?|trips?|holiday|dates?|with|paying)\b)/, /\bdying is (the|my) only\b/, /\bpoint in living\b/,
   /\b(no ?one|nobody|no body|who|anyone|anybody|they|everyone|everybody) (would|will|wouldnt|wont|d|ll)? ?(even |ever |really )?(miss me|notice|care|be happier|be better)\b.*\b(gone|dead|die|died|disappeared|here|without me)\b/, /\b(world|family|kids|everyone|everybody|they) (is|are|would be|will be|d be) better (off )?without me\b/, /\bsay(ing)? goodbye to (everyone|everybody|my (family|kids))\b/,
   /\bworth (more )?(dead|if i (die|died|was dead|were dead))\b/, /\b(make|makes|making) me (just )?want to (lie down and )?(not get up|disappear|die)\b/, /\bkeep (on )?going\b.*\b(hurts?|cant|point)\b|\b(hurts?|cant|point)\b.*\bkeep (on )?going\b/,
+  /\b(point|bother|cares?|matters?)\b.*\b(im|i am|i) ?(not|wont|will not) ?(gonna |going to |even )?be (here|around|alive)\b/, /\bi ?(wont|will not) be (here|around|alive) (much|for|any) ?(longer|much longer|long|more)\b/, /\bnot be (here|around|alive) (much|any) ?(longer|more)\b/,
+  /\b(took|taken|swallowed|taking|swallow) (too many|a bunch of|a lot of|a whole bottle of|a bottle of|all of|all) (my |the |these |those |of my )?(\w+ )?(pills|meds|medicine|tablets)\b/,
+  /\b(jump|jumping|jumped|drive|driving|walk|walking|step|stepping|crash|crashing) (my car )?(off|in front of|into|from) (of )?(a |the |that |my |some )?(bridge|cliff|roof|building|ledge|overpass|train|traffic|tree|river)\b/, /\b(when|after|once) (im|i am) gone\b(?! (for|to|on|until|till|from|away|next|this|out|all|over)\b)/,
+  /\bneed\b.*\bwhere im going\b/, /^(?!.*\b(jobs?|work|working|paychecks?|shift|school|vacation|trip|trial|boss|pto|lease|(last|final) check)\b).*\b(tonight|today|tomorrow) (is|will be) my last (night|day)\b(?! (at|of|with|in|on|here)\b)/, /\bworth living\b(?! (in|near|with|at|on|by|there|here|off)\b(?! (this|so|all|debt|pain)\b))/,
 ];
 // (These words with a slip of the fingers count too, unless what's typed is a word of its own: "fill me in", "new card")
 const SLIPS = ["myself", "suicide", "suicidal", "living", "alive", "kill", "want", "dead"];
@@ -152,17 +156,18 @@ function apart(ranked, alike, many) {
 //   batch, rank     the head start of a tool a keyword names, and more for the one its keywords say most about
 //   page            how much the page or part named counts, beside a guide's own examples, in picking which guide
 //   way             how much each keyword of a way counts, in picking which of its tool's ways was asked
-//   told            the head start of a tool whose telling words the question has, unless it asks where or how
+//   told            the head start of a tool whose telling words the question has (when it asks where or how, only a guide's
+//                   or a Money topic's)
 //   form            a guide's head start when the question asks where or how
 //   topic           how far a money topic must be ahead of a tool that can answer
 //   bar, barAlone   how near the first must be, with a keyword found and with none
 //   margin, sure    how far ahead of the next it must be to run, and to run without asking if he got it right
 //   crisis          how near the crisis tool must be for the crisis line to come first
 export function pick({ close, whole, about, batch, told = new Set(), form, crisis, kinds, ways, alike, settings }) {
-  const telling = (way) => (!form && told.has(way) ? settings.told || 0 : 0), named = Math.max(...[...batch].filter(([way]) => isGuide(way)).map(([, weight]) => weight), 1e-9);
+  const telling = (way) => (told.has(way) && (!form || isGuide(way) || kinds.get(way) === "topic") ? settings.told || 0 : 0), named = Math.max(...[...batch].filter(([way]) => isGuide(way)).map(([, weight]) => weight), 1e-9);
   // (The guides' ways of asking are shared, and the page or part named says which one. In any other tool, the way its
   // keywords say the most about has a head start on the tool's others)
-  const nearness = (way) => isGuide(way) ? close.get(way) + about.get(way) + settings.page * (batch.get(way) || 0) / named : close.get(way) + (settings.way || 0) * (batch.get(way) || 0) + telling(way);
+  const nearness = (way) => isGuide(way) ? close.get(way) + about.get(way) + settings.page * (batch.get(way) || 0) / named + telling(way) : close.get(way) + (settings.way || 0) * (batch.get(way) || 0) + telling(way);
   const ranked = [...ways].map(([tool, mine]) => {
     const way = mine.reduce((one, other) => nearness(other) > nearness(one) ? other : one);
     return { tool: way, meaning: whole.get(tool), weight: tool === GUIDES ? batch.get(way) || 0 : mine.reduce((sum, one) => sum + (batch.get(one) || 0), 0), told: Math.max(0, ...mine.map(telling)), topic: mine.every(one => kinds.get(one) === "topic") };
@@ -219,7 +224,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   }
 
   // The layer's say: how likely each set is, as a logarithm (0 is certain). A set newer than the layer has no row in it, and
-  // gets what the layer gives its favorite
+  // gets what the layer gives its favorite, less a little (fresh), or it'd be a button beside every other tool's
   function likely(meaning, table = layer) {
     const scores = names.slice(0, table.length / wide).map((name, set) => {
       let sum = table[set * wide + SIZE];
@@ -227,7 +232,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
       return sum;
     });
     const most = Math.max(...scores), all = Math.log(scores.reduce((sum, one) => sum + Math.exp(one - most), 0)) + most;
-    return new Map(names.map((name, set) => [name, (scores[set] ?? most) - all]));
+    return new Map(names.map((name, set) => [name, (scores[set] ?? most - (settings.fresh || 0)) - all]));
   }
 
   // What a question says and means, before anything is weighed
@@ -467,8 +472,9 @@ export function buttonOf(reply, buttons) {
 export function sectionsNamed(asked, list, section = "") {
   if (section) return list.filter(one => one.id === section);
   const words = wordsOf(asked), stems = new Set(words.map(stem)), text = ` ${words.join(" ")} `;
-  // (A long word a letter off, or run into the next one: "distriibutions", "expensesfor")
-  const typed = (word) => words.some(other => Math.max(word.length, other.length) > 6 && word.length > 5 && (oneOff(other, word) || (other.startsWith(word) && /^(for|the|of|on|in|to|from|and|at)$/.test(other.slice(word.length)))));
+  // (A long word a letter off, or run into the next one: "distriibutions", "expensesfor". A slip is hardly ever in the first
+  // letter, and "getting" isn't "betting")
+  const typed = (word) => words.some(other => Math.max(word.length, other.length) > 6 && word.length > 5 && ((other[0] === word[0] && oneOff(other, word)) || (other.startsWith(word) && /^(for|the|of|on|in|to|from|and|at)$/.test(other.slice(word.length)))));
   return list.filter(one => one.words.some(word => (word.includes(" ") ? text.includes(` ${word} `) : stems.has(stem(word)) || typed(word))));
 }
 

@@ -2,7 +2,7 @@
 // business days, weekends and paydays between, how old someone is, and what's left of the month or the year.
 // (See Bob/Budget.js for what a tool is given and gives back. found.daysOff is Bob/Ready.js's.)
 
-const WEEKDAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+const WEEKDAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" "), HOLIDAY = /\bholidays?\b/;
 
 export function run(details, { asked, read, found = {} }) {
   const said = asked.toLowerCase().replace(/\u2019/g, "'"), { today, day, list, plural, away, addDays, addMonths, daysBetween, dayOf, isoOf, dateOf } = read;
@@ -29,6 +29,13 @@ export function run(details, { asked, read, found = {} }) {
   else if (ends && (ends.to || ends.from)) one(/\bin (January|February|March|April|May|June|July|August|September|October|November|December)$/i.test(first.said) || !ends.to ? ends.from : ends.from && daysBetween(ends.from, ends.to) === 0 ? ends.to : /\b(until|till?|before|by|end)\b/.test(first.said) || !ends.from ? opened(first) : ends.from);
   else if (length) from(length); else now();
 
+  // Whether a day is a federal holiday (as banks keep them: one on a weekend is on the nearest weekday), or when the next is
+  function holiday(date) {
+    if (!found.daysOff) return; const closed = off(date, date).length; figures.holiday = !!closed;
+    say(closed ? "It's a federal holiday, so most banks are closed." : isWeekend(date) ? "It's on a weekend, when most banks are closed anyway." : "It isn't a federal holiday: it's a business day."); if (!closed) next(date);
+  }
+  function next(after) { const [soon] = off(addDays(after, 1), addDays(after, 370)); if (soon) { figures.next = dayOf(soon); say(`The next federal holiday is ${full(figures.next)}.`); } }
+
   // (Until a month is until its first day: "how many weekends until June")
   function opened(date) { const to = dayOf(date.to), next = addDays(to, 1); return /\b(until|till?|before)\b/.test(date.said) && !/\d/.test(date.said) && next.getDate() === 1 ? next : to; }
   // The next first day of a season (north of the equator), by the sun: the mean time of each year's equinox or solstice, in
@@ -38,13 +45,14 @@ export function run(details, { asked, read, found = {} }) {
     const now2 = at(today.getFullYear()); return now2 > today ? now2 : at(today.getFullYear() + 1);
   }
   function now() {
-    understood = "Today's date"; const start = dateOf(today.getFullYear(), 0, 1), end = dateOf(today.getFullYear(), 11, 31); figures.date = today; say(`Today is ${full(today)}.`); say(`It's day ${daysBetween(start, today) + 1} of ${today.getFullYear()}, with ${plural(daysBetween(today, end), "day")} left after it.`); if (/\b(weekend|business|work)\b/.test(said)) say(works(today) ? "It's a business day." : isWeekend(today) ? "It's a weekend." : "It's a weekday most banks are closed."); hint();
+    understood = "Today's date"; const start = dateOf(today.getFullYear(), 0, 1), end = dateOf(today.getFullYear(), 11, 31); figures.date = today; say(`Today is ${full(today)}.`); say(`It's day ${daysBetween(start, today) + 1} of ${today.getFullYear()}, with ${plural(daysBetween(today, end), "day")} left after it.`); if (/\b(weekend|business|work)\b/.test(said)) say(works(today) ? "It's a business day." : isWeekend(today) ? "It's a weekend." : "It's a weekday most banks are closed."); if (HOLIDAY.test(said)) next(today); hint();
   }
   function one(date, name = called(first)) {
     const days = daysBetween(today, date); figures.date = date; figures.days = days; understood = name || full(date);
     say(days === 0 ? `${name ? `${name} is today` : "That's today"}, ${full(date)}.` : `${name || day(date)} ${days > 0 ? "is" : "was"} ${name ? `on ${full(date)}` : `a ${WEEKDAYS[date.getDay()]}`}, ${Math.abs(days) === 1 ? away(date) : days > 0 ? `${plural(days, "day")} from today` : `${plural(-days, "day")} ago`}.`);
     if (Math.abs(days) >= 14) { const weeks = Math.floor(Math.abs(days) / 7), rest = Math.abs(days) % 7; say(`That's ${plural(weeks, "week")}${rest ? ` and ${plural(rest, "day")}` : ""}${Math.abs(days) > 60 ? `, or about ${plural(Math.round(Math.abs(days) / 30.4375 * 10) / 10, "month")}` : ""}.`); }
-    if (/\b(weekend|business day|workday|work day|bank|banks)\b/.test(said) && !/\bhow many\b/.test(said)) { say(works(date) ? "It's a business day." : isWeekend(date) ? "It's on a weekend." : "It's a weekday most banks are closed."); if (!works(date)) { let next = addDays(date, 1); while (!works(next)) next = addDays(next, 1); say(`The next business day is ${full(next)}.`); figures.next = next; } }
+    if (HOLIDAY.test(said) && !name && !/\bhow many\b/.test(said)) holiday(date);
+    else if (/\b(weekend|business day|workday|work day|bank|banks)\b/.test(said) && !/\bhow many\b/.test(said)) { say(works(date) ? "It's a business day." : isWeekend(date) ? "It's on a weekend." : "It's a weekday most banks are closed."); if (!works(date)) { let next = addDays(date, 1); while (!works(next)) next = addDays(next, 1); say(`The next business day is ${full(next)}.`); figures.next = next; } }
     if (days > 0) counts(today, date); hint();
   }
   // What's in the days between: business days, weekends, paydays

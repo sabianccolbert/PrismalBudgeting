@@ -150,12 +150,12 @@ export function run(details, { way, asked, read, named, found = {} }) {
   function toTour(home) { return home.tour.length > 2 && home.parts.some(placed) ? { says: titled(`Around ${called(home)}`), way: `Page guides/${home.guide}`, section: "tour", asks: `walk me through the ${home.name.toLowerCase()} page` } : null; }
   function reads(id, name) { return id ? [{ name: `${name}, in How It Works`, url: `/how-it-works.html#${id}` }] : []; }
 
-  // A task's steps
+  // A task's steps, every one of them (seven lines at most: what else to know gives way to a step)
   function task(home, how) {
     const steps = how.steps.map((step, at) => `${how.steps.length > 1 ? `${at + 1}. ` : ""}${told(step)}`), note = change && NOTES.find(([words, id]) => id === how.id && words.test(said))?.[2];
     const shown = how.steps.some(step => placed(home.parts.find(one => one.id === step.part))), lead = `${change ? "I can't change anything myself. Here's how to" : "To"} ${lower(how.name)}${shown ? `, ${on(home)}` : ""}:`;
     const rest = nearFirst(home).filter(one => one !== how);
-    return answer(home, `How to ${lower(how.name)}`, [lead, ...steps.slice(0, note || shut(home) ? 4 : 5), note, shutSays(home, how.id)], {
+    return answer(home, `How to ${lower(how.name)}`, [lead, ...steps, steps.length + (shut(home) ? 1 : 0) < 6 && note, shutSays(home, how.id)].filter(Boolean), {
       show: shown ? { kind: "how", id: how.id } : null, links: reads(how.read, how.name), figures: { kind: "how", id: how.id },
       offers: [...rest.slice(0, 3).map(one => toTask(home, one)), toTour(home)]
     });

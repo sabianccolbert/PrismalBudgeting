@@ -3,6 +3,9 @@
 // with what it's made of. (See Bob/Budget.js for what a tool is given and gives back.)
 
 const OWED = /\b(owe|owed|owing|loans?|debts?|credit|cards?|mortgage|visa|mastercard|amex|discover|financing|paid off|pay off|payoff|left on)\b/, SAVED = /\b(savings?|saved|nest egg|retirement|401k|ira|brokerage|invest\w*|cd|hsa|fund|stocks?)\b/;
+// (One kind among several, so it's asked about by name: "my roth ira" isn't any savings there are)
+const ONE_KIND = /\b(roth|ira|401k|403b|hsa|cds?|brokerage|mortgage|student|car|auto|truck|home|house|personal|visa|mastercard|amex|discover|emergency|checking)\b/;
+const EVERYDAY = /\b(balances?|accounts?|totals?|money|everything|all|each|any|one|most|pay|paid|change[ds]?|months?|much|left|still|owed?|owing|close|near|high|higher|limits?)\b/gi; // (Words an account isn't asked about by)
 const PAYOFF = /\b(paid off|pay (it|them|this)? ?off|payoff|be done|hit zero|be zero|reach zero|owe nothing|debt free|last payment|finally gone)\b/, LIMIT = /\b(limit|available|use|used|utili[sz]ation|maxed)\b/, INTEREST = /\b(interest|apr|apy|rate|earn(ed|ing)?|growth|grow(n|ing)?)\b/, LOW = /\b(low|lowest|drop|dropped|dip|dipped)\b/;
 
 export function run(details, { way, asked, read, named }) {
@@ -15,8 +18,10 @@ export function run(details, { way, asked, read, named }) {
   const names = [...details.names.filter(one => one.kind === "account").map(one => one.name), ...details.words], without = details.out.flatMap(word => read.named(accounts, word, one => one.name, 0.5));
   const find = (word) => read.named(accounts, word.replace(/\b(balance|account|total|money|left|owe|loan|card|credit)s?\b/g, " "), one => one.name);
   let mine = [...new Set(names.flatMap(word => { const exact = accounts.find(one => one.name.toLowerCase() === word.toLowerCase()); return exact ? [exact] : find(word); }))].filter(one => !without.includes(one));
+  // (What it named that isn't there)
+  const lost = names.filter(word => !find(word).length && (ONE_KIND.test(word) || (!OWED.test(word) && !SAVED.test(word)))).map(word => word.replace(EVERYDAY, " ").replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 2);
   const kind = OWED.test(said) ? "owed" : SAVED.test(said) ? "saved" : "", byName = mine.length > 0;
-  if (!mine.length && kind) { const some = kind === "owed" ? owing(accounts) : owned(accounts); if (some.length === 1) mine = some; }
+  if (!mine.length && kind && !lost.length) { const some = kind === "owed" ? owing(accounts) : owned(accounts); if (some.length === 1) mine = some; }
   const total = (some, at = null) => cents((at ? read.inBankOn(at) ?? 0 : bank) + sum(some, one => (at ? one.on(at) : one.today)));
   if (way.endsWith("Net worth")) worth(); else if (mine.length === 1) account(mine[0]); else several();
 
@@ -36,6 +41,14 @@ export function run(details, { way, asked, read, named }) {
       say(`Today it ${owes ? "owes" : "has"} ${money(Math.abs(one.today))}.`);
     } else say(owes ? `You owe ${money(-one.today)} on ${one.name} today${one.max ? `, ${share(-one.today, one.max)}% of its ${money(one.max)} limit, with ${money(one.max + one.today)} left to use` : ""}.` : `${one.name} has ${money(one.today)} today.`);
     if (adds && !often) { const with2 = cents(one.today + more); say(`With ${money(more)} more in it, it would ${with2 < 0 ? "owe" : "have"} ${money(Math.abs(with2))}.`); figures.with = with2; }
+    // (Its interest: first when that's what was asked, and then said even when none is kept)
+    const interest = () => {
+      if (!one.interest) { if (INTEREST.test(said)) say(`No interest is kept for ${one.name}. Its row on Equity can keep its rate, and then I can say what it ${owes ? "costs" : "earns"}.`); return; }
+      say(`Its interest is ${one.interest}.`);
+      const year = one.earned(addMonths(today, -12), today);
+      if (INTEREST.test(said) && year) { say(`In the last 12 months that came to ${money(Math.abs(year))}${year < 0 ? " charged" : " earned"}.`); figures.interest = year; }
+    };
+    if (INTEREST.test(said)) interest();
     if (owes) {
       const extra = adds && often ? cents(more * read.aMonth(often)) : 0, reach = one.reach(extra ? { extra, frequency: "monthly", first: addMonths(today, 1) } : {});
       if (reach) {
@@ -46,7 +59,7 @@ export function run(details, { way, asked, read, named }) {
     } else if (PAYOFF.test(said)) say("Nothing is owed on it.");
     const now = one.entries.filter(item => item.date >= month.from && item.date <= today), went = sum(now.filter(item => item.change > 0), item => item.change), out = -sum(now.filter(item => item.change < 0), item => item.change) || 0;
     if (went || out) say(`This month ${[went ? `${money(went)} went in` : "", out ? `${money(out)} came out` : ""].filter(Boolean).join(" and ")}.`); Object.assign(figures, { went, out });
-    if (one.interest) { say(`Its interest is ${one.interest}.`); const year = one.earned(addMonths(today, -12), today); if (INTEREST.test(said) && year) { say(`In the last 12 months that came to ${money(Math.abs(year))}${year < 0 ? " charged" : " earned"}.`); figures.interest = year; } }
+    if (!INTEREST.test(said)) interest();
     if (!first) { const later = addMonths(today, 6), ahead = one.on(later); figures.ahead = ahead; if (!(owes && figures.paidOff && figures.paidOff <= later)) say(`By ${day(later)} it should ${ahead < 0 ? "owe" : "have"} ${money(Math.abs(ahead))}.`); }
     cards.push({ type: "equity.account", ref: one.ref });
     const recent = one.entries.filter(item => item.date <= today).slice(0, 8); if (recent.length) cards.push({ type: "rows", title: `${one.name}, Lately`, rows: recent.map(item => ({ name: item.title || one.name, amount: item.change, note: day(item.date) })) });
@@ -58,7 +71,6 @@ export function run(details, { way, asked, read, named }) {
 
   // Every account, or a kind of them
   function several() {
-    const lost = names.filter(word => !find(word).length && !/^(balances?|accounts?|total|money|everything|all|pay|paid|change[ds]?|months?|much)$/.test(word) && !OWED.test(word) && !SAVED.test(word)).slice(0, 2);
     const some = mine.length ? mine : kind === "owed" ? owing(accounts) : kind === "saved" && !lost.length ? owned(accounts) : accounts, rest = some.filter(one => !without.includes(one));
     if (!byName && lost.length && accounts.length) say(`The Equity page has no account called ${list(lost.map(word => `"${word}"`), "or")}. It has ${list(accounts.slice(0, 5).map(one => one.name))}.`);
     const up = owned(rest), down = owing(rest);
@@ -67,9 +79,10 @@ export function run(details, { way, asked, read, named }) {
     if (up.length && (byName || lost.length || kind !== "owed")) say(`${up.length === 1 ? up[0].name : `${up.length} accounts`} ${up.length === 1 ? "has" : "have"} ${money(figures.owned)}${up.length > 1 ? `: ${list(up.slice(0, 4).map(one => `${one.name} (${money(one.today)})`))}` : ""}.`);
     if (kind === "owed" && !down.length) say("Nothing is owed on any account on the Equity page.");
     if (!up.length && !down.length && !lines.length) say("The accounts on the Equity page are all at $0.00.");
-    const paid = down.map(one => ({ one, at: one.reach()?.now.reached })).filter(item => item.at).sort((a, b) => a.at - b.at); if (paid.length) say(`First paid off, as things are planned: ${paid[0].one.name} on ${weekday(paid[0].at)}.`);
+    const paid = kind === "saved" ? [] : down.map(one => ({ one, at: one.reach()?.now.reached })).filter(item => item.at).sort((a, b) => a.at - b.at); if (paid.length) say(`First paid off, as things are planned: ${paid[0].one.name} on ${weekday(paid[0].at)}.`);
     say(`In Bank has ${money(bank)} besides.`);
-    if (kind === "owed" || (lost.length && !byName)) say("A loan or a card counts once it's an account on the Equity page, with what's owed below $0.");
+    if (kind === "saved" && lost.length && !byName) say("Savings of any kind count once they're an account on the Equity page.");
+    else if (kind === "owed" || (lost.length && !byName)) say("A loan or a card counts once it's an account on the Equity page, with what's owed below $0.");
     cards.push({ type: "equity.total" }, { type: "rows", title: "Your Accounts", rows: rest.slice(0, 20).map(one => ({ name: one.name, amount: one.today, note: one.max ? `limit ${money(one.max)}` : "" })) });
     offer("My Net Worth", "Equity/Net worth", "what's my net worth"); offer("How My Goals Are", "Bob/Goals", "how are my goals doing"); offer("In Bank Ahead", "Home/Lowest ahead", "how low will in bank get");
   }

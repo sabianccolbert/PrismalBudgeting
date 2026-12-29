@@ -190,6 +190,21 @@ function apart(text) {
   return { ask: parts.filter((part, at) => asking[at]).join(". "), beside: parts.filter((part, at) => !asking[at]).join(". ") };
 }
 
+// ---- "You", when it's anyone ----
+
+// "How do you budget when your pay changes" asks how people do it, not how Bob does, so it's heard as "how do I budget when my
+// pay changes". Only when it's about what a person has or does and he doesn't, with no "I" or "my" in it
+const HAVE = "budget|budgets|bills?|money|income|pay|paychecks?|savings?|spending|expenses?|accounts?|checking|cards?|calendars?|schedules?|day|days|weeks?|weekends?|goals?|meals?|workouts?|debts?|rent|mortgage|groceries|partner|spouse|family|kids|house|car|home|events?|life|appointments?|afternoon|chores";
+const ANYONES = new RegExp(`\\byour(?: [\\p{L}-]+){0,3} (?:${HAVE})\\b|\\byourself\\b|\\b(?:when|if|once|after|before|every time|each time) (?:you|youre) (?:get|got|overspend|spend|buy|run|have|share|already)\\b|\\bhow (?:often |far (?:in advance )?|much (?:of an? \\p{L}+ )?)?do you (?:actually |usually |really |even |gently )?(?:budget|overspend|set aside|split|decide|balance|avoid|track|schedule|coordinate|time-block|stop|stick|cut|handle|deal|leave|plan out|decline)\\b|\\bdo you (?:schedule|leave|ever|color)\\b`, "u");
+const ASKS_ANYONE = /\b(?:do|did|have|would) you\b|\bwhats your\b|\b(?:when|if) you\b/, SOMEONES = /\b(i|im|ive|id|ill|my|me|mine|we|were|our|us|bob|prismal)\b|\bmake (your |any )?money\b/;
+const WAY = /\bwhat(?:[\u2019']?s| is) your (?:best |favorite |own |usual )?(?:trick|system|secret|method|approach|strategy|tip|advice|way|routine) (for|to|of)\b/i;
+function anyone(text) {
+  const words = plain(text).replace(/\bwhat is your\b/, "whats your");
+  if (!ASKS_ANYONE.test(words) || SOMEONES.test(words) || !(ANYONES.test(words) || WAY.test(text))) return text;
+  return text.replace(WAY, "what's a good way $1").replace(/^do you(?= (?!ever\b))/i, "should I").replace(/\b(have|did) you ever\b/gi, "should I ever").replace(/\byou[\u2019']?re\b|\byou are\b/gi, "I'm").replace(/\byourself\b/gi, "myself").replace(/\byour\b/gi, "my")
+    .replace(/\b(for|to|with|of|from|about|at|help|helps|let|lets|give|gives|tell|tells|made|makes?|stress|stresses) you\b/gi, "$1 me").replace(/\byou\b/gi, "I");
+}
+
 export function listen(text) {
   const whole = text.replace(/\s+/g, " ").trim(), heard = { ask: whole, beside: "", hello: false, thanks: false, off: false, fixed: false };
   let said = whole;
@@ -218,7 +233,7 @@ export function listen(text) {
   let reason = "";
   if (why && many(said.slice(0, why.index)) > 2 && asks(said.slice(0, why.index)) && !/\b(is|was|are) (it|that|this)$/i.test(said.slice(0, why.index))) { reason = said.slice(why.index).replace(/^[\s,.-]+/, ""); said = said.slice(0, why.index); }
   const { ask, beside } = apart(said);
-  heard.ask = ask.replace(/^[\s,.!;:-]+/, "").trim() || whole;
+  heard.ask = anyone(ask.replace(/^[\s,.!;:-]+/, "").trim() || whole);
   // (What they dropped still says what "it" is: "how much was the couch, no, when did I buy it")
   heard.beside = [before && leans(heard.ask) ? before : "", beside, reason].filter(Boolean).join(". ");
   return heard;

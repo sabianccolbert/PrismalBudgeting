@@ -6,6 +6,7 @@
 const ENDING = /\b(lose|losing|lost|end(s|ed|ing)?|cut(ting)?|goes away|don'?t|doesn'?t|didn'?t|skip(ped|ping)?|no|not|kill|ditch(ed)?|remove[d]?|pause[d]?|ax(ed)?)\b/;
 const STOP = /\b(cancel(l?ed|ling)?|stop(ped|ping)?|quit|drop(ped)?|got rid of|get rid of|without|no longer|didn'?t have|paid off)\b/, MOVE = /\b(move|transfer|put|set aside|save|stash)\b/;
 const MORE = /\b(raise|bonus|refund|extra income|get|got|gets|receive|earn|earned|earning|make|made|makes|deposit|sell|sold|win|won|inherit|side job|more money coming|income)\b/, LESS = /\b(less|lower|lowers?|cut|cuts|down|reduce[sd]?|drops?|fewer|cheaper)\b/;
+const RAISE = /\b(a|an|my|the|this|that|next|another|dollar|buck|cents?|hourly|hour|pay|get|got|\d+) raise\b|\braise of\b/, A_TIME = /\d\s*(dollars?|bucks?)?\s*(more |extra |raise )?(a|an|per|every|each|\/)\s*(day|week|month|year|pay ?check|check|pay ?day)\b/;
 const COSTS = /\b(spend|spent|spending|pay|paid|paying|buy|bought|buying|cost|costs|went up|goes up|go up|increase[sd]?|raised my|bill|rent)\b/;
 const REACH = /\b(when (will|do|would|can)|how long (until|till|before|to)|how soon)\b.*\b(have|hit|reach|get to|be at|be over|be back)\b/, LASTS = /\b(last me|last us|will it last|how long (will|would|can|could|does|do).*\b(last|run out)\b|(lost|lose|losing|quit|without) (my|a|our|the|any) (job|jobs|income|pay ?checks?)|no (income|pay ?checks?)|(stop|stopped) getting paid)\b/;
 const NEGATIVE = /\b(negative|below (zero|0|\$0)|under (zero|0)|in the red|overdraw[a-z]*|overdraft[a-z]*|broke|bounce|run out|make it|enough (to|for|until|till)|be ok|be okay)\b/;
@@ -191,7 +192,13 @@ export function run(details, { way, asked, read }) {
     let less = null, what = "", monthly = 0;
     const landing = (row, each) => { const dates = row.days(start, limit); return (date) => each * dates.filter(one => one <= date).length; };
     const counted = rows.filter(row => row.type !== "hidden"), begins = from && from > today ? ` from ${day(from)}` : "";
-    if (counted.length && (STOP.test(said) || (!size && !percent && ENDING.test(said)))) {
+    // (A raise said as a small amount is by the hour, unless it says by what: it comes with each paycheck)
+    if (size && size < 20 && RAISE.test(said) && !A_TIME.test(said)) {
+      const calculator = read.pay(), base = calculator.inputs.basePay, known = base > 0 && next, each = known ? cents(calculator.of({ basePay: base + size }).net - calculator.of({}).net) : cents(size * (next ? 40 * 52 / calculator.count : 40)), often = { unit: next ? "paycheck" : "week", every: 1 };
+      less = change(each, start, often); monthly = each * yearly(often) / 12;
+      what = `with ${money(each)} more coming in ${oftenWords(often)}${begins}`;
+      say(known ? `${money(size)} more an hour is about ${money(each)} more to take home each paycheck, by your Paycheck Calculator.` : `${money(size)} more an hour is about ${money(each)} more ${next ? "each paycheck" : "a week"} at 40 hours a week, before taxes.`);
+    } else if (counted.length && (STOP.test(said) || (!size && !percent && ENDING.test(said)))) {
       const all = counted.map(row => landing(row, -row.amount));
       less = (date) => cents(all.reduce((sum, one) => sum + one(date), 0)); monthly = -read.sum(counted, row => row.monthly);
       what = `without ${list(counted.map(row => row.title))}${begins}`;

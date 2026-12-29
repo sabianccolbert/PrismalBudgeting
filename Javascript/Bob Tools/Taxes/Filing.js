@@ -14,6 +14,8 @@ const GOES = [
   [/\b(day ?care|child ?care|baby ?sit\w*|nanny|after ?school|preschool)\b/i, "the care provider's name, address, and taxpayer ID"], [/\bstudent loans?\b/i, "Form 1098-E, for the interest"], [/\bmortgage\b/i, "Form 1098, for the interest"],
   [/\b(tuition|college|university)\b/i, "Form 1098-T"], [/\b(donat\w+|charity|church|tithes?|offering)\b/i, "the receipts, if you itemize"], [/\b(property tax\w*)\b/i, "the bill, if you itemize"], [/\bmarketplace|healthcare\.gov\b/i, "Form 1095-A"], [/\bunemployment\b/i, "Form 1099-G"], [/\bsocial security\b/i, "Form SSA-1099"]
 ];
+// (When the IRS opens for the year, not when a return is due)
+const OPENS = /\b(when|how (soon|early)|what (day|date)|earliest)\b.*\b(can|could|may|am i able|does the irs|will the irs|earliest|soonest)\b.*\b(file|filing|start|open|take|taking|accept|accepting|do (my|our) (taxes|return))\b/i;
 const WORK = /\b(freelance|side (job|gig|work|hustle)|gig|uber|lyft|doordash|instacart|contract|self[- ]employed|1099[- ]?nec)\b/i;
 
 export function run(details, { way, asked, read, named }) {
@@ -48,6 +50,7 @@ export function run(details, { way, asked, read, named }) {
       const forms = of("forms"); say(`W-2s and 1099-NECs are due to you by ${weekday(forms.day)}, ${away(forms.day)}.`);
       say("If one doesn't come, ask who paid you first. After February, the IRS can ask them too, and Form 4852 stands in for a W-2 that never comes."); main(); link("f4852"); figures.forms = forms.day;
     } else {
+      if (OPENS.test(asked)) { const forms = of("forms"); say(`The IRS usually starts taking ${year}'s returns in late January ${year + 1}.`); if (forms.day >= today) say(`W-2s and 1099-NECs are due to you by ${weekday(forms.day)}, ${away(forms.day)}.`); }
       if (state) say(`Your state's return for ${year} is due ${weekday(state.day)}, ${away(state.day)}.`);
       if (chosen === "state" && !state) { const own = Object.keys(F.stateDeadlines || {}).map(code => tax.states[code]?.name || code).sort(); say(`Most states' returns are due the same day as the federal one. ${list(own)} give${own.length === 1 ? "s" : ""} longer.`); link("states"); }
       main();

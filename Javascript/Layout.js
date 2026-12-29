@@ -2656,7 +2656,10 @@ window.PageTabs = {
 // Show Me, on an answer of Bob's (Ask Bob.js), opens the page it's about, and its steps go on there once the page is ready
 window.addEventListener("load", async () => {
   if (!readSession("prismal_bob_show") || !(await window.workspaceReady)) return;
-  const { begin } = await import(window.assetUrl("/Javascript/Bob/Steps.js"));
-  begin();
+  try {
+    await (await import(window.assetUrl("/Javascript/Bob/Steps.js"))).begin();
+  } catch (ERROR) {
+    console.warn("Bob's steps didn't come:", ERROR);
+  }
 });
 /* #endregion BOB'S STEPS */

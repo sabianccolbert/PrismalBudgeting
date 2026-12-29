@@ -90,7 +90,7 @@
   const reader = ({ matcher, budget, pages }) => pages.pagesReader(budget.budgetReader(matcher), matcher);
   // What finding the details in a question needs to know of the budget
   async function known(made) {
-    return { ...reader(made).known(), holidays: await made.ready.holidays("2018-01-01", "2038-12-31") };
+    return { ...reader(made).known(), holidays: await made.ready.holidays(`${today.getFullYear() - 8}-01-01`, `${today.getFullYear() + 12}-12-31`) };
   }
 
   let turns = []; // The conversation, oldest first
@@ -154,6 +154,8 @@
   }
 
   async function heardFrom(data, again) {
+    lastHeard = performance.now();
+    if (data.kind === "fetching") return; // (What he reads is on its way)
     if (data.kind === "downloading") return showState("downloading", data);
     if (data.kind === "starting") return showState("starting");
     if (data.kind === "ready") return showState("ready");
@@ -183,12 +185,23 @@
     showState("failed");
   }
 
-  // A message to him, and his answer (null when he couldn't)
+  // A message to him, and his answer (null when he couldn't). If he's ready and then says nothing at all for this long (a
+  // phone short of memory can stop him without a word), he's stopped, so the card doesn't wait for good
+  const SILENT_MS = 30000;
+  let lastHeard = 0; // When he last said anything
   function tell(message) {
     if (!worker) return Promise.resolve(null);
+    const id = ++asked, mine = worker, sent = performance.now();
     return new Promise(done => {
-      waiting.set(++asked, done);
-      worker.postMessage({ id: asked, ...message });
+      const watch = (silent) => setTimeout(() => {
+        if (!waiting.has(id) || worker !== mine) return;
+        const still = state === "ready" && performance.now() - Math.max(sent, lastHeard) >= SILENT_MS;
+        if (still && silent) return failed("he stopped answering");
+        watch(still); // (Twice in a row: a page that was asleep gives him a moment more)
+      }, silent ? SILENT_MS / 6 : SILENT_MS);
+      waiting.set(id, done);
+      watch(false);
+      worker.postMessage({ id, ...message });
     });
   }
 
@@ -714,6 +727,12 @@
     worker?.postMessage({ lessons: [] });
     BudgetUI.showToast("Bob forgot what he learned on this device.");
   }
+  // (Learned or forgotten in another tab: here too)
+  window.addEventListener("storage", async ({ key }) => {
+    if ((key !== LEARNED_KEY && key !== null) || !worker) return;
+    const lessons = lessonsOf(await files().catch(() => ({ index: { matching: {} } })));
+    worker?.postMessage({ lessons });
+  });
 
   // Whether this account helps Bob learn, on this device: true, false, or undefined before it's answered
   const account = () => String(localStorage.getItem("prismal_username") || "").toLowerCase();
@@ -809,7 +828,7 @@
 
   function showMe({ page, url, kind, id }, from) {
     try { sessionStorage.setItem("prismal_bob_show", JSON.stringify({ page, kind, id, step: 0 })); } catch { return void (location.href = url); }
-    if (page === "bob") return void import(assetUrl(`${BOB}/Steps.js`)).then(steps => steps.begin());
+    if (page === "bob") return void import(assetUrl(`${BOB}/Steps.js`)).then(steps => steps.begin()).catch(() => BudgetUI.showToast("Bob couldn't open that. Check your connection, then try again."));
     window.transitionTo(url, false, undefined, from);
   }
 
@@ -853,12 +872,23 @@
     const from = (typing ? seen.offsetTop : 0) + pad("scrollPaddingTop");
     return { from, to: typing ? seen.offsetTop + high - 8 : innerHeight - pad("scrollPaddingBottom") };
   }
+  // What the card needs: all that's around the conversation (his download's part can be taller than a small phone's screen),
+  // and a few lines of it
+  function needs() {
+    const page = getComputedStyle(card), size = (name) => parseFloat(page[name]) || 0, shown = [...card.children].filter(one => one.offsetHeight);
+    const around = shown.reduce((sum, one) => sum + (one === talk ? Math.min(talk.scrollHeight, 90) : one.offsetHeight), 0);
+    return 1 + around + size("rowGap") * (shown.length - 1) + size("paddingTop") + size("paddingBottom") + size("borderTopWidth") + size("borderBottomWidth");
+  }
   function fit() {
     const { from, to } = open(), room = to - from;
-    card.style.setProperty("--ASK_ROOM", `${Math.round(Math.max(300, matchMedia("(min-width: 900px)").matches ? Math.min(room, innerHeight * 0.8) : room))}px`);
+    card.style.setProperty("--ASK_ROOM", `${Math.ceil(Math.max(300, needs(), matchMedia("(min-width: 900px)").matches ? Math.min(room, innerHeight * 0.8) : room))}px`);
   }
   window.visualViewport?.addEventListener("resize", fit);
   window.addEventListener("resize", fit);
+  if (window.ResizeObserver) {
+    const around = new ResizeObserver(fit);
+    for (const one of card.children) if (one !== talk) around.observe(one);
+  }
 
   const atEnd = () => talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60;
   const glide = () => (window.lessMotion() ? "instant" : "smooth");
@@ -866,9 +896,11 @@
   // while cards further up are still being drawn, which moves everything under them
   let resting = null, gliding = 0;
   const restTop = () => (resting === "end" ? talk.scrollHeight : resting.offsetTop - talk.offsetTop - 6);
+  function rest() { if (following && resting && (resting === "end" || resting.isConnected)) talk.scrollTop = restTop(); }
   const sizes = window.ResizeObserver ? new ResizeObserver(() => {
     clearTimeout(sizes.later);
-    sizes.later = setTimeout(() => { if (following && resting && (resting === "end" || resting.isConnected)) talk.scrollTop = restTop(); }, Math.max(0, gliding - performance.now()));
+    // (Twice: a long glide can still be going, and what's left of it is added to where this puts it)
+    sizes.later = setTimeout(() => { rest(); sizes.later = setTimeout(rest, 150); }, Math.max(0, gliding - performance.now()));
   }) : null;
   // To a turn, with the card itself all in view
   function toTurn(turnEl) {
@@ -915,7 +947,7 @@
         };
         if (turns.length) option("Clear this conversation. Your budget isn't touched.", "Start Over", startOver);
         if (!/^(old|unknown)$/.test(state)) form.append(helpsPart(helps() ?? startsOn(), setHelps));
-        if (kept(LEARNED_KEY)) option("When you pick an answer, I remember it on this device for the next question like it.", "Forget What You Learned", forget);
+        if (kept(LEARNED_KEY)?.lessons?.length) option("When you pick an answer, I remember it on this device for the next question like it.", "Forget What You Learned", forget);
         if (/^(waiting|starting|ready)$/.test(state)) option("Take Bob's download off this device. You can get it again any time.", "Remove The Download", removeBob);
         if (!form.childElementCount) form.append(el("p", "", "Nothing to change yet. Ask me something first."));
         form.append(BudgetUI.buttonRow([{ label: "Done", onClick: () => panel.close(), kind: "primary" }]));
@@ -960,7 +992,12 @@
   window.workspaceReady.then(async (loaded) => {
     if (!loaded) return;
     takeKept();
-    for (const one of turns) showTurn(one, { quiet: true });
+    try {
+      for (const one of turns) showTurn(one, { quiet: true });
+    } catch (error) {
+      console.warn("The last conversation couldn't be shown:", error); // (One an older version of the site kept)
+      turns.splice(0).forEach(putAway);
+    }
     resting = "end";
     talk.scrollTop = talk.scrollHeight;
     box.disabled = optionsButton.hidden = false;

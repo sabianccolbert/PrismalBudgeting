@@ -5,7 +5,7 @@
 // What a question asks for besides its way: the words that say so
 const LAST = /\b(when (did|was|were|have|has)|last time|most recent|how long (has it been|since|ago)|when.* last)\b/, FIRST = /\bfirst time\b|\bwhen did (i|we) (start|first)\b/;
 const COUNT = /\bhow (many times|often|many)\b/, THINGS = /\bhow many (?!(more |other |whole )?(days?|weeks?|months?|years?|dollars|bucks)\b)/, KEPT = /\b(more than (i|we) (make|made|earn|earned|bring|brought)|break even|broke even|living within|net|keep|kept|left over|come out ahead|in the (red|black))\b/;
-const PACE = /\b(on pace|pace|at this rate|on track to|by the end of (the|this))\b/, NONE = /\b(no|zero|without)[- ](spend|spending)\b|\bdays? (i|we) (didn'?t|did not) spend\b|\bspend(ing)? nothing\b/;
+const PACE = /\b(on pace|pace|at this rate|on track to|by the end of (the|this))\b/, NONE = /\b(no|zero|without)[- ](spend|spending)\b|\bdays?\b.*\b(didn'?t|not) spend\b|\bsp(end|ending|ent) (nothing|zero)\b/;
 const PRICE = /\b(go|gone|went|going|goes) up\b|\bprice\b|\bincreas|\braised?\b|\bmore expensive\b|\bused to (be|cost|pay)\b/, BACK = /\brefund|\breimburs|\breturned\b|\b(got|get|getting) (money |it )?back\b/;
 const WEEKDAY = /\b(what|which) day\b|\bday of the week\b|\bweekends?\b.*\bweekdays?\b/, WHICH = /\b(what|which) month\b/, MONTHLY = /\b(each|every|by|per|a) month\b|\bmonth (by|to|over) month\b|\bmonthly\b|\btrend/;
 const GAINS = /\b(income|incomes|deposits?|gains?|earn|earned|earning|earnings|came in|come in|coming in|paid me|made|make)\b/, MOST = /\bmost (on|of)\b|\bspend the most\b|\bspent the most\b|\bate up\b|\b(categor|titles?|places?|things?)/;
@@ -361,7 +361,7 @@ export function run(details, { way, asked, read }) {
     }
     // ("The lowest I spent", or the smallest deposit: from the other end, and the biggest after it)
     if (least) {
-      const up = [...some].reverse(), [low] = up, alike = up.filter(item => item !== low && item.key === low.key && item.amount === low.amount).length, less = [...titles].reverse(), most = some[0];
+      const up = [...some].reverse(), [low] = up, alike = up.filter(item => item !== low && item.amount === low.amount).length, less = [...titles].reverse(), most = some[0];
       say(`The smallest ${income ? `deposit${what ? ` from ${what}` : ""}` : `single cost${what ? ` for ${what}` : ""}`} ${days.words} was ${low.title}, ${money(Math.abs(low.amount))} on ${read.weekday(low.date)}${alike ? `, and ${plural(alike, "other")} came to the same` : up.length > 1 ? `, then ${list(up.slice(1, Math.min(many, 4)).map(item => `${item.title} (${money(Math.abs(item.amount))})`))}` : ""}.`);
       if (less.length > 1) say(`Added up by title, the least ${income ? "came from" : "went to"} ${list(less.slice(0, 3).map(item => `${item.name} (${money(item.amount)}${item.count > 1 ? ` in ${item.count}` : ""})`))}.`);
       if (some.length > 1) say(`The biggest ${days.words} was ${most.title}, ${money(Math.abs(most.amount))} on ${read.weekday(most.date)}.`);
@@ -375,7 +375,7 @@ export function run(details, { way, asked, read }) {
     const added = titles.length > 1 ? `Added up by title, the most ${income ? "came from" : "went to"} ${list(titles.slice(0, 3).map(item => `${item.name} (${money(item.amount)}${item.count > 1 ? ` in ${item.count}` : ""})`))}.` : "";
     // (The same title over and over isn't a list of the biggest things: rent, rent, and rent)
     if (added && (MOST.test(said) || new Set(some.slice(0, many).map(item => item.key)).size * 2 <= many)) { say(added); say(`${single}.`); } else {
-      say(`${single}${same ? `, and ${plural(some.filter(item => item !== first && item.key === first.key && item.amount === first.amount).length, "other")} came to the same` : some.length > 1 ? `, then ${list(some.slice(1, Math.min(many, 4)).map(item => `${item.title} (${money(Math.abs(item.amount))})`))}` : ""}.`);
+      say(`${single}${same ? `, and ${plural(some.filter(item => item !== first && item.amount === first.amount).length, "other")} came to the same` : some.length > 1 ? `, then ${list(some.slice(1, Math.min(many, 4)).map(item => `${item.title} (${money(Math.abs(item.amount))})`))}` : ""}.`);
       say(added);
     }
     Object.assign(figures, { biggest: Math.abs(first.amount), top: titles[0]?.amount || 0 });

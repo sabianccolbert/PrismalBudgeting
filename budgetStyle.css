@@ -5695,8 +5695,7 @@ html.lessMotion .calculatorForm.prismFlash {
   accent-color: var(--NEON_CYAN);
 }
 
-.askSetup[hidden],
-.askNew:not(:has(:not([hidden]))) {
+.askSetup[hidden] {
   display: none;
 }
 
@@ -5708,12 +5707,11 @@ html.lessMotion .calculatorForm.prismFlash {
   border-radius: 14px;
 }
 
-/* The box: over its buttons on a phone, beside them on a computer */
-.askNew {
-  display: flex;
-  justify-content: center;
+.askBob .askNew {
+  align-self: center;
 }
 
+/* The box: over its buttons on a phone, beside them on a computer */
 .askForm {
   display: flex;
   flex-flow: row wrap;

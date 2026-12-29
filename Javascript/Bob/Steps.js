@@ -9,6 +9,7 @@
 
 const KEY = "prismal_bob_show";
 const RING_MS = 7000; // How long the ring stays (longer than anyone needs to find it)
+const SLIDES_MS = 1500; // How long a part can take to come to rest
 const WINDOWS = ".budgetPanel, #searchBox, .helpView, .is-editing";
 const NAMES = { guide: "how" }; // The pages this file's map calls something else
 
@@ -129,14 +130,18 @@ function settle(found) {
 // The ring: over the part, wherever it goes, for a while
 function putRing(at) {
   dropRing();
-  const mine = ring = el("div", "bobRing"), until = performance.now() + RING_MS;
+  const mine = ring = el("div", "bobRing"), from = performance.now();
+  let was = "";
   ring.setAttribute("aria-hidden", "true");
   document.body.append(ring);
   (function follow() {
     if (ring !== mine) return;
-    const one = show.find(at);
-    if (!one || performance.now() > until) return dropRing();
-    const { left, top, width, height } = one.getBoundingClientRect();
+    const one = show.find(at), been = performance.now() - from;
+    if (!one || been > RING_MS) return dropRing();
+    const { left, top, width, height } = one.getBoundingClientRect(), now = `${left} ${top}`;
+    // (A window can still be sliding in on a slow phone: the card goes by where the part comes to rest)
+    if (now !== was && been < SLIDES_MS) settle(one);
+    was = now;
     Object.assign(mine.style, { transform: `translate(${left - 5}px, ${top - 5}px)`, width: `${width + 10}px`, height: `${height + 10}px` });
     requestAnimationFrame(follow);
   })();

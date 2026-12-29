@@ -28,6 +28,7 @@
 //   meant      { id, meaning, took }: a question's meaning, 384 whole numbers
 //   read       { id, sure, passages, word, took }: Reader.js's ask, and the glossary's entry for a word in it (or null)
 //   placed     { id, places, took }: Reader.js's place
+//   fetching   what he reads is downloading, the first time it's needed (so the page knows he hasn't stopped)
 //   unread     { id, why }        what he reads couldn't be downloaded. Everything else still works, and the next one tries again
 //   answering  { done, whole }    how many of the speed test's sentences are done
 //   finished   { times, meanings }: milliseconds, and each sentence's 384 numbers
@@ -177,7 +178,7 @@ async function start({ files, index }, times) {
 function reading(files, tools, finders, ears, middle) {
   let ready = null;
   async function open() {
-    const [passages, rows, layer] = await load([files.passages, files.meanings, files.reading], {}, () => {});
+    const [passages, rows, layer] = await load([files.passages, files.meanings, files.reading], {}, () => say("fetching"));
     const { reader } = await import(files.reader);
     return reader(JSON.parse(new TextDecoder().decode(passages)), { rows: new Int8Array(rows), layer }, tools);
   }
