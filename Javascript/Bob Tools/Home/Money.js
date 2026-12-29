@@ -9,6 +9,9 @@ const PACE = /\b(on pace|pace|at this rate|on track to|by the end of (the|this))
 const PRICE = /\b(go|gone|went|going|goes) up\b|\bprice\b|\bincreas|\braised?\b|\bmore expensive\b|\bused to (be|cost|pay)\b/, BACK = /\brefund|\breimburs|\breturned\b|\b(got|get|getting) (money |it )?back\b/;
 const WEEKDAY = /\b(what|which) day\b|\bday of the week\b|\bweekends?\b.*\bweekdays?\b/, WHICH = /\b(what|which) month\b/, MONTHLY = /\b(each|every|by|per|a) month\b|\bmonth (by|to|over) month\b|\bmonthly\b|\btrend/;
 const GAINS = /\b(income|incomes|deposits?|gains?|earn|earned|earning|earnings|came in|come in|coming in|paid me|made|make)\b/, MOST = /\bmost (on|of)\b|\bspend the most\b|\bspent the most\b|\bate up\b|\b(categor|titles?|places?|things?)/;
+// (What's usually entered and hasn't been: "anything I forgot to add")
+const FORGOT = /\b(forg[eo]t(ten)? (to (add|enter|put|log|record|write|include|count)|any|some|add|enter|log)|forgotten|missing|missed|left (out|off)|leave out|leaving out|haven'?t (i |we )?(added|entered|put|logged|recorded)|didn'?t (i |we )?(add|enter|put in|log|record)|not (added|entered|logged))\b|\b(common|usual|regular|normal|typical) (entry|entries|costs?|charges?|expenses?|purchases?)\b.*\b(not|haven'?t|hasn'?t|wasn'?t|weren'?t|didn'?t|isn'?t|aren'?t|wasnt)\b/;
+const AHEAD = /\b(project(ed|ion|ions)?|forecast(ed)?|expected)\b/;
 const SMALLEST = /\b(smallest|lowest|least|cheapest|littlest|tiniest)\b(?! (likely|important)\b)/;
 
 // Its sections, each a way of asking: what its button says, and what it stands for (about: " on Gas", days: "in May 2026")
@@ -37,9 +40,10 @@ export function run(details, { way, asked, read }) {
   if (kind === "Savings rate" && wanted.things.length && wanted.things.every(thing => thing.kind === "wave")) return run(details, { way: "Bob/Wavelengths", asked, read });
   // (What's kept is out of everything that came in, whatever else is named: "my savings rate after groceries")
   if (kind === "Savings rate") Object.assign(wanted, { things: [], without: [], label: "", test: () => true });
+  if (!["Tracker", "Wavelengths", "Savings rate"].includes(kind) && FORGOT.test(said) && !wanted.things.length) return missing();
   const tracking = kind === "Tracker", limits = kind === "Wavelengths" ? read.waveLimits().filter(one => !wanted.things.length || wanted.things.some(thing => thing.id === one.id)) : [];
   const usual = kind === "Search" || LAST.test(said) || FIRST.test(said) ? { from: read.oldest(), to: read.addMonths(read.today, 1) } : kind === "Odd charges" ? { from: read.addDays(read.today, -90), to: read.today }
-    : tracking ? read.trackerDays() : month;
+    : tracking ? read.trackerDays() : AHEAD.test(said) && !LAST.test(said) && ["Income", "Spending"].includes(kind) ? { from: read.addDays(read.today, 1), to: read.addMonths(read.today, 12) } : month;
   // ("After groceries" is what's left once they're paid, not days, and "before payday" beside other days adds none)
   const dates = details.dates.filter((one, at, all) => one.out || !(/^after\b/i.test(one.said) && WHOLE.has(way) && details.names.some(name => one.said.toLowerCase().includes(name.name.toLowerCase()))) && !(!one.from && one.to && read.dayOf(one.to) > read.today && all.some(other => other.from && !other.out)))
     .map(one => (!one.out && !one.from && one.to && read.dayOf(one.to) > read.today ? { ...one, from: read.isoOf(month.from) } : one));
@@ -92,7 +96,8 @@ export function run(details, { way, asked, read }) {
     figures.before = then;
   }
   function planned() {
-    if (coming.costs.length || coming.gains.length) say(`Still to come ${one && !days.outWords ? `by ${day(span.to)}` : "in those days"}: ${[side(coming) ? money(side(coming)) + (income ? " in" : "") : "", income ? (coming.spent ? `${money(coming.spent)} out` : "") : coming.got ? `${money(coming.got)} in` : ""].filter(Boolean).join(", and ")} (${plural(ahead.filter(item => item.type !== "transfer").length, "entry", "entries")}).`);
+    const limit = read.addMonths(read.today, 24);
+    if (coming.costs.length || coming.gains.length) say(`Still to come ${one && !days.outWords ? `by ${day(read.earlier(span.to, limit))}` : "in those days"}: ${[side(coming) ? money(side(coming)) + (income ? " in" : "") : "", income ? (coming.spent ? `${money(coming.spent)} out` : "") : coming.got ? `${money(coming.got)} in` : ""].filter(Boolean).join(", and ")} (${plural(ahead.filter(item => item.type !== "transfer").length, "entry", "entries")}).`);
   }
   // A usual month: the middle of the last 6 whole ones, so one odd month doesn't count for much
   function usualMonth(lead = "A usual month is about") {
@@ -169,7 +174,7 @@ export function run(details, { way, asked, read }) {
 
   // ---- What was asked, first ----
 
-  if (one && span.from > read.today && ["Spending", "Income", "Where it went", "Wavelengths", "Savings rate"].includes(kind)) allAhead();
+  if (one && (span.from > read.today || (+span.from === +read.today && span.to > read.today && (AHEAD.test(said) || /\b(will|next|future|coming)\b/.test(said)))) && ["Spending", "Income", "Where it went", "Wavelengths", "Savings rate"].includes(kind)) allAhead();
   else if (LAST.test(said) && named && kind !== "Compare" && kind !== "Odd charges") {
     const some = past.filter(item => item.amount), last = some[some.length - 1], sameDay = last ? some.filter(item => +item.date === +last.date) : [];
     if (last) {
@@ -230,6 +235,32 @@ export function run(details, { way, asked, read }) {
   if (wave && cards.length < 3) cards.push({ type: "bob.wavelength", ref: wave.id });
   return { understood: understood(), text: lines.slice(0, 6), cards, offers: nextTo(), figures };
 
+  // What's entered again and again (4 times or more, usually every 45 days or less), and is well past when it would have been:
+  // more than 1.6 times as long as usual, but not so long that it has stopped. Recurring entries add themselves, so they're not here
+  function missing() {
+    const own = new Set(read.recurring().map(row => row.key)), groups = new Map(), said2 = details.money[0] || details.numbers.find(item => item.value > 4), about = said2 ? sizeOf({ money: [{ ...said2, ...(said2.bound || said2.upTo !== undefined ? {} : { about: true }) }] }, read) : sizeOf({ money: [] }, read);
+    for (const item of read.entries(read.later(read.oldest(), read.addMonths(read.today, -12)), read.today)) if (item.amount && item.type !== "transfer" && !item.recurring && !own.has(item.key)) { if (!groups.has(item.key)) groups.set(item.key, []); groups.get(item.key).push(item); }
+    const regular = [...groups.values()].map(some => {
+      const dates = some.map(item => item.date).filter((date, at, all) => !at || +date !== +all[at - 1]), gaps = dates.slice(1).map((date, at) => read.daysBetween(dates[at], date)), gap = gaps.length > 2 ? middleOf(gaps) : 0, last = some[some.length - 1];
+      return { name: last.title, amount: read.cents(middleOf(some.map(item => item.amount))), gap, last, since: read.daysBetween(last.date, read.today), count: some.length };
+    }).filter(item => item.count > 3 && item.gap >= 2 && item.gap <= 45 && about.test(item));
+    const late = regular.filter(item => item.since > Math.max(item.gap * 1.6, item.gap + 3) && item.since <= item.gap * 4 + 30).sort((a, b) => b.since / b.gap - a.since / a.gap), waiting = read.entries(read.addDays(read.today, -60), read.today).filter(item => item.wait && item.amount && about.test(item)), at = about.words ? ` ${about.words}` : "";
+    const words = (item) => `${item.name} (usually about every ${Math.round(item.gap)} days, around ${money(Math.abs(item.amount))}, and last on ${read.day(item.last.date)})`, lines2 = [], add = (line) => lines2.push(line);
+    add(late.length ? `${plural(late.length, "thing")} you enter regularly${at} ${late.length > 1 ? "haven't" : "hasn't"} come up when ${late.length > 1 ? "they usually do" : "it usually does"}: ${list(late.slice(0, 4).map(words))}.` : `Nothing you enter regularly${at} looks overdue.`);
+    if (waiting.length) add(`${plural(waiting.length, "placeholder is", "placeholders are")} still waiting: ${list(waiting.slice(-3).map(item => `${item.title} (${money(item.amount)}) on ${read.day(item.date)}`))}.`);
+    const rest = regular.filter(item => !late.includes(item)).sort((a, b) => b.count - a.count);
+    if (!late.length && rest.length) add(`What you enter the most${at}: ${list(rest.slice(0, 3).map(words))}.`);
+    if (about.words && !regular.length) { const close = [...groups.values()].flat().filter(item => about.test(item)).slice(-3); add(close.length ? `Entries ${about.words} in the last year: ${list(close.map(item => `${item.title} (${money(item.amount)}) on ${read.day(item.date)}`))}.` : `No entry you added by hand in the last year is ${about.words}.`); }
+    const hand = read.entries(read.later(read.oldest(), read.addMonths(read.today, -12)), read.today).filter(item => item.amount && !item.recurring && !item.sheet), last = hand[hand.length - 1];
+    if (last) add(`The last entry you added by hand is ${last.title} (${money(last.amount)}) on ${read.day(last.date)}, ${read.away(last.date)}.`);
+    add("I only see your budget, so your bank or card's own list is the one to check it against. Recurring entries add themselves.");
+    const both = [...late.map(item => item.last), ...waiting].sort((a, b) => b.date - a.date);
+    return {
+      understood: `Regular entries${at} that haven't come up lately`, text: lines2.slice(0, 6), cards: both.length ? [{ type: "entries", title: "The Last Of Each", entries: both }] : [],
+      offers: [["Home/Odd charges", ""], ["Home/Usual spending", ""], ["Home/Biggest", "last month"]].map(([id, days2]) => ({ says: SECTIONS[id][0], way: id, asks: SECTIONS[id][1]("", days2).trim() })), figures: { late: late.length, waiting: waiting.length, regular: regular.length }
+    };
+  }
+
   // The days, as a button asks for them again: with their years, when they aren't all behind them this year
   function daysAgain() {
     const latest = days.spans.reduce((a, b) => (b.from > a.from ? b : a)), said2 = when(latest.from, latest.to);
@@ -287,7 +318,7 @@ export function run(details, { way, asked, read }) {
         second = { from: second.from, to: read.today };
       }
     }
-    compares = [second, first].map(item => when(item.from, item.to).replace(/^(from|on) /, "")).join(" against ");
+    compares = [second, first].map(item => when(item.from, item.to).replace(/^(from|on|in) /, "")).join(" against ");
     if (first.to < read.oldest()) {
       say(`Your History starts ${day(read.oldest())}, so there's nothing ${when(first.from, first.to)} to compare with.`);
       if (second.to >= read.oldest()) say(headline(read.totals(inDays(second).filter(mine)), when(second.from, second.to)));
@@ -322,7 +353,7 @@ export function run(details, { way, asked, read }) {
     // (Nothing yet, early in the month: what's still to come, and the last whole month's)
     if (!now.costs.length && !now.gains.length) {
       say(`Nothing ${income ? "has come in" : "is spent"}${what ? ` for ${what}` : ""} yet ${shownDays}. The biggest still to come ${days.words} is ${some[0].title}, ${money(Math.abs(some[0].amount))} on ${read.weekday(some[0].date)}.`);
-      const [back] = read.fullMonths(1), then = back && entriesOf(read.totals(inDays(back).filter(mine))).reduce((a, b) => (a && Math.abs(a.amount) >= Math.abs(b.amount) ? a : b), null);
+      const [back] = read.fullMonths(1), before = back && read.totals(inDays(back).filter(mine)), then = back && (!income && before.costs.length ? before.costs : entriesOf(before)).reduce((a, b) => (a && Math.abs(a.amount) >= Math.abs(b.amount) ? a : b), null);
       if (then) say(`The biggest ${when(back.from, back.to)} was ${then.title}, ${money(Math.abs(then.amount))} on ${read.weekday(then.date)}.`);
       Object.assign(figures, { biggest: 0, top: 0 });
       cards.push({ type: "entries", title: "The Biggest", entries: some.slice(0, many) });
@@ -491,6 +522,8 @@ export function run(details, { way, asked, read }) {
     usualMonth();
   }
   function allAhead() {
+    const limit = read.addMonths(read.today, 24);
+    if (one && span.to > limit && !size.words && !moving) return yearsAhead(limit);
     const some = entriesOf(coming), other = income ? coming.spent : coming.got;
     say(`${money(side(coming))} is planned${on} ${days.words} (${plural(some.length, "entry", "entries")}).`);
     figures.planned = side(coming);
@@ -499,6 +532,19 @@ export function run(details, { way, asked, read }) {
     say("That's only what's already on your calendar: what you haven't added yet isn't in it.");
     usualMonth(); also();
     cards.push({ type: "entries", title: what || "Planned", entries: some });
+  }
+  // Days past the two years entries are worked out for: those two, and then the recurring entries as they are now
+  function yearsAhead(limit) {
+    // (Entries are worked out for 730 days, which can be a day short of two years)
+    limit = read.earlier(limit, read.addDays(read.today, 730));
+    const until = read.earlier(span.to, read.addMonths(read.today, 600)), sign = income ? 1 : -1, near2 = side(coming), rows = read.recurring().filter(row => row.type !== "transfer" && row.amount * sign > 0 && wanted.test({ key: row.key, amount: row.amount, type: row.type, account: row.account, from: "", wave: row.wave, recurring: true }));
+    const from = read.later(span.from, read.addDays(limit, 1)), further = read.sum(rows, row => Math.abs(row.amount) * row.days(from, until).length), total = read.cents(near2 + further), years = (read.daysBetween(span.from, until) + 1) / 365.25;
+    say(`About ${money(total)} is planned to ${income ? "come in" : "go out"}${what ? ` ${income ? "from" : "for"} ${what}` : ""} ${when(span.from, until)}, or ${money(total / years)} a year.`);
+    say(`That counts every ${income ? "deposit" : "cost"} planned in the next 2 years, and then your recurring ones as they are now.`);
+    if (rows.length) say(`They're ${list([...rows].sort((a, b) => Math.abs(b.monthly) - Math.abs(a.monthly)).slice(0, 4).map(row => `${row.title} (${money(Math.abs(row.amount))} ${row.often.toLowerCase()})`))}.`);
+    say(income ? "A raise, a new job, or hours that change would all change it." : "Everyday costs you add by hand aren't in it, and prices go up.");
+    Object.assign(figures, { planned: total, year: read.cents(total / years) });
+    usualMonth();
   }
   function prices() {
     const some = read.totals(read.entries(read.oldest(), read.today).filter(item => mine(item))), titles = read.byTitle(entriesOf(some));

@@ -3,6 +3,8 @@
 // (See Bob/Budget.js for what a tool is given and gives back.)
 
 const DONE = { reached: "reached", onTrack: "on track", short: "needing more set aside", danger: "in danger" };
+// (A bill to be ready for, whether or not its amount and day are said)
+const BILL = /\b(plan(ning)? (ahead )?(for|on)|prepare for|get ready for|be ready for|save (up )?for|saving (up )?for|budget for|set aside for)\b/, BIG = /\b(bills?|expenses?|costs?|payments?|purchases?|repairs?|deductible|premium)\b/;
 const STRATEGY = /\b(ways?|how can|how do|how could|help me|tips?|strateg|faster|sooner|quicker|save more|cut back|spend less|stop (over)?spending)\b/;
 
 // The kinds of ways to get there: what each one's button says, and the words that ask for it
@@ -34,6 +36,11 @@ export function run(details, { way, asked, read, named }) {
 
   // An amount said with how often: what it would do ("what if I put $50 more a month in")
   const amount = details.money[0] || details.numbers.find(one => one.value > 4), size = amount ? cents(Math.abs(amount.value)) : null, often = details.every;
+  // (An amount by a day, with no how often: a bill to be ready for, "plan for a $700 bill in 5 weeks")
+  const days = details.dates.filter(one => !one.out && one.to).map(one => read.dayOf(one.to)).filter(date => date > today && date <= read.addMonths(today, 24)), due = size && !often && ways && !costs && days.length ? days[days.length - 1] : null;
+  const planning = !byName.length && !costs && BILL.test(said) && BIG.test(said);
+  if (due && !byName.length) { ready(); return { understood, text: lines.slice(0, 6), cards, offers, figures }; }
+  if (planning && ways) { bigBill(); return { understood, text: lines.slice(0, 6), cards, offers, figures }; }
   if (!every.length) {
     say("You don't have any goals yet. New Goal, on Bob's Goals card, sets one: an amount for an Equity account, In Bank, or the Total, with a day to reach it by if you like.");
     if (ways) strategies();
@@ -96,11 +103,40 @@ export function run(details, { way, asked, read, named }) {
     say("(That leaves out any interest it earns or owes on the extra.)");
   }
 
+  // An amount to have by a day: what that takes each week and each payday, and whether it can be paid then
+  function ready() {
+    const weeks = read.daysBetween(today, due) / 7, pays = read.paydays(addDays(today, 1), due), end = read.lookAhead(), until = due > addDays(end, -28) ? read.earlier(read.addMonths(due, 2), read.addMonths(today, 24)) : end;
+    const was = read.lowest(due, until), after = read.lowest(due, until, () => -size);
+    Object.assign(figures, { size, due, week: cents(size / weeks), paydays: pays.length, after: after.amount });
+    say(`${money(size)} by ${weekday(due)}, ${away(due)}, is ${weeks > 1 ? `about ${money(size / weeks)} a week` : `about ${money(size / (weeks * 7))} a day`}${pays.length > 1 ? `, or ${money(size / pays.length)} from each of your ${pays.length} paydays by then` : pays.length ? ", or all of it from your one payday by then" : ""}.`);
+    say(after.amount >= 0 ? `It fits your budget as it stands: with ${money(size)} paid that day, the lowest In Bank gets after it is ${money(after.amount)}, on ${weekday(after.date)}.` : was.amount < 0 ? `In Bank already gets to ${money(was.amount)} on ${weekday(was.date)}, and paying ${money(size)} that day would make it ${money(after.amount)}.` : `It doesn't fit yet: with ${money(size)} paid that day, In Bank gets to ${money(after.amount)} on ${weekday(after.date)}, so it takes ${money(-after.amount)} more by then.`);
+    say("Add it to that day on Home (New Entry), and In Bank and Lowest count it from now on.");
+    spare(true);
+    if (pays.length > 1) say("A recurring transfer on your paydays, ending by then, sets it aside by itself.");
+    cards.push({ type: "graph.inBank", from: addDays(today, -14), to: until });
+    offers.push({ says: "Check If It Fits", way: "Bob/Can I afford it", asks: `can i afford ${money(size)} on ${due.getMonth() + 1}/${due.getDate()}/${due.getFullYear()}` }, more("payday"), more("costs"));
+    understood = `Being ready for ${money(size)} by ${weekday(due)}`;
+  }
+  // "Plan for a big bill", with no amount or day said: the big ones already planned, and how it's done
+  function bigBill() {
+    const big = read.bigBills(), pays = big.length ? read.paydays(addDays(today, 1), big[0].date).length : 0;
+    if (big.length) say(`The next big bill in your budget is ${big[0].title}, ${money(-big[0].amount)} on ${weekday(big[0].date)}, ${away(big[0].date)}${pays > 1 ? `: ${money(-big[0].amount / pays)} from each of your ${pays} paydays by then` : ""}.`);
+    say("For one that isn't in it yet: divide what it costs by the paydays before it, and move that much each payday.");
+    say("Add it to its day on Home (New Entry), even as a guess, and In Bank and Lowest count it from now on.");
+    spare(true);
+    say('Tell me the amount and the day and I\'ll work it out, like "plan for a $600 bill in 6 weeks".');
+    figures.bills = big.length;
+    if (big.length) cards.push({ type: "graph.bills" });
+    offers.push(more("payday"), more("costs"), { says: "What's Free To Spend", way: "Bob/Safe to spend", asks: "how much can i spend" });
+    understood = "Being ready for a big bill";
+  }
+  function more(id) { return { says: STRATEGIES.find(item => item.id === id).name, way: "Bob/Goal strategies", section: id, asks: "how can i save faster" }; }
+
   // What there is to put toward them: what's free now, and what usual months leave
-  function spare() {
+  function spare(bill = false) {
     const low = read.lowest(today, read.lookAhead()), months = read.fullMonths(6).map(span => read.totals(read.entries(span.from, span.to))).filter(one => one.got);
     figures.free = Math.max(0, low.amount);
-    say(low.amount > 0 ? `About ${money(low.amount)} could go toward ${some.length === 1 ? "it" : "them"} now without In Bank going below $0 through ${day(read.lookAhead())}.` : `Nothing can be spared from In Bank right now: it gets to ${money(low.amount)} on ${weekday(low.date)}.`);
+    say(low.amount > 0 ? `About ${money(low.amount)} could ${bill ? "be set aside" : `go toward ${some.length === 1 ? "it" : "them"}`} now without In Bank going below $0 through ${day(read.lookAhead())}.` : `Nothing can be spared from In Bank right now: it gets to ${money(low.amount)} on ${weekday(low.date)}.`);
     if (months.length) { const left = read.sum(months, one => one.kept) / months.length; figures.left = cents(left); say(left >= 0 ? `Your last ${plural(months.length, "whole month")} left about ${money(left)} each after what you spent.` : `Your last ${plural(months.length, "whole month")} spent about ${money(-left)} more than came in, each.`); }
   }
 

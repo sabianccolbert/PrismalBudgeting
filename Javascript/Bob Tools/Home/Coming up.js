@@ -97,10 +97,12 @@ export function run(details, { way, asked, read }) {
     else if (what && some.length === 1) { named(); return; } else {
       const soon = some.filter(row => row.ends).sort((a, b) => a.ends - b.ends);
       if (ENDS.test(said)) say(soon.length ? `Ending: ${list(soon.slice(0, 4).map(row => `${row.title} on ${weekday(row.ends)}`))}.` : "None of your recurring entries has an end day.");
-      say(`${what ? what : "Your recurring entries"} ${what && things.length < 2 ? "comes" : "come"} to about ${money(bills)} a month in bills, or ${money(bills * 12)} a year (${plural(costs2.length, "bill")})${pay ? `, and ${money(pay)} a month in pay` : ""}.`);
+      const moved = Math.abs(read.sum(moves, row => row.monthly));
+      if (what && !counted.length) say(`${what} come to about ${money(moved)} a month, all in transfers.`);
+      else say(`${what ? what : "Your recurring entries"} ${what && things.length < 2 ? "comes" : "come"} to about ${money(bills)} a month in bills, or ${money(bills * 12)} a year (${plural(costs2.length, "bill")})${pay ? `, and ${money(pay)} a month in pay` : ""}.`);
       if (costs2.length) say(`${BIGGEST.test(said) || costs2.length > 4 ? "The biggest" : "They are"}: ${list(costs2.slice(0, 4).map(row => `${row.title} (${money(Math.abs(row.amount))} ${row.often.toLowerCase()}${YEARLY.test(said) ? `, ${money(Math.abs(row.monthly) * 12)} a year` : ""})`))}.`);
       if (pay && !what) { const part = read.share(bills, pay); say(`That's ${part}% of your recurring pay, leaving about ${money(pay - bills)} a month for everything else.`); figures.share = part; }
-      if (moves.length) say(`${plural(moves.length, "transfer")} besides, about ${money(Math.abs(read.sum(moves, row => row.monthly)))} a month: ${list(moves.slice(0, 3).map(row => row.title))}.`);
+      if (moves.length && counted.length) say(`${plural(moves.length, "transfer")} besides, about ${money(moved)} a month: ${list(moves.slice(0, 3).map(row => row.title))}.${what && !pay ? ` With ${moves.length === 1 ? "it" : "them"}, that's about ${money(bills + moved)} a month.` : ""}`);
       if (soon.length && !ENDS.test(said)) say(`Ending: ${list(soon.slice(0, 3).map(row => `${row.title} on ${day(row.ends)}`))}.`);
     }
     const first = read.recurring().filter(row => some.includes(row) && row.next && row.monthly < 0 && row.type !== "transfer").sort((a, b) => a.next - b.next)[0]; if (first) say(`The next one is ${first.title} on ${weekday(first.next)} (${money(first.amount)}).`);

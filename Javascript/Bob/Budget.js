@@ -2,18 +2,20 @@
 // made here, which only calls the page's own functions that read (Process Budget.js and Bob Page.js, so it's for Bob's page).
 // It changes nothing, saves nothing, and sends nothing.
 //   const read = budgetReader({ stem, oneOff, wordsOf });   (Matcher.js's), a new one for each question
-//   run(details, { way, asked, read, named })               a tool (Bob Tools/), with what Details.js found in the question
+//   run(details, { way, asked, read, named, found })        a tool (Bob Tools/), with what Details.js found in the question
+//                                                           and what Ready.js brought for it. (Pages.js adds the other pages)
 // A tool has sections, so nobody gets all of it at once: each way of asking it (index.json), and a way with a lot in it has
 // smaller ones of its own. named(list) gives the ones a question names (Matcher.js sectionsNamed), or the one a button did.
-// A tool answers with { understood, text, cards, offers, figures }:
+// A tool answers with { understood, text, cards, offers, figures, ask, links }:
 //   understood  what he took the question to mean, with the days he used
 //   text        six lines at most: what was asked first, then what's near it
 //   cards       up to three: { type, ref } is one of Snapshot's, { type: "entries", title, entries } a list of entries, and
-//               { type: "rows", title, rows: [{ name, amount, note }] } a list of figures
+//               { type: "rows", title, rows: [{ name, amount, note }] } a list of figures (amount may be null)
 //   offers      the sections next to it, up to four, each a button: [{ says, way, section, asks }] (says: the button's words;
 //               way: any tool's; section: one of the way's own, if any; asks: the question it stands for, read like any other)
 //   figures     the numbers in it, for a follow-up and for the tests
 //   ask         with what there is to say, the one thing that's missing: { says }
+//   links       pages of the site, or the IRS's, that have more: [{ name, url }]
 // It imports nothing, for the same reason as Matcher.js.
 
 export function budgetReader({ stem, oneOff, wordsOf }) {
@@ -81,7 +83,7 @@ export function budgetReader({ stem, oneOff, wordsOf }) {
     + "price prices priced pricey priciest cheap cheaper cheapest expensive costly costliest dearest refund refunds income incomes earning earnings deposit deposits deposited gain gains cost costs expense expenses bill bills payment payments charge charges fee fees transfer transfers withdrawal withdrawals purchase purchases transaction transactions spender spending spendings spend spent money cash funds "
     + "account accounts checking bank balance balances available negative negatives zero overdraft overdrafts overdraw overdrawn overdrawing broke empty crash bottom bottoms rock red short tight survive "
     + "low lower lowest high higher highest max maximum minimum most least worst best good bad better worse great point points spot peak drop drops dropped dropping dip dips dipped dipping swing swings jump jumped spike spikes shift shifted move moved change changes changed changing difference different double doubled duplicate duplicates twice single weird odd strange unusual unexpected random ordinary wrong off messed "
-    + "usual usually normal normally typical typically average regular standard roughly estimate rough fair reasonable sensible decent realistic realistically safe safely free extra additional little tiny small big bigger biggest huge large larger largest new newer newest old older oldest recent real actual actually true exact exactly right current own whole full entire separate manual automatic auto side save saves saved saving "
+    + "usual usually normal normally typical typically average regular standard roughly estimate estimated project projected projecting projection projections forecast forecasted predict predicted prediction future rough fair reasonable sensible decent realistic realistically safe safely free extra additional little tiny small big bigger biggest huge large larger largest new newer newest old older oldest recent real actual actually true exact exactly right current own whole full entire separate manual automatic auto side save saves saved saving "
     + "left leftover leftovers remaining remain remains rest over under above below back out in up down away aside together set sets putting put adding add added adds use used using take takes taken taking took bring brings brought come comes came coming go goes went gone going head headed heading horizon hit hits hitting reach reached reaching land landed lands touch touching stay stays staying start starts started end ends ended stop stopped stopping cut cutting break breaks "
     + "soon later already still once always often ahead behind due upcoming scheduled slated planned plan plans planning expect expected expecting repeat repeats repeating recurring recur renew renews renewing renewed subscribed every "
     + "enough close closer closest near sure afford handle manage grab allowance budget budgets budgeting budgeted finances thing things something anything everything nothing someone place places stuff else other others another same reason reasons cause caused explain happening help idea ideas suggestion fast faster fastest quick quickly slow soonest sooner "

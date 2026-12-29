@@ -86,6 +86,16 @@ function batchOf(question, list, isWord) {
   return batch;
 }
 
+// The ways whose telling words are in the question, ones only that way is asked with ("schedule c", "# an hour"), as a Set. A
+// way added after the model was trained has nothing else as sure. told: [{ parts, way }]: # is any number, and ... between two
+// parts is anything ("# an hour ... year")
+function tellingOf(question, told) {
+  const stems = wordsOf(question).map(stem), fits = (one, word = "") => (one === "#" ? /^\d/.test(word) : one === word);
+  const from = (part, start) => { for (let at = start; at + part.length <= stems.length; at++) if (part.every((one, step) => fits(one, stems[at + step]))) return at + part.length; return -1; };
+  return new Set(told.filter(({ parts }) => parts.reduce((at, part) => (at < 0 ? at : from(part, at)), 0) > 0).map(({ way }) => way));
+}
+const piecesOf = (phrase) => phrase.split("...").map(part => part.trim().split(" ").flatMap(word => (word === "#" ? word : wordsOf(word).map(stem))));
+
 // ---- Words that always bring the crisis line first, whatever the model says ----
 
 const CRISIS = [
@@ -135,26 +145,30 @@ function apart(ranked, alike, many) {
 //   whole   Map(tool -> how near its ways are together)
 //   about   Map(guide -> how near its description is), which only tells one guide from another
 //   batch   Map(way -> how much its keywords in the question say)
+//   told    Set(ways whose telling words it has)
 //   form    whether it asks where something is or how to do it
 //   crisis  how near the crisis tool is
 // The settings, which the routing test sets:
 //   batch, rank     the head start of a tool a keyword names, and more for the one its keywords say most about
 //   page            how much the page or part named counts, beside a guide's own examples, in picking which guide
+//   way             how much each keyword of a way counts, in picking which of its tool's ways was asked
+//   told            the head start of a tool whose telling words the question has, unless it asks where or how
 //   form            a guide's head start when the question asks where or how
 //   topic           how far a money topic must be ahead of a tool that can answer
 //   bar, barAlone   how near the first must be, with a keyword found and with none
 //   margin, sure    how far ahead of the next it must be to run, and to run without asking if he got it right
 //   crisis          how near the crisis tool must be for the crisis line to come first
-export function pick({ close, whole, about, batch, form, crisis, kinds, ways, alike, settings }) {
-  const named = Math.max(...[...batch].filter(([way]) => isGuide(way)).map(([, weight]) => weight), 1e-9);
-  // (The guides' ways of asking are shared, and the page or part named says which one)
-  const nearness = (way) => isGuide(way) ? close.get(way) + about.get(way) + settings.page * (batch.get(way) || 0) / named : close.get(way);
+export function pick({ close, whole, about, batch, told = new Set(), form, crisis, kinds, ways, alike, settings }) {
+  const telling = (way) => (!form && told.has(way) ? settings.told || 0 : 0), named = Math.max(...[...batch].filter(([way]) => isGuide(way)).map(([, weight]) => weight), 1e-9);
+  // (The guides' ways of asking are shared, and the page or part named says which one. In any other tool, the way its
+  // keywords say the most about has a head start on the tool's others)
+  const nearness = (way) => isGuide(way) ? close.get(way) + about.get(way) + settings.page * (batch.get(way) || 0) / named : close.get(way) + (settings.way || 0) * (batch.get(way) || 0) + telling(way);
   const ranked = [...ways].map(([tool, mine]) => {
     const way = mine.reduce((one, other) => nearness(other) > nearness(one) ? other : one);
-    return { tool: way, meaning: whole.get(tool), weight: tool === GUIDES ? batch.get(way) || 0 : mine.reduce((sum, one) => sum + (batch.get(one) || 0), 0), topic: mine.every(one => kinds.get(one) === "topic") };
+    return { tool: way, meaning: whole.get(tool), weight: tool === GUIDES ? batch.get(way) || 0 : mine.reduce((sum, one) => sum + (batch.get(one) || 0), 0), told: Math.max(0, ...mine.map(telling)), topic: mine.every(one => kinds.get(one) === "topic") };
   });
   const most = Math.max(...ranked.map(one => one.weight));
-  for (const one of ranked) one.score = one.meaning + (one.weight ? settings.batch + settings.rank * one.weight / most : 0) + (form && one.weight && isGuide(one.tool) ? settings.form : 0) - (one.topic ? settings.topic : 0);
+  for (const one of ranked) one.score = one.meaning + one.told + (one.weight ? settings.batch + settings.rank * one.weight / most : 0) + (form && one.weight && isGuide(one.tool) ? settings.form : 0) - (one.topic ? settings.topic : 0);
   ranked.sort((a, b) => b.score - a.score);
   const [first] = ranked, tools = apart(ranked, alike, 3), lifeline = crisis >= settings.crisis;
   if (first.meaning < (batch.size ? settings.bar : settings.barAlone)) return { does: "decline", tools, ranked, crisis: lifeline };
@@ -177,7 +191,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   const { sets, guides, settings, alike: areas } = index.matching;
   const names = Object.keys(sets), wide = SIZE + 1; // (Each set's row in the layer: its numbers, then one added to them all)
   const kinds = new Map(Object.entries(index.tools).map(([tool, { kind }]) => [tool, kind]));
-  const list = keywordList(index.keywords);
+  const list = keywordList(index.keywords), told = Object.entries(index.told || {}).map(([phrase, way]) => ({ parts: piecesOf(phrase), way }));
   const toolOf = (way) => isGuide(way) ? GUIDES : index.tools[way]?.in || way;
   const ways = new Map();
   for (const way of kinds.keys()) if (way !== CRISIS_TOOL) ways.set(toolOf(way), [...(ways.get(toolOf(way)) || []), way]);
@@ -219,7 +233,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   // What a question says and means, before anything is weighed
   const look = (text, meaning) => ({
     near: nearest(meaning), odds: likely(meaning), about: new Map(guides.map((tool, at) => [tool, dot(meaning, many + at)])),
-    batch: batchOf(text, list, isWord), form: asksGuide(text)
+    batch: batchOf(text, list, isWord), told: tellingOf(text, told), form: asksGuide(text)
   });
 
   // The points and the layer together (mix: how much the layer counts). A tool with few examples starts a little ahead, by
@@ -237,9 +251,10 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   const choose = (weighed, over) => pick({ ...weighed, kinds, ways, alike, settings: over ? { ...settings, ...over } : settings });
 
   // The keywords alone: the three tools they say most about, each named by the way they say most. (Asking where or how, a
-  // guide counts double)
+  // guide counts double. Telling words count the most)
   function byKeywords(text) {
     const batch = batchOf(text, list, isWord), form = asksGuide(text);
+    if (!form) for (const way of tellingOf(text, told)) batch.set(way, (batch.get(way) || 0) + 10);
     const ranked = [...batch].filter(([tool]) => tool !== CRISIS_TOOL).map(([tool, weight]) => ({ tool, score: weight * (form && isGuide(tool) ? 2 : 1) })).sort((a, b) => b.score - a.score);
     return { does: ranked.length ? "ask" : "decline", tools: apart(ranked, alike, 3), ranked, crisis: batch.has(CRISIS_TOOL) };
   }
@@ -373,7 +388,9 @@ export function buttonOf(reply, buttons) {
 export function sectionsNamed(asked, list, section = "") {
   if (section) return list.filter(one => one.id === section);
   const words = wordsOf(asked), stems = new Set(words.map(stem)), text = ` ${words.join(" ")} `;
-  return list.filter(one => one.words.some(word => (word.includes(" ") ? text.includes(` ${word} `) : stems.has(stem(word)))));
+  // (A long word a letter off, or run into the next one: "distriibutions", "expensesfor")
+  const typed = (word) => words.some(other => Math.max(word.length, other.length) > 6 && word.length > 5 && (oneOff(other, word) || (other.startsWith(word) && /^(for|the|of|on|in|to|from|and|at)$/.test(other.slice(word.length)))));
+  return list.filter(one => one.words.some(word => (word.includes(" ") ? text.includes(` ${word} `) : stems.has(stem(word)) || typed(word))));
 }
 
 // Words that open a change to the last question ("what about last month", "and gas"), or ask how it was worked out

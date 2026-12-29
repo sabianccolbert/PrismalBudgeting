@@ -2301,5 +2301,5 @@ const Taxes = (() => {
   // it is, so nothing typed is lost)
   document.addEventListener("budget:updated", () => { incomeCache = null; businessCache = null; });
 
-  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, AHEAD, LINKS, figuresFor, deadlinesFor, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, w2Worries, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
+  return { estimateTaxes, buildPlan, cards, filingStatus, normalizeAnswers, YEARS, AHEAD, LINKS, LOCAL_TAX_STATES, figuresFor, deadlinesFor, QUESTIONS, answers: () => A, setAnswers: (next) => { A = normalizeAnswers(next); incomeCache = null; businessCache = null; save(); draw(); }, possibleIncome, scheduleCLines, planText, datesFile, readW2Pdf, w2Worries, figures, live: () => LIVE, checkLive, setLive: (next) => { LIVE = next; draw(); }, liveWords };
 })();

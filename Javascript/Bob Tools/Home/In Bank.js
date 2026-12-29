@@ -9,6 +9,8 @@ const MORE = /\b(raise|bonus|refund|extra income|get|got|gets|receive|earn|earne
 const COSTS = /\b(spend|spent|spending|pay|paid|paying|buy|bought|buying|cost|costs|went up|goes up|go up|increase[sd]?|raised my|bill|rent)\b/;
 const REACH = /\b(when (will|do|would|can)|how long (until|till|before|to)|how soon)\b.*\b(have|hit|reach|get to|be at|be over|be back)\b/, LASTS = /\b(last me|last us|will it last|how long (will|would|can|could|does|do).*\b(last|run out)\b|(lost|lose|losing|quit|without) (my|a|our|the|any) (job|jobs|income|pay ?checks?)|no (income|pay ?checks?)|(stop|stopped) getting paid)\b/;
 const NEGATIVE = /\b(negative|below (zero|0|\$0)|under (zero|0)|in the red|overdraw[a-z]*|overdraft[a-z]*|broke|bounce|run out|make it|enough (to|for|until|till)|be ok|be okay)\b/;
+// (Whether something planned will be paid: "am I going to make rent", "can I cover the car payment")
+const COVER = /\b(make|making|cover|covers|covered|pay|paid|afford|enough for|enough to|short on|short for|miss)\b/;
 
 // The sections next to each, the nearest first: what a button says, the way, and the question it stands for
 const LOWEST = ["The Lowest Ahead", "Home/Lowest ahead", "how low will in bank get"], FREE = ["What's Free To Spend", "Bob/Safe to spend", "how much can i spend"], WHY = ["Why It Changed", "Bob/Why this number", "why did in bank change"];
@@ -106,6 +108,7 @@ export function run(details, { way, asked, read }) {
     const start = from && from > today && to && from < to ? from : today, last = to && to > today ? (to > limit ? limit : to) : end, here = first && last !== end ? read.lowest(start, last) : low;
     const where = first && last !== end ? read.when(start, last) : `through ${day(end)}`;
     Object.assign(figures, { lowest: here.amount, on: here.date });
+    if (covers()) { paydayLine(); lowestLine(); everyday(); cards.push(graph(figures.paid > end ? figures.paid : end)); return answer(`Whether In Bank covers ${words}`); }
     if (NEGATIVE.test(said)) say(here.amount < 0 ? `Yes, going by your budget In Bank goes below $0: down to ${money(here.amount)} on ${weekday(here.date)}.` : `No, In Bank stays above $0 ${where}: the lowest is ${money(here.amount)}, on ${weekday(here.date)}.`);
     else say(`The lowest In Bank gets ${where} is ${money(here.amount)}, on ${weekday(here.date)}, ${away(here.date)}.`);
     if (here.amount < 0) {
@@ -137,7 +140,21 @@ export function run(details, { way, asked, read }) {
   }
   function oftenWords(often) { return often.times ? (often.times === 2 ? `twice a ${often.unit}` : `${often.times} times a ${often.unit}`) : often.unit === "paycheck" ? "each payday" : (often.every || 1) === 1 ? `a ${often.unit}` : `every ${often.every} ${often.unit}s`; }
 
+  // Something named that's already planned: its next day (or the one in the days that were said), and In Bank after it
+  function covers() {
+    if (!COVER.test(said) || size || !asks.things.length) return false;
+    const some = read.entries(addDays(today, 1), read.addMonths(today, 12)).filter(one => one.amount < 0 && one.type !== "hidden" && !one.from && asks.test(one)), one = (from && from > today ? some.find(item => item.date >= from && item.date <= to) : null) || some[0];
+    if (!one) return false;
+    const then = read.inBankOn(one.date), before = read.lowest(today, one.date);
+    Object.assign(figures, { paid: one.date, then, covered: then >= 0 });
+    say(then >= 0 ? `Yes, going by your budget: ${one.title} is ${money(-one.amount)} on ${weekday(one.date)}, ${away(one.date)}, and In Bank is ${money(then)} after it.` : `Not as your budget stands: ${one.title} is ${money(-one.amount)} on ${weekday(one.date)}, ${away(one.date)}, and In Bank would be ${money(then)} after it.`);
+    if (then < 0) say(`It takes ${money(-then)} more by then.`); else if (before.amount < 0) say(`Before it, though, In Bank gets to ${money(before.amount)} on ${weekday(before.date)}.`);
+    say(`In Bank is ${money(now)} today.`);
+    return true;
+  }
+
   function afford() {
+    if (!size && covers()) { paydayLine(); lowestLine(); everyday(); cards.push(graph(figures.paid > end ? figures.paid : end)); return answer(`Whether In Bank covers ${words}`); }
     if (!size) {
       free(); say(`In Bank is ${money(now)} today.`); lowestLine(); paydayLine();
       return { ...answer(`Whether${words ? ` ${words}` : " it"} fits`), ask: { says: "How much is it?" } };

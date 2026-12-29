@@ -215,7 +215,7 @@ const FRAME = new Set(("a an the of on for at to from in into with by as is are 
 const KIND = new Set("add payment payments bill bills deposit deposits income expense expenses balance budget calendar due coming paycheck paychecks purchases purchase savings category categories items item cost paid".split(" "));
 const LEAVE = [["wasnt", "from"], ["isnt", "from"], ["werent", "from"], ["arent", "from"], ["not", "from"], ["not", "counting"], ["not", "including"], ["other", "than"], ["apart", "from"], ["aside", "from"], ["leaving", "out"], ["leave", "out"], ["but", "not"], ["outside", "of"], ["except", "for"], ["except"], ["besides"], ["without"], ["excluding"], ["exclude"], ["minus"], ["ignoring"], ["ignore"]];
 const NOTS = /^(not|never|isnt|arent|wasnt|werent|dont|doesnt|didnt|havent|hasnt|hadnt|wont|wouldnt|cant|cannot|aint|unpaid)$/;
-const STATUSES = [[/\b(married )?(filing |file )?separate(ly)?\b|\bmfs\b/, "separate"], [/\bhead of (the )?house ?hold\b|\bhoh\b/, "head"], [/\b(qualifying )?(surviving spouse|widow(er)?)\b/, "widowed"], [/\b(married|joint(ly)?|mfj|my (husband|wife|spouse) and (i|me))\b/, "married"], [/(^\s*|[^\s\w']\s*|(^|[^\w'])(?!(every|each|a|my|one) )[\w']+ )single\b(?! (day|week|month|year|entry|thing|time|one|payment|bill|expense|penny|dollar))|\ba single (person|filer|adult|mom|dad|parent|man|woman|taxpayer)\b|\bunmarried\b|\bnot married\b/, "single"]];
+const STATUSES = [[/\b(married )?(filing |file )?separate(ly)?\b|\bmfs\b|\bmarried\b[^.?!]{0,20}\b(alone|on my own|by myself)\b/, "separate"], [/\bhead of (the )?house ?hold\b|\bhoh\b/, "head"], [/\b(qualifying )?(surviving spouse|widow(er)?)\b/, "widowed"], [/\b(married|joint(ly)?|mfj|my (husband|wife|spouse) and (i|me))\b/, "married"], [/(^\s*|[^\s\w']\s*|(^|[^\w'])(?!(every|each|a|my|one) )[\w']+ )single\b(?! (day|week|month|year|entry|thing|time|one|payment|bill|expense|penny|dollar))|\ba single (person|filer|adult|mom|dad|parent|man|woman|taxpayer)\b|\bunmarried\b|\bnot married\b/, "single"]];
 // A state's two letters that are also words, so only capitals count
 const WORDY = /^(in|or|me|hi|ok|oh|la|ma|pa|de|co|id|al|ar|mo|ms|mt|nd|ne|ct|va|ga|wa)$/;
 // Words in a goal's or an account's name that many share, so they don't name one
@@ -874,6 +874,8 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
     const text = clean(question), list = pieces(text), word = (at) => list[at]?.word || "";
     const named = namesIn(list);
     list.forEach((one, at) => {
+      // (A real word, but not after "next": "next moth")
+      if (/^(moth|moths|weak|yeah|yer)$/.test(one.word) && /^(next|last|this|every|each|per|past)$/.test(word(at - 1)) && !/^\p{L}{4,}$/u.test(one.word === "weak" ? word(at + 1) : "")) one.word = one.word.startsWith("moth") ? "month" : one.word === "weak" ? "week" : "year";
       if (one.word.length < 4 || !/^\p{L}+$/u.test(one.word) || isWord(one.word) || ownWords.has(one.word) || named.some(other => other.whole && at >= other.at[0] && at < other.at[1])) return;
       one.word = (one.word !== "merch" && CALENDAR.find(word => oneOff(one.word, word))) || [...FRAME, ...KIND].find(word => word.length > 3 && slipped(one.word, word)) || one.word;
     });
