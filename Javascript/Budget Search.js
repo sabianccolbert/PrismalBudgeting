@@ -66,20 +66,17 @@ document.addEventListener("fractals:changed", () => {
 });
 
 // The results showing are found again after a change (or another device's), so they show the budget as it is now. Not a
-// search of its own: the change's log row (being written while the page redraws) is left as it was.
+// search of its own, so it isn't logged.
 function refreshSearchResults() {
   const container = document.getElementById("searchResults");
   if (!shownSearch || !container || container.hidden) return;
   if (shownSearch.scope !== "budget" && !window.Fractals.data()) return; // (The calendar's results wait for it to load)
-  const logRow = [...formEntryRow];
   try {
     const budget = shownSearch.scope === "calendar" ? null : search(shownSearch);
     const calendar = shownSearch.scope === "budget" ? null : searchCalendar(shownSearch);
     renderSearchResults(budget, calendar);
   } catch (error) {
     if (!(error instanceof BudgetInputError)) console.warn("Search couldn't look again:", error);
-  } finally {
-    formEntryRow = logRow;
   }
 }
 

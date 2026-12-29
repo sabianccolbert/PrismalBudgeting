@@ -308,7 +308,7 @@ window.LineGraph = (function () {
       if (waiting) return; // (Held back until it's in sight: see the IntersectionObserver below)
       const step = (now) => {
         if (!edge.isConnected) return; // (Painted again: that paint carries on)
-        const done = Math.min(1, (now - revealFrom) / REVEAL_MS);
+        const done = Math.max(0, Math.min(1, (now - revealFrom) / REVEAL_MS)); // (A frame's own time can be a moment before revealFrom)
         edge.setAttribute("width", String(left + (width - left) * (1 - Math.pow(1 - done, 3))));
         if (done < 1) return requestAnimationFrame(step);
         revealFrom = null;

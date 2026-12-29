@@ -2,7 +2,8 @@
 // words; everything heavier he works out waits for this page, and only runs while it's open.
 //
 // PROGRAMMING NOTE, for every change to this page:
-//   - The very top card, the one with Bob's picture, gives a breakdown of the highlights from every card on the page
+//   - Ask Bob, over everything else, isn't one of these cards: Ask Bob.js runs it.
+//   - The card with Bob's big picture gives a breakdown of the highlights from every card on the page
 //     that's on. Each card's render returns its highlight (see CARDS), and a new card needs one too.
 //   - Every card has a help button (a "?" in a circle) to the right of its title, with a short, clear note on what the
 //     card is for (its help, see CARDS). A new card needs one too.
@@ -13,7 +14,7 @@
 //     okayed on that device. A new card gets one too (BOB_WARNING_CARDS in Process Budget.js).
 //   - Anything that shows from a tap (a table, a list) opens in a floating window (openWindow), not in the page.
 //
-// The page, top to bottom: Bob's highlights; Bob's Bits, a row for each card with a switch (Goals, then one for each of
+// The page, top to bottom: Ask Bob; Bob's highlights; Bob's Bits, a row for each card with a switch (Goals, then one for each of
 // his tips: Payday, Spending Pace, Big Bills, Weekly Check, Catchup Entries, and Refunds), each opening its card in a
 // window; Wavelength Planning (a spectrum of what each wavelength cost), a card of its own that folds open and shut
 // (OWN_CARDS); then what they work from, as cards that fold open and shut: the Spectrum Graph (one line graph comparing any of what this page can draw), and Data's groups (DATA_GROUPS), with
@@ -627,7 +628,9 @@ function sharedFigures() {
     catchup: once("catchup", catchupEntries),
     summaries: once("summaries", () => accountSummaries()),
     // (Home's Lowest card shares it: see keptProjection in Process Budget.js)
-    projection: once("projection", () => keptProjection(furthestDay(), shared.summaries()))
+    projection: once("projection", () => keptProjection(furthestDay(), shared.summaries())),
+    // (A goal's plan needs it through every goal's day, wherever it shows: with the Goals card off too)
+    goalProjection: once("goalProjection", () => keptProjection(furthestDay(true), shared.summaries()))
   };
   return shared;
 }
@@ -2106,7 +2109,7 @@ function inBankLine(first, until) {
 }
 
 // A window's In Bank graph
-const inBankGraph = (label) => LineGraph.create({ label, from: (until) => graphStart(until), max: aheadLimit(), series: inBankLine });
+const inBankGraph = (label, { start = null, until = null } = {}) => LineGraph.create({ label, from: (last) => graphStart(last), start, until, max: aheadLimit(), series: inBankLine });
 
 // Equity's graph: In Bank, the Total, and each account with something in it, through until (today to start)
 function equityGraph(until = today) {
@@ -2545,10 +2548,10 @@ function aheadLimit() {
 }
 
 // The furthest day Equity and Goals need the budget worked out through: Equity's day, and each goal still to reach's
-// day (or as far as they look, for one without a day)
-function furthestDay() {
+// day (or as far as they look, for one without a day). Goals count when their card is on, or when goals says so
+function furthestDay(goals = bobCardOn("goals")) {
   let furthest = readAccountsDay();
-  if (bobCardOn("goals")) {
+  if (goals) {
     for (const goal of accountsData?.goals || []) {
       const balance = goal.kind === "none" ? null : goalBalance(goal);
       if (balance === null || balance >= goal.amount) continue;
@@ -2612,7 +2615,7 @@ function goalPlan(goal, shared) {
   if (balance === null) return { tone: "", status: "", balance, note: `${goal.account} isn't one of your Equity accounts anymore. Tap it to pick another.` };
   if (balance >= goal.amount) return { tone: "reached", status: "Reached", balance, note: `${goalTarget(goal)} has ${formatMoney(balance)}: it's there.` };
 
-  const projection = shared.projection();
+  const projection = shared.goalProjection();
   const date = goal.date ? createSafeMidnight(goal.date, true) : null;
   if (date && !isNaN(date.getTime())) {
     if (date < today) return { tone: "danger", status: "Missed", balance, note: `Its day, ${showDate(date)}, passed with it ${formatMoney(goal.amount - balance)} short.` };
@@ -3643,8 +3646,13 @@ function cardBook(storageKey = WAVE_DAYS_KEY) {
 // The open budget, as the book keeps it ("" before one has loaded)
 const waveDaysBudget = () => String(budgetInfo?.id ?? "");
 
+// Cards whose days stay on the page, never on the device (an answer's: SnapshotCards.make in Snapshot Page.js), by the
+// card's key: { <the storage key>: its days }
+const heldDays = new Map();
+
 // What a card keeps in a book for the open budget, or undefined
 function cardKept(storageKey, key) {
+  if (heldDays.has(key)) return heldDays.get(key)[storageKey];
   const kept = cardBook(storageKey)[waveDaysBudget()];
   return kept && typeof kept === "object" && Object.prototype.hasOwnProperty.call(kept, key) ? kept[key] : undefined;
 }
@@ -3671,8 +3679,12 @@ function readWaveDays(days) {
 }
 
 // Keep a card's days in this browser, as its budget's newest (the oldest past WAVE_DAYS_CARDS go). storageKey: the
-// tracker's book instead (TRACKER_DAYS_KEY), and days null takes the card's out.
+// tracker's book instead (TRACKER_DAYS_KEY), and days null takes the card's out. (heldDays' cards keep theirs on the page)
 function keepWaveDays(key, days, storageKey = WAVE_DAYS_KEY) {
+  if (heldDays.has(key)) {
+    heldDays.get(key)[storageKey] = days ?? undefined;
+    return;
+  }
   const book = cardBook(storageKey);
   const id = waveDaysBudget();
   const kept = book[id] && typeof book[id] === "object" && !Array.isArray(book[id]) ? book[id] : {};

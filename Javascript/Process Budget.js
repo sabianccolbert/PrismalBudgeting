@@ -1753,9 +1753,30 @@ function saveAccount(fields, index = null) {
 // Search bar. query: { terms: [{ title, match: "all" | "costs" | "gains" | "category" }], from, to, type (a refraction
 // type, or "" for any), account (an Equity account's name, "none", or "" for any) }.
 // Resolves with result.search. It looks through the calendar as it was before the change started, since
-// every change first takes the recurring entries off the calendar (to write them again after).
+// every change first takes the recurring entries off the calendar (to write them again after). Someone who can only look
+// at the budget searches it too, with nothing saved (readSearch).
 function searchBudget(query) {
-  return runBudgetAction("🔎 Search", (before) => ({ search: search(query, JSON.parse(before.calendar)) }), { again: true });
+  if (budgetViewOnly()) return Promise.resolve(readSearch(query));
+  return runBudgetAction("🔎 Search", (before) => {
+    const found = search(query, JSON.parse(before.calendar));
+    formEntryRow[3] = "For: " + found.searchingFor;
+    formEntryRow[4] = "From: " + found.from;
+    formEntryRow[5] = "To: " + found.to;
+    formEntryRow[6] = "Results Found: " + found.results.length;
+    return { search: found };
+  }, { again: true });
+}
+
+// The same search, only read: no Change Logs row, and nothing saved. { ok, search }, or { ok: false, message } for one
+// that can't go ahead (a date that isn't one, or a tracker row that isn't there).
+function readSearch(query) {
+  if (!workspaceLoaded) return { ok: false, message: "Your budget hasn't finished loading yet." };
+  try {
+    return { ok: true, search: search(query) };
+  } catch (error) {
+    if (error instanceof BudgetInputError) return { ok: false, message: error.message };
+    throw error;
+  }
 }
 
 // Paycheck Calculator. values: { [input key]: number } for every CALCULATOR_INPUTS key. Resolves with result.paycheck.
@@ -7773,7 +7794,8 @@ function deleteTableRows(tableName, indexes) {
 // query: { terms: [{ title, match, exact }], from, to } as typed.
 // Returns { results: [{ date, amount, sprite, title, isTransfer, checked }], from, to, searchingFor, toDay (the To day, a
 // Date) }
-// calendar: the calendar's days as they show, recurring entries included (see searchBudget)
+// calendar: the calendar's days as they show, recurring entries included (see searchBudget). It only reads: what a search
+// is logged as is searchBudget's.
 function search(query, calendar = calendarData) {
   // 1. Date range
   let rawFrom = String(query.from || "").trim();
@@ -7906,11 +7928,6 @@ function search(query, calendar = calendarData) {
   // 7. Newest first
   searchResults.sort((a, b) => b.date - a.date);
 
-  formEntryRow[2] = "🔎 Search";
-  formEntryRow[3] = "For: " + searchingFor;
-  formEntryRow[4] = "From: " + dateA;
-  formEntryRow[5] = "To: " + dateB;
-  formEntryRow[6] = "Results Found: " + searchResults.length;
   return { results: searchResults, from: dateA, to: dateB, searchingFor, toDay: toDate };
 }
 
