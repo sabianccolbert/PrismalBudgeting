@@ -94,6 +94,11 @@ function tellingOf(question, told) {
   const from = (part, start) => { for (let at = start; at + part.length <= stems.length; at++) if (part.every((one, step) => fits(one, stems[at + step]))) return at + part.length; return -1; };
   return new Set(told.filter(({ parts }) => parts.reduce((at, part) => (at < 0 ? at : from(part, at)), 0) > 0).map(({ way }) => way));
 }
+// The ways a whole question is a telling phrase of, with nothing else in it ("is this site free")
+function plainlyOf(question, told) {
+  const size = wordsOf(question).length, only = told.filter(({ parts }) => parts.length === 1 && parts[0].length === size);
+  return size > 2 ? tellingOf(question, only) : new Set();
+}
 const piecesOf = (phrase) => phrase.split("...").map(part => part.trim().split(" ").flatMap(word => (word === "#" ? word : wordsOf(word).map(stem))));
 
 // ---- Words that always bring the crisis line first, whatever the model says ----
@@ -150,6 +155,7 @@ function apart(ranked, alike, many) {
 //   about   Map(guide -> how near its description is), which only tells one guide from another
 //   batch   Map(way -> how much its keywords in the question say)
 //   told    Set(ways whose telling words it has)
+//   plain   Set(ways it's a telling phrase of, with nothing else in it): the first of all runs if it's one of these
 //   form    whether it asks where something is or how to do it
 //   crisis  how near the crisis tool is
 // The settings, which the routing test sets:
@@ -163,7 +169,7 @@ function apart(ranked, alike, many) {
 //   bar, barAlone   how near the first must be, with a keyword found and with none
 //   margin, sure    how far ahead of the next it must be to run, and to run without asking if he got it right
 //   crisis          how near the crisis tool must be for the crisis line to come first
-export function pick({ close, whole, about, batch, told = new Set(), form, crisis, kinds, ways, alike, settings }) {
+export function pick({ close, whole, about, batch, told = new Set(), plain = new Set(), form, crisis, kinds, ways, alike, settings }) {
   const telling = (way) => (told.has(way) && (!form || isGuide(way) || kinds.get(way) === "topic") ? settings.told || 0 : 0), named = Math.max(...[...batch].filter(([way]) => isGuide(way)).map(([, weight]) => weight), 1e-9);
   // (The guides' ways of asking are shared, and the page or part named says which one. In any other tool, the way its
   // keywords say the most about has a head start on the tool's others)
@@ -180,6 +186,7 @@ export function pick({ close, whole, about, batch, told = new Set(), form, crisi
   const second = ranked.find(item => item.tool === tools[1]);
   const ahead = second ? first.score - second.score : Infinity;
   // (Three buttons: the right tool is in the first three far more often than in the first two)
+  if (plain.has(first.tool)) return { does: "run", tools: [first.tool], sure: true, ranked, crisis: lifeline };
   if (ahead < settings.margin) return { does: "ask", tools, ranked, crisis: lifeline };
   return { does: "run", tools: [first.tool], sure: ahead >= settings.sure, ranked, crisis: lifeline };
 }
@@ -238,7 +245,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   // What a question says and means, before anything is weighed
   const look = (text, meaning) => ({
     near: nearest(meaning), odds: likely(meaning), about: new Map(guides.map((tool, at) => [tool, dot(meaning, many + at)])),
-    batch: batchOf(text, list, isWord), told: tellingOf(text, told), form: asksGuide(text)
+    batch: batchOf(text, list, isWord), told: tellingOf(text, told), plain: plainlyOf(text, told), form: asksGuide(text)
   });
 
   // The points and the layer together (mix: how much the layer counts). A tool with few examples starts a little ahead, by

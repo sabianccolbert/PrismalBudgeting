@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.28.2026.A";
+  const SITE_VERSION = "12.29.2026.A";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -33,7 +33,7 @@
     "/Javascript/Bob Tools/About Bob/Ideas.js": "c75e1945bd",
     "/Javascript/Bob Tools/About Bob/Never mind.js": "4938562d01",
     "/Javascript/Bob Tools/About Bob/That's wrong.js": "fbc2b1078e",
-    "/Javascript/Bob Tools/About Bob/What can you do.js": "c750c10d51",
+    "/Javascript/Bob Tools/About Bob/What can you do.js": "3ecab2a4c3",
     "/Javascript/Bob Tools/Accrual Calculator/Gems.js": "a219dd890a",
     "/Javascript/Bob Tools/Bob/Bob's tips.js": "b52de1bf13",
     "/Javascript/Bob Tools/Bob/Goals.js": "020bedef73",
@@ -65,16 +65,16 @@
     "/Javascript/Bob Tools/Taxes/Figures.js": "e7ee6d6273",
     "/Javascript/Bob Tools/Taxes/Filing.js": "f78bc9f570",
     "/Javascript/Bob Tools/Taxes/My estimate.js": "d254f571c7",
-    "/Javascript/Bob Tools/index.json": "9535aed81a",
-    "/Javascript/Bob Tools/layer.bin": "56a0e44b94",
-    "/Javascript/Bob Tools/passages.bin": "7c60d03a80",
-    "/Javascript/Bob Tools/passages.json": "ee4cf135df",
-    "/Javascript/Bob Tools/points.bin": "245cc3d921",
+    "/Javascript/Bob Tools/index.json": "2114f7a71f",
+    "/Javascript/Bob Tools/layer.bin": "277ecbe712",
+    "/Javascript/Bob Tools/passages.bin": "b9c0fd0446",
+    "/Javascript/Bob Tools/passages.json": "e718505359",
+    "/Javascript/Bob Tools/points.bin": "c022361f6e",
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "cd9a5a7be0",
     "/Javascript/Bob/Details.js": "2e0a38134c",
     "/Javascript/Bob/Listen.js": "fbd22caf84",
-    "/Javascript/Bob/Matcher.js": "aea8055f03",
+    "/Javascript/Bob/Matcher.js": "999306fec0",
     "/Javascript/Bob/Pages.js": "f9840c5644",
     "/Javascript/Bob/Reader.js": "a79d2b1a4d",
     "/Javascript/Bob/Ready.js": "1be3d5f4e1",
