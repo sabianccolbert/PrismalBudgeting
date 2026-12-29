@@ -47,7 +47,7 @@
     "/Javascript/Bob Tools/Home/Calendar.js": "7a5b2e5b24",
     "/Javascript/Bob Tools/Home/Coming up.js": "e5db5760c6",
     "/Javascript/Bob Tools/Home/In Bank.js": "626112624a",
-    "/Javascript/Bob Tools/Home/Money.js": "9ba9256765",
+    "/Javascript/Bob Tools/Home/Money.js": "81cafb8f61",
     "/Javascript/Bob Tools/How It Works/How it works.js": "cb973cd0be",
     "/Javascript/Bob Tools/Lists/List items.js": "9a9e46a337",
     "/Javascript/Bob Tools/Money basics/Calculator.js": "61ac0755db",
