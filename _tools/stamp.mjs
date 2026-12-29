@@ -21,8 +21,7 @@
 // Stylesheets are stamped first, since a stylesheet's fingerprint depends on the stamps inside it.
 //
 // --check reads the files as they're staged for the next commit (git's index), so a commit can't carry a
-// fingerprint that doesn't match the files in it. Jekyll (GitHub Pages) doesn't publish folders starting
-// with _, so this never reaches the site.
+// fingerprint that doesn't match the files in it. This folder never reaches the site (.assetsignore).
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";

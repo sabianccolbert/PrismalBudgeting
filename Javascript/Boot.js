@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.29.2026.A";
+  const SITE_VERSION = "12.29.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -67,8 +67,8 @@
     "/Javascript/Bob Tools/Taxes/My estimate.js": "d254f571c7",
     "/Javascript/Bob Tools/index.json": "2114f7a71f",
     "/Javascript/Bob Tools/layer.bin": "277ecbe712",
-    "/Javascript/Bob Tools/passages.bin": "b9c0fd0446",
-    "/Javascript/Bob Tools/passages.json": "e718505359",
+    "/Javascript/Bob Tools/passages.bin": "fc0a56d48d",
+    "/Javascript/Bob Tools/passages.json": "1bd065d07c",
     "/Javascript/Bob Tools/points.bin": "c022361f6e",
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "cd9a5a7be0",
@@ -229,7 +229,7 @@
   }
   window.pageKeyOf = pageKeyOf;
 
-  // GitHub Pages shows 404.html at whatever address was asked for, so that page says what it is
+  // Cloudflare shows 404.html at whatever address was asked for, so that page says what it is
   window.PAGE = document.documentElement.dataset.page === "notfound" ? "notfound" : pageKeyOf(location.pathname);
 
   // A page that's gone sends an old bookmark on to where it is now (search engines still get the 404, so they drop the old

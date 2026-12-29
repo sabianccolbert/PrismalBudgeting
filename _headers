@@ -1,0 +1,11 @@
+# Cloudflare doesn't say what letters a file is written in unless it's told. (Pages say so themselves too, at their top)
+/
+  Content-Type: text/html; charset=utf-8
+/*.html
+  Content-Type: text/html; charset=utf-8
+/*.txt
+  Content-Type: text/plain; charset=utf-8
+
+# Search engines only list the real address, never a preview of the site
+https://:site.:account.workers.dev/*
+  X-Robots-Tag: noindex
