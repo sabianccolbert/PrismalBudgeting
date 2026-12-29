@@ -107,7 +107,7 @@
     "/Javascript/Limits.js": "817cb35a10",
     "/Javascript/Line Graph.js": "cb6d07efc0",
     "/Javascript/Lists.js": "9255afd982",
-    "/Javascript/Login.js": "edcaa36241",
+    "/Javascript/Login.js": "80867d9737",
     "/Javascript/Moves.js": "dc27cbb6ed",
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "847f350120",

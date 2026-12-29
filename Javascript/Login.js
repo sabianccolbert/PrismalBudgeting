@@ -464,6 +464,13 @@ function returnPath() {
   return path;
 }
 
+// Back to this page as it was before signing in (kept in the browser's memory, from before a page looked at on the way): on
+// to the budget, as when it's opened signed in (Boot.js)
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted || signedInHere) return;
+  try { if (localStorage.getItem('prismal_jwt')) window.location.replace('/index.html'); } catch (err) {}
+});
+
 // Off to another page of the site (it slides out like any link)
 function leaveTo(path) {
   if (typeof window.transitionTo === 'function') window.transitionTo(path, true);
