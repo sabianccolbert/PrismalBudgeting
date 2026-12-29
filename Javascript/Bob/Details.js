@@ -3,7 +3,7 @@
 // Everything here is found by rule, reads only what it's given, and changes nothing.
 //   const reader = details({ stem, oneOff, isWord }, budget);   (Matcher.js's, and whether a word is a real one)
 //   reader.read("coffee last month, not counting the 5th", { lean: "past", beside: "" })
-//     { dates, money, percents, numbers, lengths, count, every, out, not, names, own, words, status, state, year }
+//     { dates, money, percents, numbers, lengths, count, every, out, not, names, own, words, status, state, year, order, digits }
 //   reader.only("what about last month?")   whether it's nothing but details, so it changes the last question
 //   clean(text)                             the question as the model reads it: emoji as words, plain quotes
 //   privateDetails(text), masked(text)      a card, account, or Social Security number, or a password, typed by mistake
@@ -17,6 +17,9 @@
 // A date found is { from, to, said, out }, both ends counted. Either end is null when the question leaves it open ("after
 // Friday"), and the tool decides what that means. lean says which way a day with no year goes: "past" (the last one, this
 // one included) or "ahead" (the next one); with neither, the question's own tense says, or else the past.
+// order is every amount, percent, number, and length again, as they come: { kind, value, unit, before, after }, with the few
+// words on each side, so a calculator knows a payment ("paying 200 a month") from what's owed. digits is the question with
+// each of them in digits ("fifteen percent of two hundred" is "15% of 200").
 // beside is what was said around the request (Listen.js). A detail the request has none of comes from there: "it's 900" gives
 // "can I afford it" its amount.
 // It imports nothing, for the same reason as Matcher.js.
@@ -496,7 +499,7 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
 
       // 2025, as a year and not an amount
       const spoken = ordinal?.year ? ordinal : null, year = spoken ? spoken.value : list[spot]?.n;
-      if (year >= now.year - 60 && year <= now.year + 60 && Number.isInteger(year) && !/^\d+,/.test(list[spot].raw)) {
+      if (year >= now.year - 60 && year <= now.year + 60 && Number.isInteger(year) && !/^\d+,/.test(list[spot].raw) && !(before === "to" && /^(get|gets|getting|got|up|down|grow|grows|grew|save|saving|add|adds|amount|amounts|come|comes|close|closer)$/.test(word(spot - 2) || ""))) { // ("get to 2000" is an amount)
         const end = spoken ? spoken.end : spot + 1, after = word(end) || "", ahead = /^(taxes|tax|standard|limits?|deduction|brackets?|return|refund|mileage|single|married|spending|income|expenses|total|numbers|budget|figures|vs|versus|and|to|through|or)$/;
         const beforeYear = /^(in|of|since|during|until|till|through|before|after|by|year|vs|versus|than|and|or|from|to|between|around|back)$/;
         if (spoken || (!MONEY.test(after) && !UNITS.has(after) && !PERCENT.test(after) && word(spot - 1) !== "$" && (beforeYear.test(word(spot - 1) || "") || (word(spot - 1) === "for" && year <= now.year + 1) || ahead.test(after) || list.filter(one => /[\p{L}\p{N}]/u.test(one.word)).length === 1 || (spot > 0 && end === list.length && /^(deduction|limits?|single|married|jointly|brackets?|taxes|rate|spending|income|return|estimate|household|separately|spouse|widow)$/.test(word(spot - 1))) || (year >= now.year - 10 && year <= now.year + 2 && spot > 0 && !list.slice(end).some(one => /[\p{L}\p{N}]/u.test(one.word)) && !/^(afford|spend|spent|save|saved|pay|paid|put|add|is|of|a|an|the|have|owe|make|made|earn|over|under|need|got|just|about|have|with|to|on|at)$/.test(word(spot - 1)))))) return { ...yearOf(year), end, exact: true, said: true };
@@ -885,7 +888,12 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
     const rate = /\b(usual|usually|normal|normally|typical|typically|average|generally)\b|\bhow much (do|does) .*\b(spend|make|earn|cost|pay|bring|save|go|goes|use|eat)\b/.test(plain) && !/\b(will|gonna|going|would|due|left)\b/.test(plain) ? found.find(one => /^in an? (single )?(day|week|month|year)$/i.test(one.said)) : null;
     const dates = found.filter(one => one !== rate);
     const used = new Set(dates.flatMap(one => [one.at, one.also].filter(Boolean).flatMap(([from, to]) => Array.from({ length: to - from }, (none, step) => from + step))));
-    const { taken, ...amounts } = numbersIn(list, used);
+    const { taken, ...amounts } = numbersIn(list, used), words4 = (from, to) => list.slice(Math.max(0, from), Math.max(0, to)).map(one => one.word).join(" ");
+    const amount = ({ value, upTo, at }, sign, end) => `${sign}${value}${upTo === undefined ? "" : ` ${list.slice(at[0] + 1, at[1]).some(one => one.raw === "-") ? "-" : "to"} ${sign}${upTo}`}${end}`;
+    const figures = [...amounts.money.map(one => [one.at, amount(one, "$", "")]), ...amounts.percents.map(one => [one.at, amount(one, "", "%")]), ...amounts.numbers.map(one => [one.at, amount(one, "", "")]), ...amounts.lengths.map(one => [one.at, `${one.many} ${one.unit}${one.many === 1 ? "" : "s"}`])];
+    const digits = list.map((one, at) => { const figure = figures.find(([[from, to]]) => at >= from && at < to); return figure ? (at === figure[0][0] ? figure[1] : "") : one.word || one.raw; }).filter(Boolean).join(" ").replace(/ ([,.?!;])/g, "$1");
+    const order = [["money", amounts.money], ["percent", amounts.percents], ["number", amounts.numbers], ["length", amounts.lengths]].flatMap(([kind, some]) => some.map(one => ({ ...one, kind }))).sort((a, b) => a.at[0] - b.at[0])
+      .map(({ at, many, ...one }) => ({ ...one, ...(many === undefined ? {} : { value: many }), before: words4(at[0] - 5, at[0]).replace(/ ?\$$/, ""), after: words4(at[1], at[1] + 5) })).filter(one => one.kind !== "length" || !/\b(every|each)$/.test(one.before)); // ("every 2 weeks" is how often)
 
     // What to leave out: the words after it, to the end of its part of the question
     const left = new Set(), out = [];
@@ -967,7 +975,7 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
     const bare = ({ at, also, ...one }) => one;
     return {
       text, dates: dates.map(bare), ...Object.fromEntries(Object.entries(amounts).map(([name, value]) => [name, Array.isArray(value) ? value.map(bare) : value])),
-      every: often, out, not, names: named.map(bare), own, words, status: status ? status[1] : null, state, year: years[0] ?? null,
+      every: often, out, not, names: named.map(bare), own, words, status: status ? status[1] : null, state, year: years[0] ?? null, order, digits,
       covered: (at) => used.has(at) || left.has(at) || taken.has(at) || oftenAt.has(at) || named.some(one => at >= one.at[0] && at < one.at[1]), list
     };
   }

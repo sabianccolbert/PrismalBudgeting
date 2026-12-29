@@ -4,7 +4,7 @@
 //     the Friday before, a Sunday's the Monday after), and some days widely kept that aren't days off.
 //   - Holidays.inYear(year): [{ day: "YYYY-MM-DD", title }] for one year, in order (an observed day can be in the year
 //     before, like a Saturday January 1st's). Holidays.between(from, to): the ones from one day through another (each
-//     "YYYY-MM-DD", both counted), in order.
+//     "YYYY-MM-DD", both counted), in order. Holidays.daysOff(from, to): the federal ones' weekdays off, only the days.
 
 (() => {
   "use strict";
@@ -98,5 +98,14 @@
     return list;
   }
 
-  window.Holidays = { inYear, between };
+  // The weekdays from one day through another that federal offices and most banks are closed, in order (at most 50 years)
+  function daysOff(from, to) {
+    const first = Number(from.slice(0, 4)), list = [];
+    for (let year = first; year <= Math.min(Number(to.slice(0, 4)) + 1, first + 50); year++) {
+      list.push(...FIXED_FEDERAL.map(([month, day]) => { const weekday = on(year, month, day).getUTCDay(); return ymd(on(year, month, day + (weekday === 6 ? -1 : weekday === 0 ? 1 : 0))); }), ...MOVING_FEDERAL.map(([month, weekday, nth]) => ymd(nthWeekday(year, month, weekday, nth))));
+    }
+    return [...new Set(list)].filter(day => day >= from && day <= to).sort();
+  }
+
+  window.Holidays = { inYear, between, daysOff };
 })();
