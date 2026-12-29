@@ -367,8 +367,10 @@ export const SITE = freeze([
   },
   {
     guide: "Using Bob", page: "bob", name: "Bob", names: ["bobs page", "bob page", "goals", "wavelengths", "the tracker"], read: "bob-page",
-    says: "What to keep in mind, worked out from your budget: your goals, your wavelengths, the tracker, and Bob's tips.",
+    says: "Ask Bob, and what to keep in mind, worked out from your budget: your goals, your wavelengths, the tracker, and Bob's tips.",
     parts: [
+      { id: "ask", name: "Ask Bob", names: ["ask bob", "talk to bob", "chat with bob", "the question box", "bobs chat"], says: "Type a question in your own words, or tap Search to find what you typed in your entries.", at: "#askBob" },
+      { id: "ask-options", name: "Ask Bob's Options", names: ["ask bobs options", "bobs settings"], says: "Start Over clears the conversation, and Remove The Download takes Bob's download off this device.", at: "#askOptions" },
       { id: "highlights", name: "Bob's Highlights", names: ["highlights", "bobs highlights", "quick look"], says: "A line from each of Bob's cards that's on. A red-orange one needs a look.", at: "#bobTop" },
       { id: "bits", name: "Bob's Bits", names: ["bobs bits", "bobs cards", "tips", "turn on a card"], says: "A row for each of Bob's cards. Tap one to see what it's for, and to turn it on or off. They start off.", at: "#bobCardsCard" },
       { id: "goals", name: "Goals", names: ["goals", "goal", "my goals", "savings goal", "new goal"], says: "Amounts for In Bank, the Total, or an Equity account to reach. Tap it to open it. Once it's on, New Goal is in it.", at: "#goalsRow" },
@@ -402,6 +404,12 @@ export const SITE = freeze([
       { id: "turn-on-card", name: "Turn one of Bob's cards on or off", names: ["turn on a card", "turn on bobs tips", "turn off a tip", "get warnings on home"], read: "bob-cards", steps: [
         { part: "bits", says: "Tap the card's row under Bob's Bits, then its switch. Warnings, beside the switch, lets it speak up on Home." },
       ] },
+      { id: "start-over", name: "Clear your conversation with Bob", names: ["clear our conversation", "delete the chat with bob", "erase what i asked bob"], read: "bob-page", steps: [
+        { part: "ask-options", says: "Tap Options, beside Ask Bob, then Start Over. Closing the tab or signing out clears it too." },
+      ] },
+      { id: "remove-bob", name: "Take Bob's download off this device", names: ["remove bobs download", "delete bobs download", "uninstall bob", "free up the space bob takes"], read: "bob-page", steps: [
+        { part: "ask-options", says: "Tap Options, beside Ask Bob, then Remove The Download. You can get it again any time." },
+      ] },
       { id: "use-wavelengths", name: "Sort your money into Needs, Wants, and Future", names: ["use wavelengths", "sort my spending", "set up needs and wants", "budget by category", "put a limit on spending"], read: "wavelength-planning", steps: [
         { part: "wavelengths", says: "Turn Wavelength Planning on. Every entry's form then asks for its wavelength." }, { part: "wavelength-edit", says: "Add Or Change Wavelengths names them, and gives each a goal or a max." },
       ] },
@@ -412,7 +420,7 @@ export const SITE = freeze([
         { part: "spectrum-graph", says: "Open the Spectrum Graph by its title." }, { part: "spectrum-add", says: "Pick what to add, then tap Add. It holds up to 12 lines." },
       ] },
     ],
-    tour: ["highlights", "bits", "goals", "wavelengths", "spectrum-graph", "balances", "spending", "bills", "help"],
+    tour: ["ask", "highlights", "bits", "goals", "wavelengths", "spectrum-graph", "balances", "spending", "bills", "help"],
   },
   {
     guide: "Using Taxes", page: "taxes", name: "Taxes", names: ["taxes", "tax page"], read: "taxes",

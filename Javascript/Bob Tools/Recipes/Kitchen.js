@@ -40,7 +40,7 @@ export function run(details, { way, asked, read, named }) {
   // ("Coffee beans" is one food, though coffee is an entry's title too)
   const whole2 = every.filter(name => words(name).length > 1 && has(name)), rest = phrases.filter(one => !whole2.some(name => isIn(one, name)));
   const known = [...new Set([...whole2, ...rest.map(foodOf).filter(Boolean)])], close = rest.filter(one => !foodOf(one)).map(phrase => [phrase, every.find(name => words(name).length === 1 && read.alike(words(phrase).at(-1), words(name)[0]))]).filter(([, name]) => name);
-  const plain = (word) => { const one = word.replace(/(?<=[a-z]{2})(oes|s)$/, end => (end === "oes" ? "o" : "")); return SAME[word] || SAME[one] || one; };
+  const plain = (word) => { const one = word.replace(/^(.*?[a-z]{2})(oes|s)$/, (all, start, end) => start + (end === "oes" ? "o" : "")); return SAME[word] || SAME[one] || one; };
   const unknown = rest.filter(one => !foodOf(one) && !NOT_FOOD.test(one) && words(one).length < 4), SURE = "any|some|enough|out of|low on|more", asFood = (phrase) => new RegExp(`\\b(${new RegExp(`\\b(${SURE})\\b`).test(said) ? SURE : "the|our|of|that|got|have|is|are"})\\s+((${"last|half|box|bag|can|jar|bottle|of|brand|frozen|fresh|canned|specific|little|bit|empty|that|the|our|my|this|jar|tub|pack|kind"})\\s+)*${phrase.replace(/[^\w ]/g, ".")}`).test(said);
   const absent = unknown.filter(asFood), asked2 = absent.length ? absent : way === "Recipes/Pantry" ? unknown.slice(0, 1) : [];
   const stockOf = (name) => pantry.find(one => one.key === kitchen.keyOf(name));

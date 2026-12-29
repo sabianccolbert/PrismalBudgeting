@@ -41,7 +41,7 @@ export function run(details, { way, asked, read, found = {} }) {
 
   // The sentences of a passage nearest the question, in their own order, a few hundred letters at most
   function best(passage) {
-    const wanted = words(said).filter(word => word.length > 3 && !/^(what|when|where|which|does|will|would|could|should|that|this|with|from|have|happens?|work|works|site|about|just|like|keep|they|them|there)$/.test(word)), list = passage.text.flatMap(part => part.split(/(?<=[.!?]["')]?)\s+(?=[A-Z"(])/)).map(one => one.trim().replace(/([.!?])\.$/, "$1")).filter(one => /[.!?)"']$/.test(one) && /^["(\p{Lu}\d]/u.test(one) && !/https?:|\/api\/|[{}]/.test(one));
+    const wanted = words(said).filter(word => word.length > 3 && !/^(what|when|where|which|does|will|would|could|should|that|this|with|from|have|happens?|work|works|site|about|just|like|keep|they|them|there)$/.test(word)), list = passage.text.flatMap(part => part.replace(/([.!?]["')]?)\s+(?=[A-Z"(])/g, "$1\n").split("\n")).map(one => one.trim().replace(/([.!?])\.$/, "$1")).filter(one => /[.!?)"']$/.test(one) && /^["(\p{Lu}\d]/u.test(one) && !/https?:|\/api\/|[{}]/.test(one));
     const hits = list.map(one => { const its = words(one); return wanted.filter(word => its.some(other => read.alike(word, other))).length; }), top = hits.indexOf(Math.max(...hits)), some = [];
     // (From the best one on, or from the one before it when it leans on that: "It's one change", "The days after that")
     let start = Math.max(0, top); for (let back = 0; back < 2 && start > 0 && LEANS.test(list[start]); back++) start--;

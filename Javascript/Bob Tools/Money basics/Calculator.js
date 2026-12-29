@@ -83,7 +83,7 @@ export function run(details, { way, asked, read, found = {} }) {
 
   // A sum, however it's said: words for signs, then the usual order (times and divided before plus and minus)
   function sum() {
-    let math = ` ${text} `.replace(/\$|\.(?!\d)/g, "").replace(/\bwhat'?s?\b|\bequals?\b|=|\?/g, " ").replace(/(\d)% ?of\b/g, "$1 * 0.01 * ").replace(/(\d)%/g, "$1 * 0.01").replace(/\b(plus|added to|and then add|add)\b/g, "+").replace(/\b(minus|minsu|less|take away|subtract(ed)?( by)?|after|leave[s]?)\b/g, "-").replace(/\b(times|multiplied by|multiply by)\b|(?<=[\d)] ?)[x\u00d7](?= ?[\d(])/g, "*").replace(/\b(divided by|divide by|over|into)\b|\u00f7/g, "/").replace(/\bsquared\b/g, "* itself").replace(/(\d)(?=\()/g, "$1 *");
+    let math = ` ${text} `.replace(/\$|\.(?!\d)/g, "").replace(/\bwhat'?s?\b|\bequals?\b|=|\?/g, " ").replace(/(\d)% ?of\b/g, "$1 * 0.01 * ").replace(/(\d)%/g, "$1 * 0.01").replace(/\b(plus|added to|and then add|add)\b/g, "+").replace(/\b(minus|minsu|less|take away|subtract(ed)?( by)?|after|leave[s]?)\b/g, "-").replace(/\b(times|multiplied by|multiply by)\b/g, "*").replace(/([\d)] ?)[x\u00d7](?= ?[\d(])/g, "$1*").replace(/\b(divided by|divide by|over|into)\b|\u00f7/g, "/").replace(/\bsquared\b/g, "* itself").replace(/(\d)(?=\()/g, "$1 *");
     if (/\bitself\b/.test(math)) math = math.replace(/(\d[\d.]*) \* itself/g, "$1 * $1");
     // (With "subtract 5 from 20", it's the other way around)
     const from = /\b(subtract|take)\b/.test(text) && new RegExp(`(${NUMBER}) (?:away )?from (${NUMBER})`).exec(text); if (from) math = `${value(from[2])} - ${value(from[1])}`;

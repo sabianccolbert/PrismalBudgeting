@@ -353,6 +353,42 @@ function blend(one, other, share) {
   return both.map(value => value / length);
 }
 
+// ---- A conversation ----
+
+// Hearing a message whole: which tool it's for, and the details in it. finders and ears are Details.js and Listen.js as they
+// were imported, and meaning(text) gives a meaning, or nothing while there's no model: then it goes by the keywords.
+//   know(budget)            what Details.js needs to know of the person's, before anything else
+//   hear(question, before)  Matcher's hear, with { asked (the message as he read it), said (what Listen.js heard in it),
+//                           near (up to four ways, the nearest first, the ones named in tools among them), and details: one for
+//                           each of tools, in their order (each of several parts has its own), or one for a reply or a follow-up }
+//   read(text, ways)        the details in a question for each of those ways
+//   follow(last, said, way) the last question with what a follow-up changes: { text, details: [the ones for way] }
+export function conversation(finders, ears, { index, points = null, layer = null, isWord, meaning }) {
+  const bob = matcher(index, { points, layer, isWord });
+  let reader = null;
+  const know = (budget) => { reader = finders.details({ stem, oneOff, isWord }, budget); };
+  // (A day said with no year is the last one for some tools, and the next one for others)
+  const leaning = (way) => ({ lean: index.tools[way]?.lean });
+  const read = (text, ways, beside = "") => ways.map(way => reader.read(text, { ...leaning(way), beside }));
+  const nearest = (ranked) => ranked ? apart(ranked, bob.alike, 4) : [];
+  async function hear(question, before = {}) {
+    if (!reader) throw new Error("Bob was asked before he was told what day it is");
+    const asked = finders.clean(question);
+    // (Nothing but punctuation, or a face: what he can do)
+    if (!asked) return { asked, said: ears.listen(asked), what: "question", does: "run", tools: ["About Bob/What can you do"], near: [], sure: true, crisis: false, details: read("", [""]) };
+    const said = ears.listen(asked), { ask, beside } = said, leans = ears.leans(ask);
+    const { ranked, ...did } = await bob.hear(ask, meaning, before, { only: reader.only(ask), own: reader.read(ask).own, beside, leaning: leans, typed: asked });
+    if (did.what === "several") return { asked, said, ...did, parts: did.parts.map(({ ranked: all, ...part }) => ({ ...part, near: nearest(all), details: read(part.text, part.tools) })) };
+    // (What the request leaves out can be in what was said beside it: "it's 900. can I afford it")
+    return { asked, said, ...did, near: nearest(ranked), details: read(did.text || ask, did.tools || [before.after || ""], leans ? beside : "") };
+  }
+  function follow(last, said, way) {
+    const text = reader.follow(last, said, leaning(way));
+    return { text, details: read(text, [way]) };
+  }
+  return { know, hear, read, follow };
+}
+
 // ---- Replies, follow-ups, and several parts ----
 
 const plainOf = (text) => wordsOf(text).join(" ");

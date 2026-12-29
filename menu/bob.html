@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=a1fec524b3">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=23aea64e0c">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=d86e410a31">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
     <link rel="stylesheet" data-style="modern" href="/tide.css?v=814f144a36">
     <title>Prismal Planning - Bob</title>
@@ -58,11 +58,33 @@
       </header>
       <main>
         <div id="panelSlot"></div>
-        <!-- PROGRAMMING NOTE: the very top card (the one with Bob's picture) gives a breakdown of the highlights from
+        <!-- PROGRAMMING NOTE: the card with Bob's big picture (under Ask Bob) gives a breakdown of the highlights from
              every card on this page that's on, and every card has a help button (a "?" in a circle) to the right of its
              title, with a short, clear note on what the card is for. A new card needs both (see the note at the top of
              Javascript/Bob Page.js, which draws the cards: Bob's Bits, with a row for each card that opens it in a
              window, then the folding cards, side by side on a wide screen). -->
+        <!-- Ask Bob (Javascript/Ask Bob.js): the conversation, his download when it isn't here, and the box. (A hold on it is
+             for its words, not the card's Share) -->
+        <section id="askBob" class="budgetCard askBob" aria-labelledby="askBobTitle" data-no-share>
+          <div class="askHead">
+            <img src="/Resources/Bob.webp" alt="" width="40" height="40">
+            <h2 id="askBobTitle" class="sectionTitle">Ask Bob</h2>
+            <button class="fieldHelpButton" type="button" data-help="askBob" aria-label="What Bob can do" title="What Bob can do">?</button>
+            <button id="askOptions" class="budgetButton" type="button" aria-haspopup="dialog" hidden>Options</button>
+          </div>
+          <div id="askTalk" class="askTalk" role="region" aria-label="Your conversation with Bob" tabindex="0">
+            <p class="askHello">Hi, I'm Bob. Ask me about your budget, this site, money words, or taxes, or search your entries.</p>
+          </div>
+          <div class="askNew"><button id="askNewer" class="budgetButton" type="button" hidden>New Answer Below</button></div>
+          <div id="askSetup" class="askSetup" role="status" hidden></div>
+          <form id="askForm" class="askForm" autocomplete="off">
+            <label for="askBox" class="srOnly">Ask Bob, or search your entries</label>
+            <textarea id="askBox" rows="1" placeholder="How much did I spend last month?" enterkeyhint="send" disabled></textarea>
+            <button id="askSearch" class="budgetButton" type="button" disabled>Search</button>
+            <button id="askSend" class="budgetButton primary" type="submit" disabled>Ask Bob</button>
+          </form>
+          <p class="askNote">Ask Bob is AI and can misunderstand: check what he says he understood. Not financial, tax, or legal advice. <a href="/privacy%20and%20terms.html#terms-of-use">Terms</a></p>
+        </section>
         <section id="bobTop" class="budgetCard bobTop" aria-labelledby="bobTopTitle" hidden>
           <!-- Bob's picture: Resources/Bob.webp, 384x384 (made from the full-size Resources/Bob.jpg) -->
           <img class="bobImage" src="/Resources/Bob.webp?v=63c7f6554d" alt="Bob">
@@ -75,6 +97,20 @@
           <h3 id="helpTitle">Bob Help</h3>
           <p>Bob looks over your budget for you. His card on Home keeps to the basics, and here he works out the rest: goals, where your money goes, and tips.</p>
           <p class="helpHint">Tap a line below to read about it. The same help is behind the small ? beside things.</p>
+          <details class="helpTopic" data-topic="askBob">
+            <summary>Ask Bob</summary>
+            <ul>
+              <li><strong>Ask in your own words:</strong> what you spent, what's coming up, your goals, your accounts, paychecks, recipes, lists, taxes, money words, or how to do something on this site.</li>
+              <li><strong>Check the line at the top of an answer.</strong> It says what he took you to mean. If it's off, tell him, like "no, last month", or tap <strong>Not What I Asked</strong>.</li>
+              <li><strong>Follow up</strong> with only what changes, like "what about gas?" or "and in March?".</li>
+              <li><strong>Search</strong> finds what you typed in your entries' titles.</li>
+              <li><strong>Show Me</strong> takes you to that part of the site, a step at a time.</li>
+              <li><strong>He never changes anything.</strong> Bob looks things up, and you do the rest.</li>
+              <li><strong>He runs on your device,</strong> after a one-time download. Your questions stay there, unless you tap <strong>Suggest This</strong>, which sends us only the words you're shown.</li>
+              <li><strong>The conversation</strong> stays in this tab until you close it, sign out, or tap <strong>Start Over</strong> (in Options).</li>
+            </ul>
+            <p>Bob is AI, so he can misunderstand. His answers are information, not financial, tax, or legal advice.</p>
+          </details>
           <details class="helpTopic" data-topic="bits">
             <summary>Bob's Cards And Warnings</summary>
             <ul>

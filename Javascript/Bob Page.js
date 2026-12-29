@@ -2,7 +2,8 @@
 // words; everything heavier he works out waits for this page, and only runs while it's open.
 //
 // PROGRAMMING NOTE, for every change to this page:
-//   - The very top card, the one with Bob's picture, gives a breakdown of the highlights from every card on the page
+//   - Ask Bob, over everything else, isn't one of these cards: Ask Bob.js runs it.
+//   - The card with Bob's big picture gives a breakdown of the highlights from every card on the page
 //     that's on. Each card's render returns its highlight (see CARDS), and a new card needs one too.
 //   - Every card has a help button (a "?" in a circle) to the right of its title, with a short, clear note on what the
 //     card is for (its help, see CARDS). A new card needs one too.
@@ -13,7 +14,7 @@
 //     okayed on that device. A new card gets one too (BOB_WARNING_CARDS in Process Budget.js).
 //   - Anything that shows from a tap (a table, a list) opens in a floating window (openWindow), not in the page.
 //
-// The page, top to bottom: Bob's highlights; Bob's Bits, a row for each card with a switch (Goals, then one for each of
+// The page, top to bottom: Ask Bob; Bob's highlights; Bob's Bits, a row for each card with a switch (Goals, then one for each of
 // his tips: Payday, Spending Pace, Big Bills, Weekly Check, Catchup Entries, and Refunds), each opening its card in a
 // window; Wavelength Planning (a spectrum of what each wavelength cost), a card of its own that folds open and shut
 // (OWN_CARDS); then what they work from, as cards that fold open and shut: the Spectrum Graph (one line graph comparing any of what this page can draw), and Data's groups (DATA_GROUPS), with

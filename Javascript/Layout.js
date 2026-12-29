@@ -1510,10 +1510,11 @@ function clearSignedInData() {
   clearTabData();
 }
 
-// What this tab alone keeps for the account: its Undo lists, its open budget, the sections opened, and where Back goes
+// What this tab alone keeps for the account: its Undo lists, its open budget, the sections opened, where Back goes, and what
+// was asked of Bob (Ask Bob.js)
 function clearTabData() {
   try {
-    Object.keys(sessionStorage).filter(KEY => KEY.startsWith("prismal_undo_") || ["prismal_budget", "prismal_folds_open", CAME_FROM_KEY].includes(KEY)).forEach(KEY => sessionStorage.removeItem(KEY));
+    Object.keys(sessionStorage).filter(KEY => /^prismal_(undo|ask_bob)_/.test(KEY) || ["prismal_budget", "prismal_folds_open", "prismal_bob_show", CAME_FROM_KEY].includes(KEY)).forEach(KEY => sessionStorage.removeItem(KEY));
   } catch {}
 }
 
@@ -2649,3 +2650,12 @@ window.PageTabs = {
   }
 };
 /* #endregion TABS */
+
+/* #region BOB'S STEPS */
+// Show Me, on an answer of Bob's (Ask Bob.js), opens the page it's about, and its steps go on there once the page is ready
+window.addEventListener("load", async () => {
+  if (!readSession("prismal_bob_show") || !(await window.workspaceReady)) return;
+  const { begin } = await import(window.assetUrl("/Javascript/Bob/Steps.js"));
+  begin();
+});
+/* #endregion BOB'S STEPS */

@@ -55,7 +55,7 @@ export function run(details, { way, asked, read, named, found = {} }) {
     const pages = found.pages, entry = pages?.word || (way.endsWith("Site words") ? pages?.passages?.[0] : null); if (!entry) return false;
     // (A passage that hasn't one of the question's words in it isn't about that word)
     const all = `${entry.name || ""} ${entry.heads.join(" ")} ${entry.text.join(" ")}`.toLowerCase(); if (!pages.word && details.words.length && !details.words.some(word => all.includes(word.toLowerCase()))) return false;
-    const text = entry.text.flatMap(part => part.split(/(?<=[.!?]["')]?)\s+(?=[A-Z"(])/)).map(one => one.trim()).filter(one => /^["(]?\p{Lu}/u.test(one) && /[.!?)]$/.test(one) && !/\.\.|https?:|\/api\/|[{}]/.test(one)); if (!text.length) return false; const name = (entry.name || entry.heads.at(-1)).replace(/^[\dA-Z]+[.)] /, "");
+    const text = entry.text.flatMap(part => part.replace(/([.!?]["')]?)\s+(?=[A-Z"(])/g, "$1\n").split("\n")).map(one => one.trim()).filter(one => /^["(]?\p{Lu}/u.test(one) && /[.!?)]$/.test(one) && !/\.\.|https?:|\/api\/|[{}]/.test(one)); if (!text.length) return false; const name = (entry.name || entry.heads.at(-1)).replace(/^[\dA-Z]+[.)] /, "");
     for (const one of text) { if (lines.length >= 3 || (lines.length && lines.join(" ").length + one.length > 480)) break; if (!lines.length && LEANS.test(one) && text.length > 1 && !pages.word) continue; say(one); } if (!lines.length) say(text[0]); understood = `From How It Works: ${name}`; figures.site = true; links.push({ name: `${name}, in How It Works`, url: entry.address }); offer("How That Works", `how do ${name.toLowerCase()} work`.slice(0, 80), "How It Works/How it works"); return true;
   }
   function lost() {

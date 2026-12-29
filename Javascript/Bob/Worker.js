@@ -10,7 +10,9 @@
 // It sends { budget } (what Details.js needs to know of the person's, and nothing more), again when that changes, and then
 // { id, question, before } any number of times, even before he's ready. before is what came just before the question
 // (Matcher.js's hear). { id, read: a question } asks what How It Works and the Privacy and Terms page say about it, and
-// { id, place: a question, page } which part of a page it means (any page's, with no page).
+// { id, place: a question, page } which part of a page it means (any page's, with no page). { id, details: a question, ways }
+// asks only for the details in it, and { id, follow: a follow-up, last: the last question, way } for the last question with
+// what the follow-up changes (Matcher.js's conversation).
 // The speed test (/bob-test.html) sends { files, sentences } instead, with only the first four files.
 // It answers with messages, each with a kind:
 //   blocked    the site's Content-Security-Policy doesn't let WebAssembly run in this file. (A worker goes by the policy
@@ -18,9 +20,10 @@
 //   downloading  { got, whole }   how many bytes have come, of how many (0 when it isn't said)
 //   starting   the files are here, and Bob is getting ready
 //   ready      { times }          he can be asked
-//   heard      { id, asked, said, what, details, crisis, ..., took }: what Matcher.js's hear says a message is, the message
-//              as he read it, what Listen.js heard in it, and the milliseconds it took. details has what Details.js reads
-//              for each of its tools, in their order (each of several parts has its own), or one for a reply or a follow-up
+//   heard      { id, asked, said, what, details, near, crisis, ..., took }: what Matcher.js's conversation hears, and the
+//              milliseconds it took
+//   detailed   { id, details, took }, one for each of the ways
+//   followed   { id, text, details, took }: the question it makes, and its details
 //   read       { id, sure, passages, word, took }: Reader.js's ask, and the glossary's entry for a word in it (or null)
 //   placed     { id, places, took }: Reader.js's place
 //   unread     { id, why }        what he reads couldn't be downloaded. Everything else still works, and the next one tries again
@@ -143,8 +146,8 @@ async function meaningOf(text, { ort, session, words }) {
   return { first: whole(hidden.data.slice(0, size)), middle: whole(middle) };
 }
 
-// Bob, ready to be asked: { meaning(text), hear(question, before), know(budget), read(question), place(question, page) }, or
-// nothing when WebAssembly may not run
+// Bob, ready to be asked: { meaning(text), know, hear, read, and follow (Matcher.js's conversation), pages(question), and
+// place(question, page) }, or nothing when WebAssembly may not run
 async function start({ files, index }, times) {
   const began = performance.now();
   if (!await canRun()) return say("blocked");
@@ -165,28 +168,7 @@ async function start({ files, index }, times) {
   const meaning = async (text) => (await both(text)).first, middle = async (text) => (await both(text)).middle, isWord = (word) => words.has(word);
   times.start = performance.now() - from;
   times.ready = performance.now() - began;
-  return { meaning, ...(index && conversation(tools, finders, ears, { index, points, layer, isWord, meaning })), ...(index && reading(files, tools, finders, ears, middle)) };
-}
-
-// Hearing a message whole: which tool it's for, and the details in it
-function conversation(tools, finders, ears, { index, points, layer, isWord, meaning }) {
-  const bob = tools.matcher(index, { points: new Int8Array(points), layer: new Float32Array(layer), isWord });
-  let reader = null;
-  const know = (budget) => { reader = finders.details({ stem: tools.stem, oneOff: tools.oneOff, isWord }, budget); };
-  // (A day said with no year is the last one for some tools, and the next one for others)
-  const detailsFor = (text, names, beside = "") => names.map(tool => reader.read(text, { lean: index.tools[tool]?.lean, beside }));
-  async function hear(question, before = {}) {
-    if (!reader) throw new Error("Bob was asked before he was told what day it is");
-    const asked = finders.clean(question);
-    // (Nothing but punctuation, or a face: what he can do)
-    if (!asked) return { asked, said: ears.listen(asked), what: "question", does: "run", tools: ["About Bob/What can you do"], sure: true, crisis: false, details: [] };
-    const said = ears.listen(asked), { ask, beside } = said, leaning = ears.leans(ask);
-    const { ranked, ...did } = await bob.hear(ask, meaning, before, { only: reader.only(ask), own: reader.read(ask).own, beside, leaning, typed: asked });
-    if (did.what === "several") return { asked, said, ...did, parts: did.parts.map(({ ranked: all, ...part }) => ({ ...part, details: detailsFor(part.text, part.tools) })) };
-    // (What the request leaves out can be in what was said beside it: "it's 900. can I afford it")
-    return { asked, said, ...did, details: detailsFor(did.text || ask, did.tools || [before.after || ""], leaning ? beside : "") };
-  }
-  return { hear, know };
+  return { meaning, ...(index && tools.conversation(finders, ears, { index, points: new Int8Array(points), layer: new Float32Array(layer), isWord, meaning })), ...(index && reading(files, tools, finders, ears, middle)) };
 }
 
 // Finding what the pages say, once its files are here (they're fetched the first time something is read)
@@ -210,7 +192,7 @@ function reading(files, tools, finders, ears, middle) {
     const { reads, asked, from } = await opened(question);
     return { places: reads.place(asked, from, page) };
   }
-  return { read, place };
+  return { pages: read, place };
 }
 
 // The speed test: each sentence read and timed
@@ -238,13 +220,15 @@ async function begin(data) {
   else if (bob) say("ready", { times });
 }
 
-async function answer({ id, question, before, budget, read, place, page }) {
+async function answer({ id, question, before, budget, details, ways, follow, last, way, read, place, page }) {
   if (!bob) return; // (He couldn't start, and the page was told)
   if (budget) return bob.know(budget);
   const from = performance.now(), tell = (kind, more) => say(kind, { id, ...more, took: performance.now() - from });
   if (question !== undefined) return tell("heard", await bob.hear(question, before));
+  if (details !== undefined) return tell("detailed", { details: bob.read(details, ways) });
+  if (follow !== undefined) return tell("followed", bob.follow(last, follow, way));
   try {
-    if (read !== undefined) tell("read", await bob.read(read));
+    if (read !== undefined) tell("read", await bob.pages(read));
     else tell("placed", await bob.place(place, page));
   } catch (error) {
     say("unread", { id, why: String(error?.message || error) });

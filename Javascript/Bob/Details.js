@@ -5,6 +5,8 @@
 //   reader.read("coffee last month, not counting the 5th", { lean: "past", beside: "" })
 //     { dates, money, percents, numbers, lengths, count, every, out, not, names, own, words, status, state, year, order, digits }
 //   reader.only("what about last month?")   whether it's nothing but details, so it changes the last question
+//   reader.follow("coffee this month", "what about last month?")
+//     the last question with that changed in it, to be read like any other: "coffee last month"
 //   clean(text)                             the question as the model reads it: emoji as words, plain quotes
 //   privateDetails(text), masked(text)      a card, account, or Social Security number, or a password, typed by mistake
 // budget: everything about the person that's needed, all of it optional but today:
@@ -13,7 +15,7 @@
 //   paydays    ["YYYY-MM-DD"], the last one or two and the next few
 //   names      [{ name, kind, next, last }]: entries, recurring entries, goals, accounts, wavelengths, gems, and crystals
 //              (next and last: the day it comes next and the last one it came, "YYYY-MM-DD", when they're known)
-//   states     { TX: "Texas" }
+//   states     { TX: "Texas" }, instead of the United States' (STATES)
 // A date found is { from, to, said, out }, both ends counted. Either end is null when the question leaves it open ("after
 // Friday"), and the tool decides what that means. lean says which way a day with no year goes: "past" (the last one, this
 // one included) or "ahead" (the next one); with neither, the question's own tense says, or else the past.
@@ -25,6 +27,11 @@
 // It imports nothing, for the same reason as Matcher.js.
 
 const DAY = 86400000;
+const STATES = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas",
+  KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming"
+};
 const iso = (time) => new Date(time).toISOString().slice(0, 10);
 const timeOf = (day) => Date.parse(`${day}T00:00:00Z`);
 const on = (year, month, day) => Date.UTC(year, month - 1, day);
@@ -224,7 +231,7 @@ const WORDY = /^(in|or|me|hi|ok|oh|la|ma|pa|de|co|id|al|ar|mo|ms|mt|nd|ne|ct|va|
 // Words in a goal's or an account's name that many share, so they don't name one
 const SHARED = new Set("a an the my our your new old for of to and fund funds goal goals account accounts acct savings saving save loan loans card cards payment payments bill bills bank money budget plan".split(" "));
 
-export function details({ stem, oneOff, isWord = () => true }, budget) {
+export function details({ stem, oneOff, isWord = () => true }, { states = STATES, ...budget }) {
   const today = timeOf(budget.today), now = partsOf(today);
   const paydays = (budget.paydays || []).map(timeOf).sort((a, b) => a - b);
   const alike = (a, b) => a === b || stem(a) === stem(b) || (a.length > 4 && b.length > 4 && oneOff(a, b));
@@ -925,18 +932,22 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
     });
 
     // Runs of words that aren't said to be anything else, split at an "and", an "or", or a comma
-    function groups(from, to, skip) {
+    // (spots gets where each is)
+    function groups(from, to, skip, spots = []) {
       const found = [];
       let first = -1, last = -1;
       const done = () => {
         // ("Payments to State Farm" is about State Farm)
         while (first >= 0 && KIND.has(list[first].word) && first + 2 <= last && /^(for|to|from|of|at|in|on)$/.test(word(first + 1))) first += 2;
-        if (first >= 0 && !list.slice(first, last + 1).every(one => KIND.has(one.word) || FRAME.has(one.word))) found.push(text.slice(list[first].from, list[last].to).toLowerCase());
+        if (first >= 0 && !list.slice(first, last + 1).every(one => KIND.has(one.word) || FRAME.has(one.word))) {
+          found.push(text.slice(list[first].from, list[last].to).toLowerCase());
+          spots.push([first, last + 1]);
+        }
         first = -1;
       };
       for (let at = from; at < to; at++) {
         const here = list[at], inName = named.find(one => one.whole && at >= one.at[0] && at < one.at[1]);
-        if (inName && !skip(at)) { if (at === inName.at[0]) { done(); found.push(inName.name); } continue; }
+        if (inName && !skip(at)) { if (at === inName.at[0]) { done(); found.push(inName.name); spots.push(inName.at); } continue; }
         const joined = first >= 0 && here.glued && list[at - 1].raw === "-" && list[at - 1].glued;
         if (here.raw === "-" && here.glued && first >= 0 && list[at + 1]?.glued) continue;
         if (joined && !skip(at)) { last = at; continue; }
@@ -953,16 +964,17 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
     if (often) { const parts = often.said.split(" "); for (let at = 0; at + parts.length <= list.length; at++) if (parts.every((one, step) => word(at + step) === one || (one === "per" && word(at + step) === "/"))) { parts.forEach((one, step) => oftenAt.add(at + step)); break; } }
     // Words in quotes are the search, whole
     const quoted = [...text.matchAll(/"([^"]+)"/g)].map(one => one[1].trim().toLowerCase()).filter(Boolean);
-    const words = quoted.length ? quoted : groups(0, list.length, at => used.has(at) || left.has(at) || taken.has(at) || oftenAt.has(at));
+    const things = [], words = quoted.length ? quoted : groups(0, list.length, at => used.has(at) || left.has(at) || taken.has(at) || oftenAt.has(at), things);
+    for (const one of named) if (!left.has(one.at[0]) && !things.some(([from, to]) => one.at[0] < to && one.at[1] > from)) things.push(one.at);
 
     const status = STATUSES.find(([pattern]) => pattern.test(plain));
     let state = null;
-    for (const [code, name] of Object.entries(budget.states || {})) {
-      if (new RegExp(`\\b${name.toLowerCase()}\\b`).test(plain) && !(state && name.length < budget.states[state].length)) state = code;
+    for (const [code, name] of Object.entries(states)) {
+      if (new RegExp(`\\b${name.toLowerCase()}\\b`).test(plain) && !(state && name.length < states[state].length)) state = code;
     }
     if (!state) for (const one of list) {
       const code = one.word.toUpperCase();
-      if (one.word.length === 2 && budget.states?.[code] && (!WORDY.test(one.word) ? true : text.slice(one.from, one.to) === code && text !== text.toUpperCase())) { state = code; break; }
+      if (one.word.length === 2 && states[code] && (!WORDY.test(one.word) ? true : text.slice(one.from, one.to) === code && text !== text.toUpperCase())) { state = code; break; }
     }
     const years = dates.filter(one => !one.out && one.from && one.to && one.from.endsWith("-01-01") && one.to.endsWith("-12-31")).map(one => Number(one.from.slice(0, 4)));
 
@@ -976,25 +988,92 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
     return {
       text, dates: dates.map(bare), ...Object.fromEntries(Object.entries(amounts).map(([name, value]) => [name, Array.isArray(value) ? value.map(bare) : value])),
       every: often, out, not, names: named.map(bare), own, words, status: status ? status[1] : null, state, year: years[0] ?? null, order, digits,
-      covered: (at) => used.has(at) || left.has(at) || taken.has(at) || oftenAt.has(at) || named.some(one => at >= one.at[0] && at < one.at[1]), list
+      covered: (at) => used.has(at) || left.has(at) || taken.has(at) || oftenAt.has(at) || named.some(one => at >= one.at[0] && at < one.at[1]), list,
+      // (Where each kind of detail is, for follow())
+      spots: { dates: dates.filter(one => !one.out).map(one => one.at), things: things.sort((a, b) => a[0] - b[0]), amounts: [["amount", amounts.money], ["amount", amounts.numbers.filter(one => !one.count)], ["percent", amounts.percents], ["length", amounts.lengths]].flatMap(([kind, some]) => some.map(({ at }) => ({ kind, at }))) }
     };
   }
 
   // Whether a message is nothing but details, with at most a word like "what about" around them
   const AROUND = /^(and|or|but|what|whats|how|about|same|thing|for|the|a|an|in|on|at|of|to|from|with|instead|ok|okay|so|then|now|also|too|just|only|no|i|we|meant|mean|my|our|it|is|if|its|was|this|that|try|do|make|show|me|see|well|maybe|please|say|said|rather|than|put|use|be|bob|hey|by|as|would|with|down)$/;
+  const SUM = /\d\s*(%|percent)?\s*(of|off|x|times|plus|minus|divided by|over|[+*\/\u00d7\u00f7-])\s*\$?\s*\d/i; // (A sum is a question of its own: "15% of 80")
   function only(question) {
-    const { list, covered, status, state } = read(question);
+    const { list, covered, status, state, dates } = read(question);
+    if (!dates.length && SUM.test(question)) return false;
     const said = list.map((one, at) => [one, at]).filter(([one]) => /[\p{L}\p{N}]/u.test(one.word));
-    const details = said.filter(([one, at]) => covered(at) || (status && /^(single|married|filing|file|jointly|joint|separately|head|household|house|hold|hoh|widow|widower|spouse|mfj|mfs)$/.test(one.word)) || (state && (one.word.toUpperCase() === state || budget.states[state].toLowerCase().split(" ").includes(one.word))));
+    const details = said.filter(([one, at]) => covered(at) || (status && /^(single|married|filing|file|jointly|joint|separately|head|household|house|hold|hoh|widow|widower|spouse|mfj|mfs)$/.test(one.word)) || (state && (one.word.toUpperCase() === state || states[state].toLowerCase().split(" ").includes(one.word))));
     return details.length > 0 && said.every(([one, at]) => details.some(([, spot]) => spot === at) || AROUND.test(one.word));
   }
 
   // The details beside a request that it has none of its own of. (What it's about is one thing: its names and its words)
   const about = ({ names, words }) => names.length || words.length;
   function withBeside(found, beside, options) {
-    const { covered, list, ...more } = read(beside, options), empty = (value) => value === null || value === undefined || (Array.isArray(value) && !value.length);
+    const { covered, list, spots, ...more } = read(beside, options), empty = (value) => value === null || value === undefined || (Array.isArray(value) && !value.length);
     const mine = about(found) ? ["names", "words", "own"] : [];
     return { ...found, ...Object.fromEntries(Object.entries(more).filter(([name, value]) => !["text", "out", "not", ...mine].includes(name) && empty(found[name]) && !empty(value))) };
   }
-  return { read: (question, { beside = "", ...options } = {}) => { const { covered, list, ...found } = read(question, options); return beside ? withBeside(found, beside, options) : found; }, only };
+  // The last question with what a follow-up changes: "how much did I spend on coffee this month" and "what about gas" are "how
+  // much did I spend on gas this month". A day, an amount, or a thing takes the place of the one there; what has no place
+  // there ("without Starbucks", "for married") goes after it
+  const OPENING = /^((no|nope|ok|okay|oh|wait|actually|sorry|but|and|so|then|well|alright|hmm|um)\b[\s,]*)*((i (meant|mean|said|was asking about)|what about|what if (it's|its|it is|it was)|how about|same (thing )?(for|with|but)|make (it|that)|try|instead of that)\s+)?/i;
+  const ROLE = /\b(down|extra|more|less|(a|per|each|every) (day|week|month|year|paycheck)|tip|people|ways|interest|fee|fees)\b/;
+  const TOO = /\b(too|also|as well)\b/i;
+  function follow(last, said, options = {}) {
+    const was = read(last, options), rest = clean(said).replace(OPENING, "") || clean(said), now = read(rest, options);
+    const part = (from, [start, end]) => from.text.slice(from.list[start].from, from.list[end - 1].to), before = (from, [start]) => from.list[start - 1]?.word || "";
+    const edits = [], extra = [], whole = rest.replace(/[?.!\s]+$/, "");
+    // (from and to are the last question's pieces)
+    const swap = ([start, end], text) => edits.push([was.list[start].from, was.list[end - 1].to, text]);
+    const drop = (spots) => { for (const [start, end] of spots) swap([/^(and|or|,|&)$/.test(was.list[start - 1]?.word || was.list[start - 1]?.raw || "") ? start - 1 : start, end], ""); };
+    const about = now.spots.things.map(at => part(now, at)).filter(one => !/^(instead|hers|his|theirs|others?|that|those|it|one|ones)$/i.test(one));
+
+    // ("The week before" is the one before the last question's days, and "since then" all since)
+    const beside = /^(since then|after that|the (day|week|month|year) (before|after)( that)?)$/i.exec(whole), [had] = was.dates.filter(one => !one.out && one.from && one.to);
+    if (beside && had) {
+      const [, , unit, side] = beside.map(one => one?.toLowerCase()), from = timeOf(had.from), to = timeOf(had.to), us = (time) => { const { year, month, day } = partsOf(time); return `${month}/${day}/${year}`; };
+      const days = !unit ? [to + DAY, Math.max(today, to + DAY)] : side === "before" ? [away(from, unit, -1), from - DAY] : [to + DAY, away(to + DAY, unit, 1) - DAY], text = days[0] === days[1] ? us(days[0]) : `${us(days[0])} to ${us(days[1])}`;
+      const [first, ...others] = was.spots.dates;
+      swap(first, text);
+      drop(others);
+    } else if (now.spots.dates.length) {
+      const days = now.spots.dates.map(at => `${/^(on|by|in|for)$/.test(before(now, at)) && !was.spots.dates.length ? `${before(now, at)} ` : ""}${part(now, at).replace(/^about /i, "")}`).join(" and ");
+      const [first, ...others] = /\b(than|vs|versus|compared?)\b/i.test(was.text) ? [...was.spots.dates].reverse().slice(0, 1) : was.spots.dates;
+      if (first) {
+        const fits = !/^(on|in|by|at|for)$/.test(before(was, first)) || /^(\d|the \d|[a-z]+(uary|ch|il|ay|ne|ly|st|er|day)\b)/i.test(days);
+        swap(fits ? first : [first[0] - 1, first[1]], days);
+        drop(others);
+      } else extra.push(days);
+    }
+
+    if (now.out.length) extra.push(whole);
+    else {
+      const amounts = now.spots.amounts, role = amounts.length > 0 && ROLE.test(rest.toLowerCase()) && !ROLE.test(was.text.toLowerCase());
+      if (role) extra.push(whole);
+      else for (const { kind, at } of amounts) {
+        const there = was.spots.amounts.find(one => one.kind === kind);
+        const mine = part(now, at);
+        if (there) swap(there.at, /^\$/.test(part(was, there.at)) && /^\d/.test(mine) && !/dollar|buck/i.test(mine) ? `$${mine}` : mine);
+        else extra.push(`${/^(at|for|with|of|over|under|in)$/.test(before(now, at)) ? `${before(now, at)} ` : ""}${part(now, at)}`);
+      }
+      if (now.status && !role) {
+        const [pattern] = STATUSES.find(([, name]) => name === was.status) || [], there = pattern?.exec(was.text.toLowerCase());
+        if (there) edits.push([there.index, there.index + there[0].length, ` for ${whole.replace(/^for /i, "")} `]); else extra.push(whole);
+      } else if (now.state && !role) {
+        const there = was.state && new RegExp(`\\b(${states[was.state]}|${was.state})\\b`, "i").exec(was.text);
+        if (there) edits.push([there.index, there.index + there[0].length, states[now.state]]); else extra.push(`in ${states[now.state]}`);
+      } else if (about.length && !role) {
+        const [first, ...others] = was.spots.things.filter(at => before(was, at) !== "how"), together = about.join(" and "), end = others.at(-1) || first;
+        if (first && TOO.test(rest)) edits.push([was.list[end[1] - 1].to, was.list[end[1] - 1].to, ` and ${together}`]);
+        else if (first) { swap(first, together); drop(others); }
+        else extra.push(`${/^(on|for|from|at|to|in|with)$/.test(before(now, now.spots.things[0])) ? `${before(now, now.spots.things[0])} ` : ""}${together}`);
+      }
+    }
+    // (Nothing in it that he knows: it's said after the question, for the tool to read)
+    if (!edits.length && !extra.length) extra.push(whole);
+    let text = was.text;
+    for (const [from, to, words] of edits.sort((a, b) => b[0] - a[0])) text = text.slice(0, from) + words + text.slice(to);
+    return `${text.replace(/[?.!\s]+$/, "")} ${extra.join(" ")}`.replace(/\s+/g, " ").trim();
+  }
+
+  return { follow, read: (question, { beside = "", ...options } = {}) => { const { covered, list, spots, ...found } = read(question, options); return beside ? withBeside(found, beside, options) : found; }, only };
 }
