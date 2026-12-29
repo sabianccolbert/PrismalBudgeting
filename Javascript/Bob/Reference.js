@@ -295,7 +295,7 @@ export const SITE = freeze([
       { id: "entry-reminder", name: "Remind me", names: ["remind me", "reminder on an entry", "set a reminder"], says: "Reminds you about an entry on a later day. It's off until the date is after today.", at: ".budgetPanel .reminderField", open: ENTRY_FORM },
       { id: "entry-note", name: "Add A Note", names: ["note", "notes", "add a note"], says: "Keeps a note with an entry, as long as you like.", at: ".budgetPanel .noteToggle", open: ENTRY_FORM },
       { id: "entry-add", name: "Add Entry", names: ["save the entry", "add it"], says: "Puts the entry on its day. In Bank changes from that day on.", at: [".budgetPanel .panelButtons button", "Add Entry"], open: ENTRY_FORM },
-      { id: "entry", name: "An entry on a day", names: ["edit an entry", "change an entry", "delete an entry", "move an entry", "copy an entry"], says: "Tap an entry on an open day to change it. Hold it down for Edit, Move, Copy, and Delete.", at: ".is-editing .lineEntry", open: OPEN_DAY },
+      { id: "entry", name: "An entry on a day", names: ["edit an entry", "change an entry", "delete an entry", "move an entry", "copy an entry"], says: "Tap an entry on an open day to change it. Hold it down for Edit, Move, Copy, and Delete. One that repeats has Negate or Restore for that day instead.", at: ".is-editing .lineEntry", open: OPEN_DAY },
       { id: "day-add", name: "The + on a day", names: ["add on a day", "add to a day"], says: "Opens New Entry with that day already filled in.", at: ".is-editing .cellAdd", open: OPEN_DAY },
       { id: "months", name: "The month and year", names: ["month", "year", "change the month", "another month", "next month", "last month", "go back"], says: "Moves the calendar to another month or year.", at: "#calendarMonth" },
       { id: "steps", name: "Today, and the arrows", names: ["arrows", "today button", "back to today"], says: "The arrows move the calendar a month, and Today comes back to this week.", at: "#calendarNext" },
@@ -322,6 +322,9 @@ export const SITE = freeze([
       ] },
       { id: "change-entry", name: "Change, move, copy, or delete an entry", names: ["edit an entry", "change an entry", "move an entry to a different day", "delete an entry", "remove an entry", "copy an entry", "fix a typo", "fix a wrong amount"], read: "how-change-entry", steps: [
         { part: "calendar", says: "Tap the day it's on." }, { part: "entry", says: "Tap the entry to change it, or hold it down to move, copy, or delete it." },
+      ] },
+      { id: "negate-day", name: "Skip or bring back one day of something that repeats", names: ["negate an entry", "skip a recurring entry one time", "skip rent this month", "leave out one day of a recurring entry", "restore an entry", "bring back an entry i moved", "undo a moved entry", "put a moved entry back"], read: "restore", steps: [
+        { part: "calendar", says: "Tap the day it's on." }, { part: "entry", says: "Tap the entry. Negate leaves it out that day only. Restore brings back a day you negated or moved." },
       ] },
       { id: "match-bank", name: "Make In Bank match your bank", names: ["fix my balance", "correct in bank", "match my bank", "in bank is wrong", "set my balance", "reconcile"], read: "how-match-bank", steps: [
         { part: "calendar", says: "Tap today." }, { part: "day-bank", says: "Tap its In Bank, type what your bank says, and save it." },
@@ -421,6 +424,9 @@ export const SITE = freeze([
       ] },
       { id: "add-tracker-row", name: "Track what you spend on something", names: ["add a row to the tracker", "track my spending on food", "add a category", "track groceries"], read: "tracker", steps: [
         { part: "tracker", says: "Open Bills And The Tracker, then tap Tracker." }, { part: "tracker-new", says: "Tap New Row, name it, and add the entry titles it should count." },
+      ] },
+      { id: "sort-undefined", name: "Sort what's in Undefined", names: ["sort undefined", "clear out undefined", "empty the undefined row", "put undefined entries in a row", "whats undefined on the tracker", "give undefined titles a row"], read: "sort-undefined", steps: [
+        { part: "bills", says: "Open Bills And The Tracker, then tap Tracker." }, { part: "tracker", says: "Tap Undefined, then Sort Undefined. Tap the row each title belongs in, and the next one comes up." },
       ] },
       { id: "compare", name: "Compare things on one graph", names: ["compare on a graph", "graph two things", "add something to the spectrum graph"], read: "spectrum-graph", steps: [
         { part: "spectrum-graph", says: "Open the Spectrum Graph by its title." }, { part: "spectrum-add", says: "Pick what to add, then tap Add. It holds up to 12 lines." },

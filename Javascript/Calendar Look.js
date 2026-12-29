@@ -80,7 +80,8 @@ window.CalendarLook = (() => {
     if (!meal) mark.style.setProperty("--ink", window.Fractals.colorOf(part.event.fractal));
     const words = meal || part.whole ? part.event.title : `${part.event.title}, ${window.Fractals.timeText(part.start, true)}`;
     row.append(mark, el("span", "markNames", words));
-    if (!part.gone) {
+    if (part.gone) window.Fractals.markGone(row, part);
+    else {
       row.dataset.event = part.event.id;
       row.dataset.day = part.zoneDay || part.day;
       if (part.event.ownDay) row.dataset.own = part.event.ownDay;

@@ -4,7 +4,7 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=a1fec524b3">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=cebe1445a8">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=8ea988e2b9">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
     <link rel="stylesheet" data-style="modern" href="/tide.css?v=814f144a36">
     <title>Prismal Planning - Settings</title>
@@ -489,6 +489,21 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261229C">
+                  <h4 id="update20261229C">12.29.2026.C</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>Sort Undefined: tap Undefined on the tracker, and its titles come up one at a time. Tap the row each one belongs in, or pick several with Multiple Rows, and the next comes up.</li>
+                    <li>Restore brings back a day of a recurring entry that was negated or moved, from the dimmed one on its own day or from the one that moved. It works for repeating calendar entries and meals too.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>An entry from a recurring entry says Negate instead of Delete, since the recurring entry stays.</li>
+                    <li>A dimmed entry opens when it's tapped and says where its entry is now, even after it moves again.</li>
+                    <li>A recurring entry's reminders follow a day you move, and moving a day twice no longer takes it off its recurring entry. Days you already moved once get their reminders back.</li>
+                    <li>Changing a placeholder's type or account keeps the days it's set to be deleted after.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261229B">
                   <h4 id="update20261229B">12.29.2026.B</h4>
                   <p class="updatesKind">Smaller changes</p>

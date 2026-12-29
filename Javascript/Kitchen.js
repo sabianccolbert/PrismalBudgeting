@@ -764,13 +764,46 @@ window.Kitchen = (() => {
     });
   }
 
+  // A repeating meal's day like its others again (at: the day it would have landed), whatever it was changed to, moved to, or
+  // negated
+  function restoreMealDay(id, at) {
+    const meal = data().meals.find(item => item.id === id);
+    const title = meal ? mealView(meal).title : "";
+    const on = showDate(createSafeMidnight(at, true));
+    return run("🍽️ Meal Entries", `restored ${title} on ${on}`, () => {
+      settleMeals();
+      const now = kitchenData.meals.find(item => item.id === id);
+      if (!now || !now.own || !now.own[at]) throw new BudgetInputError("That meal's day can't be restored anymore. It may already be back.");
+      const own = { ...now.own };
+      delete own[at];
+      if (Object.keys(own).length > 0) now.own = own;
+      else delete now.own;
+      formEntryRow[3] = `Restored: ${title}`;
+      formEntryRow[4] = `On: ${on}`;
+      return {};
+    });
+  }
+
+  // And moved to another day, as it is (day: the one it's on, ownDay: the one it would have landed, for a day already its own)
+  function moveMealDay(id, { day, ownDay = null, to }) {
+    const meal = data().meals.find(item => item.id === id);
+    const shown = meal ? mealView(ownDay ? ownMeal(meal, ownDay) : meal) : null;
+    const follows = meal && (ownDay ? meal.own[ownDay].recipe : meal.recipe);
+    if (!shown) return Promise.resolve({ ok: false, message: "That meal isn't there anymore." });
+    // (Back on its own day with nothing else about it changed, it's like the others again)
+    const whole = mealView(meal);
+    const asShown = ({ title, foods, notes, amount }) => JSON.stringify([title, foods, notes, amount]);
+    if (to === ownDay && (follows || null) === (meal.recipe || null) && asShown(shown) === asShown(whole)) return restoreMealDay(id, ownDay);
+    return saveMeal({ title: shown.title, start: to, foods: shown.foods, notes: shown.notes, amount: shown.amount, recipe: follows || null, repeat: null, until: null }, { id, day, scope: "one", ownDay });
+  }
+
   // Delete a meal: every time (scope "all": the days that passed stay, as meals of their own), or just one day of a
-  // repeating one (kept in it as deleted, own, and its day says so; one with no days left from today on goes)
+  // repeating one, its Negate (kept in it as deleted, own, and its day says so; one with no days left from today on goes)
   function deleteMeal(id, { day = null, scope = "all", ownDay = null } = {}) {
     const meal = data().meals.find(item => item.id === id);
     const title = meal ? mealView(meal).title : "";
     const one = !!(meal && meal.repeat && scope === "one" && day);
-    return run("🍽️ Meal Entries", `deleted ${title}${one ? ` on ${showDate(createSafeMidnight(day, true))}` : ""}`, () => {
+    return run("🍽️ Meal Entries", `${one ? "negated" : "deleted"} ${title}${one ? ` on ${showDate(createSafeMidnight(day, true))}` : ""}`, () => {
       settleMeals();
       const at = kitchenData.meals.findIndex(item => item.id === id);
       if (at === -1) throw new BudgetInputError("That meal isn't there anymore.");
@@ -782,7 +815,7 @@ window.Kitchen = (() => {
       } else {
         kitchenData.meals.splice(at, 1);
       }
-      formEntryRow[3] = `Deleted: ${title}`;
+      formEntryRow[3] = `${one ? "Negated" : "Deleted"}: ${title}`;
       formEntryRow[4] = one ? `On: ${showDate(createSafeMidnight(day, true))}` : "";
       return {};
     });
@@ -910,6 +943,8 @@ window.Kitchen = (() => {
     saveFood,
     saveMeal,
     deleteMeal,
+    restoreMealDay,
+    moveMealDay,
     repeatWords,
     saveColor,
     useMeals

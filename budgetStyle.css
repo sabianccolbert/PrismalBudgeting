@@ -7317,6 +7317,54 @@ html.lightCards {
   font-size: 0.9em;
 }
 
+/* Sort Undefined: the title being sorted, then every tracker row to put it in, which scroll under it when there are many */
+.sortTitle {
+  margin: 0.1em 0;
+  overflow-wrap: anywhere;
+  font-size: 1.35em;
+  color: var(--TEXT_BRIGHT);
+}
+
+.sortPlace, .sortAbout {
+  margin: 0;
+}
+
+.sortRows {
+  max-height: min(22em, 45vh);
+  margin: 0.6em 0;
+  padding: 0.2em;
+}
+
+.sortSection {
+  margin: 0.7em 0 0.35em;
+  font-size: 0.9em;
+  color: var(--TEXT_DIM);
+}
+
+.sortSection:first-child {
+  margin-top: 0;
+}
+
+.sortRows .budgetButton {
+  max-width: 100%;
+  min-height: 2.6em;
+  overflow-wrap: anywhere;
+}
+
+/* A row checked while Multiple Rows is on, and Multiple Rows itself: a ✓ too, so it isn't told by color alone */
+.sortRows .budgetButton[aria-pressed="true"], .panelButtons .budgetButton[aria-pressed="true"] {
+  border-color: rgb(var(--GLOW_RGB));
+  box-shadow: inset 0 0 0 1px rgb(var(--GLOW_RGB));
+}
+
+.sortRows .budgetButton[aria-pressed="true"]::before, .panelButtons .budgetButton[aria-pressed="true"]::before {
+  content: "✓ ";
+}
+
+.sortSaid:empty {
+  display: none;
+}
+
 /* Needs, Wants, Or Future in an entry's form: four buttons that wrap on a narrow phone */
 .purposeChoices {
   flex-wrap: wrap;
