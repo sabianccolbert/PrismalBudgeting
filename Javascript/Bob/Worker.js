@@ -1,11 +1,12 @@
 // Ask Bob's sentence model, in a thread of its own so the page never waits on it. A sentence becomes 384 numbers that
-// stand for its meaning, Matcher.js says which tool it's for, and Details.js finds the days, amounts, and names in it. It
-// reads nothing else and sends nothing. Its files are downloaded once, checked, and kept on the device (Cache Storage).
+// stand for its meaning. Listen.js finds the request in what's said, Matcher.js says which tool it's for, and Details.js
+// finds the days, amounts, and names in it. It reads nothing else and sends nothing. Its files are downloaded once,
+// checked, and kept on the device (Cache Storage).
 //
 // The page starts it with { files, index }: each file's address with its fingerprint (assetUrl), and Bob Tools/index.json.
-//   files: model, words, engine, runtime (vendor/ask-bob/), matcher and details (Matcher.js and Details.js), and points and
-//   layer (beside the index). And what's only fetched when it's first needed: reader (Reader.js), passages, meanings, and
-//   reading (passages.json, passages.bin, and reading.bin, beside the index)
+//   files: model, words, engine, runtime (vendor/ask-bob/), listener, matcher, and details (Listen.js, Matcher.js, and
+//   Details.js), and points and layer (beside the index). And what's only fetched when it's first needed: reader
+//   (Reader.js), passages, meanings, and reading (passages.json, passages.bin, and reading.bin, beside the index)
 // It sends { budget } (what Details.js needs to know of the person's, and nothing more), again when that changes, and then
 // { id, question, before } any number of times, even before he's ready. before is what came just before the question
 // (Matcher.js's hear). { id, read: a question } asks what How It Works and the Privacy and Terms page say about it, and
@@ -17,9 +18,9 @@
 //   downloading  { got, whole }   how many bytes have come, of how many (0 when it isn't said)
 //   starting   the files are here, and Bob is getting ready
 //   ready      { times }          he can be asked
-//   heard      { id, asked, what, details, crisis, ..., took }: what Matcher.js's hear says a message is, the question as he
-//              read it, and the milliseconds it took. details has what Details.js reads for each of its tools, in their
-//              order (each of several parts has its own), or one for a reply or a follow-up
+//   heard      { id, asked, said, what, details, crisis, ..., took }: what Matcher.js's hear says a message is, the message
+//              as he read it, what Listen.js heard in it, and the milliseconds it took. details has what Details.js reads
+//              for each of its tools, in their order (each of several parts has its own), or one for a reply or a follow-up
 //   read       { id, sure, passages, word, took }: Reader.js's ask, and the glossary's entry for a word in it (or null)
 //   placed     { id, places, took }: Reader.js's place
 //   unread     { id, why }        what he reads couldn't be downloaded. Everything else still works, and the next one tries again
@@ -152,7 +153,7 @@ async function start({ files, index }, times) {
   const [model, list, runtime, points, layer] = await load([files.model, files.words, files.runtime, ...(index ? [files.points, files.layer] : [])], times);
   say("starting");
   const from = performance.now();
-  const [ort, tools, finders] = await Promise.all([import(files.engine), index && import(files.matcher), index && import(files.details)]);
+  const [ort, tools, finders, ears] = await Promise.all([import(files.engine), index && import(files.matcher), index && import(files.details), index && import(files.listener)]);
   ort.env.wasm.numThreads = 1; // The site isn't cross-origin isolated, so there's one thread
   ort.env.wasm.wasmBinary = runtime;
   ort.env.logLevel = "error";
@@ -164,30 +165,32 @@ async function start({ files, index }, times) {
   const meaning = async (text) => (await both(text)).first, middle = async (text) => (await both(text)).middle, isWord = (word) => words.has(word);
   times.start = performance.now() - from;
   times.ready = performance.now() - began;
-  return { meaning, ...(index && conversation(tools, finders, { index, points, layer, isWord, meaning })), ...(index && reading(files, tools, finders, middle)) };
+  return { meaning, ...(index && conversation(tools, finders, ears, { index, points, layer, isWord, meaning })), ...(index && reading(files, tools, finders, ears, middle)) };
 }
 
 // Hearing a message whole: which tool it's for, and the details in it
-function conversation(tools, finders, { index, points, layer, isWord, meaning }) {
+function conversation(tools, finders, ears, { index, points, layer, isWord, meaning }) {
   const bob = tools.matcher(index, { points: new Int8Array(points), layer: new Float32Array(layer), isWord });
   let reader = null;
   const know = (budget) => { reader = finders.details({ stem: tools.stem, oneOff: tools.oneOff, isWord }, budget); };
   // (A day said with no year is the last one for some tools, and the next one for others)
-  const detailsFor = (text, names) => names.map(tool => reader.read(text, { lean: index.tools[tool]?.lean }));
+  const detailsFor = (text, names, beside = "") => names.map(tool => reader.read(text, { lean: index.tools[tool]?.lean, beside }));
   async function hear(question, before = {}) {
     if (!reader) throw new Error("Bob was asked before he was told what day it is");
     const asked = finders.clean(question);
     // (Nothing but punctuation, or a face: what he can do)
-    if (!asked) return { asked, what: "question", does: "run", tools: ["About Bob/What can you do"], sure: true, crisis: false, details: [] };
-    const { ranked, ...did } = await bob.hear(asked, meaning, before, { only: reader.only(asked), own: reader.read(asked).own });
-    if (did.what === "several") return { asked, ...did, parts: did.parts.map(({ ranked: all, ...part }) => ({ ...part, details: detailsFor(part.text, part.tools) })) };
-    return { asked, ...did, details: detailsFor(asked, did.tools || [before.after || ""]) };
+    if (!asked) return { asked, said: ears.listen(asked), what: "question", does: "run", tools: ["About Bob/What can you do"], sure: true, crisis: false, details: [] };
+    const said = ears.listen(asked), { ask, beside } = said, leaning = ears.leans(ask);
+    const { ranked, ...did } = await bob.hear(ask, meaning, before, { only: reader.only(ask), own: reader.read(ask).own, beside, leaning, typed: asked });
+    if (did.what === "several") return { asked, said, ...did, parts: did.parts.map(({ ranked: all, ...part }) => ({ ...part, details: detailsFor(part.text, part.tools) })) };
+    // (What the request leaves out can be in what was said beside it: "it's 900. can I afford it")
+    return { asked, said, ...did, details: detailsFor(ask, did.tools || [before.after || ""], leaning ? beside : "") };
   }
   return { hear, know };
 }
 
 // Finding what the pages say, once its files are here (they're fetched the first time something is read)
-function reading(files, tools, finders, middle) {
+function reading(files, tools, finders, ears, middle) {
   let ready = null;
   async function open() {
     const [passages, rows, layer] = await load([files.passages, files.meanings, files.reading], {}, () => {});
@@ -196,7 +199,7 @@ function reading(files, tools, finders, middle) {
   }
   async function opened(question) {
     const reads = await (ready ||= open()).catch(error => { ready = null; throw error; });
-    const asked = finders.clean(question);
+    const asked = ears.listen(finders.clean(question)).ask;
     return { reads, asked, from: reads.meaning(await middle(asked)) };
   }
   async function read(question) {

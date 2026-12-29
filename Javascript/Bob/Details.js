@@ -2,7 +2,7 @@
 // lengths of time, how often, what to leave out, a "not", the person's own names, and the words the question is about.
 // Everything here is found by rule, reads only what it's given, and changes nothing.
 //   const reader = details({ stem, oneOff, isWord }, budget);   (Matcher.js's, and whether a word is a real one)
-//   reader.read("coffee last month, not counting the 5th", { lean: "past" })
+//   reader.read("coffee last month, not counting the 5th", { lean: "past", beside: "" })
 //     { dates, money, percents, numbers, lengths, count, every, out, not, names, own, words, status, state, year }
 //   reader.only("what about last month?")   whether it's nothing but details, so it changes the last question
 //   clean(text)                             the question as the model reads it: emoji as words, plain quotes
@@ -17,6 +17,8 @@
 // A date found is { from, to, said, out }, both ends counted. Either end is null when the question leaves it open ("after
 // Friday"), and the tool decides what that means. lean says which way a day with no year goes: "past" (the last one, this
 // one included) or "ahead" (the next one); with neither, the question's own tense says, or else the past.
+// beside is what was said around the request (Listen.js). A detail the request has none of comes from there: "it's 900" gives
+// "can I afford it" its amount.
 // It imports nothing, for the same reason as Matcher.js.
 
 const DAY = 86400000;
@@ -207,7 +209,8 @@ const FRAME = new Set(("a an the of on for at to from in into with by as is are 
   + "how hows much many what whats when whens where wheres which who why whether can could would should will wont shall may might must let lets please pls plz thanks thank hey hi hello yo ok okay so well um uh umm uhh just really actually even still ever yet now then also too again only about around like got get gets getting gotten give gives show shows showing tell see look looking find finds search pull bring list lists want wanna need know wondering "
   + "spend spends spending spent pay pays paid paying cost costs costing costed buy bought purchase purchased drop dropped blow blown blew shell shelled fork forked went go goes going gone made make makes making earn earned earning receive received money cash dollars dollar bucks total totals totaled totalled sum amount amounts altogether overall combined all any anything everything every each entry entries transaction transactions charge charges charged record records recorded thing things stuff one ones time times "
   + "howd howm whend whyd whys whatd whatll wheres itll thatll theyll wed youd theyd thats theres heres ive weve theyve started starting keeps keep kept trying try higher lower bigger smaller happen happens happened total scheduled "
-  + "far lately recently sofar bob compare compared compared comparing comparison versus vs than more less fewer up down out-of difference between same not no dont doesnt didnt havent hasnt hadnt isnt arent wasnt werent cant couldnt shouldnt wouldnt whered whod never if or and but plus put toward towards run ran racked rack whole entire period last next past previous current since until till through during before after over under per most least biggest largest highest top average usually normally called named titled word words say says said containing").split(" "));
+  + "far lately recently sofar bob compare compared compared comparing comparison versus vs than more less fewer up down out-of difference between same not no dont doesnt didnt havent hasnt hadnt isnt arent wasnt werent cant couldnt shouldnt wouldnt whered whod never if or and but plus put toward towards run ran racked rack whole entire period last next past previous current since until till through during before after over under per most least biggest largest highest smallest lowest cheapest littlest tiniest top average usually normally called named titled word words say says said containing "
+  + "weird strange odd fishy sketchy unusual normal wrong right deal kinda sorta maybe probably possible possibly exactly basically honestly seriously literally roughly somehow though anyway anyways instead stop help ask think thought idea chance remember remind forgot forget lost track figure figured feel feels felt worried curious nervous sure").split(" "));
 // Words that say what kind of thing it is, and nothing more when they're alone: "electric bill" is about something
 const KIND = new Set("add payment payments bill bills deposit deposits income expense expenses balance budget calendar due coming paycheck paychecks purchases purchase savings category categories items item cost paid".split(" "));
 const LEAVE = [["wasnt", "from"], ["isnt", "from"], ["werent", "from"], ["arent", "from"], ["not", "from"], ["not", "counting"], ["not", "including"], ["other", "than"], ["apart", "from"], ["aside", "from"], ["leaving", "out"], ["leave", "out"], ["but", "not"], ["outside", "of"], ["except", "for"], ["except"], ["besides"], ["without"], ["excluding"], ["exclude"], ["minus"], ["ignoring"], ["ignore"]];
@@ -976,5 +979,12 @@ export function details({ stem, oneOff, isWord = () => true }, budget) {
     return details.length > 0 && said.every(([one, at]) => details.some(([, spot]) => spot === at) || AROUND.test(one.word));
   }
 
-  return { read: (question, options) => { const { covered, list, ...found } = read(question, options); return found; }, only };
+  // The details beside a request that it has none of its own of. (What it's about is one thing: its names and its words)
+  const about = ({ names, words }) => names.length || words.length;
+  function withBeside(found, beside, options) {
+    const { covered, list, ...more } = read(beside, options), empty = (value) => value === null || value === undefined || (Array.isArray(value) && !value.length);
+    const mine = about(found) ? ["names", "words", "own"] : [];
+    return { ...found, ...Object.fromEntries(Object.entries(more).filter(([name, value]) => !["text", "out", "not", ...mine].includes(name) && empty(found[name]) && !empty(value))) };
+  }
+  return { read: (question, { beside = "", ...options } = {}) => { const { covered, list, ...found } = read(question, options); return beside ? withBeside(found, beside, options) : found; }, only };
 }

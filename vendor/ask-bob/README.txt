@@ -21,6 +21,8 @@ Each set was filtered, sorted, and shortened to the questions that fit.
   CLINC150 (Larson and others, 2019)            Creative Commons Attribution 3.0
   WildChat-1M (Zhao and others, 2024)           Open Data Commons Attribution License 1.0
   MultiDoGO (Amazon)                            Community Data License Agreement, Permissive 1.0
+  Disfl-QA and Taskmaster (Google)              Creative Commons Attribution 4.0
+  ABCD (ASAPP Research, 2021)                   MIT License
   OpenAssistant Conversations (LAION)           Apache License 2.0
   Questions to the CFPB and the IRS             Public domain
 
@@ -30,10 +32,11 @@ Each set was filtered, sorted, and shortened to the questions that fit.
   https://cdla.dev/permissive-1-0/
   https://www.apache.org/licenses/LICENSE-2.0
 
-The MIT License, for bge-small-en-v1.5
---------------------------------------
+The MIT License, for bge-small-en-v1.5 and ABCD
+-----------------------------------------------
 
 Copyright (c) 2022 staoxiao
+Copyright (c) 2021 ASAPP Research
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

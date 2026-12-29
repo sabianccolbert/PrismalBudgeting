@@ -4,11 +4,12 @@
 
 // What a question asks for besides its way: the words that say so
 const LAST = /\b(when (did|was|were|have|has)|last time|most recent|how long (has it been|since|ago)|when.* last)\b/, FIRST = /\bfirst time\b|\bwhen did (i|we) (start|first)\b/;
-const COUNT = /\bhow (many times|often|many)\b/, KEPT = /\b(more than (i|we) (make|made|earn|earned|bring|brought)|break even|broke even|living within|net|keep|kept|left over|come out ahead|in the (red|black))\b/;
+const COUNT = /\bhow (many times|often|many)\b/, THINGS = /\bhow many (?!(more |other |whole )?(days?|weeks?|months?|years?|dollars|bucks)\b)/, KEPT = /\b(more than (i|we) (make|made|earn|earned|bring|brought)|break even|broke even|living within|net|keep|kept|left over|come out ahead|in the (red|black))\b/;
 const PACE = /\b(on pace|pace|at this rate|on track to|by the end of (the|this))\b/, NONE = /\b(no|zero|without)[- ](spend|spending)\b|\bdays? (i|we) (didn'?t|did not) spend\b|\bspend(ing)? nothing\b/;
 const PRICE = /\b(go|gone|went|going|goes) up\b|\bprice\b|\bincreas|\braised?\b|\bmore expensive\b|\bused to (be|cost|pay)\b/, BACK = /\brefund|\breimburs|\breturned\b|\b(got|get|getting) (money |it )?back\b/;
 const WEEKDAY = /\b(what|which) day\b|\bday of the week\b|\bweekends?\b.*\bweekdays?\b/, WHICH = /\b(what|which) month\b/, MONTHLY = /\b(each|every|by|per|a) month\b|\bmonth (by|to|over) month\b|\bmonthly\b|\btrend/;
 const GAINS = /\b(income|incomes|deposits?|gains?|earn|earned|earning|earnings|came in|come in|coming in|paid me|made|make)\b/, MOST = /\bmost (on|of)\b|\bspend the most\b|\bspent the most\b|\bate up\b|\b(categor|titles?|places?|things?)/;
+const SMALLEST = /\b(smallest|lowest|least|cheapest|littlest|tiniest)\b(?! (likely|important)\b)/;
 
 // Its sections, each a way of asking: what its button says, and what it stands for (about: " on Gas", days: "in May 2026")
 const SECTIONS = {
@@ -70,6 +71,7 @@ export function run(details, { way, asked, read }) {
 
   const lines = [], cards = [], offers = [];
   let compares = "";
+  const least = SMALLEST.test(said);
   const say = (line) => { if (line && !lines.includes(line)) lines.push(line); };
   const upper = (words) => words.replace(/^./, letter => letter.toUpperCase()), first = upper;
   const headline = (some, where) => income
@@ -212,6 +214,11 @@ export function run(details, { way, asked, read }) {
     if (BACK.test(said) && named && now.gains.length) say(`${money(now.got)} came back from ${what} ${shownDays} (${plural(now.gains.length, "entry", "entries")}).`);
     if (COUNT.test(said) && named) figures.count = entriesOf(now).length;
     if (COUNT.test(said) && named) say(`${plural(entriesOf(now).length, "time")} ${shownDays}: ${money(side(now))} in all${entriesOf(now).length > 1 ? `, about ${money(side(now) / entriesOf(now).length)} each` : ""}.`);
+    // ("How many things did I buy last week")
+    else if (THINGS.test(said) && !named && !moving && entriesOf(now).length) {
+      figures.count = entriesOf(now).length;
+      say(`${plural(figures.count, income ? "deposit" : "cost")} ${shownDays}: ${money(side(now))} in all${figures.count > 1 ? `, about ${money(side(now) / figures.count)} each` : ""}.`);
+    }
     else say(headline(now, shownDays));
     if (!one) for (const item of days.spans) say(`${when(item.from, item.to).replace(/^./, letter => letter.toUpperCase())}: ${money(side(read.totals(inDays(item).filter(line => mine(line) && (line.date <= read.today || item.from > read.today)))))}${item.from > read.today ? " planned" : ""}.`);
     if (wanted.things.length > 1) say(list(wanted.things.map(thing => `${thing.label}: ${money(side(read.totals(past.filter(thing.test))))}`)) + ".");
@@ -236,7 +243,7 @@ export function run(details, { way, asked, read }) {
   // ---- Each way's own ----
 
   function understood() {
-    const lead = { Search: "Entries", Income: "Money in", Compare: income ? "Money in, compared" : "Compared", Biggest: income ? "The biggest money in" : "The biggest", "Where it went": "Where it went", "Usual spending": income ? "Money in, usually" : "Usually", "Odd charges": "Anything out of place", Wavelengths: "Wavelengths", "Savings rate": "Saved out of what came in", Tracker: "The tracker" }[kind] || (income ? "Money in" : moving ? "Moved" : "Spent");
+    const lead = { Search: "Entries", Income: "Money in", Compare: income ? "Money in, compared" : "Compared", Biggest: `The ${least ? "smallest" : "biggest"}${income ? " money in" : ""}`, "Where it went": "Where it went", "Usual spending": income ? "Money in, usually" : "Usually", "Odd charges": "Anything out of place", Wavelengths: "Wavelengths", "Savings rate": "Saved out of what came in", Tracker: "The tracker" }[kind] || (income ? "Money in" : moving ? "Moved" : "Spent");
     const row = wanted.things.find(thing => thing.kind === "row");
     if (compares) return `${income ? "Money in, compared" : "Compared"}${what ? `: ${what}` : ""}${size.words ? `, ${size.words}` : ""}, ${compares}`;
     return `${only ? only[0] : lead}${what ? (kind === "Search" ? ` with ${what}` : `: ${what}`) : ""}${row ? ` (the tracker's row: ${list(row.also.slice(0, 5))})` : ""}${wanted.without.length ? `, without ${list(wanted.without.map(thing => thing.label))}` : ""}${size.words ? `, ${size.words}` : ""}, ${days.words}${days.outWords ? `, not ${days.outWords}` : ""}`;
@@ -313,6 +320,18 @@ export function run(details, { way, asked, read }) {
       if (then) say(`The biggest ${when(back.from, back.to)} was ${then.title}, ${money(Math.abs(then.amount))} on ${read.weekday(then.date)}.`);
       Object.assign(figures, { biggest: 0, top: 0 });
       cards.push({ type: "entries", title: "The Biggest", entries: some.slice(0, many) });
+      return;
+    }
+    // ("The lowest I spent", or the smallest deposit: from the other end, and the biggest after it)
+    if (least) {
+      const up = [...some].reverse(), [low] = up, alike = up.filter(item => item !== low && item.key === low.key && item.amount === low.amount).length, less = [...titles].reverse(), most = some[0];
+      say(`The smallest ${income ? `deposit${what ? ` from ${what}` : ""}` : `single cost${what ? ` for ${what}` : ""}`} ${days.words} was ${low.title}, ${money(Math.abs(low.amount))} on ${read.weekday(low.date)}${alike ? `, and ${plural(alike, "other")} came to the same` : up.length > 1 ? `, then ${list(up.slice(1, Math.min(many, 4)).map(item => `${item.title} (${money(Math.abs(item.amount))})`))}` : ""}.`);
+      if (less.length > 1) say(`Added up by title, the least ${income ? "came from" : "went to"} ${list(less.slice(0, 3).map(item => `${item.name} (${money(item.amount)}${item.count > 1 ? ` in ${item.count}` : ""})`))}.`);
+      if (some.length > 1) say(`The biggest ${days.words} was ${most.title}, ${money(Math.abs(most.amount))} on ${read.weekday(most.date)}.`);
+      Object.assign(figures, { smallest: Math.abs(low.amount), least: less[0].amount });
+      say(headline(now, shownDays));
+      cards.push({ type: "entries", title: "The Smallest", entries: up.slice(0, many) });
+      if (less.length > 1) cards.push({ type: "rows", title: "By Title", rows: less.slice(0, many).map(item => ({ name: item.name, amount: item.amount, note: plural(item.count, "entry", "entries") })) });
       return;
     }
     const [first] = some, others = some.slice(1, Math.min(many, 4)), same = others.length > 0 && others.every(item => item.key === first.key && item.amount === first.amount), single = `The biggest ${income ? `deposit${what ? ` from ${what}` : ""}` : `single cost${what ? ` for ${what}` : ""}`} ${days.words} was ${first.title}, ${money(Math.abs(first.amount))} on ${read.weekday(first.date)}`;

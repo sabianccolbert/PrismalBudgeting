@@ -260,39 +260,71 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   //                                  how it was worked out, or "more" for something else about it
   //   { what: "several", parts }     more than one ask, each { text, does, tools, ... }, in order
   //   { what: "question", ... }      one ask, matched
+  // text is the request alone, as Listen.js hears it. beside is what was said around it, and typed the whole message, which
+  // the crisis line goes by too, whatever was taken off it.
   // With crisis true in any of them, the crisis line comes first. before: { waits (he asked something), buttons (its
   // choices), after (the tool his last answer came from) }. found: { only (nothing but details), own }, from Details.js:
   // own is the names of the person's own said where a thing goes ("spent on Taxes"). He hears a plain thing there instead,
   // or an entry named like a tool would be taken for one.
   // meaningOf(text) gives a meaning, or nothing before the model is there
-  async function hear(text, meaningOf, { waits = false, buttons = [], after = "" } = {}, { only = false, own = [] } = {}) {
-    const ask = async (said) => { const plain = own.reduce((all, name) => all.replaceAll(name, PLAIN), said), did = match(plain, await meaningOf(plain)); return { ...did, crisis: did.crisis || crisisWords(said) }; };
+  async function hear(text, meaningOf, { waits = false, buttons = [], after = "" } = {}, { only = false, own = [], beside = "", leaning = false, typed = text } = {}) {
+    const plainly = (said) => own.reduce((all, name) => all.replaceAll(name, PLAIN), said);
+    const alone = async (said) => match(plainly(said), await meaningOf(plainly(said)));
+    const ask = async (said) => {
+      const look = await sought(plainly(said), { beside: plainly(beside), leaning }, meaningOf);
+      return match(look.text, look.meaning);
+    };
+    // (Each thing said counts on its own: one line like that can be easy to miss among others)
+    let crisis = crisisWords(typed);
+    for (const said of saidIn(typed, text, beside)) crisis ||= (await alone(said)).crisis;
     const did = await ask(text), many = wordsOf(text).length, asks = asksItself(text), clear = did.does === "run", first = did.tools[0] || "";
     // (A button's name is an answer, however little it says on its own; but never past the crisis words)
-    const button = waits && !crisisWords(text) ? buttonOf(text, buttons) : 0;
+    const button = waits && !crisis ? buttonOf(text, buttons) : 0;
     if (button) return { what: "reply", button, crisis: false };
-    if (did.crisis) return { what: "question", ...did };
+    if (crisis || did.crisis) return { what: "question", ...did, crisis: true };
     if (waits) {
       // (A new question clearly matches a tool, and says more than a word or two)
       const rest = afterNo(text);
       if (rest !== text) return hear(rest, meaningOf, {}, { only, own });
       if (only || many < 3 || did.does === "decline" || did.talk === "Replies") return { what: "reply", button: 0, crisis: false };
     } else if (after && many < 9) {
-      const chat = first.startsWith("About Bob/") && (clear || many < 4);
+      const chat = first.startsWith("About Bob/") && (clear || many < 4) && !opensFollowUp(text);
       if (WHY.test(plainOf(text))) return { what: "followup", asks: "why", crisis: false };
       if (only || (!chat && (did.talk === "Follow-ups" || (opensFollowUp(text) && !clear) || (many < 4 && !asks && (same(first, after) || !clear))))) return { what: "followup", asks: "change", crisis: false };
       if (!chat && REFERS.test(plainOf(text))) return { what: "followup", asks: "more", crisis: false };
     }
     const parts = partsOf(text);
-    if (parts.length > 1 && !/^(can you |could you |please )?compare\b/.test(plainOf(text)) && parts.every(part => asksItself(part) && (wordsOf(part).length > 2 || GREETS.test(plainOf(part))))) {
+    if (parts.length > 1 && !/^(can you |could you |please )?compare\b/.test(plainOf(text)) && parts.every(part => asksItself(part) && wordsOf(part).length > 2)) {
       const each = [];
       for (const part of parts) each.push({ text: part, ...await ask(part) });
-      // (Each reaches a tool of its own)
-      if (each.every(one => one.does !== "decline") && new Set(each.map(one => one.tools[0])).size === each.length) return { what: "several", parts: each, crisis: each.some(one => one.crisis) };
+      // (Each reaches a tool of its own, or another part of the pages' guides)
+      if (each.every(one => one.does !== "decline") && new Set(each.map(one => isGuide(one.tools[0]) ? one.text : one.tools[0])).size === each.length) return { what: "several", parts: each, crisis: each.some(one => one.crisis) };
     }
     return { what: "question", ...did };
   }
   return { match, hear, look, likely, weigh, choose, same, alike, kinds, ways };
+}
+
+// What else a message says besides its request, for the crisis line: each sentence, or what a comma sets off, of three words
+// or more
+export function saidIn(typed, text, beside) {
+  const parts = typed.split(/[.!?,;\n]+/).map(part => part.trim()).filter(part => wordsOf(part).length > 2);
+  return [...new Set([beside, typed, ...(parts.length > 1 ? parts.slice(0, 8) : [])])].filter(said => said && said !== text);
+}
+
+// What's looked up for a request: its words, and its meaning, where what was said beside it counts a little, or more when the
+// request leans on it ("it's 900. can I afford it")
+const BESIDE = { usual: 0.3, leaning: 0.7 };
+export async function sought(said, { beside = "", leaning = false }, meaningOf) {
+  const meaning = await meaningOf(said);
+  if (!beside) return { text: said, meaning };
+  const whole = `${beside}. ${said}`, other = await meaningOf(whole);
+  return { text: leaning ? whole : said, meaning: meaning && other && blend(meaning, other, leaning ? BESIDE.leaning : BESIDE.usual) };
+}
+// Two meanings as one, as much of the second as share says
+function blend(one, other, share) {
+  const both = one.map((value, at) => value * (1 - share) + other[at] * share), length = Math.hypot(...both);
+  return both.map(value => value / length);
 }
 
 // ---- Replies, follow-ups, and several parts ----
@@ -302,7 +334,6 @@ const PLACES = [/\b(first|1st|former|top)\b|^((number|option|choice) )?(1|one)$/
 const YES = /^(y|ya|ye|yes|yep|yeah|yup|sure|ok|okay|correct|right|please|yes please|yeah please|thats it|thats right|that one|exactly)$/;
 const NO = /^(n|no|nah|nope|no thanks|no thank you|not really|not that|no not that|neither|wrong)$/;
 const PLAIN = "coffee"; // What a name of the person's own is heard as: a thing people buy, and no tool's keyword
-const GREETS = /^(hi|hey|hello|thanks|thank you)\b/;
 // What's asked after a "no" or a "yes" ("no, how much is in savings"), or the message as it is
 const afterNo = (text) => { const rest = text.replace(/^\s*(no|nah|nope|yes|yeah|actually)\b[\s,.!-]*/i, ""); return rest !== text && asksItself(rest) && wordsOf(rest).length > 2 ? rest : text; };
 
@@ -347,7 +378,6 @@ export const asksItself = (part) => ASKS.test(wordsOf(part).join(" "));
 
 // A message at its joins: "and", "also", "plus", "then", or a new sentence
 export function partsOf(text) {
-  return text.replace(/^((?:hi|hey|hello|thanks|thank you)(?: bob)?)[,!. ]+(?=\S+ \S+)/i, "$1\n")
-    .split(/\n|[.!?;]+\s+|,?\s+(?:and then|and also|and|also|plus|then)\s+|,\s+(?=how|what|when|where|why|can|is|do|show|find)/i)
+  return text.split(/\n|[.!?;]+\s+|,?\s+(?:and then|and also|and|also|plus|then)\s+|,\s+(?=how|what|when|where|why|can|is|do|show|find)/i)
     .map(part => part.trim().replace(/^(and|also|plus|then|oh and)\s+/i, "")).filter(part => wordsOf(part).length > 0);
 }
