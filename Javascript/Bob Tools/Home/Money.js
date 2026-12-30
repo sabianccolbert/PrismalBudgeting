@@ -197,7 +197,7 @@ export function run(details, { way, asked, read }) {
     figures.kept = every2.kept;
     compared(); planned(); top(); byWave();
   } else if (NONE.test(said)) {
-    const spent = new Set(now.costs.map(item => +item.date)), whole = days.spans.flatMap(item => Array.from({ length: Math.max(0, read.daysBetween(item.from, read.earlier(item.to, read.today)) + 1) }, (none, at) => read.addDays(item.from, at))).filter(date => !days.leaves(date)).length;
+    const spent = new Set(now.costs.map(item => +item.date)), whole = new Set(days.spans.flatMap(item => Array.from({ length: Math.max(0, read.daysBetween(item.from, read.earlier(item.to, read.today)) + 1) }, (none, at) => read.addDays(item.from, at))).filter(date => !days.leaves(date)).map(Number)).size;
     const own = new Set(now.costs.filter(item => !item.recurring && !item.sheet).map(item => +item.date));
     say(`${plural(whole - spent.size, "day")} of ${whole} had no spending${on} ${shownDays}.`);
     say(`Leaving out recurring entries, it's ${plural(whole - own.size, "day")}.`);
