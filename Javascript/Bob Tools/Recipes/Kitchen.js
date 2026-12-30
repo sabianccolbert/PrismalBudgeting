@@ -1,8 +1,9 @@
 // The kitchen: what the Pantry has enough to make (and what's closest), what's in it or running low or about to expire, the
 // meals planned, and what they still need. What to make is the person's own recipes first, then the recipe book's (found.book,
 // Bob/Cook.js), by how each stands against the Pantry, and how to make one is its foods and its steps. Foods somebody names
-// count even when the Pantry doesn't list them, with a few simple ideas for the ones no recipe has. (See Bob/Budget.js for
-// what a tool is given and gives back.)
+// count even when the Pantry doesn't list them, with a few simple ideas for the ones no recipe has. The book's recipes go with
+// the answer ready to keep (recipes), and only the person's own tap adds them. (See Bob/Budget.js for what a tool is given and
+// gives back.)
 
 const SECTIONS = [
   { id: "buy", name: "What My Meals Still Need", words: ["need for", "buy for", "get for", "everything for", "what i need", "missing for", "still need", "need to buy", "shop for"] },
@@ -26,13 +27,20 @@ const SAME = { spaghetti: "pasta", noodle: "pasta", macaroni: "pasta", penne: "p
 const AROUND = new RegExp(`\\b(${"a an the my our your some any few couple half whole full more much many little enough extra bunch bit leftover leftovers left frozen fresh canned old open opened empty nearly almost still only just really good stock stocked pantry fridge freezer cupboard cabinet closet shelf house home kitchen stash haul hand around there here in on at out of off to from for with and or is are was were got get have has had need needs want buy grab again yet already gone low running run check confirm count amount much how what whats which brand type kind specific same usual last time week today tomorrow tonight now all that this those these them it its ones one please bob list food foods items item ingredient ingredients stuff thing things".split(" ").join("|")}|(?:bags?|box(?:es)?|cans?|jars?|bottles?|blocks?|loa(?:f|ves)|sticks?|slices?|packs?|packages?|cartons?|pieces?|cups?|pounds?|lbs?|ounces?|oz|gallons?|dozen) of|\\d+)\\b`, "gi");
 const NOT_FOOD = /\b(baking|cooking|nothing|else|anything|chance|tablespoons?|feel|breakfast|lunch|dinner|supper|dessert|snacks?|meals?|recipes?|ideas?|menu|plan|forever|quick|lazy|fast|easy|work|days?|kids|store|digging|sure|remember|wonder|think|know|tell|show|see|look|morning|hey|hi|thanks|groceries|grocery|avoid|january|february|march|april|june|july|august|september|october|november|december)\b/i;
 
-export function run(details, { way, asked, read, named, found }) {
+const OWN = /^Recipes\/(What can I make|How to make)$/; // The ways that are about recipes to make
+// Whether a request names nothing of its own to look for
+const BARE = (request) => !["tags", "not", "meals", "foods", "without", "groups", "free", "names", "other"].some(key => request[key].length) && !request.minutes && !request.count;
+
+export function run(details, { way: picked2, asked: typed, read, named, found }) {
+  // ("Add that one to my recipes" is about the last answer's: what it was asked is looked up again)
+  const cook = found?.book || null, wants = cook?.asked(typed), adds = !!wants?.adds && OWN.test(picked2), last = found?.last;
+  const again = adds && !cook.dish(typed) && BARE(wants) && OWN.test(last?.way || "") ? last : null, way = again?.way || picked2, asked = again?.asked || typed;
   const said = asked.toLowerCase(), { today, addDays, weekday, day, away, list, few, plural } = read, kitchen = read.kitchen();
-  const lines = [], cards = [], offers = [], figures = {};
+  const lines = [], cards = [], offers = [], figures = {}, keeps = [];
   const say = (line) => { if (line && !lines.includes(line)) lines.push(line); };
   if (!kitchen) return { understood: "The Kitchen", text: ["The Kitchen didn't load just now, so I can't look in the Pantry. Its page shows it, and asking again tries again."], cards, offers: [{ says: "What's On My Lists", way: "Lists/List items", asks: "what's on my shopping list" }], figures };
   const { pantry, recipes } = kitchen, words = (text) => text.toLowerCase().split(/[^\p{L}\d']+/u).filter(Boolean), all = words(said), has = (name) => { const mine = words(name).filter(word => !/^(and|with|of|the|a)$/.test(word)); return mine.length > 0 && mine.every(word => all.some(other => read.alike(word, other))); };
-  const amount = (one) => (one.words ? `${one.name} (${one.words})` : one.name), out = (one) => one.amount === 0, dish = recipes.filter(one => has(one.name)).sort((a, b) => b.name.length - a.name.length)[0] || null;
+  const amount = (one) => (one.words ? `${one.name} (${one.words})` : one.name), out = (one) => one.amount === 0, bookDish = cook?.dish(asked) || null, isMine = (name) => recipes.some(one => one.name.toLowerCase() === name.toLowerCase()), dish = recipes.filter(one => has(one.name)).sort((a, b) => b.name.length - a.name.length)[0] || (bookDish && recipes.find(one => one.name.toLowerCase() === bookDish.name.toLowerCase())) || null;
 
   // The foods it names: each phrase without what's around it, and the Pantry's food for it, if there is one
   const left = details.out.map(one => one.toLowerCase()), phrases = [...new Set([...details.names.filter(one => !/^groceries$/i.test(one.name)).map(one => one.name), ...details.words].flatMap(one => one.toLowerCase().replace(/'s\b/g, "").split(/,| and | or /)).map(one => one.replace(AROUND, " ").replace(/\s+/g, " ").trim()).filter(one => one.length > 2 && !left.some(other => other.includes(one) && other !== one && !said.replace(other, "").includes(one))))];
@@ -49,7 +57,7 @@ export function run(details, { way, asked, read, named, found }) {
   const stockOf = (name) => pantry.find(one => one.key === kitchen.keyOf(name));
 
   // The recipe book, what it takes the question to ask for, and the recipe in it that's named (none when it couldn't come)
-  const cook = found?.book || null, request = cook?.asked(asked), bookDish = cook?.dish(asked) || null, stock = pantry.length ? { foods: pantry, keyOf: kitchen.keyOf, covers: kitchen.covers, today, soon: addDays(today, 7) } : null;
+  const request = cook?.asked(asked), stock = pantry.length ? { foods: pantry, keyOf: kitchen.keyOf, covers: kitchen.covers, today, soon: addDays(today, 7) } : null;
 
   const picked = named(SECTIONS).map(one => one.id), usual = { "Recipes/What can I make": "make", "Recipes/How to make": "how", "Recipes/Pantry": "pantry", "Recipes/Meals": "meals" }[way] || "pantry";
   let first = picked.length === 1 ? picked[0] : picked.includes(usual) && (usual === "make" || !["low", "expires"].some(id => picked.includes(id))) ? usual : picked[0] || usual;
@@ -58,6 +66,8 @@ export function run(details, { way, asked, read, named, found }) {
   // ("Are we low on rice" is about rice, and "what do i need for tacos" about the recipe)
   if (picked.includes("buy") || (picked.includes("pantry") && picked.includes("meals") && !known.length)) first = dish ? "dish" : "buy"; else if (["low", "expires", "pantry"].includes(first) && known.length) first = "food"; else if (first === "pantry" && asked2.length) first = "food"; else if (first === "low" && absent.length && /\b(low|out) (on|of) /.test(said)) first = "food"; else if (dish && first !== "meals") first = "dish"; else if (first === "make" && usual === "meals") first = "meals";
   if (first !== "dish" && cook && (usual === "how" || (bookDish && ["how", "make"].includes(first)))) first = "how"; else if (first === "how") first = "make";
+  // (What to add is from the book, unless it names one they have)
+  if (adds) first = dish && (!bookDish || isMine(bookDish.name)) && !request.count && !request.tags.length && !request.meals.length ? "dish" : bookDish || usual === "how" ? "how" : "make";
   const ABOUT = { make: "What you can make", low: "What's running low", expires: "What expires soon", meals: "Your meals", buy: "What your meals still need", pantry: "What's in the Pantry", food: `The Pantry's ${known.length ? list(known.slice(0, 3)) : asked2[0]}`, dish: dish ? dish.name : "", how: "How to make something" };
   let understood = ABOUT[first];
   const later = addDays(today, 6), empty = "The Pantry is empty in this budget. Kitchen, on Home, is where foods go in, and then I can say what's there.";
@@ -117,6 +127,12 @@ export function run(details, { way, asked, read, named, found }) {
   // ---- What to make ----
 
   function make() {
+    if (adds) {
+      // ("Add the second one": of the last answer's, in their order)
+      const { list: fit } = cook.find(request, stock), most = Math.min(request.count || cook.few, cook.most), at = again && ["first", "second", "third", "fourth", "last"].findIndex(word => new RegExp(`\\b${word}\\b`, "i").test(typed));
+      const one = again && at >= 0 ? fit.slice((request.page - 1) * most, request.page * most).at(at === 4 ? -1 : at) : null;
+      return one ? bookRecipe(one.recipe) : fromBook(true);
+    }
     const can = recipes.filter(one => one.can), close2 = recipes.filter(one => !one.can && one.foods.length).sort((a, b) => a.lacks.length - b.lacks.length), foods = [...new Set([...known, ...rest.filter(one => !foodOf(one)).flatMap(one => words(one).filter(word => ideaFoods(word).length))])],
       // (Foods nothing here knows, said before the asking: "we've got yogurt and apples, what's a quick snack")
       asks = said.search(/\b(what|whats|any ideas|any quick|got any|can i|can we|how about)\b(?!.*\b(got|have|has)\b)/), others = unknown.filter(one => asks > said.indexOf(one) && !words(one).some(word => foods.includes(word)));
@@ -140,16 +156,18 @@ export function run(details, { way, asked, read, named, found }) {
   // What the recipe book has for it. alone: whether that's the whole answer (a request with a number, a tag, a meal, or
   // something left out in it), so the person's own recipes that could fit are said here too
   function fromBook(alone) {
-    const { list: all, close: nearly } = cook.find(request, stock), { count, page, many, other, tags, not, minutes, free, without } = request, most = Math.min(count || cook.few, cook.most);
-    if (alone) understood = capital(cook.says(request));
+    // (Adding skips what they have already)
+    const { list: fit, close: nearly } = cook.find(request, stock), all = adds ? fit.filter(one => !isMine(one.recipe.name)) : fit, { count, page, many, other, tags, not, minutes, free, without } = request, most = Math.min(count || cook.few, cook.most);
+    if (alone) understood = `${capital(cook.says(request))}${adds ? " to add to yours" : ""}`;
+    const none = other.length && !request.foods.length && !request.names.length && !request.groups.length && !tags.length && !request.meals.length, some = none && alone ? [] : all.slice((page - 1) * most, page * most);
     // (Their own recipes don't say how long they take or what's in each food, so an allergy leaves them all out)
-    const own = !alone || free.length || page > 1 ? [] : recipes.filter(one => one.can && request.foods.every(id => one.foods.some(food => isFood(id, food.name))) && !without.some(id => one.foods.some(food => isFood(id, food.name))));
+    const own = !alone || adds || free.length || page > 1 ? [] : recipes.filter(one => one.can && !some.some(other => other.recipe.name.toLowerCase() === one.name.toLowerCase()) && request.foods.every(id => one.foods.some(food => isFood(id, food.name))) && !without.some(id => one.foods.some(food => isFood(id, food.name))));
     if (own.length && !request.names.length && !request.groups.length) say(`The Pantry has enough for ${few(own, 3, one => one.name)}, from your own recipes${tags.length || not.length || minutes ? ", though I can't tell if they're all of that" : ""}.`);
     if (other.length) say(`My recipe book has nothing with ${list(other.slice(0, 3), "or")} in it yet.`);
-    const none = other.length && !request.foods.length && !request.names.length && !request.groups.length && !tags.length && !request.meals.length, some = none && alone ? [] : all.slice((page - 1) * most, page * most);
     figures.book = some.length;
-    if (!some.length) { if (!other.length) say(all.length ? "That's every recipe in my book that fits." : `My recipe book has no ${cook.says({ ...request, many: 1 })} yet.`); return; }
-    if (nearly) say("Nothing in my recipe book is all of that. These come closest."); else if (alone && count > all.length) say(`My recipe book has ${all.length} that ${all.length === 1 ? "fits" : "fit"}.`); else if (count > cook.most) say(`I give ${cook.most} at a time.`);
+    if (!some.length) { if (!other.length) say(fit.length && !all.length ? "Every recipe in my book that fits is in your recipes already." : all.length ? "That's every recipe in my book that fits." : `My recipe book has no ${cook.says({ ...request, many: 1 })} yet.`); return; }
+    if (nearly) say("Nothing in my recipe book is all of that. These come closest."); else if (alone && count > all.length) say(`My recipe book has ${all.length}${all.length < fit.length ? " more" : ""} that ${all.length === 1 ? "fits" : "fit"}.`); else if (count > cook.most) say(`I give ${cook.most} at a time.`);
+    const noted = (one) => [cook.time(one.recipe), !stock ? "" : one.missing.length ? `needs ${list(one.missing.map(about))}` : one.check.length ? `check there's enough ${list(one.check.map(item => item.name))}` : "the Pantry has it all"].filter(Boolean);
     const ready = some.filter(one => !one.missing.length), rest = some.filter(one => one.missing.length), about = (item) => `${item.state === "short" ? "more " : ""}${item.name}`;
     if (!stock) say(`From my recipe book: ${few(some, 4, one => one.recipe.name)}. The Pantry is empty in this budget, so I can't say what you have for them.`);
     if (stock && ready.length) say(`From my recipe book, the Pantry has the food for ${few(ready, 4, one => `${one.recipe.name}${one.check.length ? ` (check there's enough ${list(one.check.map(item => item.name))})` : ""}`)}.`);
@@ -161,14 +179,15 @@ export function run(details, { way, asked, read, named, found }) {
       if (other) say(`Some of these still have ${one} in them, from the ${cook.foods[other[0]].name}. Say "${words}" to leave those out too.`);
     }
     if (free.length) say(`I left out every recipe with ${list(free, "or")} in its foods. Labels say what else is in them, so check those too.`);
-    cards.push({ type: "rows", title: "From My Recipe Book", rows: some.map(one => ({ name: one.recipe.name, note: [time(one.recipe), !stock ? "" : one.missing.length ? `needs ${list(one.missing.map(about))}` : one.check.length ? `check there's enough ${list(one.check.map(item => item.name))}` : "the Pantry has it all", one.extras.length ? `optional: ${list(one.extras.map(item => item.name))}` : ""].filter(Boolean).join("; "), amount: null })) });
+    cards.push({ type: "rows", title: "From My Recipe Book", rows: some.map(one => ({ name: one.recipe.name, note: [...noted(one), one.extras.length ? `optional: ${list(one.extras.map(item => item.name))}` : "", isMine(one.recipe.name) ? "in your recipes" : ""].filter(Boolean).join("; "), amount: null })) });
+    for (const one of some) keep(one.recipe, noted(one).join("; "));
     for (const one of some.slice(0, 2)) offers.push(makes(one.recipe, many));
     if (all.length > page * most) offers.push({ says: "More Recipes", way: "Recipes/What can I make", asks: `${asked.replace(/,? page \d+$/i, "").replace(/[?.! ]+$/, "")}, page ${page + 1}` });
   }
   function capital(text) { return text.replace(/^./, letter => letter.toUpperCase()); }
   function isFood(id, name) { return [cook.foods[id].name, ...cook.foods[id].also].some(other => kitchen.keyOf(other) === kitchen.keyOf(name) || isIn(other, name)); }
-  // ("20 minutes", "5 minutes, then 8 hours of waiting")
-  function time(recipe) { return `${recipe.minutes} minutes${recipe.wait ? `, then ${recipe.wait % 60 ? `${recipe.wait} minutes` : plural(recipe.wait / 60, "hour")} of waiting` : ""}`; }
+  // One of the book's goes with the answer, ready for the person to keep (unless they have it)
+  function keep(recipe, about) { if (!isMine(recipe.name)) keeps.push({ ...cook.toKeep(recipe, stock, request.many), about }); }
   // A button that asks how to make one
   function makes(recipe, many) { const name = recipe.name.replace(/ \(.*$/, ""); return { says: name.length > 30 ? name.split(/ (?:with|in|and) /i)[0].slice(0, 30) : name, way: "Recipes/How to make", section: "how", asks: `how do i make ${name.toLowerCase()}${many > 1 ? ` for ${many} people` : ""}` }; }
 
@@ -183,7 +202,7 @@ export function run(details, { way, asked, read, named, found }) {
     const { many } = request, items = cook.against(recipe, stock, many), { heat, allergens, extras } = cook.about(recipe), name = recipe.name.replace(/ \(.*$/, ""), people = many === 1 ? "one person" : `${many} people`;
     const foods = items.filter(item => !item.extra), of = (state, extra = false) => items.filter(item => item.extra === extra && item.state === state).map(item => item.name), missing = of("missing"), short = of("short"), check = of("check"), without = of("missing", true);
     understood = `How to make ${name}, for ${people}`; figures.missing = missing.length + short.length; figures.minutes = recipe.minutes;
-    say(`${recipe.name} takes ${time(recipe)}.`);
+    say(`${recipe.name} takes ${cook.time(recipe)}.`); keep(recipe, cook.time(recipe));
     if (stock) say(missing.length || short.length ? `For it, ${[missing.length ? `the Pantry doesn't have ${list(missing, "or")}` : "", short.length ? `${missing.length ? "it" : "the Pantry"} doesn't have enough ${list(short, "or")}` : ""].filter(Boolean).join(", and ")}.` : check.length ? `The Pantry has the food for it. Check there's enough ${list(check)}.` : "The Pantry has the food for it."); else say("The Pantry is empty in this budget, so I can't say what you have for it.");
     if (without.length) say(`Not in the Pantry, but optional: ${list(without)}.`);
     const listed = missing.length ? listOf(missing) : ""; if (listed) say(listed);
@@ -203,11 +222,11 @@ export function run(details, { way, asked, read, named, found }) {
   }
   // One recipe
   function recipe() {
-    figures.can = dish.can;
+    figures.can = dish.can; if (adds) say(`${dish.name} is in your recipes already.`);
     say(!dish.foods.length ? `Your ${dish.name} recipe has no foods written in it yet.` : dish.can ? `Yes: the Pantry has everything for ${dish.name}.` : `For ${dish.name}, you still need ${list(dish.lacks)}.`);
     if (dish.foods.length) say(`It takes ${list(dish.foods.map(one => (one.amount ? `${one.name} (${one.amount})` : one.name)))}.`);
     // (Its notes are how the person makes it: a line each)
-    const notes = usual === "how" || picked.includes("how") ? dish.notes.split(/\n+/).map(line => line.trim()).filter(Boolean) : []; if (notes.length) { cards.push({ type: "steps", title: "Your Notes", steps: notes.slice(0, 20) }); }
+    const notes = usual === "how" || picked.includes("how") ? dish.notes.split(/\n+/).map(line => line.replace(/^\s*\d+[.)]\s+/, "").trim()).filter(Boolean) : []; if (notes.length) { cards.push({ type: "steps", title: "Your Notes", steps: notes.slice(0, 20) }); }
     if (notes.length > 20) say("The rest of its notes are in Kitchen, on Home.");
     const next = kitchen.meals(today, addDays(today, 60)).find(one => one.title.startsWith(dish.name)); if (next) say(`It's planned for ${weekday(next.date)}, ${away(next.date)}.`);
     const listed = !dish.can && listOf(dish.lacks); if (listed) say(listed); if (!dish.can) { const can = recipes.filter(one => one.can); if (can.length) say(`The Pantry does have enough for ${few(can, 3, one => one.name)}.`); }
@@ -237,5 +256,7 @@ export function run(details, { way, asked, read, named, found }) {
   const ASKS = { buy: ["Recipes/Meals", "what do i still need for my meals this week"], low: ["Recipes/Pantry", "what's running low in the pantry"], expires: ["Recipes/Pantry", "what in the pantry expires soon"], make: ["Recipes/What can I make", "what can i make with what's in the pantry"], meals: ["Recipes/Meals", "what meals are planned this week"], pantry: ["Recipes/Pantry", "what's in the pantry"] };
   for (const id of NEAR[itself]) if (ASKS[id][1] !== said) offers.push({ says: SECTIONS.find(one => one.id === id).name, way: ASKS[id][0], section: id, asks: ASKS[id][1] });
   offers.push({ says: "What's On My Shopping List", way: "Lists/List items", asks: "what's on my shopping list" });
-  return { understood, text: lines.slice(0, 6), cards: cards.slice(0, 3), offers: offers.slice(0, 4), figures };
+  if (adds && keeps.length) lines.unshift(keeps.length === 1 ? "Add To My Recipes, under this, opens it filled in, so you can change it before it's saved." : "Add To My Recipes, under this, adds the ones you pick.");
+  if (adds) offers.unshift({ says: "Write My Own", way: "Page guides/Using Recipes", asks: "how do i add a recipe of my own" });
+  return { understood, text: lines.slice(0, 6), cards: cards.slice(0, 3), offers: offers.slice(0, 4), figures, ...(keeps.length ? { recipes: keeps } : {}) };
 }

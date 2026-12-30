@@ -13,6 +13,9 @@
 //                                                "short" (there, but not enough), "missing", or "" with no Pantry to go by.
 //                                                from: the Pantry's name for it. date: the soonest day it expires, from today
 //                                                on, or null. past: whether every day it has is over
+//   cook.toKeep(recipe, pantry, many)            it as one of the person's own, to fill the New Recipe window in with: { title,
+//                                                foods [[name, amount, unit]], notes }
+//   cook.time(recipe)                            "20 minutes", or "5 minutes, then 8 hours of waiting"
 //   cook.says(request)                           the request in words: "quick, cheap recipes with Chicken, without Onion"
 //   pantry: null, or { foods [{ name, key, dates }], keyOf(name), covers(name, amount, unit), today, soon (the last day that
 //           counts as soon) } (the first three are Pages.js's kitchen's)
@@ -42,15 +45,18 @@ const MEAL_WORDS = { breakfast: "breakfasts?|brunch|morning meal", lunch: "lunch
 // What somebody can't have, by what it's called
 const FREE_WORDS = { milk: "milk|dairy|lactose|cheese and milk", eggs: "eggs?", fish: "fish|seafood", shellfish: "shellfish|seafood|shrimp|crab", "tree nuts": "tree nuts?|nuts?", peanuts: "peanuts?|nuts?", wheat: "wheat|gluten|celiac", soy: "soy", sesame: "sesame" };
 // Words for more than one food
-const GROUP_WORDS = { meat: "meats?", fish: "(?<!tuna )fish(?! (sauce|sticks?|oil))|seafood", vegetables: "(vegetables?|veggies|veg)(?! (oil|broth|stock|soup))" };
+const GROUP_WORDS = { meat: "meats?", fish: "fish(?! (sauce|sticks?|oil))|seafood", vegetables: "(vegetables?|veggies|veg)(?! (oil|broth|stock|soup))" };
 // Foods named with another food's word in them, which aren't it ("almond milk" isn't milk). Any that FOODS has comes first
 const OTHERS = "sweet potato|cream cheese|cottage cheese|almond milk|oat milk|soy milk|coconut milk|condensed milk|evaporated milk|bell pepper|hot pepper|jalapeno pepper|tomato sauce|tomato paste|tomato soup|egg noodle|rice noodle|ramen noodle|rice vinegar|rice flour|almond flour|coconut oil|sesame oil|almond butter|apple butter|banana pepper|onion powder|chicken wing|chicken noodle soup|ground beef|ground turkey|ground chicken|corned beef|garlic bread|banana bread|corn bread|bread crumb|brown sugar|powdered sugar|ice cream".split("|");
 const NUMBERS = new Map("one two three four five six seven eight nine ten eleven twelve".split(" ").map((word, at) => [word, at + 1]).concat([["a couple", 2], ["a couple of", 2], ["couple", 2], ["a few", 3], ["few", 3], ["several", 4], ["a dozen", 12], ["a bunch of", 6], ["some", null]]));
 const NUMBER = `\\d{1,3}|${[...NUMBERS.keys()].sort((a, b) => b.length - a.length).join("|")}`, numberOf = (word) => (/^\d/.test(word) ? Number(word) : NUMBERS.get(word) ?? null);
 // Words around what's asked for, which say nothing about it
+// Whether it asks for recipes to be put with their own ("add 3 chicken recipes", "save that one"), which only they can do
+const ADDS = /\b(add|save|keep|store|put)\b[^.?!]*\b(recipes?|mine|kitchen|it|that|this|those|these|them|ones?)\b/, NOT_ADDS = /\b(saves?|saving) (me |us )?(some |more )?(money|time|cash)\b|\b(what|how|which|can|could|should)\b[^.?!]*\badd(ed)? to (?!(my|our|the) (own )?(recipes|kitchen))|\bput together\b/;
 const FILLER = new Set(("a an the and or but with without of to in on at from by for as is are was be it its this that these those them i im ive id we were you your my our me us he she they do does did can could would should will may might please bob hey hi hello ok okay so just really very pretty super kinda maybe also too not no any some all every each more most other another else different new good great best better nice yummy tasty delicious favorite random " +
-  "how what whats which when where why who make makes making made cook cooks cooking cooked bake baking baked fix fixing prepare preparing prep whip throw put together up recipe recipes idea ideas dish dishes meal meals food foods something anything thing things stuff ingredient ingredients use uses using used have has had got get gets need needs want wants like love give show find tell suggest suggestion suggestions recommend add save look looking search send pick choose offer list lists " +
+  "how what whats which when where why who make makes making made cook cooks cooking cooked bake baking baked fix fixing prepare preparing prep whip throw put together up recipe recipes idea ideas dish dishes meal meals food foods something anything thing things stuff ingredient ingredients use uses using used have has had got get gets need needs want wants like love give show find tell suggest suggestion suggestions recommend add save keep store mine own collection look looking search send pick choose offer list lists " +
   "pantry fridge freezer cupboard cupboards kitchen house home hand already now right tonight today tomorrow week weekend night day days month morning evening afternoon later soon time times hour hours minute minutes min mins half less than under within or about around eat eating ate feed people person persons family kids kid children guests everyone everybody son daughter wife husband spouse partner mom mother dad father brother sister friend friends roommate roommates boyfriend girlfriend fiance toddler baby serving servings serves serve single myself two three four five six seven eight nine ten couple few several dozen bunch lot lots book page next " +
+  "yes yeah yep yup sure one ones both first second third fourth last " +
   "way ways instructions directions steps step know lets let try going gonna wanna gotta there here based off left over out allergic allergy intolerant free cant dont hate hates avoid avoiding besides except minus skip never thanks thank expire expires expiring go bad before first much many enough whole").split(" "));
 
 // ("tomatoes" and "tomato" the same, and accents left off)
@@ -68,11 +74,12 @@ function measured(amount, unit) {
   if (unit === "tbsp" && amount >= 4) return [amount / 16, "cups"];
   return [amount, unit];
 }
+const unitFor = (amount, unit) => (amount <= 1.003 ? unit.replace(/s$/, "") : unit);
 // "1 1/2 cups", "1/2 cup", "2 slices", "3"
 export function amountOf(given, givenUnit) {
   const [amount, unit] = measured(given, givenUnit), whole = Math.floor(amount + 0.003), part = near(amount, whole) ? "" : PARTS.find(([value]) => near(amount - whole, value))?.[1];
   const number = part === undefined ? String(Math.round(amount * 100) / 100) : [whole || "", part].filter(Boolean).join(" ") || "0";
-  return [number, amount <= 1.003 ? unit.replace(/s$/, "") : unit].filter(Boolean).join(" ");
+  return [number, unitFor(amount, unit)].filter(Boolean).join(" ");
 }
 
 export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
@@ -104,7 +111,9 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
   function asked(said) {
     let text = ` ${String(said).slice(0, LONGEST).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/['\u2019]/g, "").replace(/-/g, " ").replace(/\s+/g, " ").trim()} `;
     const take = (pattern, use) => { text = text.replace(pattern, (...found) => { use(...found); return " , "; }); };
-    const request = { count: null, page: 1, many: 1, tags: [], not: [], meals: [], minutes: null, foods: [], without: [], groups: [], free: [], names: [], other: [] };
+    const adds = ADDS.test(text) && !NOT_ADDS.test(text), request = { adds, count: null, page: 1, many: 1, tags: [], not: [], meals: [], minutes: null, foods: [], without: [], groups: [], free: [], names: [], other: [] };
+    // (Tuna fish is tuna, not any fish. "That one" and "the second one" aren't how many)
+    text = text.replace(/\btuna fish\b/g, "tuna").replace(/\b(that|this|the|first|second|third|fourth|last|next|other|another) ones?\b/g, "$1");
     take(/,?\s*\bpage (\d{1,2})\b/, (all, page) => { request.page = Math.max(1, Number(page)); });
     // (A tag that says "no" or "without" comes before what's left out)
     for (const [tag, pattern] of NOT_TAGGED) take(pattern, () => { if (!request.not.includes(tag)) request.not.push(tag); });
@@ -180,7 +189,7 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
   const RANK = ["have", "check", "short", "missing"];
   function against(recipe, pantry, many = 1) {
     const line = ([id, each, unit], extra) => {
-      const amount = each * many, item = { id, name: FOODS[id].name, words: amountOf(amount, unit), extra, state: "", from: "", date: null, past: false };
+      const amount = each * many, item = { id, name: FOODS[id].name, amount, unit, words: amountOf(amount, unit), extra, state: "", from: "", date: null, past: false };
       if (!pantry?.foods.length) return item;
       // (Another food that does the same job counts, after the food itself: olive oil for cooking oil)
       const ways = [id, ...(FOODS[id].or || [])].flatMap(one => (stockOf(pantry).get(one) || []).map(food => ({ food, state: pantry.covers(food.name, amount, unit) }))).filter(one => one.state !== "missing").sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state));
@@ -189,6 +198,15 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
       return { ...item, state, from: food.name, date, past: !date && food.dates.length > 0 };
     };
     return [...recipe.foods.map(one => line(one, false)), ...recipe.extras.map(one => line(one, true))];
+  }
+
+  // A recipe as one of the person's own. Its foods go by the Pantry's names for them, so each is the same food there. What's
+  // optional goes in its notes, since every food in one of theirs counts as needed
+  function toKeep(recipe, pantry, many) {
+    const items = against(recipe, pantry, many), extras = items.filter(item => item.extra), { heat } = about(recipe);
+    const foods = items.filter(item => !item.extra).map(item => { const [amount, unit] = measured(item.amount, item.unit); return [item.from || item.name, Math.round(amount * 1000) / 1000, unitFor(amount, unit)]; });
+    const steps = recipe.steps.map((step, at) => `${at + 1}. ${step}`), rest = [extras.length ? `Optional: ${extras.map(item => `${item.words} ${item.name}`).join(", ")}.` : "", heat, `${time(recipe)}, for ${many === 1 ? "one person" : `${many} people`}. From Bob's recipe book.`].filter(Boolean);
+    return { title: recipe.name, foods, notes: [...steps, "", ...rest].join("\n") };
   }
 
   // ---- What fits ----
@@ -227,6 +245,8 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
   // ---- In words ----
 
   const join = (list, last = "and") => (list.length < 3 ? list.join(` ${last} `) : `${list.slice(0, -1).join(", ")}, ${last} ${list.at(-1)}`);
+  const hours = (minutes) => (minutes % 60 ? `${minutes} minutes` : minutes === 60 ? "1 hour" : `${minutes / 60} hours`);
+  const time = ({ minutes, wait }) => `${minutes} minutes${wait ? `, then ${hours(wait)} of waiting` : ""}`;
   function says(request) {
     const { tags, not, meals, minutes, foods, groups, without, free, names, many } = request, called = (ids) => ids.map(id => FOODS[id].name);
     // (Every food of a kind left out is said as the kind)
@@ -238,5 +258,5 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
     ].filter(Boolean).join(" ");
   }
 
-  return { asked, dish, find, against, says, about: (recipe) => known.get(recipe.id), foods: FOODS, allergens: ALLERGENS, few: FEW, most: MOST };
+  return { asked, dish, find, against, toKeep, time, says, about: (recipe) => known.get(recipe.id), foods: FOODS, allergens: ALLERGENS, few: FEW, most: MOST };
 }

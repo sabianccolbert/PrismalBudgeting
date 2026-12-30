@@ -9,6 +9,7 @@
 //     knows: Reference.js's { words, pairs, figures (each one's work by its id), site }; daysOff(from, to): Holidays.js's
 //     book: Cook.js's cookbook, of the recipes in Recipes.js
 //   await readyCards(answer.cards);      before they're drawn (SnapshotCards.make, Snapshot Page.js)
+//   await kitchen();                     whether the kitchen's windows are here, for Add To My Recipes (Kitchen UI.js)
 //   await holidays(from, to);            the holidays' days, which Details.js knows their names by
 // A part that couldn't come (no connection) is left out, and the tool says what it can without it.
 // It imports nothing: assetUrl is Boot.js's, which gives a file's address with its fingerprint.
@@ -63,6 +64,7 @@ export async function readyCards(cards) {
   if (types.some(type => type.startsWith("lists."))) await script("Lists", () => !!window.Lists);
   if (types.length) await script("Snapshot Page", () => !!window.SnapshotCards);
 }
+export const kitchen = () => script("Kitchen UI", () => !!window.KitchenUI);
 export async function holidays(from, to) {
   return await script("Holidays", () => !!window.Holidays) ? Holidays.between(from, to) : [];
 }

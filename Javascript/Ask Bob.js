@@ -1,7 +1,8 @@
 // Ask Bob: the first card on Bob's page (menu/bob.html #askBob), where someone asks him in their own words, or searches
 // their entries. What he says comes from his tools (Bob Tools/), and which tool a question is for from his sentence model
-// (Bob/Worker.js, in a thread of its own). Nothing here changes the budget, and only two things send anything: Suggest This,
-// and Help Bob Learn, once it's been answered (see LEARNING and SENDING).
+// (Bob/Worker.js, in a thread of its own). Nothing here changes the budget by itself: Add To My Recipes opens the kitchen's
+// own window, and what's saved there is the person's change (see KEEPING A RECIPE). Only two things send anything: Suggest
+// This, and Help Bob Learn, once it's been answered (see LEARNING and SENDING).
 //
 // A message, step by step:
 //   1. hear()     which tool it's for, and the details in it (Bob/Matcher.js's conversation): in the worker, or before his
@@ -522,6 +523,7 @@
     if (offers.childElementCount) box.append(offers);
     const more = el("div", "askRow askMore");
     if (block.show) more.append(button("Show Me", (from) => showMe(block.show, from), "primary"));
+    if (block.recipes) more.append(...recipeButton(one, block));
     if (block.way === CRISIS || block.how) return void (more.childElementCount && box.append(more));
     if (block.sure === false && block.right === undefined) more.append(el("span", "askAsks", "Did I get that right?"), button("Yes", () => right(one, block)), button("No", () => notThat(one, block)));
     else if (block.right === true) more.append(el("span", "askAsks", "Good to know. I'll remember that."));
@@ -529,6 +531,20 @@
     if (block.suggest) more.append(suggestButton(one, block));
     if (more.childElementCount) box.append(more);
     drawSuggest(box, one, block);
+  }
+
+  // KEEPING A RECIPE: Add To My Recipes, for the ones in an answer that aren't in their recipes yet. One opens as New Recipe,
+  // filled in, and several as a list to pick from
+  function recipeButton(one, block) {
+    const mine = new Set(Kitchen.data().recipes.map(recipe => cleanString(recipe.title))), left = block.recipes.filter(recipe => !mine.has(cleanString(recipe.title)));
+    if (!left.length) return [el("span", "askAsks", block.recipes.length === 1 ? "It's in your recipes." : "They're in your recipes.")];
+    const open = async (from) => {
+      const { ready } = await files().catch(() => ({}));
+      if (!ready || !await ready.kitchen()) return BudgetUI.showToast("The window couldn't open. Check your connection, then try again.", true);
+      const saved = () => change(one, block, {});
+      if (left.length === 1) KitchenUI.openRecipe(from, null, { draft: left[0], saved }); else KitchenUI.openRecipes(from, left, { saved });
+    };
+    return [button("Add To My Recipes", open, "primary")];
   }
 
   function drawChoices(box, one, block) {

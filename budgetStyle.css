@@ -8686,6 +8686,27 @@ input.recipeSearchBox {
   max-height: 50vh;
 }
 
+/* Add To My Recipes' list (Ask Bob's recipes): each recipe's switch, with what it takes under its name */
+.recipePicks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9em;
+  margin: 0.8em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipePick .checkboxField span {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.recipePick .panelHint {
+  margin: 0.3em 0 0;
+  text-align: left;
+}
+
 .recipeItem {
   display: flex;
   align-items: stretch;

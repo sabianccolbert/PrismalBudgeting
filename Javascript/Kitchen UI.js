@@ -189,8 +189,23 @@ window.KitchenUI = (() => {
   // #region A RECIPE'S WINDOW
   // =====================================================================
 
+  // How the Pantry stands against a recipe's foods, in lines: what there isn't enough of, and what's there in a unit that
+  // can't be compared (a bag of flour against cups), which counts as not enough until the two match
+  function pantryLines(foods) {
+    const lacks = Kitchen.lacking(foods);
+    const unlike = lacks.filter(food => Kitchen.covers(...food) === "check");
+    const short = lacks.filter(food => !unlike.includes(food));
+    const there = (food) => Kitchen.togetherWords(Kitchen.data().pantry.filter(row => Kitchen.foodKey(row[0]) === Kitchen.foodKey(food[0])));
+    return [
+      ...(short.length ? [`The Pantry doesn't have enough of: ${short.map(foodWords).join(", ")}.`] : []),
+      ...(unlike.length ? [`The Pantry has these in another unit, so it can't tell if there's enough: ${unlike.map(food => `${food[0]} (${there(food)} there, ${Kitchen.amountWords(food[1], food[2])} here)`).join(", ")}. Use the same unit in both, or leave the amount blank here to only check that there's some.`] : [])
+    ];
+  }
+
   // A recipe (null for a new one): its title, its foods, and its notes at the bottom. Only the title has to be filled in.
-  function openRecipe(origin, recipe = null) {
+  // draft: a new one to start from ({ title, foods, notes }: Ask Bob's). saved() is called once it's saved.
+  function openRecipe(origin, recipe = null, { draft = null, saved = null } = {}) {
+    const from = recipe || draft;
     return BudgetUI.openPanel({
       origin,
       size: "large",
@@ -199,16 +214,14 @@ window.KitchenUI = (() => {
       help: "recipes",
       build(form, panel) {
         panel.panel.classList.add("kitchenPanel");
-        const title = BudgetUI.textField({ label: "Title", value: recipe ? recipe.title : "", placeholder: "Like Pancakes or Chili", maxLength: MAX_TITLE });
-        const foods = foodRowsField({ rows: recipe ? recipe.foods : [] });
-        const notes = BudgetUI.textField({ label: "Notes", value: recipe ? recipe.notes : "", multiline: true, optional: true, placeholder: "Steps, the oven's heat, where it's from...", maxLength: MAX_KITCHEN_NOTES });
+        const title = BudgetUI.textField({ label: "Title", value: from ? from.title : "", placeholder: "Like Pancakes or Chili", maxLength: MAX_TITLE });
+        const foods = foodRowsField({ rows: from ? from.foods : [] });
+        const notes = BudgetUI.textField({ label: "Notes", value: from ? from.notes : "", multiline: true, optional: true, placeholder: "Steps, the oven's heat, where it's from...", maxLength: MAX_KITCHEN_NOTES });
         notes.input.rows = 6;
         own(notes.input);
         const parts = [title.el, foods.el, notes.el];
         // (With Settings' Glow Recipes switch on: what the Pantry doesn't have enough of now)
-        if (recipe && Kitchen.settings().glowRecipes && !Kitchen.canMake(recipe.foods)) {
-          parts.push(own(el("p", "panelHint kitchenShortNote", `The Pantry doesn't have enough of: ${Kitchen.lacking(recipe.foods).map(foodWords).join(", ")}.`)));
-        }
+        if (from && Kitchen.settings().glowRecipes) parts.push(...pantryLines(from.foods).map(line => own(el("p", "panelHint kitchenShortNote", line))));
         const buttons = [{ label: recipe ? "Save" : "Add Recipe", kind: "primary", type: "submit" }];
         if (recipe) {
           buttons.push({ label: "Delete", kind: "danger", onClick: () => {
@@ -222,7 +235,55 @@ window.KitchenUI = (() => {
           event.preventDefault();
           if (!title.value()) return panel.setError("Give the recipe a title.");
           BudgetUI.submit(panel, () => Kitchen.saveRecipe({ title: title.value(), foods: foods.value(), notes: notes.input.value }, recipe ? recipe.id : null))
-            .then((result) => { if (result.ok) toast(recipe ? `Saved ${title.value()}.` : `${title.value()} is in your recipes.`); });
+            .then((result) => {
+              if (!result.ok) return;
+              toast(recipe ? `Saved ${title.value()}.` : `${title.value()} is in your recipes.`);
+              if (saved) saved();
+            });
+        });
+      }
+    });
+  }
+
+  // Several new recipes to pick from, each with a switch: [{ title, foods, notes, about (a few words about it) }]. The ones
+  // picked are added in one change, so Undo takes them all back at once.
+  function openRecipes(origin, drafts, { saved = null } = {}) {
+    return BudgetUI.openPanel({
+      origin,
+      title: "Add To My Recipes",
+      help: "recipes",
+      build(form, panel) {
+        panel.panel.classList.add("kitchenPanel");
+        const list = el("ul", "recipePicks");
+        const picks = drafts.map((draft) => {
+          const pick = BudgetUI.checkboxField({ label: draft.title, checked: true });
+          const item = own(el("li", "recipePick"));
+          const about = el("p", "panelHint", `${draft.about ? `${draft.about}. ` : ""}${draft.foods.map(food => food[0]).join(", ")}.`);
+          about.id = `recipePick${Math.random().toString(36).slice(2, 9)}`;
+          pick.input.setAttribute("aria-describedby", about.id);
+          pick.input.addEventListener("change", count);
+          item.append(pick.el, about);
+          list.append(item);
+          return { draft, on: pick.value };
+        });
+        const row = BudgetUI.buttonRow([{ label: "Add", kind: "primary", type: "submit" }, { label: "Cancel", onClick: () => panel.close() }]);
+        const add = row.querySelector("button");
+        const picked = () => picks.filter(pick => pick.on()).map(pick => pick.draft);
+        function count() {
+          const many = picked().length;
+          add.textContent = many === 0 ? "Add" : `Add ${many} Recipe${many === 1 ? "" : "s"}`;
+        }
+        form.append(el("p", "panelText", "Turn off any you don't want. Each one can be changed in Kitchen after it's added."), list, row);
+        count();
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const some = picked();
+          if (some.length === 0) return panel.setError("Turn on at least one recipe.");
+          BudgetUI.submit(panel, () => Kitchen.addRecipes(some)).then((result) => {
+            if (!result.ok) return;
+            toast(some.length === 1 ? `${some[0].title} is in your recipes.` : `Added ${some.length} recipes.`);
+            if (saved) saved();
+          });
         });
       }
     });
@@ -513,6 +574,7 @@ window.KitchenUI = (() => {
     foodWords,
     recipeList,
     openRecipe,
+    openRecipes,
     openMeal,
     openNewMeal,
     addRecipeAsMeal

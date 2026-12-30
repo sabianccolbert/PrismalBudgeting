@@ -650,16 +650,38 @@ window.Kitchen = (() => {
 
   /* ---------- Recipes ---------- */
 
-  // A new recipe (id null) or a changed one: fields { title, foods ([[name, amount, unit]]), notes }
+  // A recipe's fields as typed ({ title, foods ([[name, amount, unit]]), notes }), checked
+  function recipeOf(fields, id = null) {
+    const title = kitchenText(fields.title, MAX_TITLE);
+    if (!title) throw new BudgetInputError("Give the recipe a title.");
+    return { id: id || newKitchenId(), title, foods: foodRows(fields.foods), notes: String(fields.notes ?? "").slice(0, MAX_KITCHEN_NOTES) };
+  }
+
+  // Several new recipes in one change, each its fields: all of them, or none when there isn't room
+  function addRecipes(recipes) {
+    const count = `${recipes.length} recipe${recipes.length === 1 ? "" : "s"}`;
+    return run("🍳 Recipes", `added ${count}`, () => {
+      const list = kitchenData.recipes;
+      if (list.length + recipes.length > MAX_RECIPES) throw new BudgetInputError(`You can keep up to ${MAX_RECIPES} recipes, and there's room for ${Math.max(0, MAX_RECIPES - list.length)} more. Pick fewer, or delete some first.`);
+      const added = recipes.map(fields => recipeOf(fields));
+      list.push(...added);
+      for (const recipe of added) learnFoods(recipe.foods);
+      fits();
+      formEntryRow[3] = `Added: ${added.map(recipe => recipe.title).join(", ")}`;
+      formEntryRow[4] = `Recipes: ${added.length}`;
+      return { recipes: added.map(recipe => recipe.id) };
+    });
+  }
+
+  // A new recipe (id null) or a changed one, its fields as recipeOf's
   function saveRecipe(fields, id = null) {
     const title = kitchenText(fields.title, MAX_TITLE);
     return run("🍳 Recipes", `${id ? "changed" : "added"} the recipe ${title}`, () => {
-      if (!title) throw new BudgetInputError("Give the recipe a title.");
       const list = kitchenData.recipes;
+      const recipe = recipeOf(fields, id);
       const at = id ? list.findIndex(recipe => recipe.id === id) : -1;
       if (id && at === -1) throw new BudgetInputError("That recipe isn't there anymore.");
       if (!id && list.length >= MAX_RECIPES) throw new BudgetInputError(`You can keep up to ${MAX_RECIPES} recipes. Delete one first.`);
-      const recipe = { id: id || newKitchenId(), title, foods: foodRows(fields.foods), notes: String(fields.notes ?? "").slice(0, MAX_KITCHEN_NOTES) };
       if (at === -1) list.push(recipe);
       else list[at] = recipe;
       learnFoods(recipe.foods);
@@ -1179,6 +1201,7 @@ window.Kitchen = (() => {
     dayWords,
     mealShortOf,
     saveRecipe,
+    addRecipes,
     deleteRecipe,
     savePantryFood,
     setLowAt,
