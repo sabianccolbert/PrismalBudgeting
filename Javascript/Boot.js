@@ -112,7 +112,7 @@
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "047c2b5a29",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "eebb5597e9",
+    "/Javascript/Process Budget.js": "d56c38f5c4",
     "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
@@ -550,9 +550,14 @@
     window.location.replace(place);
     return;
   }
-  // (Opened signed in, it isn't on the way to signing in: from here, a sign-in that ends goes back to the icon's page)
+  // (Opened signed in, it isn't on the way to signing in: from here, a sign-in that ends goes back to the icon's page. Only
+  // the server knows of one ended on another device, so until a budget comes in the page keeps that it came from there:
+  // Process Budget.js signedOutElsewhere)
   if (isLoggedIn && !signInOver) {
-    try { sessionStorage.removeItem(ICON_SIGN_IN_KEY); } catch (e) {}
+    try {
+      window.FROM_ICON_PAGE = !!sessionStorage.getItem(ICON_SIGN_IN_KEY);
+      sessionStorage.removeItem(ICON_SIGN_IN_KEY);
+    } catch (e) {}
   }
   if (isLoggedIn && PAGE === "login" && !isEmailLink && !signInOver) {
     window.location.replace("/index.html");

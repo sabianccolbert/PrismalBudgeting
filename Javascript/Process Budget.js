@@ -381,6 +381,7 @@ async function useLoadedBudget(data, requestedAt) {
   const storedAccounts = readLoadedTables(data);
   openedBudget(data.budget);
   workspaceLoaded = true;
+  window.FROM_ICON_PAGE = false; // (The sign-in took: Boot.js)
   // Accounts that were just set up (like Savings in a new budget) are saved right away, so the
   // Quick Budget page can list them too
   if (!unsavableTables.has("accounts") && JSON.stringify(accountsData) !== JSON.stringify(storedAccounts)) accountsEdited = true;
@@ -9992,7 +9993,9 @@ function signedOutElsewhere(refused) {
   if (typeof clearSignedInData === "function") clearSignedInData();
   else ["prismal_jwt", "prismal_username", "prismal_last_activity"].forEach(key => { try { localStorage.removeItem(key); } catch (e) {} });
   try { sessionStorage.setItem("prismal_signed_out", "expired"); } catch (e) {}
-  // (In a home screen icon's app, back to the icon's page: Layout.js signedOutToIconPage)
+  // (In a home screen icon's app, back to the icon's page: Layout.js signedOutToIconPage. Refused as the page opened from
+  // there, it's on the way to signing in, so to the login page: Boot.js FROM_ICON_PAGE)
+  if (window.FROM_ICON_PAGE) writeSession(ICON_SIGN_IN_KEY, "1");
   if (typeof window.signedOutToIconPage === "function" && window.signedOutToIconPage()) return;
   if (typeof window.transitionTo === "function") window.transitionTo("/login.html", true, "right");
   else window.location.replace("/login.html");
