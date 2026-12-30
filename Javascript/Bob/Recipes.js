@@ -1204,7 +1204,10 @@ export const RECIPES = freeze([
   }
 ]);
 
-// What's worked out from a recipe: { tags (its own, with quick, easy, vegetarian, and vegan), allergens (of its foods; extras: of what's
+// What a recipe's steps say it's made with, besides a stove
+const GEAR = { oven: /\boven\b/i, microwave: /\bmicrowave\b/i, blender: /\bblend/i };
+
+// What's worked out from a recipe: { tags (its own, with quick, easy, vegetarian, and vegan), gear (of GEAR), allergens (of its foods; extras: of what's
 // only in its extras), heat (what to say of its meat, or "") }
 export function about(recipe) {
   const has = (list) => new Set(list.flatMap(([id]) => FOODS[id].has || []));
@@ -1217,6 +1220,7 @@ export function about(recipe) {
   };
   return {
     tags: TAGS.filter(tag => worked[tag] ?? recipe.tags.includes(tag)),
+    gear: Object.keys(GEAR).filter(one => recipe.steps.some(step => GEAR[one].test(step))),
     allergens: ALLERGENS.filter(one => inFoods.has(one)), extras: ALLERGENS.filter(one => inExtras.has(one) && !inFoods.has(one)),
     heat: [...new Set(meats)].map(meat => HEAT[meat]).filter(Boolean).join(" ")
   };
