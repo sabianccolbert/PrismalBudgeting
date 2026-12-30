@@ -67,7 +67,7 @@ export function run(details, { way, asked, read, named }) {
     const near = close.filter(([phrase]) => not.includes(phrase)).map(([, name]) => stockOf(name)).filter(Boolean); if (near.length) say(`It does have ${list(near.map(amount))}.`);
     for (const one of [...there, ...gone].slice(0, 2)) {
       if (one.low && !out(one)) say(`That's running low: you set ${one.name} as low at ${one.lowAt}.`);
-      if (one.expires) say(`The expiration date on ${one.name} ${one.expires < today ? "was" : "is"} ${weekday(one.expires)}, ${away(one.expires)}.`); else if (picked.includes("expires")) say(`No expiration date is set for ${one.name}.`);
+      if (one.dates.length > 1) say(`The expiration dates on ${one.name} are ${list(one.dates.map(day))}.`); else if (one.dates.length) say(`The expiration date on ${one.name} ${one.dates[0] < today ? "was" : "is"} ${weekday(one.dates[0])}, ${away(one.dates[0])}.`); else if (picked.includes("expires")) say(`No expiration date is set for ${one.name}.`);
       const use = kitchen.meals(today, addDays(today, 13)).filter(meal => meal.foods.some(name => kitchen.keyOf(name) === one.key)); if (use.length) say(`${use[0].title} on ${weekday(use[0].date)} uses it.`);
     }
     const names = [...known, ...asked2], listed = listOf(names); if (listed) say(listed);
@@ -85,9 +85,12 @@ export function run(details, { way, asked, read, named }) {
     say(there.length ? `The Pantry has ${plural(there.length, "food")}: ${few(there, 5, amount)}.` : "Every food on the Pantry's list is used up."); if (gone.length) say(`You're out of ${few(gone, 4, one => one.name)}.`); running(); soon(); shown();
   }
   function running() { const some = pantry.filter(one => one.low && !out(one)); if (some.length) say(`Running low: ${few(some, 4, amount)}.`); }
+  // The foods there with a day that fits, by the first of theirs: [{ ...the food, date }], soonest first
+  function dated(fits) { return pantry.filter(one => !out(one)).map(one => ({ ...one, date: one.dates.find(fits) })).filter(one => one.date).sort((a, b) => a.date - b.date); }
   function soon() {
-    const dated = pantry.filter(one => one.expires && !out(one) && one.expires <= addDays(today, 14)).sort((a, b) => a.expires - b.expires), some = dated.filter(one => one.expires >= today), past = dated.filter(one => one.expires < today);
-    if (some.length) say(`Expiring first: ${few(some, 3, one => `${one.name} (${day(one.expires)})`)}.`); if (past.length) say(`Past the expiration date: ${few(past, 3, one => `${one.name} (${day(one.expires)})`)}.`); return some;
+    // (Each food by its soonest day still ahead, and by its first that's past)
+    const some = dated(date => date >= today && date <= addDays(today, 14)), past = dated(date => date < today), named2 = (one) => `${one.name} (${day(one.date)})`;
+    if (some.length) say(`Expiring first: ${few(some, 3, named2)}.`); if (past.length) say(`Past the expiration date: ${few(past, 3, named2)}.`); return some;
   }
   function shown() { cards.push({ type: "rows", title: "The Pantry", rows: pantry.slice(0, 12).map(one => ({ name: one.name, note: one.words || "no amount set", amount: null })) }); }
   function low() {
@@ -99,8 +102,8 @@ export function run(details, { way, asked, read, named }) {
     if (some.length && kitchen.settings.listLow) say("Your Shopping list shows those by itself."); if (some.length) cards.push({ type: "rows", title: "Running Low", rows: some.slice(0, 12).map(one => ({ name: one.name, note: one.words || "none", amount: null })) });
   }
   function expires() {
-    const some = soon(), dated = pantry.filter(one => one.expires && !out(one)), next = dated.filter(one => one.expires >= today).sort((a, b) => a.expires - b.expires)[0]; figures.count = some.length;
-    if (!some.length) say(next ? `Nothing in the Pantry expires in the next 2 weeks. The first is ${next.name}, on ${weekday(next.expires)}.` : dated.length ? "Nothing in the Pantry expires in the next 2 weeks." : "No food in the Pantry has an expiration date set. A food's row has a place for one.");
+    const some = soon(), next = dated(date => date >= today)[0]; figures.count = some.length;
+    if (!some.length) say(next ? `Nothing in the Pantry expires in the next 2 weeks. The first is ${next.name}, on ${weekday(next.date)}.` : dated(() => true).length ? "Nothing in the Pantry expires in the next 2 weeks." : "No food in the Pantry has an expiration date set. A food's row has a place for one.");
     const use = recipes.filter(one => one.foods.some(item => some.some(food2 => food2.key === kitchen.keyOf(item.name)))); if (use.length) say(`${few(use, 3, one => one.name)} would use ${some.length === 1 ? "it" : "some of them"} up.`);
   }
 
@@ -122,7 +125,7 @@ export function run(details, { way, asked, read, named }) {
     if (close2.length && lines.length < 4) say(`Closest to that: ${few(close2, 2, one => `${one.name} (needs ${list(one.lacks)})`).replace(/, and \d+ more$/, "")}.`);
     if (!foods.length && !can.length) ideas(pantry.filter(one => !out(one)).flatMap(one => ideaFoods(one.name)), "Simple things people make with what's in the Pantry");
     if (!recipes.length) say("You have no recipes in this budget yet. Kitchen, on Home, keeps them, and then I can say which ones the Pantry has enough for.");
-    const use = pantry.filter(one => one.expires && !out(one) && one.expires >= today && one.expires <= addDays(today, 7))[0]; if (use && lines.length < 5) say(`Use ${use.name} first: the expiration date is ${weekday(use.expires)}.`);
+    const use = dated(date => date >= today && date <= addDays(today, 7))[0]; if (use && lines.length < 5) say(`Use ${use.name} first: the expiration date is ${weekday(use.date)}.`);
     if (recipes.length) cards.push({ type: "rows", title: "Your Recipes", rows: [...can, ...close2].slice(0, 12).map(one => ({ name: one.name, note: one.can ? "enough for it" : `needs ${list(one.lacks)}`, amount: null })) });
   }
   // The words IDEAS knows a food by

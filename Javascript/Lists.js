@@ -5,7 +5,7 @@
 //   - The Shopping list also shows, by itself, the Pantry's low foods (at or below their Low At: red), the foods the meals
 //     on the calendar's five weeks are short of (orange), and the ones about to expire, or past their day (orange), each
 //     switch in Settings' Kitchen Settings card (Kitchen.js listLow, listMeals, listExpiring). They're worked out from the
-//     Kitchen's own figures (Kitchen.isLow, Kitchen.shortFoods, Kitchen.expiringToBuy), never kept, so they come off once
+//     Kitchen's own figures (Kitchen.lowFoods, Kitchen.shortFoods, Kitchen.expiringToBuy), never kept, so they come off once
 //     the Pantry has enough.
 //   - An item has a title, and can have a day, reminders (each some days before its day, sent like an entry's: Process
 //     Budget.js listReminders), and a repeat. Its box checks it off and stays checked (item.checked, kept with the
@@ -291,12 +291,8 @@ window.Lists = (() => {
     const set = Kitchen.settings();
     const found = new Map();
     if (set.listLow) {
-      for (const row of kitchenData.pantry) {
-        if (!Kitchen.isLow(row)) continue;
-        const key = Kitchen.foodKey(row[0]);
-        if (found.has(key)) continue;
-        const amount = `${Kitchen.showAmount(row[1] ?? 0)}${row[2] ? ` ${row[2]}` : ""}`;
-        found.set(key, { key, name: row[0], kind: "low", mark: "Low", detail: `${amount} left, low at ${Kitchen.showAmount(row[4])}` });
+      for (const [key, { name, amount, unit, lowAt }] of Kitchen.lowFoods()) {
+        found.set(key, { key, name, kind: "low", mark: "Low", detail: `${Kitchen.showAmount(amount)}${unit ? ` ${unit}` : ""} left, low at ${Kitchen.showAmount(lowAt)}` });
       }
     }
     if (set.listMeals) {

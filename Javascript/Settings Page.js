@@ -330,7 +330,7 @@ async function setReminderKind(key, on) {
 const RECIPE_SWITCHES = [
   { key: "glowDays", label: "Glow days the Pantry is short", detail: "On Home, while the calendar shows Meals: a day whose meals the Pantry doesn't have enough for glows orange (red at its top and orange at its bottom when it's below $0 too)",
     help: [
-      ["How it's worked out: ", "the meals from today on use the Pantry up in order, the soonest first, each food from the Pantry's foods from the top down. A day whose meals it doesn't have enough for glows, so once a food runs out, only the later days that need it do."],
+      ["How it's worked out: ", "the meals from today on use the Pantry up in order, the soonest first, and with several of a food, what expires first goes first. A day whose meals it doesn't have enough for glows, so once a food runs out, only the later days that need it do."],
       ["Names: ", "capitals, a plural (\"eggs\" and \"egg\"), and a food's other names in Your Foods count as the same food."],
       ["Units: ", "weights count together (g, kg, oz, lbs), and so do volumes (tsp, tbsp, cups, ml, liters, quarts, gallons) and counts (blank, each, a dozen). Any other unit only counts with the same unit."],
       ["Without an amount: ", "a meal's food only has to be in the Pantry, and a Pantry food never runs out."]
@@ -352,13 +352,13 @@ const RECIPE_SWITCHES = [
   { key: "useMeals", label: "Use meals from the Pantry", detail: "On a meal's day, its foods come out of the Pantry, never below 0 (each meal once, from today's on). Change Logs can undo it.",
     help: [
       ["When: ", "the first time Prismal Planning opens on or after a meal's day, on a device with this on (starting with the day it's turned on)."],
-      ["How much: ", "each of the meal's foods, from the Pantry's foods from the top down, never below 0. A Pantry food without an amount stays as it is."],
+      ["How much: ", "each of the meal's foods, never below 0. With several of a food, what expires first is used first. A Pantry food without an amount stays as it is."],
       ["Once: ", "the budget keeps the last day it reached, so another device with this on never takes the same meals out again."],
       ["Taking it back: ", "Change Logs lists it, and its Undo puts the amounts back."]
     ] },
   { key: "listLow", label: "Shopping list: low foods", detail: "On the Lists page: the Pantry's foods at or below their Low At go on the Shopping list by themselves, in red",
     help: [
-      ["Low At: ", "the box at a food's left in the Pantry. Once its amount is at or below it, the food is low."],
+      ["Low At: ", "the box at a food's left in the Pantry. Once its amount is at or below it, the food is low. Several of a food, like two brands of milk, share one and count together."],
       ["Off the list: ", "it comes off by itself once the Pantry has more than that again."]
     ] },
   { key: "listMeals", label: "Shopping list: foods the meals need", detail: "On the Lists page: the foods the meals on your calendar's five weeks need more of go on the Shopping list by themselves, in orange",

@@ -95,6 +95,7 @@ const LIMITS = Object.freeze({
   meals: 5000,
   foodName: 60,
   foodUnit: 20,
+  foodLabel: 30,            // What tells two Pantry foods with one name apart (a brand, or a size)
   foodAliases: 20,
   kitchenNotes: 20000,
   foodAmount: 1000000,

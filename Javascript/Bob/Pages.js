@@ -94,15 +94,22 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
   // ---- The kitchen and the lists ----
 
   // { recipes [{ name, foods [{ name, amount (in words) }], can (the Pantry has enough), lacks (the foods it hasn't) }], pantry
-  // [{ name, amount, words ("2 cups"), low, lowAt, expires (a day, or null) }], meals(from, to) [{ title, date, foods }],
+  // [{ name, amount (0 once it's used up, null when it has none), words ("2 cups"), low, lowAt, dates (the days it expires,
+  // soonest first) }], each food once, several of it (brands, sizes, days) together, meals(from, to) [{ title, date, foods }],
   // short(date) (the foods the meals need more of by then: [{ name, date }]), expiring (the ones to buy again because of
   // their day: [names]), settings }
   const kitchen = () => once("kitchen", () => {
     if (typeof Kitchen === "undefined") return null;
-    const { pantry } = Kitchen.data(), foods = pantry.filter(row => row[0] !== "-" && row[0]);
+    const foods = new Map();
+    for (const row of Kitchen.data().pantry) if (row[0] && row[0] !== "-") foods.set(Kitchen.foodKey(row[0]), [...(foods.get(Kitchen.foodKey(row[0])) || []), row]);
+    // (What's used up has no day that matters, unless all of it is)
+    const together = ([key, rows]) => {
+      const left = rows.filter(row => row[1] !== 0), days = [...new Set((left.length ? left : rows).map(row => row[3]).filter(Boolean))].map(day => createSafeMidnight(day, true));
+      return { name: rows[0][0], key, amount: left.length === 0 ? 0 : left.some(row => row[1] === null) ? null : left[0][1], words: Kitchen.togetherWords(rows), low: Kitchen.isLow(rows[0]), lowAt: rows.find(row => typeof row[4] === "number")?.[4] ?? null, dates: days.sort((a, b) => a - b) };
+    };
     return {
       recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: Kitchen.lacking(one.foods).map(food => food[0]) })),
-      pantry: foods.map(row => ({ name: row[0], key: Kitchen.foodKey(row[0]), amount: row[1], words: row[1] === null ? "" : Kitchen.amountWords(row[1], row[2]), low: Kitchen.isLow(row), lowAt: row[4], expires: row[3] ? createSafeMidnight(row[3], true) : null })),
+      pantry: [...foods].map(together),
       keyOf: (name) => Kitchen.foodKey(name),
       meals: (from, to) => Kitchen.mealsBetween(isoOf(from), isoOf(to)).map(({ meal, day }) => ({ title: Kitchen.mealTitle(meal), date: dayOf(day), foods: Kitchen.mealFoods(meal).map(food => food[0]) })),
       short: (date) => [...Kitchen.shortFoods(isoOf(date)).values()].map(one => ({ name: one.name, date: dayOf(one.day) })),

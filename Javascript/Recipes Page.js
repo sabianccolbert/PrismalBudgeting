@@ -47,8 +47,10 @@
     for (const card of CARDS) window.Help.beside(document.querySelector(`#${card}Card > .kitchenCardHead`), card);
     const kitchen = Kitchen.data();
     const open = openCards();
+    // (Several of a food, like two brands of milk, count once)
+    const once = (foods) => new Set(foods.map(food => food.key)).size;
     const counts = {
-      pantry: kitchen.pantry.filter(row => !isSeparatorRow(row)).length,
+      pantry: new Set(kitchen.pantry.filter(row => !isSeparatorRow(row)).map(row => Kitchen.foodKey(row[0]))).size,
       recipes: kitchen.recipes.length,
       foods: kitchen.foods.length
     };
@@ -60,7 +62,7 @@
       document.getElementById(`${card}Count`).textContent = counts[card] > 0 ? String(counts[card]) : "";
     }
     const { expired, soon } = Kitchen.expiringFoods();
-    const dated = [expired.length > 0 ? `${expired.length} expired` : "", soon.length > 0 ? `${soon.length} expiring soon` : ""].filter(Boolean);
+    const dated = [expired.length > 0 ? `${once(expired)} expired` : "", soon.length > 0 ? `${once(soon)} expiring soon` : ""].filter(Boolean);
     if (dated.length > 0) document.getElementById("pantryCount").textContent += ` (${dated.join(", ")})`;
     if (open.pantry) drawPantry();
     if (open.recipes) drawRecipes();
@@ -159,6 +161,8 @@
         tr.classList.toggle("isShort", isShort || (glowExpiring && days !== null && days <= Kitchen.EXPIRES_SOON_DAYS));
         tr.append(shopCell(row, index));
         const title = noTranslate(clippedCell(row[0], "titleCell"));
+        const label = Kitchen.labelOf(row);
+        if (label) title.firstChild.append(" ", el("span", "foodLabel", label));
         if (low) title.append(el("span", "srOnly", ", low"));
         if (isShort) title.append(el("span", "srOnly", ", not enough for the calendar's meals"));
         tr.append(title, noTranslate(cell(Kitchen.showAmount(row[1]), "kitchenAmountCell")), noTranslate(cell(row[2], "unitCell")), expiresCell(row));
@@ -209,7 +213,7 @@
     const shown = typeof row[4] === "number" ? Kitchen.showAmount(row[4]) : "";
     box.value = shown;
     box.disabled = editing === "pantry";
-    box.setAttribute("aria-label", `${row[0]}: low at`);
+    box.setAttribute("aria-label", `${Kitchen.rowName(row)}: low at`);
     // (Typing in it isn't tapping the row, which opens the food)
     box.addEventListener("click", (event) => event.stopPropagation());
     box.addEventListener("keydown", (event) => { if (event.key === "Enter") box.blur(); });
@@ -232,8 +236,8 @@
     return td;
   }
 
-  // A Pantry food's window (index null: a new one): its name, amount, unit, and expiration. Only the name has to be
-  // filled in.
+  // A Pantry food's window (index null: a new one): its name, label, amount, unit, and expiration. Only the name has to be
+  // filled in. While its name is one the Pantry has, a button for each of that name's labels says it's more of that one.
   function openPantryFood(origin, index) {
     const row = index === null ? null : kitchenData.pantry[index];
     BudgetUI.openPanel({
@@ -247,17 +251,37 @@
         const unit = KitchenUI.unitBox(row ? row[2] : "");
         const name = KitchenUI.foodNameBox(row ? row[0] : "", unit, "Food");
         const amount = KitchenUI.amountBox(row ? row[1] : null);
+        const label = BudgetUI.textField({ label: "Label", value: row ? Kitchen.labelOf(row).replace(/^#(?=\d+$)/, "") : "", optional: true, maxLength: MAX_FOOD_LABEL, hint: "Tells it from another food with the same name, like a brand or a size. Left blank, it gets a number. Recipes and the Shopping list count them all as one food." });
+        noTranslate(label.input);
+        const same = el("div", "foodSame");
+        same.setAttribute("role", "group");
+        const offerSame = () => {
+          const labels = Kitchen.labelsFor(name.value, row);
+          same.hidden = labels.length === 0;
+          same.setAttribute("aria-label", `More of the ${name.value.trim()} that's in the Pantry`);
+          same.replaceChildren(el("span", "panelHint", "More of one that's there, with its own expiration day:"), ...labels.map((text) => {
+            const button = noTranslate(el("button", "budgetButton", /^\d+$/.test(text) ? `#${text}` : text));
+            button.type = "button";
+            button.addEventListener("click", () => { label.input.value = text; label.input.focus(); });
+            return button;
+          }));
+        };
+        name.addEventListener("input", offerSame);
+        name.addEventListener("change", offerSame);
+        offerSame();
+        label.el.append(same);
         const expires = BudgetUI.dateField({ label: "Expires", date: row && row[3] ? createSafeMidnight(row[3], true) : null, optional: true, hint: "The Pantry marks it from a week before. Settings' Kitchen Settings can remind you too. Meals still use a food past its day." });
         const buttons = [{ label: row ? "Save" : "Add Food", kind: "primary", type: "submit" }];
         if (row) {
           buttons.push({ label: "Delete", kind: "danger", onClick: () => {
-            if (!window.confirm(`Take ${row[0]} out of the Pantry?`)) return;
+            if (!window.confirm(`Take ${Kitchen.rowName(row)} out of the Pantry?`)) return;
             BudgetUI.submit(panel, () => deleteBudgetRows("pantry", [index]));
           } });
         }
         buttons.push({ label: "Cancel", onClick: () => panel.close() });
         form.append(
           BudgetUI.field("Food", noTranslate(name)),
+          label.el,
           BudgetUI.field("Amount", noTranslate(amount), { optional: true }),
           BudgetUI.field("Unit", noTranslate(unit), { optional: true, hint: "Like lbs, g, cups, or cans." }),
           expires.el,
@@ -268,7 +292,9 @@
           if (!name.value.trim()) return panel.setError("Give the food a name.");
           const day = expires.value();
           if (day === undefined) return panel.setError("Expires isn't a date. Clear it, or pick a day.");
-          BudgetUI.submit(panel, () => Kitchen.savePantryFood({ name: name.value, amount: amount.value, unit: unit.value, expires: day }, index));
+          BudgetUI.submit(panel, () => Kitchen.savePantryFood({ name: name.value, label: label.value(), amount: amount.value, unit: unit.value, expires: day }, index)).then((result) => {
+            if (result.ok && result.joined) toast(`Added to the ${name.value.trim()} that was there: ${result.joined} now.`);
+          });
         });
       }
     });

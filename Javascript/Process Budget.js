@@ -6967,12 +6967,13 @@ function backupPlans(backup) {
   }
 
   // The kitchen (the Kitchen tab and the Meals fractal), a list at a time: recipes and meals by their ids, the Pantry's
-  // rows by food, unit, and expiration (a section by its title), and the foods by name. A meal of the backup's that follows
+  // rows by food, unit, expiration, and label (a number isn't one here: it only says which of two alike; a section goes by
+  // its title), and the foods by name. A meal of the backup's that follows
   // a recipe the budget won't have keeps the recipe's title, foods, and notes as its own. Which days' meals already came
   // out of the Pantry stays the budget's (or the backup's, when it's later), so none come out twice.
   if (backup.kitchen) {
     const theirs = backup.kitchen;
-    const pantryKey = (row) => (String(row[0]).trim() === "-" ? `-|${cleanString(row[1])}` : `${cleanString(row[0])}|${cleanString(row[2])}|${row[3]}`);
+    const pantryKey = (row) => (String(row[0]).trim() === "-" ? `-|${cleanString(row[1])}` : `${cleanString(row[0])}|${cleanString(row[2])}|${row[3]}${row[5] && !/^\d+$/.test(row[5]) ? `|${cleanString(row[5])}` : ""}`);
     const lists = [
       ["recipes", "Recipes", "recipes", (item) => item.id],
       ["meals", "Meal Entries", "meal entries", (item) => item.id],
@@ -7241,7 +7242,8 @@ function saveHolidays(fields) {
 // The budget's recipes, Pantry, meals, and foods are its kitchen table (saved like the rest of the budget, so everyone it's
 // shared with sees them), worked with by Kitchen.js:
 //   pantry:  rows of [name, amount (a number, or null for none), unit, expires (MM/DD/YYYY or ""), low at (a number: it's
-//            low, red, and on the Lists page's Shopping list once its amount is at or below it; or null)]; a section is
+//            low, red, and on the Lists page's Shopping list once its amount is at or below it; or null), and, only when it
+//            has one, its label (what tells it from another with its name, Kitchen.js SEVERAL OF A FOOD)]; a section is
 //            ["-", title, null, "", ""] (ROW_TABLES.pantry). A food saved before Low At, checked as on the shopping list
 //            ("1"), reads as low at its amount then, so it stays on the list.
 //   foods:   rows of [name, unit (the last one used with it), other names ([...])] (ROW_TABLES.foods)
@@ -7265,6 +7267,7 @@ const MAX_FOOD_ROWS = LIMITS.foodRows;
 const MAX_MEALS = LIMITS.meals;
 const MAX_FOOD_NAME = LIMITS.foodName;
 const MAX_FOOD_UNIT = LIMITS.foodUnit;
+const MAX_FOOD_LABEL = LIMITS.foodLabel;
 const MAX_FOOD_ALIASES = LIMITS.foodAliases;
 const MAX_KITCHEN_NOTES = LIMITS.kitchenNotes;
 const MAX_FOOD_AMOUNT = LIMITS.foodAmount;
@@ -7432,7 +7435,9 @@ function normalizeApiKitchen(stored) {
       if (!name) return null;
       const amount = kitchenAmount(row[1]);
       const lowAt = row[4] === "1" ? (amount ?? 0) : typeof row[4] === "number" ? kitchenAmount(row[4]) : null;
-      return [name, amount, kitchenText(row[2], MAX_FOOD_UNIT), kitchenExpires(row[3]), lowAt !== null && lowAt >= 0 ? lowAt : null];
+      // (A row without a label stays five long, as it was before there were labels: Undo compares rows whole)
+      const label = kitchenText(row[5], MAX_FOOD_LABEL);
+      return [name, amount, kitchenText(row[2], MAX_FOOD_UNIT), kitchenExpires(row[3]), lowAt !== null && lowAt >= 0 ? lowAt : null, ...(label ? [label] : [])];
     }).filter(Boolean);
     // (Up to MAX_PANTRY_ROWS foods, and MAX_PANTRY_SECTIONS sections besides)
     let foods = 0;

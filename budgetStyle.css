@@ -8485,6 +8485,31 @@ button.kitchenToggle:focus-visible {
   white-space: normal;
 }
 
+/* What tells a food from another with its name (a brand, a size, or a number): small, so it isn't read as part of the name */
+.foodLabel {
+  margin-left: 0.25em;
+  font-size: 0.75em;
+  font-weight: normal;
+  color: var(--TEXT_DIM);
+}
+
+/* In a food's window, the labels its name has already */
+.foodSame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: 0.4em;
+}
+
+.foodSame[hidden] {
+  display: none;
+}
+
+.foodSame .panelHint {
+  flex-basis: 100%;
+}
+
 /* How soon a food expires, under its day, and the note of them over the Pantry */
 .expiresSoon {
   display: block;

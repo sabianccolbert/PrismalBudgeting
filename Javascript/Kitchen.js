@@ -7,6 +7,8 @@
 //   - The Pantry against the meals: the meals from today on (after the last day that already came out of it) use it up in
 //     order, and a day whose meals it doesn't have enough for is short (walk), which glows orange on Home while this
 //     device's switch is on (Settings' Kitchen Settings card)
+//   - Several of a food: the Pantry can have a name more than once (brands, sizes, expiration days), each with a label;
+//     they're one food to everything else here (labelRows, lowFoods, take)
 //   - Expirations: a food near its day, or past it, glows orange in the Pantry, its day glows on Home, and it goes on the
 //     Shopping list, each with a switch there too (dayNeeds, expiringToBuy)
 //   - A meal's day: with Use Meals From The Pantry on (this device), its foods come out of the Pantry (useMeals)
@@ -63,7 +65,7 @@ window.Kitchen = (() => {
 
   // What's worked out once per change (and again for another kitchen: the budget's once it's in, or one an Undo put back):
   // the foods' names (name, other names -> the food's key), each name's food (foodKey), the Pantry as amounts (stock), the
-  // Pantry's walk, and the days its foods expire (expires)
+  // Pantry's walk, the days its foods expire (expires), its rows' labels (labels), and the foods that are low (low)
   function index() {
     const source = data();
     if (kept.version === version && kept.source === source && kept.usedThrough === source.usedThrough) return kept;
@@ -79,7 +81,7 @@ window.Kitchen = (() => {
         if (key && !keys.has(key)) keys.set(key, nameKey(row[0]));
       }
     }
-    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null, expires: null };
+    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null, expires: null, labels: null, low: null };
     return kept;
   }
 
@@ -232,6 +234,130 @@ window.Kitchen = (() => {
   //#endregion
 
   // =====================================================================
+  // #region SEVERAL OF A FOOD
+  // =====================================================================
+  // The Pantry can have a name more than once: different brands or sizes, told apart by a label (a row's sixth part: a brand,
+  // a size, or a number, which it gets when nothing's typed), and more of the same one, with the same label and another
+  // expiration day. A label is only for telling them apart: recipes, meals, Low At, and the Shopping list count them all
+  // together, as one food.
+
+  const isFood = (row) => !!row && !!row[0] && String(row[0]).trim() !== "-";
+  const isNumberLabel = (label) => /^\d+$/.test(label);
+  const sameLabel = (a, b) => cleanString(a) === cleanString(b);
+
+  // Every Pantry food's label: Map(its row -> its label), each name's rows without one numbered from 1 up, in order (last: a
+  // row just typed, numbered after the ones that were there, whatever its own label is). A name that's there once has only
+  // the label it was given.
+  function labelRows(rows, last = null) {
+    const names = new Map();
+    for (const row of rows) {
+      if (!isFood(row)) continue;
+      const key = nameKey(row[0]);
+      if (!names.has(key)) names.set(key, []);
+      names.get(key).push(row);
+    }
+    const labels = new Map();
+    for (const alike of names.values()) {
+      if (alike.length === 1) {
+        if (alike[0][5]) labels.set(alike[0], alike[0][5]);
+        continue;
+      }
+      const taken = new Set(alike.filter(row => row !== last).map(row => row[5]).filter(Boolean));
+      let next = 1;
+      for (const row of [...alike.filter(row => row !== last), ...alike.filter(row => row === last)]) {
+        let label = row[5];
+        if (!label) {
+          while (taken.has(String(next))) next++;
+          label = String(next);
+          taken.add(label);
+        }
+        labels.set(row, label);
+      }
+    }
+    return labels;
+  }
+
+  // A Pantry row's label as it's shown, in small text after its name: "Great Value", "64 oz", or "#2"; "" for none, or for a
+  // number that tells nothing apart (the only one of its name, or all of them the same one on different days)
+  function labelOf(row) {
+    const known = index();
+    if (!known.labels) {
+      known.labels = labelRows(data().pantry);
+      known.apart = new Map();
+      for (const [each, label] of known.labels) {
+        const key = nameKey(each[0]);
+        known.apart.set(key, (known.apart.get(key) || new Set()).add(cleanString(label)));
+      }
+    }
+    const label = known.labels.get(row);
+    if (!label) return "";
+    if (!isNumberLabel(label)) return label;
+    return known.apart.get(nameKey(row[0])).size > 1 ? `#${label}` : "";
+  }
+
+  // A Pantry row's name with its label, where there's no small text: "Milk (#2)"
+  const rowName = (row) => (labelOf(row) ? `${row[0]} (${labelOf(row)})` : row[0]);
+
+  // The labels the Pantry has for a food's name (or will, once there's another), each once: [label] (but: the row asking)
+  function labelsFor(name, but = null) {
+    const key = nameKey(name);
+    const alike = key ? data().pantry.filter(row => isFood(row) && row !== but && nameKey(row[0]) === key) : [];
+    const labels = alike.length === 1 ? [alike[0][5] || "1"] : [...labelRows(alike).values()];
+    return [...new Map(labels.map(label => [cleanString(label), label])).values()];
+  }
+
+  // An amount in another unit of its kind, to a thousandth (a cup as tablespoons)
+  const inUnit = (amount, from, to) => Math.round(((amount * unitOf(from).factor) / unitOf(to).factor) * 1000) / 1000;
+
+  // What Pantry rows of one food come to together, in words ("3 cartons and 1 gal"): each kind of unit added up, in its first
+  // row's unit, without what's used up (all of it used up is "0 gal"; an amount left blank adds nothing)
+  function togetherWords(rows) {
+    const kinds = new Map();
+    for (const row of rows) {
+      if (row[1] === null || (row[1] === 0 && rows.some(other => other[1] !== 0))) continue;
+      const { group } = unitOf(row[2]);
+      const kind = kinds.get(group);
+      if (kind) kind.amount += inUnit(row[1], row[2], kind.unit);
+      else kinds.set(group, { amount: row[1], unit: row[2] });
+    }
+    return [...kinds.values()].map(kind => amountWords(kind.amount, kind.unit)).join(" and ");
+  }
+
+  // A food's Low At is one for all of it: the row's goes on its others (in their own units; an amount of another kind, like
+  // cartons beside gallons, keeps its own). theirs: a row just added, or changed, takes the others' first.
+  function shareLowAt(row, theirs = false) {
+    const key = foodKey(row[0]);
+    const group = unitOf(row[2]).group;
+    const others = kitchenData.pantry.filter(other => other !== row && isFood(other) && unitOf(other[2]).group === group && foodKey(other[0]) === key);
+    const has = others.find(other => typeof other[4] === "number");
+    if (theirs && has) row[4] = inUnit(has[4], has[2], row[2]);
+    if (theirs && row[4] === null) return;
+    for (const other of others) if (other !== has || !theirs) other[4] = row[4] === null ? null : inUnit(row[4], row[2], other[2]);
+  }
+
+  // The Pantry's low foods, in its order: Map(a food's key -> { name, amount (all of it together), unit, lowAt }). One is low
+  // once all of it, in units of its Low At's kind, is at or below it (no amount counts as 0).
+  function lowFoods() {
+    const known = index();
+    if (known.low) return known.low;
+    known.low = new Map();
+    const totals = new Map();
+    const totalKey = (row) => `${foodKey(row[0])}|${unitOf(row[2]).group}`;
+    for (const row of data().pantry) if (isFood(row)) totals.set(totalKey(row), (totals.get(totalKey(row)) || 0) + (row[1] || 0) * unitOf(row[2]).factor);
+    for (const row of data().pantry) {
+      if (!isFood(row) || typeof row[4] !== "number" || known.low.has(foodKey(row[0]))) continue;
+      const amount = totals.get(totalKey(row)) / unitOf(row[2]).factor;
+      if (amount <= row[4] + NONE_LEFT) known.low.set(foodKey(row[0]), { name: row[0], amount, unit: row[2], lowAt: row[4] });
+    }
+    return known.low;
+  }
+
+  // Is a Pantry row's food low?
+  const isLow = (row) => isFood(row) && lowFoods().has(foodKey(row[0]));
+
+  //#endregion
+
+  // =====================================================================
   // #region THE PANTRY AGAINST THE MEALS
   // =====================================================================
 
@@ -240,7 +366,8 @@ window.Kitchen = (() => {
   const NONE_LEFT = 1e-6;
 
   // The Pantry as amounts to use: Map(a food's key -> [{ unit, amount (in its group's smallest unit; null for one without
-  // an amount, which is never used up), row (its index in the Pantry) }], each food's in the Pantry's order)
+  // an amount, which is never used up), row (its index in the Pantry) }], each food's by its expiration day, the soonest
+  // first, then the ones without a day in the Pantry's order)
   function stockOf(pantry) {
     const stock = new Map();
     pantry.forEach((row, at) => {
@@ -250,6 +377,8 @@ window.Kitchen = (() => {
       if (!stock.has(key)) stock.set(key, []);
       stock.get(key).push({ unit, amount: row[1] === null ? null : row[1] * unit.factor, row: at });
     });
+    const day = (lot) => (pantry[lot.row][3] ? formatToYMD(createSafeMidnight(pantry[lot.row][3], true)) : "9999");
+    for (const lots of stock.values()) if (lots.length > 1 && lots.some(lot => pantry[lot.row][3])) lots.sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : a.row - b.row));
     return stock;
   }
 
@@ -360,15 +489,18 @@ window.Kitchen = (() => {
   }
 
   // The reminders' plan's days from one day through another (YYYY-MM-DD): { day: { meals (true: the Pantry is short
-  // that day), expired (how many of the Pantry's foods expire that day, less any used up), expiring ({ foods: how many
-  // expire in a few days, days: how many days }) } }, only the days with any
+  // that day), expired (how many of the Pantry's foods expire that day, less any used up, each once), expiring ({ foods: how
+  // many expire in a few days, days: how many days }) } }, only the days with any
   function planDays(from, to) {
     const days = {};
     const day = (ymd) => (days[ymd] = days[ymd] || {});
     for (const ymd of walk(to).short) if (ymd >= from && ymd <= to) day(ymd).meals = true;
+    const counted = new Set();
     for (const row of data().pantry) {
-      if (String(row[0]).trim() === "-" || !row[3] || row[1] === 0) continue;
+      if (!isFood(row) || !row[3] || row[1] === 0) continue;
       const ymd = formatToYMD(createSafeMidnight(row[3], true));
+      if (counted.has(`${ymd} ${foodKey(row[0])}`)) continue;
+      counted.add(`${ymd} ${foodKey(row[0])}`);
       if (ymd >= from && ymd <= to) day(ymd).expired = (day(ymd).expired || 0) + 1;
       const ahead = Repeats.plusDays(ymd, -EXPIRES_AHEAD_DAYS);
       if (ahead >= from && ahead <= to) day(ahead).expiring = { foods: (day(ahead).expiring?.foods || 0) + 1, days: EXPIRES_AHEAD_DAYS };
@@ -545,7 +677,8 @@ window.Kitchen = (() => {
   /* ---------- The Pantry ---------- */
 
   // A new food in the Pantry (index null: at its end) or a changed one: fields { name, amount, unit, expires (a Date, or
-  // null for none) }
+  // null for none), label (blank for a number, once there's another with its name) }. The same food with the same label and
+  // the same day is more of what's there: its amount is added to it (joined: that one's name).
   function savePantryFood(fields, index = null) {
     const name = kitchenText(fields.name, MAX_FOOD_NAME);
     return run("🥫 Pantry", `${index === null ? "added" : "changed"} ${name} in the Pantry`, () => {
@@ -556,20 +689,36 @@ window.Kitchen = (() => {
         throw new BudgetInputError(`The Pantry can hold up to ${MAX_PANTRY_ROWS} foods. Delete some first.`);
       }
       const lowAt = fields.lowAt !== undefined ? lowAtAmount(fields.lowAt) : was ? was[4] : null;
-      const row = [foodName(fields.name), foodAmount(fields.amount), kitchenText(fields.unit, MAX_FOOD_UNIT), kitchenExpires(fields.expires), lowAt];
+      const label = fields.label !== undefined ? kitchenText(fields.label, MAX_FOOD_LABEL).replace(/^#(?=\d+$)/, "") : (was && was[5]) || "";
+      const row = [foodName(fields.name), foodAmount(fields.amount), kitchenText(fields.unit, MAX_FOOD_UNIT), kitchenExpires(fields.expires), lowAt, ...(label ? [label] : [])];
       if (was) rows[index] = row;
       else rows.push(row);
+      // (Each with its name keeps the number it's shown with, so taking one out never renumbers the rest)
+      for (const [each, own] of labelRows(rows, row)) if (nameKey(each[0]) === nameKey(row[0])) each[5] = own;
+      shareLowAt(row, fields.lowAt === undefined);
       learnFoods([[row[0], row[1], row[2]]]);
+      const joined = joinTwin(rows, row);
       fits();
-      formEntryRow[3] = `${was ? "Changed" : "Added"}: ${row[0]}`;
+      formEntryRow[3] = `${was ? "Changed" : "Added"}: ${row[0]}${row[5] ? ` (${isNumberLabel(row[5]) ? "#" : ""}${row[5]})` : ""}`;
       formEntryRow[4] = amountWords(row[1], row[2]) ? `Amount: ${amountWords(row[1], row[2])}` : "";
       formEntryRow[5] = row[3] ? `Expires: ${showStoredDate(row[3])}` : "";
-      return {};
+      return joined ? { joined } : {};
     });
   }
 
-  // A Pantry food's Low At (a number, or null for none): once its amount is at or below it, it's low (red, and on the Lists
-  // page's Shopping list). Everyone the budget is shared with sees it.
+  // A row that's the same food, label, and day as another is more of it: its amount goes on that one, and its row comes out.
+  // The other's amount in words, or "" when there isn't one (or their units don't add up: a gallon and a carton stay two).
+  function joinTwin(rows, row) {
+    const twin = rows.find(other => other !== row && isFood(other) && nameKey(other[0]) === nameKey(row[0]) && sameLabel(other[5] || "", row[5] || "") && other[3] === row[3] && unitOf(other[2]).group === unitOf(row[2]).group);
+    if (!twin) return "";
+    if (twin[1] === null || row[1] === null) throw new BudgetInputError(`${row[0]} is in the Pantry already with that label${row[3] ? " and day" : ""}. Change that one, or give this one another label${row[3] ? " or day" : ", or an expiration day"}.`);
+    twin[1] = foodAmount(inUnit(twin[1], twin[2], twin[2]) + inUnit(row[1], row[2], twin[2]));
+    rows.splice(rows.indexOf(row), 1);
+    return amountWords(twin[1], twin[2]);
+  }
+
+  // A Pantry food's Low At (a number, or null for none), for all of that food in the Pantry: once it's all together at or
+  // below it, it's low (red, and on the Lists page's Shopping list). Everyone the budget is shared with sees it.
   function setLowAt(index, value) {
     const row = data().pantry[index];
     const name = row ? row[0] : "";
@@ -578,6 +727,7 @@ window.Kitchen = (() => {
       const now = kitchenData.pantry[index];
       if (!now || String(now[0]).trim() === "-" || now[0] !== name) throw new BudgetInputError("That food isn't in the Pantry anymore.");
       now[4] = lowAt;
+      shareLowAt(now);
       formEntryRow[3] = `Low At: ${name}`;
       formEntryRow[4] = lowAt === null ? "None" : `At or below ${showAmount(lowAt)}${now[2] ? " " + now[2] : ""}`;
       return {};
@@ -591,37 +741,37 @@ window.Kitchen = (() => {
     return amount !== null && amount >= 0 ? amount : null;
   }
 
-  // Is a Pantry food low? Its Low At is set, and its amount (none counts as 0) is at or below it.
-  function isLow(row) {
-    if (!row || String(row[0]).trim() === "-" || typeof row[4] !== "number") return false;
-    return (typeof row[1] === "number" ? row[1] : 0) <= row[4];
-  }
-
   // How many days until a Pantry food expires (0 today, less than 0 once its day passed), or null for one with no day, or
   // that's used up
   function expiresIn(row) {
-    if (!row || String(row[0]).trim() === "-" || !row[3] || row[1] === 0) return null;
+    if (!isFood(row) || !row[3] || row[1] === 0) return null;
     return Repeats.daysBetween(formatToYMD(today), formatToYMD(createSafeMidnight(row[3], true)));
   }
   const expiresWords = (days) => (days < 0 ? "expired" : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`);
 
   // The Pantry's foods past their day, and the ones that expire within EXPIRES_SOON_DAYS, each soonest first: { expired, soon },
-  // each [{ name, days }]
+  // each [{ name (with its label), key (its food's), days }]
   function expiringFoods() {
-    const dated = data().pantry.map(row => ({ name: row[0], days: expiresIn(row) })).filter(food => food.days !== null && food.days <= EXPIRES_SOON_DAYS).sort((a, b) => a.days - b.days);
+    const dated = data().pantry.filter(isFood).map(row => ({ name: rowName(row), key: foodKey(row[0]), days: expiresIn(row) })).filter(food => food.days !== null && food.days <= EXPIRES_SOON_DAYS).sort((a, b) => a.days - b.days);
     return { expired: dated.filter(food => food.days < 0), soon: dated.filter(food => food.days >= 0) };
   }
 
-  // The days the Pantry's foods expire (YYYY-MM-DD -> their names, each once), less any used up, worked out once per change
+  // The days the Pantry's foods expire (YYYY-MM-DD -> their names, each once, with its label unless all of it there expires
+  // that day), less any used up, worked out once per change
   function expireDays() {
     const known = index();
     if (known.expires) return known.expires;
     known.expires = new Map();
-    for (const row of data().pantry) {
-      if (expiresIn(row) === null) continue;
-      const ymd = formatToYMD(createSafeMidnight(row[3], true));
-      const names = known.expires.get(ymd) || [];
-      if (!names.includes(row[0])) known.expires.set(ymd, [...names, row[0]]);
+    const there = new Map();
+    for (const row of data().pantry) if (isFood(row) && row[1] !== 0) there.set(nameKey(row[0]), [...(there.get(nameKey(row[0])) || []), row]);
+    for (const alike of there.values()) {
+      for (const row of alike) {
+        if (expiresIn(row) === null) continue;
+        const ymd = formatToYMD(createSafeMidnight(row[3], true));
+        const names = known.expires.get(ymd) || [];
+        const name = alike.every(other => other[3] === row[3]) ? alike[0][0] : rowName(row);
+        if (!names.includes(name)) known.expires.set(ymd, [...names, name]);
+      }
     }
     return known.expires;
   }
@@ -632,7 +782,7 @@ window.Kitchen = (() => {
   function expiringToBuy() {
     const foods = new Map();
     for (const row of data().pantry) {
-      if (String(row[0]).trim() === "-" || !row[0] || row[1] === 0) continue;
+      if (!isFood(row) || row[1] === 0) continue;
       const key = foodKey(row[0]);
       const days = expiresIn(row) ?? Infinity;
       if (!foods.has(key) || days > foods.get(key).days) foods.set(key, { key, name: row[0], days });
@@ -947,8 +1097,8 @@ window.Kitchen = (() => {
     return mealsBetween(from, last).filter(item => mealView(item.meal).foods.length > 0);
   }
 
-  // Take the meals that are due out of the Pantry (with this device's switch on): each food from the Pantry's foods in
-  // order, as far as there's any, never below 0. Logged as a change of its own.
+  // Take the meals that are due out of the Pantry (with this device's switch on): each food from the one that expires
+  // soonest on, as far as there's any, never below 0. Logged as a change of its own.
   let using = null;
   function useMeals() {
     if (using) return using;
@@ -1021,6 +1171,11 @@ window.Kitchen = (() => {
     savePantryFood,
     setLowAt,
     isLow,
+    lowFoods,
+    labelOf,
+    labelsFor,
+    togetherWords,
+    rowName,
     expiresIn,
     expiresWords,
     expiringFoods,
