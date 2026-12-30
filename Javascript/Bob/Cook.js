@@ -370,7 +370,8 @@ export function cookbook({ RECIPES, FOODS, KINDS, TAGS, MEALS, ALLERGENS, about 
   // What a dish is mostly: its meat, or its first food, so two chicken dinners don't land side by side
   const mainOf = (ids) => ids.find(id => FOODS[id]?.meat && FOODS[id].meat !== "ready") || ids[0] || "";
 
-  // spots: [{ day, meal, want (what this one is asked for, when it's not the plan's request), mine (one of theirs, by its ref) }]
+  // spots: [{ day, meal, want (what this one is asked for, when it's not the plan's request), mine (one of theirs, by its ref), dish (or one of the
+  // book's, by its id) }]
   function plan(request, pantry, { spots, mine = [], had = [] }) {
     const { many } = request, title = (text) => plain(text), own = new Set(mine.map(one => title(one.name)));
     // The recipes that could be in it, for the plan's request or for one day's own. (Theirs first. One of theirs doesn't say its
@@ -389,7 +390,10 @@ export function cookbook({ RECIPES, FOODS, KINDS, TAGS, MEALS, ALLERGENS, about 
     }
     const wanted = from(request).filter(one => spots.some(spot => one.meals.includes(spot.meal))), used = new Map(), times = ({ one }) => used.get(one.name) || 0, share = ({ one }) => one.fit / (one.asks || 1);
     // (A day's own is kept for it: "tacos on tuesday" leaves tacos out of the days around it, unless there's nothing else)
-    const wishes = new Map(spots.filter(spot => spot.want).map(spot => [spot, spot.mine ? from(asked("")).filter(one => one.own?.ref === spot.mine) : from(spot.want).filter(one => one.meals.includes(spot.meal))]));
+    const wishes = new Map(spots.filter(spot => spot.want).map(spot => {
+      const { mine: ref, dish, want: { free, without, not } } = spot, named = ref || dish ? from({ ...asked(""), ...(dish ? { free, without, not } : {}) }).filter(one => (ref ? one.own?.ref === ref : one.recipe?.id === dish)).map(one => ({ ...one, fit: 1, asks: 1 })) : [];
+      return [spot, named.length ? named : from(spot.want).filter(one => one.meals.includes(spot.meal))];
+    }));
     const kept = new Set([...wishes.values()].flatMap(list => { const all = list.filter(one => one.asks && one.fit === one.asks); return all.length < 5 ? all.map(one => one.name) : []; })), saved = ({ one }) => times({ one }) + (kept.has(one.name) ? 1 : 0);
     const lately = new Set(had.map(title)), left = pantry && { ...pantry, covers: pantry.after.covers };
     // How the Pantry stands against one on a day: { missing, check, uses }, each the foods as against has them

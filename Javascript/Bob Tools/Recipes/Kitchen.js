@@ -45,6 +45,8 @@ const SKIPS = "\\b(not|no|skip(ping)?|except( for)?|(all|day|night) but|without|
 const ALL_OF_THEM = /\b(my|our|the|all|every) (\w+ )?(dinners?|lunch(es)?|breakfasts?|suppers?|meals?|nights?)\b/, ALTERNATE = /\b(every (other|second)|alternat(e|ing)) (days?|nights?|evenings?)\b/;
 // How hot, or when it's done
 const HOW_HOT = /\b(temp(erature)?s?|degrees|how hot|safe to eat|cooked (through|enough|all the way)|fully cooked|under ?cooked|(know|tell|sure) (when|if|its|that) .*\b(done|cooked|ready))\b/;
+// Food to use before it goes bad
+const USES_UP = /\b(expir\w*|spoil\w*|(go|goes|going|gone|turn|turning) bad|use (it|them|things|stuff|food)? ?up)\b/;
 const PLANNED = /^\W*((so|hey|hi|ok|okay|bob)\W+)*(whats?|what's|which|when|do (i|we)|did (i|we)|have (i|we)|is|are|show|see)\b(?!.*\b(should|could|can|would)\b)/;
 function plans(said) {
   return !PLANNED.test(said) && (NEW_PLAN.test(said) || /\b(plan(ning)?|map out|prep)\b/.test(said.replace(/\b(meal|menu|food|dinner|lunch|breakfast|weekly|the|my|our|your|a|this|that|any|no) plans?\b/g, " ")));
@@ -58,7 +60,7 @@ const BARE = (request) => !["tags", "not", "meals", "foods", "without", "groups"
 export function run(details, { way: picked2, asked: typed, read, named, found }) {
   // ("Add that one to my recipes" is about the last answer's: what it was asked is looked up again)
   const cook = found?.book || null, wants = cook?.asked(typed), adds = !!wants?.adds && OWN.test(picked2), last = found?.last;
-  const again = adds && !cook.dish(typed) && BARE(wants) && OWN.test(last?.way || "") ? last : null, way = again?.way || picked2, asked = again?.asked || typed, asking = (text) => cook?.asked(details.dates.reduce((words, one) => words.replace(one.said.toLowerCase(), " "), text.toLowerCase())), request = asking(asked); // (none when the book couldn't come)
+  const again = adds && !cook.dish(typed) && BARE(wants) && OWN.test(last?.way || "") ? last : null, way = again?.way || picked2, asked = again?.asked || typed, asking = (text) => cook?.asked(details.dates.reduce((words, one) => words.replace(one.said.toLowerCase(), " "), text.toLowerCase())); let request = asking(asked); // (none when the book couldn't come)
   const said = asked.toLowerCase(), { today, addDays, weekday, day, away, list, few, plural } = read, kitchen = read.kitchen();
   const lines = [], cards = [], offers = [], figures = {}, keeps = [];
   const say = (line) => { if (line && !lines.includes(line)) lines.push(line); };
@@ -83,6 +85,8 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   const known = [...new Set([...whole2, ...rest.map(foodOf).filter(Boolean)])], close = rest.filter(one => !foodOf(one)).map(phrase => [phrase, every.find(name => words(name).length === 1 && read.alike(words(phrase).at(-1), words(name)[0]))]).filter(([, name]) => name);
   const plain = (word) => { const one = word.replace(/^(.*?[a-z]{2})(oes|s)$/, (all, start, end) => start + (end === "oes" ? "o" : "")); return SAME[word] || SAME[one] || one; };
   const unknown = rest.filter(one => !foodOf(one) && !NOT_FOOD.test(one) && words(one).length < 4), SURE = "any|some|enough|out of|low on|more", asFood = (phrase) => new RegExp(`\\b(${new RegExp(`\\b(${SURE})\\b`).test(said) ? SURE : "the|our|of|that|got|have|is|are"})\\s+((${"last|half|box|bag|can|jar|bottle|of|brand|frozen|fresh|canned|specific|little|bit|empty|that|the|our|my|this|jar|tub|pack|kind"})\\s+)*${phrase.replace(/[^\w ]/g, ".")}`).test(said);
+  // ("Do i have any cheese" is about the cheddar)
+  const ofKind = cook && way === "Recipes/Pantry" && !known.length ? pantry.filter(one => request.groups.some(group => cook.is(group, one.name))).map(one => one.name) : []; if (ofKind.length) { known.push(...new Set(ofKind)); unknown.length = 0; }
   const absent = unknown.filter(asFood), asked2 = absent.length ? absent : way === "Recipes/Pantry" ? unknown.slice(0, 1) : [];
   const stockOf = (name) => pantry.find(one => one.key === kitchen.keyOf(name));
 
@@ -91,10 +95,11 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
 
   const picked = named(SECTIONS).map(one => one.id), usual = { "Recipes/What can I make": "make", "Recipes/How to make": "how", "Recipes/Pantry": "pantry", "Recipes/Meals": "meals" }[way] || "pantry";
   let first = picked.length === 1 ? picked[0] : picked.includes(usual) && (usual === "make" || !["low", "expires"].some(id => picked.includes(id))) ? usual : picked[0] || usual;
+  if (usual === "make" && first === "expires" && request && !BARE({ ...request, foods: [], other: [] })) first = "make";
   if (usual === "make" && first === "meals" && !/\b(planned|plan|menu)\b/.test(said)) first = "make";
   if (usual === "pantry" && first === "make" && known.length && !/\b(can (i|we) (make|cook|bake)|recipes?|ideas?)\b/.test(said)) first = "pantry";
   // ("Are we low on rice" is about rice, and "what do i need for tacos" about the recipe)
-  if (picked.includes("buy") || (picked.includes("pantry") && picked.includes("meals") && !known.length)) first = dish ? "dish" : "buy"; else if (["low", "expires", "pantry"].includes(first) && known.length) first = "food"; else if (first === "pantry" && asked2.length) first = "food"; else if (first === "low" && absent.length && /\b(low|out) (on|of) /.test(said)) first = "food"; else if (dish && first !== "meals") first = "dish"; else if (first === "make" && usual === "meals") first = "meals";
+  if (dish && /\b(enough|everything|stuff|ingredients|food) (for|to make) /.test(said)) first = "dish"; else if (picked.includes("buy") || (picked.includes("pantry") && picked.includes("meals") && !known.length)) first = dish ? "dish" : "buy"; else if (["low", "expires", "pantry"].includes(first) && known.length) first = usual === "make" && /\buse\b/.test(said) ? "make" : "food"; else if (first === "pantry" && asked2.length && !dish) first = "food"; else if (first === "low" && absent.length && /\b(low|out) (on|of) /.test(said)) first = "food"; else if (dish && first !== "meals") first = "dish"; else if (first === "make" && usual === "meals") first = "meals";
   if (first !== "dish" && cook && (usual === "how" || (bookDish && ["how", "make"].includes(first)))) first = "how"; else if (first === "how") first = "make";
   // (What to add is from the book, unless it names one they have)
   if (adds) first = dish && (!bookDish || isMine(bookDish.name)) && !request.count && !request.tags.length && !request.meals.length ? "dish" : bookDish || usual === "how" ? "how" : "make";
@@ -107,6 +112,10 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   if (gives && picked2 === "Recipes/Share a recipe") first = "make"; else if (picked2 === "Recipes/Share a recipe" || (!gives && first !== "plan" && /^Recipes\//.test(way) && SHARES.test(said))) first = "share";
   let planned = null, shared = null, wanted = "";
   const hot = cook && first !== "plan" && /^Recipes\//.test(way) && HOW_HOT.test(said) ? cook.heat(request) : []; if (hot.length) first = "done";
+  // ("What can i make with what's expiring": with any of those)
+  if (cook && first === "make" && !known.length && !request.foods.length && USES_UP.test(said)) {
+    const names = soon().filter(one => one.date >= today).map(one => one.name).slice(0, 6), { foods, any } = asking(`recipes with ${names.join(" or ")}`); if (names.length) { known.push(...names); request = { ...request, foods, any }; }
+  }
   const itself = first; ({ done, make, low, expires, meals, buy, pantry: whole, food, dish: recipe, how, plan, share })[first]();
 
   // ---- The Pantry ----
@@ -306,7 +315,7 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   }
   // What one day has by itself, out of the rest of the plan: { base (the words without those), ask (without the days left out
   // too: "no cooking on friday" isn't about no-cook recipes), wishes
-  // [{ date, one (what cook.asked made of it), mine (one of their own recipes, by its name), all (its day's date as details has it) }] }.
+  // [{ date, one (what cook.asked made of it), mine (one of their own recipes, by its name), dish (or one of the book's), all (its day's date as details has it) }] }.
   // "Plan my week with tacos on tuesday and no chicken on friday", or "chicken monday, tacos tuesday, and pasta on wednesday"
   function wishesOf() {
     const found = [], cuts = [], skips = []; let from = 0, before = null;
@@ -323,8 +332,8 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
       // book's Beef Tacos)
       const wish = cook.asked(part), dish2 = cook.dish(part), full = dish2 && !isMine(dish2.name) ? [dish2.name, ...(dish2.also || [])].filter(name => part.includes(name.toLowerCase())).map(name => words(name).length) : [], mine = recipes.filter(item => words(item.name).length >= Math.max(0, ...full) && feeds(item, cook.asked(item.name), wish)).filter(item => words(item.name).filter(word => !/^(and|with|of|the|a)$/.test(word)).every(word => words(part).some(other => read.alike(word, other)))).sort((a, b) => b.name.length - a.name.length)[0] || null;
       // ("Chicken on monday and tuesday": the second's are the first's)
-      const is = mine || !BARE({ ...wish, meals: [], count: null }) ? { wish, mine } : before && /^[\s,&]*(and|or)?\s*(on )?$/.test(part) ? before : null;
-      before = is; if (is) { found.push({ date: read.dayOf(one.from), one: is.wish, mine: is.mine, all: one }); cuts.push([begins, from]); }
+      const is = mine || !BARE({ ...wish, meals: [], count: null }) ? { wish, mine, dish2 } : before && /^[\s,&]*(and|or)?\s*(on )?$/.test(part) ? before : null;
+      before = is; if (is) { found.push({ date: read.dayOf(one.from), one: is.wish, mine: is.mine, dish: is.mine ? null : is.dish2, all: one }); cuts.push([begins, from]); }
     }
     const without = (some) => [...some].sort((a, b) => b[0] - a[0]).reduce((text, [first, last]) => `${text.slice(0, first)} , ${text.slice(last)}`, said), base = without(cuts), whole = A_WEEK.test(base) || /\bnext week\b/.test(base) || ALL_OF_THEM.test(base) || ALTERNATE.test(base) || /\b(\d{1,2}|two|three|four|five|six|seven|ten) (\w+ )?(days|nights|dinners|lunches|breakfasts|meals|weeks)\b/.test(base);
     return found.length && (whole || new Set(found.map(({ one }) => one)).size > 1) ? { base, ask: without([...cuts, ...skips]), wishes: found.map(one => ({ ...one, whole })) } : { base: said, ask: without(skips), wishes: [] };
@@ -354,9 +363,9 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
     const taken = days.flatMap(date => asks.map(meal => [date, meal, has(date, meal)])).filter(([, , title]) => title), spots = days.flatMap(date => asks.filter(meal => !taken.some(([other, kind]) => +other === +date && kind === meal)).map(meal => ({ day: date, meal }))).filter((spot, at, all3) => !each || all3.slice(0, at).filter(one => one.meal === spot.meal).length < each[spot.meal]);
     // (What a day has by itself takes its place, or one of its own beside it when it's another meal: "pancakes on saturday")
     for (const wish of wishes) {
-      const full = wish.mine ? cook.kinds(wish.mine.name) : cook.find({ ...wish.one, meals: [], count: null }, null).list.flatMap(({ recipe }) => recipe.meals), meal = wish.one.meals[0] || asks.find(one => full.includes(one)) || full[0] || asks[0];
+      const full = wish.mine ? cook.kinds(wish.mine.name) : wish.dish ? wish.dish.meals : cook.find({ ...wish.one, meals: [], count: null }, null).list.flatMap(({ recipe }) => recipe.meals), meal = wish.one.meals[0] || asks.find(one => full.includes(one)) || full[0] || asks[0];
       const spot = spots.find(one => +one.day === +wish.date && one.meal === meal), want = { ...wish.one, meals: [], tags: [...new Set([...wish.one.tags, ...request.tags])], without: [...new Set([...wish.one.without, ...request.without])], free: [...new Set([...wish.one.free, ...request.free])], not: [...new Set([...wish.one.not, ...request.not])], many: Math.max(wish.one.many, request.many), haveOnly: request.haveOnly };
-      if (spot) Object.assign(spot, { want, mine: wish.mine?.ref || null }); else if (!has(wish.date, meal) && days.some(date => +date === +wish.date)) spots.push({ day: wish.date, meal, want, mine: wish.mine?.ref || null });
+      if (spot) Object.assign(spot, { want, mine: wish.mine?.ref || null, dish: wish.dish?.id || null }); else if (!has(wish.date, meal) && days.some(date => +date === +wish.date)) spots.push({ day: wish.date, meal, want, mine: wish.mine?.ref || null, dish: wish.dish?.id || null });
     }
     spots.sort((a, b) => a.day - b.day || ORDER.indexOf(a.meal) - ORDER.indexOf(b.meal));
     let kind = many ? "meal" : called[asks[0]]; const counted = (some) => (kind === "lunch" && some !== 1 ? `${some} lunches` : plural(some, kind)), from = wide && spots.length ? spots[0].day : days[0], through = +from === +end ? `on ${weekday(end)}` : `from ${weekday(from)} through ${weekday(end)}`;
