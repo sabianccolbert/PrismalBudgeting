@@ -115,7 +115,7 @@ window.Help = (() => {
         ["✔️ first:", "a recurring entry, like a paycheck or a bill. (✔️ alone is Regular.)"],
         ["➕ first:", "from a spreadsheet or a work calendar you connected. It works like a recurring entry."],
         ["✔️ or ➕ second,", "like ❗️✔️: one you changed for just that day, or one whose day has passed. It stays as it is when the recurring entry changes."],
-        ["A $0.00 one", "marks where a recurring entry was moved or deleted, so it doesn't come back that day."]
+        ["A dimmed one", "marked Negated or Moved is a recurring entry's day you took off or moved, so it doesn't come back that day. Tap it for Restore."]
       )}
         <h5>What Else It Can Show</h5>${list(
         ["Yellow", "is a placeholder: a guess that counts until its day passes, then goes away by itself. A recurring entry can be one too."],

@@ -25,7 +25,7 @@ const LIMITS = Object.freeze({
   startDays: 62,            // Days New Entry's More Start Days can add one entry on at once (its own day among them)
   deviceName: 30,           // Characters in a device's name (Settings' Device Name, Change Logs' Added By)
   dayReminders: 20,         // Entries' reminders on one day
-  placeholderDays: 365,     // Days before or after their day a recurring entry's placeholders can go
+  placeholderDays: 365,     // Days ahead of the current day a recurring entry's placeholders can go
   frequencyCount: 999,      // Every 999 days, weeks, or months at most
   logRows: 1000,            // Change Logs kept (the oldest go first)
   logUndoBytes: 60000,      // One change's record, for Change Logs' Undo

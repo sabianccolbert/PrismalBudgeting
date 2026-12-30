@@ -123,8 +123,8 @@ function endTransform(e) {
   targetEl = null;
 }
 
-// One finger down on the zoomed day: where, and whether its entries are already scrolled all the way to either side
-// (until they are, a sideways swipe scrolls them instead of moving to another day)
+// One finger down on the zoomed day: where, and whether its entries (and a page zoomed in with two fingers) are already
+// all the way to either side (until they are, a sideways swipe moves them instead of going to another day)
 function noteDaySwipe(e) {
   if (daySwipe?.dragging) settleDraggedDay(daySwipe);
   daySwipe = null;
@@ -136,7 +136,8 @@ function noteDaySwipe(e) {
   // when more blocks sit side by side than fit: a finger on them scrolls those first.)
   const scroller = e.target.closest('.dayTimesScroll') || (content && getComputedStyle(content).overflowX !== 'hidden' ? content : null);
   const most = scroller ? scroller.scrollWidth - scroller.clientWidth : 0;
-  daySwipe = { cell, x: touch.clientX, y: touch.clientY, atLeft: !scroller || scroller.scrollLeft <= 1, atRight: !scroller || scroller.scrollLeft >= most - 1, dragging: false, base: '', offset: 0 };
+  const page = pageAtEdges();
+  daySwipe = { cell, x: touch.clientX, y: touch.clientY, atLeft: page.left && (!scroller || scroller.scrollLeft <= 1), atRight: page.right && (!scroller || scroller.scrollLeft >= most - 1), dragging: false, base: '', offset: 0 };
 }
 
 // The finger moving on a phone's zoomed day: once it has gone DAY_DRAG_START_PX, mostly sideways (and the day's lines
@@ -150,7 +151,7 @@ function followDaySwipe(e) {
   if (!swipe.dragging) {
     // Sideways so far: the move stays the day's (it isn't a scroll)
     if (Math.hypot(dx, dy) < DAY_DRAG_START_PX) {
-      if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
+      if (Math.abs(dx) > Math.abs(dy) && (dx < 0 ? swipe.atRight : swipe.atLeft) && e.cancelable) e.preventDefault();
       return true;
     }
     const sideways = Math.abs(dx) >= Math.abs(dy) * 1.5 && (dx < 0 ? swipe.atRight : swipe.atLeft);

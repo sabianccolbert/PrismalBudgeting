@@ -11045,6 +11045,14 @@ const OPENED_DAY = CLASSIC_STYLE ? "a zoomed day" : "an open day"; // What a day
 // without Boot.js asks the device)
 const reducedMotion = () => (window.lessMotion ? window.lessMotion() : window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+// Whether the page is as far as it goes to its left, and to its right. Zoomed in with two fingers, it can move sideways, and
+// a finger moving that way moves the page first, not the day (or an entry's window). A page that isn't is always there.
+function pageAtEdges() {
+  const view = window.visualViewport;
+  if (!view || view.scale <= 1.01) return { left: true, right: true };
+  return { left: view.offsetLeft <= 1, right: view.offsetLeft + view.width >= document.documentElement.clientWidth - 1 };
+}
+
 // 1. A DAY'S CELL
 
 const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
