@@ -95,8 +95,7 @@ function wireElasticTable(table) {
     finishDaySwipe(e);
   });
   table.addEventListener('touchcancel', (e) => {
-    if (daySwipe?.dragging) settleDraggedDay(daySwipe);
-    daySwipe = null;
+    dropDaySwipe();
     finishDayPinch(e, true);
     endTransform(e);
   });
@@ -126,8 +125,7 @@ function endTransform(e) {
 // One finger down on the zoomed day: where, and whether its entries (and a page zoomed in with two fingers) are already
 // all the way to either side (until they are, a sideways swipe moves them instead of going to another day)
 function noteDaySwipe(e) {
-  if (daySwipe?.dragging) settleDraggedDay(daySwipe);
-  daySwipe = null;
+  dropDaySwipe();
   const cell = e.touches.length === 1 ? e.target.closest('td') : null;
   if (!cell || cell !== activeEditCell || cell.classList.contains('isZoomClosing')) return;
   const content = cell.querySelector('.cell-content');
@@ -137,7 +135,21 @@ function noteDaySwipe(e) {
   const scroller = e.target.closest('.dayTimesScroll') || (content && getComputedStyle(content).overflowX !== 'hidden' ? content : null);
   const most = scroller ? scroller.scrollWidth - scroller.clientWidth : 0;
   const page = pageAtEdges();
+  handOnTouch(e.target);
   daySwipe = { cell, x: touch.clientX, y: touch.clientY, atLeft: page.left && (!scroller || scroller.scrollLeft <= 1), atRight: page.right && (!scroller || scroller.scrollLeft >= most - 1), dragging: false, base: '', offset: 0 };
+}
+
+// A line the page draws again under a finger takes the rest of its touch with it (its events go to the line, which isn't on
+// the page anymore), so the swipe hears of them from the line itself
+function handOnTouch(line) {
+  const stop = new AbortController();
+  const handOn = (follow, last) => (e) => {
+    if (!line.isConnected) follow(e);
+    if (last) stop.abort();
+  };
+  line.addEventListener('touchmove', handOn(followDaySwipe), { passive: false, signal: stop.signal });
+  line.addEventListener('touchend', handOn(finishDaySwipe, true), { signal: stop.signal });
+  line.addEventListener('touchcancel', handOn(dropDaySwipe, true), { signal: stop.signal });
 }
 
 // The finger moving on a phone's zoomed day: once it has gone DAY_DRAG_START_PX, mostly sideways (and the day's lines
@@ -146,6 +158,10 @@ function noteDaySwipe(e) {
 function followDaySwipe(e) {
   const swipe = daySwipe;
   if (!swipe || e.touches.length !== 1) return false;
+  if (swipe.cell !== activeEditCell) {
+    daySwipe = null; // (Its day closed, or another is zoomed)
+    return false;
+  }
   const dx = e.touches[0].clientX - swipe.x;
   const dy = e.touches[0].clientY - swipe.y;
   if (!swipe.dragging) {
@@ -159,8 +175,12 @@ function followDaySwipe(e) {
       daySwipe = null; // A scroll, not a swipe
       return false;
     }
-    // (A computer's doubled day, and less motion: no following, the slide just happens when the finger lifts)
-    if (swipe.cell !== activeEditCell || !swipe.cell.classList.contains('is-fullZoom') || reducedMotion()) return false;
+    // (A computer's doubled day, and less motion: no following, the slide just happens when the finger lifts. The move is still
+    // the day's: a browser left to scroll with it ends the touch)
+    if (!swipe.cell.classList.contains('is-fullZoom') || reducedMotion()) {
+      if (e.cancelable) e.preventDefault();
+      return true;
+    }
     swipe.dragging = true;
     swipe.base = swipe.cell.style.transform;
   }
@@ -171,15 +191,22 @@ function followDaySwipe(e) {
   return true;
 }
 
-// A day that followed the finger, but isn't sliding over, goes back to its place
+// A day that followed the finger, but isn't sliding over, goes back to its place (one that closed is in the weeks already)
 function settleDraggedDay(swipe) {
   const cell = swipe.cell;
+  if (cell !== activeEditCell) return;
   cell.style.transform = swipe.base;
-  if (cell !== activeEditCell || !cell.animate || !swipe.offset) return;
+  if (!cell.animate || !swipe.offset) return;
   cell.animate(
     [{ transform: `translateX(${swipe.offset}px) ${swipe.base}` }, { transform: swipe.base }],
     { duration: DAY_SETTLE_MS, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }
   );
+}
+
+// The finger's touch ended without a swipe
+function dropDaySwipe() {
+  if (daySwipe?.dragging) settleDraggedDay(daySwipe);
+  daySwipe = null;
 }
 
 // The finger lifted: a swipe left goes to the next day, and a swipe right to the day before. One that only went a
@@ -187,7 +214,7 @@ function settleDraggedDay(swipe) {
 function finishDaySwipe(e) {
   const swipe = daySwipe;
   daySwipe = null;
-  if (!swipe || e.touches.length > 0 || !e.changedTouches[0]) return;
+  if (!swipe || swipe.cell !== activeEditCell || e.touches.length > 0 || !e.changedTouches[0]) return;
   const dx = e.changedTouches[0].clientX - swipe.x;
   const dy = e.changedTouches[0].clientY - swipe.y;
   const step = dx < 0 ? 1 : -1;
@@ -196,7 +223,7 @@ function finishDaySwipe(e) {
     if (slides) slideToDay(step);
     return;
   }
-  if (slides && swipe.cell === activeEditCell && nextZoomableDay(swipe.cell, step, true)) slideToDay(step, swipe.offset);
+  if (slides && nextZoomableDay(swipe.cell, step, true)) slideToDay(step, swipe.offset);
   else settleDraggedDay(swipe);
 }
 
