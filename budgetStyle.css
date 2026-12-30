@@ -7329,6 +7329,34 @@ html.lightCards {
   margin: 0;
 }
 
+/* The settings for the title being sorted: each one's name beside its choices, on as few lines as fit */
+.sortSettings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45em 1.2em;
+  margin: 0.6em 0;
+}
+
+.sortSetting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35em 0.6em;
+}
+
+.sortSetting .fieldLabel {
+  min-width: 4.7em;
+}
+
+.sortSetting .budgetButton {
+  min-height: 2.1em;
+}
+
+.sortSettings .panelHint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .sortRows {
   max-height: min(22em, 45vh);
   margin: 0.6em 0;
