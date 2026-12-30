@@ -505,8 +505,9 @@ window.Kitchen = (() => {
   // A meal as its window has it, before it's saved (fields and options: saveMeal's), against what the Pantry has left once
   // the meals before it took theirs. see({ at (the food's place in fields.foods, or null for another meal's), food (with the
   // meal's Amount), day, first (is that its first day?), stock (what's left then) }) runs for each food of every meal, in
-  // their days' order, just before it's used. A repeating meal's every time goes through as many days as Home shows, from its next one. Nothing to see: its day
-  // came out of the Pantry already, or something else in the form can't be read yet (a food's row that can't is left out).
+  // their days' order, just before it's used. A repeating meal's every time goes through as many days as Home shows, from
+  // its next one. Nothing to see: its day came out of the Pantry already, or something else in the form can't be read yet
+  // (a food's row that can't is left out).
   function walkMeal(fields, options, see) {
     if (given) return;
     const rows = [];
@@ -981,10 +982,10 @@ window.Kitchen = (() => {
   // A meal as it's kept, from what a form has: fields { title, foods, notes, recipe (the recipe it was filled in from, or
   // null), start (YYYY-MM-DD), repeat ({ count, unit } or null), until (YYYY-MM-DD or null), amount (its Amount: a number
   // more than 0 up to LIMITS.mealAmount, to the hundredth; 1, or left out, keeps none), okay (the names of its foods it's OK
-  // without: okayOf) }. It follows the recipe
-  // while its title, foods, and notes are the recipe's; changed at all, they're its own from then on. keep: { id, skip,
-  // own, from, waiting } to keep. A repeating one lands from its from day (kept), or a new one from its own first day, even
-  // one in the past: its days that passed become meals of their own (settleMeals), like a repeating calendar entry's.
+  // without: okayOf) }. It follows the recipe while its title, foods, and notes are the recipe's; changed at all, they're its
+  // own from then on. keep: { id, skip, own, from, waiting } to keep. A repeating one lands from its from day (kept), or a new
+  // one from its own first day, even one in the past: its days that passed become meals of their own (settleMeals), like a
+  // repeating calendar entry's.
   function mealFrom(fields, keep = {}) {
     const start = kitchenDay(fields.start);
     if (!start) throw new BudgetInputError("Pick the day it's on.");
@@ -1034,7 +1035,8 @@ window.Kitchen = (() => {
   // title, foods, and notes, and the foods it's OK without)
   const ownFrom = (made) => ({ start: made.start, ...(made.recipe ? { recipe: made.recipe } : { title: made.title, foods: made.foods, notes: made.notes }), ...(made.amount ? { amount: made.amount } : {}), ...(made.okay ? { okay: made.okay } : {}) });
 
-  // A repeating meal's days of their own (or with foods marked OK by themselves), moved by as many days as the whole meal (Every time, a new first day)
+  // A repeating meal's days of their own (or with foods marked OK by themselves), moved by as many days as the whole meal
+  // (Every time, a new first day)
   const shiftOwn = (own, moved) => (own ? Object.fromEntries(Object.entries(own).map(([day, kept]) => [Repeats.plusDays(day, moved), kept])) : null);
 
   // The days repeating meals passed become meals of their own (a repeating entry never changes the past; each day before

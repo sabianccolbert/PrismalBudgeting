@@ -333,7 +333,8 @@ const RECIPE_SWITCHES = [
       ["How it's worked out: ", "the meals from today on use the Pantry up in order, the soonest first, and with several of a food, what expires first goes first. A day whose meals it doesn't have enough for glows, so once a food runs out, only the later days that need it do."],
       ["Names: ", "capitals, a plural (\"eggs\" and \"egg\"), and a food's other names in Your Foods count as the same food."],
       ["Units: ", "weights count together (g, kg, oz, lbs), and so do volumes (tsp, tbsp, cups, ml, liters, quarts, gallons) and counts (blank, each, a dozen). Any other unit only counts with the same unit."],
-      ["Without an amount: ", "a meal's food only has to be in the Pantry, and a Pantry food never runs out."]
+      ["Without an amount: ", "a meal's food only has to be in the Pantry, and a Pantry food never runs out."],
+      ["It's OK: ", "a food marked OK in its meal's window is one that meal can go without, so it doesn't make the day glow."]
     ] },
   { key: "glowRecipes", label: "Glow recipes the Pantry can't make", detail: "On the Kitchen tab: a recipe the Pantry doesn't have enough for now glows red",
     help: [["Now: ", "a recipe glows when the Pantry, as it is now, doesn't have enough for all of its foods together. Its window says which ones."]] },
