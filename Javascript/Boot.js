@@ -78,6 +78,7 @@
     "/Javascript/Bob/Pages.js": "2d615b782a",
     "/Javascript/Bob/Reader.js": "a79d2b1a4d",
     "/Javascript/Bob/Ready.js": "1be3d5f4e1",
+    "/Javascript/Bob/Recipes.js": "d54377e06b",
     "/Javascript/Bob/Reference.js": "89101b1f53",
     "/Javascript/Bob/Show.js": "b1604af3e6",
     "/Javascript/Bob/Steps.js": "ab5b17fd79",
