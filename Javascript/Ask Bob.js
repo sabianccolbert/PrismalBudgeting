@@ -566,7 +566,7 @@
     const open = async (from) => {
       const { ready, details } = await files().catch(() => ({}));
       if (!ready || !await ready.kitchen()) return BudgetUI.showToast("The window couldn't open. Check your connection, then try again.", true);
-      const share = (recipe) => KitchenUI.openShare(from, { recipe, cover: details.masked, send: sendRecipe, sent: () => change(one, block, { shared: true }) });
+      const share = (recipe) => KitchenUI.openShare(from, { recipe, cover: details.maskedToShare, send: sendRecipe, sent: () => change(one, block, { shared: true }) });
       const about = !block.shared && block.share.id ? Kitchen.recipeById(block.share.id) : null, mine = Kitchen.recipesInOrder().filter(recipe => !/From Bob's recipe book\.\s*$/.test(recipe.notes));
       if (about || !mine.length) return share(about);
       BudgetUI.openPicker({

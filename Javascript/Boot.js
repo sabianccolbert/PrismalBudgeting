@@ -26,7 +26,7 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Ask Bob.js": "93a039724e",
+    "/Javascript/Ask Bob.js": "ea2033642d",
     "/Javascript/Bob Page.js": "b485d6bf18",
     "/Javascript/Bob Tools/About Bob/Crisis.js": "62f8510a2d",
     "/Javascript/Bob Tools/About Bob/Hello and thanks.js": "a2d9e57aa0",
@@ -73,7 +73,7 @@
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "82cc49763e",
     "/Javascript/Bob/Cook.js": "4f372feb14",
-    "/Javascript/Bob/Details.js": "2e0a38134c",
+    "/Javascript/Bob/Details.js": "8cfb2bd953",
     "/Javascript/Bob/Listen.js": "fbd22caf84",
     "/Javascript/Bob/Matcher.js": "7f2359e7a6",
     "/Javascript/Bob/Pages.js": "40b67053f4",
