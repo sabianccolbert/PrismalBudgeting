@@ -1218,6 +1218,7 @@
     {"page":"home","kind":"how","id":"use-savings","name":"Put money in savings, or pay a card or a loan","text":["move money to savings, transfer to savings, pay my credit card, take money out of savings, make a transfer"]},
     {"page":"home","kind":"how","id":"add-appointment","name":"Add an appointment, a shift, or a birthday","text":["add an appointment, add a birthday, add an event, add a shift, put something on my calendar"]},
     {"page":"home","kind":"how","id":"add-meal","name":"Plan a meal","text":["plan a meal, add a meal, put dinner on the calendar"]},
+    {"page":"home","kind":"how","id":"swap-food","name":"Swap a food a meal is missing, or go without it","text":["substitute a food in a meal, swap an ingredient in a meal, use something else in a meal, a meal is missing a food, make a meal without an ingredient, stop a day from being red for a meal"]},
     {"page":"home","kind":"how","id":"find-entry","name":"Search for an entry","text":["search for something, find an entry, look for a payment, find a purchase"]},
     {"page":"home","kind":"how","id":"undo-change","name":"Undo a change","text":["undo a change, undo something, take back a change, i made a mistake"]},
     {"page":"home","kind":"how","id":"show-entries","name":"See every day's entries without opening them","text":["show entries on the calendar, see all the entries at once, make the calendar bigger"]},

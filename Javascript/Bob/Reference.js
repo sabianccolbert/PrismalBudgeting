@@ -342,6 +342,9 @@ export const SITE = freeze([
       { id: "add-meal", name: "Plan a meal", names: ["plan a meal", "add a meal", "put dinner on the calendar"], read: "how-add-meal", steps: [
         { part: "new-entry", says: "Tap New Entry." }, { part: "entry-kind", says: "Pick Meal at the top, then fill it in, or start from a recipe." },
       ] },
+      { id: "swap-food", name: "Swap a food a meal is missing, or go without it", names: ["substitute a food in a meal", "swap an ingredient in a meal", "use something else in a meal", "a meal is missing a food", "make a meal without an ingredient", "stop a day from being red for a meal"], read: "meal-substitutes", steps: [
+        { part: "calendar", says: "Tap the day the meal's on." }, { part: "entry", says: "Tap the meal. Under a food the Pantry doesn't have, Substitute puts another one in its place, and It's OK goes without it. Then tap Save." },
+      ] },
       { id: "find-entry", name: "Search for an entry", names: ["search for something", "find an entry", "look for a payment", "find a purchase"], read: "how-find-entry", steps: [
         { part: "search", says: "Tap Search." }, { part: "search-box", says: "Type a title, or part of one. What's coming up shows first." },
       ] },
