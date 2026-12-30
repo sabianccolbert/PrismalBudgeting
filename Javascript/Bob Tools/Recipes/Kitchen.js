@@ -40,7 +40,9 @@ const NEW_PLAN = /\b(make|build|create|write|give|need|want|come up with|put tog
 // The week, however it's said, and days by name from one through another
 const A_WEEK = /\b(the|my|our|this|a|one|whole|full|entire|1)( whole| full| entire| coming)? weeks?\b/, NAMED = "(mon|tues|wednes|thurs|fri|satur|sun)days?", DAY_TO_DAY = new RegExp(`\\b${NAMED} ?(through|thru|to|until|till|-) ?${NAMED}\\b`);
 // A day a plan leaves out ("skip friday", "no dinner on friday", "we're eating out friday"), and the day it starts on
-const SKIPS = "\\b(not|no|skip(ping)?|except( for)?|(all|day|night) but|without|minus|besides|leav(e|ing) out|(eat|eating|go|going|dining) out|away)( (on|for|any|the|meals?|dinners?|lunch(es)?|breakfasts?|cooking|plans?|planning))* ", STARTS = "\\b(start(ing)?|begin(ning)?)( (on|from|with))* ", WEEKDAYS = "sunday monday tuesday wednesday thursday friday saturday".split(" "), SKIPPED = new RegExp(`${SKIPS}((${WEEKDAYS.join("|")}|weekend)s?\\b[ ,]*((and|or) )?)+`, "g");
+const SKIPS = "\\b(not|no|skip(ping)?|except( for)?|(all|day|night) but|without|minus|besides|leav(e|ing) out|(eat|eating|go|going|dining|dinner|out to) (out|eat)|away|leftovers?|take ?out|order(ing)? (in|out|pizza|takeout)|busy)( (on|for|any|the|meals?|dinners?|lunch(es)?|breakfasts?|cooking|plans?|planning))* ", STARTS = "\\b(start(ing)?|begin(ning)?)( (on|from|with))* ", WEEKDAYS = "sunday monday tuesday wednesday thursday friday saturday".split(" "), SKIPPED = new RegExp(`${SKIPS}((${WEEKDAYS.join("|")}|weekend)s?\\b[ ,]*((and|or) )?)+`, "g");
+// The dinners of a plan as a whole, beside what one of its days has ("plan my dinners but tacos on tuesday")
+const ALL_OF_THEM = /\b(my|our|the|all|every) (\w+ )?(dinners?|lunch(es)?|breakfasts?|suppers?|meals?|nights?)\b/, ALTERNATE = /\b(every (other|second)|alternat(e|ing)) (days?|nights?|evenings?)\b/;
 const PLANNED = /^\W*((so|hey|hi|ok|okay|bob)\W+)*(whats?|what's|which|when|do (i|we)|did (i|we)|have (i|we)|is|are|show|see)\b(?!.*\b(should|could|can|would)\b)/;
 function plans(said) {
   return !PLANNED.test(said) && (NEW_PLAN.test(said) || /\b(plan(ning)?|map out|prep)\b/.test(said.replace(/\b(meal|menu|food|dinner|lunch|breakfast|weekly|the|my|our|your|a|this|that|any|no) plans?\b/g, " ")));
@@ -54,7 +56,7 @@ const BARE = (request) => !["tags", "not", "meals", "foods", "without", "groups"
 export function run(details, { way: picked2, asked: typed, read, named, found }) {
   // ("Add that one to my recipes" is about the last answer's: what it was asked is looked up again)
   const cook = found?.book || null, wants = cook?.asked(typed), adds = !!wants?.adds && OWN.test(picked2), last = found?.last;
-  const again = adds && !cook.dish(typed) && BARE(wants) && OWN.test(last?.way || "") ? last : null, way = again?.way || picked2, asked = again?.asked || typed, request = cook?.asked(asked); // (none when the book couldn't come)
+  const again = adds && !cook.dish(typed) && BARE(wants) && OWN.test(last?.way || "") ? last : null, way = again?.way || picked2, asked = again?.asked || typed, asking = (text) => cook?.asked(details.dates.reduce((words, one) => words.replace(one.said.toLowerCase(), " "), text.toLowerCase())), request = asking(asked); // (none when the book couldn't come)
   const said = asked.toLowerCase(), { today, addDays, weekday, day, away, list, few, plural } = read, kitchen = read.kitchen();
   const lines = [], cards = [], offers = [], figures = {}, keeps = [];
   const say = (line) => { if (line && !lines.includes(line)) lines.push(line); };
@@ -224,7 +226,7 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   }
   // Whether one of theirs has the foods a request names, or a food of each kind it names
   // (named: a request made of its own name, whose foods it needn't have written in it)
-  function feeds(one, named = { foods: [], groups: [] }) { const every = [...request.foods.filter(id => !named.foods.includes(id)).map(id => one.foods.some(food => isFood(id, food.name))), ...request.groups.filter(group => !named.groups.includes(group)).map(group => one.foods.some(food => cook.is(group, food.name)))]; return request.any && every.length ? every.some(Boolean) : every.every(Boolean); }
+  function feeds(one, named = { foods: [], groups: [] }, wants2 = request) { const every = [...wants2.foods.filter(id => !named.foods.includes(id)).map(id => one.foods.some(food => isFood(id, food.name))), ...wants2.groups.filter(group => !named.groups.includes(group)).map(group => one.foods.some(food => cook.is(group, food.name)))]; return wants2.any && every.length ? every.some(Boolean) : every.every(Boolean); }
   function isFood(id, name) { return [cook.foods[id].name, ...cook.foods[id].also].some(other => kitchen.keyOf(other) === kitchen.keyOf(name) || isIn(other, name)); }
   // One of the book's goes with the answer, ready for the person to keep (unless they have it)
   function keep(recipe, about) { if (!isMine(recipe.name)) keeps.push({ ...cook.toKeep(recipe, stock, request.many), about }); }
@@ -295,30 +297,74 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   // A meal for each day (dinner, unless it says another), from the first day the Pantry still has to cover, a week of them
   // unless it says which days or how many
   function plan() {
+    const { base, ask, wishes } = wishesOf();
+    planOf(ask === said ? request : asking(ask), base, wishes);
+  }
+  // What one day has by itself, out of the rest of the plan: { base (the words without those), ask (without the days left out
+  // too: "no cooking on friday" isn't about no-cook recipes), wishes
+  // [{ date, one (what cook.asked made of it), mine (one of their own recipes, by its name), all (its day's date as details has it) }] }.
+  // "Plan my week with tacos on tuesday and no chicken on friday", or "chicken monday, tacos tuesday, and pasta on wednesday"
+  function wishesOf() {
+    const found = [], cuts = [], skips = []; let from = 0, before = null;
+    for (const one of details.dates) {
+      const at = said.indexOf(one.said.toLowerCase(), from); if (at < 0) continue;
+      let begins = from, part = said.slice(from, at); from = at + one.said.length;
+      const skipped = new RegExp(`${SKIPS}$`).exec(part); if (skipped) skips.push([begins + skipped.index, from]);
+      if (skipped || one.out || !one.from || one.from !== one.to || new RegExp(`${STARTS}$`).test(part)) { before = null; continue; }
+      // (Its words start after a "but", or after the "with" or the comma that follows the whole plan)
+      for (const words of [/^.*\bbut\b/, /^.*\b(weeks?|dinners|lunches|breakfasts|suppers|meals|days|nights|menu)\b[^,;.]*?(\bwith\b|[,;.])/]) { const [first] = words.exec(part) || [""]; begins += first.length; part = part.slice(first.length); }
+      // (What comes before it and names no food is about the whole plan: "plan my week, no dairy, and pizza on friday")
+      for (let piece = /^(.*?)(,| and )/.exec(part); piece; piece = /^(.*?)(,| and )/.exec(part)) { const first = cook.asked(piece[1]); if (first.foods.length || first.names.length || first.groups.length || first.other.length) break; begins += piece[0].length; part = part.slice(piece[0].length); }
+      // (One of theirs by its name, unless the words say more than that: "beef tacos" aren't their Tacos with beans, or the
+      // book's Beef Tacos)
+      const wish = cook.asked(part), dish2 = cook.dish(part), full = dish2 && !isMine(dish2.name) ? [dish2.name, ...(dish2.also || [])].filter(name => part.includes(name.toLowerCase())).map(name => words(name).length) : [], mine = recipes.filter(item => words(item.name).length >= Math.max(0, ...full) && feeds(item, cook.asked(item.name), wish)).filter(item => words(item.name).filter(word => !/^(and|with|of|the|a)$/.test(word)).every(word => words(part).some(other => read.alike(word, other)))).sort((a, b) => b.name.length - a.name.length)[0] || null;
+      // ("Chicken on monday and tuesday": the second's are the first's)
+      const is = mine || !BARE({ ...wish, meals: [], count: null }) ? { wish, mine } : before && /^[\s,&]*(and|or)?\s*(on )?$/.test(part) ? before : null;
+      before = is; if (is) { found.push({ date: read.dayOf(one.from), one: is.wish, mine: is.mine, all: one }); cuts.push([begins, from]); }
+    }
+    const without = (some) => [...some].sort((a, b) => b[0] - a[0]).reduce((text, [first, last]) => `${text.slice(0, first)} , ${text.slice(last)}`, said), base = without(cuts), whole = A_WEEK.test(base) || /\bnext week\b/.test(base) || ALL_OF_THEM.test(base) || ALTERNATE.test(base) || /\b(\d{1,2}|two|three|four|five|six|seven|ten) (\w+ )?(days|nights|dinners|lunches|breakfasts|meals|weeks)\b/.test(base);
+    return found.length && (whole || new Set(found.map(({ one }) => one)).size > 1) ? { base, ask: without([...cuts, ...skips]), wishes: found.map(one => ({ ...one, whole })) } : { base: said, ask: without(skips), wishes: [] };
+  }
+  function planOf(request, said, wishes) {
     const start = kitchen.first, DAILY = /\b(every meal|all (of )?(my |our |the )?meals|(three|3) meals (a|per|each|every) day)\b/, daily = DAILY.test(said), NUMBERS = "two three four five six seven eight nine ten eleven twelve".split(" "), nightly = new RegExp(`(?<before>\\b(in|every) )?\\b(\\d{1,2}|${NUMBERS.join("|")}) (more |full |whole )?(days|nights|evenings|weeks)\\b`).exec(said);
     // (How many days: "3 nights of dinners", "the next 5 days", "2 weeks", or as many as the dinners: "5 dinners")
-    const number = nightly && !nightly.groups.before ? (NUMBERS.indexOf(nightly[3]) + 2 > 1 ? NUMBERS.indexOf(nightly[3]) + 2 : Number(nightly[3])) * (nightly[5] === "weeks" ? 7 : 1) : null, count = number || (daily ? null : request.count), wide = !number && !!count;
-    const asks = daily ? ["breakfast", "lunch", "dinner"] : request.meals.length ? ["breakfast", "lunch", "dinner", "side", "snack", "dessert"].filter(meal => request.meals.includes(meal)) : ["dinner"], many = asks.length > 1;
+    const number = nightly && !nightly.groups.before ? (NUMBERS.indexOf(nightly[3]) + 2 > 1 ? NUMBERS.indexOf(nightly[3]) + 2 : Number(nightly[3])) * (nightly[5] === "weeks" ? 7 : 1) : null, each = !number && !daily ? request.each : null, count = number || (daily ? null : each ? Math.max(...Object.values(each)) : request.count), wide = !number && !!count;
+    const ORDER = ["breakfast", "lunch", "dinner", "side", "snack", "dessert"], asks = daily ? ORDER.slice(0, 3) : request.meals.length ? ORDER.filter(meal => request.meals.includes(meal)) : ["dinner"]; let many = asks.length > 1;
     // (The week is the next 7 days, not what's left of the calendar's. Days by name that have begun are the next ones)
-    const after = (words, one) => new RegExp(`${words}${one.said.toLowerCase().replace(/[^a-z0-9 ]/g, ".")}\\b`).test(said), iso = read.isoOf, long = (wide ? Math.max(count, 7) : count || 7) - 1, usual2 = { from: start, to: addDays(start, wide && !details.dates.length && !A_WEEK.test(said) ? 61 : long) };
-    const dates = details.dates.map(one => (one.out || after(SKIPS, one) ? { ...one, out: true } : one.from && after(STARTS, one) ? { ...one, to: iso(addDays(read.dayOf(one.from), long)) } : one)), asked4 = read.period(dates, usual2, { ahead: true });
+    const after = (words, one) => new RegExp(`${words}${one.said.toLowerCase().replace(/[^a-z0-9 ]/g, ".")}\\b`).test(said), iso = read.isoOf, long = (wide ? Math.max(count, 7) : count || 7) - 1, usual2 = { from: start, to: addDays(start, wide && details.dates.length === wishes.length && !A_WEEK.test(said) ? 61 : long) };
+    const dates = details.dates.filter(one => !wishes.some(wish => wish.whole && wish.all === one)).map(one => (one.out || after(SKIPS, one) ? { ...one, out: true } : one.from && after(STARTS, one) ? { ...one, to: iso(addDays(read.dayOf(one.from), long)) } : one)), asked4 = read.period(dates, usual2, { ahead: true });
     // (A day of the week left out is left out of every week)
     const never = [...said.matchAll(SKIPPED)].flatMap(([words]) => [...WEEKDAYS.flatMap((name, at) => (words.includes(name) ? [at] : [])), ...(words.includes("weekend") ? [0, 6] : [])]), week = asked4.spans.some(span => span.from <= start && span.to >= start) && asked4.spans.every(span => span.to <= addDays(read.later(usual2.to, addDays(start, 6)), 1)) && (number || A_WEEK.test(said)) && !DAY_TO_DAY.test(said), late = DAY_TO_DAY.test(said) && asked4.spans[0].from < start ? 7 : 0;
     const time = { spans: week ? [usual2] : asked4.spans.map(span => ({ from: addDays(span.from, late), to: addDays(span.to, late) })), leaves: (date) => never.includes(date.getDay()) || asked4.leaves(addDays(date, -late)) }, nights = /\b(week ?nights?|week ?days|work ?(days|nights|week)|school (days|nights|week))\b/.test(said), called = { breakfast: "breakfast", lunch: "lunch", dinner: "dinner", side: "side", snack: "snack", dessert: "dessert" };
     const all2 = []; for (const span of time.spans) for (let date = read.later(span.from, start); date <= span.to && all2.length < 62; date = addDays(date, 1)) if (!time.leaves(date) && !(nights && [0, 6].includes(date.getDay())) && !all2.some(other => +other === +date)) all2.push(date);
     // (A day that has a meal for it on the calendar already is left alone, so "4 dinners" are on the first 4 days without one)
-    all2.sort((a, b) => a - b); const on = all2.length ? kitchen.meals(all2[0], all2.at(-1)) : [], has = (date, meal) => on.find(one => +one.date === +date && cook.kinds(one.title).includes(meal))?.title; let open = 0;
-    const days = all2.filter(date => !wide || (open < count && (open += asks.some(meal => !has(date, meal)) ? 1 : 0, true))).slice(0, Math.min((!wide && count) || PLAN_DAYS, PLAN_DAYS)), end = days.at(-1);
+    all2.sort((a, b) => a - b); const on = all2.length ? kitchen.meals(all2[0], all2.at(-1)) : [], has = (date, meal) => on.find(one => +one.date === +date && cook.kinds(one.title).includes(meal))?.title;
+    if (ALTERNATE.test(said)) { const first = +all2[0]; all2.splice(0, all2.length, ...all2.filter(date => Math.round((date - first) / 864e5) % 2 === 0)); }
+    // ("Next week, tacos on friday" is that week's Friday)
+    for (const wish of wishes) { const later2 = addDays(wish.date, 7); if (wish.whole && !all2.some(date => +date === +wish.date) && all2.some(date => +date === +later2)) wish.date = later2; }
+    // (A day with something of its own is one of them, however far off)
+    const wishOn = (date) => wishes.find(wish => +wish.date === +date), open = all2.filter(date => asks.some(meal => !has(date, meal))), picks = each ? asks.flatMap(meal => all2.filter(date => !has(date, meal)).slice(0, each[meal])) : wide ? [...open.filter(wishOn), ...open.filter(date => !wishOn(date))].slice(0, count) : [], last = picks.reduce((most, date) => read.later(most, date), all2[0]);
+    const those = picks.length ? all2.filter(date => picks.includes(date) || (date <= last && asks.some(meal => has(date, meal)))) : all2, days = those.slice(0, Math.min((!picks.length && count) || PLAN_DAYS, PLAN_DAYS)), end = days.at(-1);
     understood = "A meal plan"; figures.count = 0;
     if (!days.length) return say("Those days are over, so there's nothing to plan on them. I can plan from today on.");
-    const taken = days.flatMap(date => asks.map(meal => [date, meal, has(date, meal)])).filter(([, , title]) => title), spots = days.flatMap(date => asks.filter(meal => !taken.some(([other, kind]) => +other === +date && kind === meal)).map(meal => ({ day: date, meal })));
-    const kind = many ? "meal" : called[asks[0]], counted = (some) => (kind === "lunch" && some !== 1 ? `${some} lunches` : plural(some, kind)), from = wide && spots.length ? spots[0].day : days[0], through = +from === +end ? `on ${weekday(end)}` : `from ${weekday(from)} through ${weekday(end)}`;
+    const taken = days.flatMap(date => asks.map(meal => [date, meal, has(date, meal)])).filter(([, , title]) => title), spots = days.flatMap(date => asks.filter(meal => !taken.some(([other, kind]) => +other === +date && kind === meal)).map(meal => ({ day: date, meal }))).filter((spot, at, all3) => !each || all3.slice(0, at).filter(one => one.meal === spot.meal).length < each[spot.meal]);
+    // (What a day has by itself takes its place, or one of its own beside it when it's another meal: "pancakes on saturday")
+    for (const wish of wishes) {
+      const full = wish.mine ? cook.kinds(wish.mine.name) : cook.find({ ...wish.one, meals: [], count: null }, null).list.flatMap(({ recipe }) => recipe.meals), meal = wish.one.meals[0] || asks.find(one => full.includes(one)) || full[0] || asks[0];
+      const spot = spots.find(one => +one.day === +wish.date && one.meal === meal), want = { ...wish.one, meals: [], tags: [...new Set([...wish.one.tags, ...request.tags])], without: [...new Set([...wish.one.without, ...request.without])], free: [...new Set([...wish.one.free, ...request.free])], not: [...new Set([...wish.one.not, ...request.not])], many: Math.max(wish.one.many, request.many), haveOnly: request.haveOnly };
+      if (spot) Object.assign(spot, { want, mine: wish.mine?.ref || null }); else if (!has(wish.date, meal) && days.some(date => +date === +wish.date)) spots.push({ day: wish.date, meal, want, mine: wish.mine?.ref || null });
+    }
+    spots.sort((a, b) => a.day - b.day || ORDER.indexOf(a.meal) - ORDER.indexOf(b.meal));
+    let kind = many ? "meal" : called[asks[0]]; const counted = (some) => (kind === "lunch" && some !== 1 ? `${some} lunches` : plural(some, kind)), from = wide && spots.length ? spots[0].day : days[0], through = +from === +end ? `on ${weekday(end)}` : `from ${weekday(from)} through ${weekday(end)}`;
     understood = capital(`${many ? `${list(asks.map(meal => called[meal]))}, ` : `${counted(spots.length)}, `}${through}`);
+    if (spots.some(one => !asks.includes(one.meal))) { many = true; asks.push(...ORDER.filter(meal => !asks.includes(meal) && spots.some(one => one.meal === meal))); asks.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); kind = "meal"; }
+    if (!spots.length) understood = capital(`${many ? list(asks.map(meal => called[meal])) : days.length === 1 ? kind : kind === "lunch" ? "lunches" : `${kind}s`}, ${through}`);
+    if (!spots.length && days.length === 1) { say(`${weekday(end)} has ${kind === "meal" ? "its meals" : `a ${kind}`} on your calendar already: ${few(taken, 4, ([, , title]) => title)}.`); return say("I can plan other days, like next week, or another meal, like breakfasts."); }
     if (!spots.length) { say(`Every day ${through} has ${kind === "meal" ? "its meals" : `a ${kind}`} on your calendar already: ${few(taken, 4, ([date, , title]) => `${title} on ${weekday(date)}`)}.`); return say("I can plan other days, like next week, or another meal, like breakfasts."); }
     const mine = recipes.map(({ name, ref, rows, notes }) => ({ name, ref, rows, notes })), had = kitchen.meals(addDays(days[0], -7), addDays(end, 7)).map(one => one.title), asked3 = { ...request, meals: [] };
     const made = cook.plan(asked3, stock && { ...stock, after: kitchen.after(end) }, { spots, mine, had }), some = made.meals; figures.count = some.length;
     cantTell();
-    if (request.other.length) say(`My recipe book has nothing with ${list(request.other.slice(0, 3), "or")} in it yet.`);
+    const strange = [...new Set([...request.other, ...wishes.filter(wish => !wish.mine).flatMap(wish => wish.one.other)])]; if (strange.length) say(`My recipe book has nothing with ${list(strange.slice(0, 3), "or")} in it yet.`);
     if (request.haveOnly && (!some.length || !stock)) { figures.count = 0; say(stock ? "The Pantry doesn't have all the food for any recipe I know that fits. I can plan with a few things to buy, if you ask without that." : "The Pantry is empty in this budget, so there's nothing in it to plan with."); return; }
     if (!some.length) { say(request.ownOnly && !recipes.length ? "You have no recipes of your own in this budget yet, so I can't plan from them. Kitchen, on Home, keeps them." : `My recipe book has no ${cook.says({ ...request, meals: asks, many: 1 })} yet, so I can't plan that.`); return; }
     const sort = cook.says({ ...asked3, many: 1 }); understood = capital(`${many ? `${list(asks.map(meal => called[meal]))}, ` : `${counted(some.length)}, `}${through}${sort === "recipes" ? "" : ` (${sort})`}`);
@@ -327,10 +373,11 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
     if (some.length < spots.length) say(request.haveOnly ? `The Pantry only has the food for ${counted(some.length)}, so the other days are open.` : `I found ${counted(some.length)} for ${plural(spots.length, "day")}.`);
     else say(`Here ${some.length === 1 ? "is" : "are"} ${counted(some.length)}, ${through}. ${!stock ? "The Pantry is empty in this budget, so I can't say what you have for them." : ready === some.length ? `The Pantry has the food for ${some.length === 1 ? "it" : "all of them"}.` : ready ? `The Pantry has the food for ${ready} of them.` : `The Pantry is missing something for ${some.length === 1 ? "it" : "each one"}.`}`);
     say("Nothing is on your calendar yet: Look It Over, under this, lets you turn a day off, move it, or change its recipe first.");
-    if (count > PLAN_DAYS || (all2.length > PLAN_DAYS && (!wide || new Set(spots.map(one => +one.day)).size < count))) say(`I plan up to ${PLAN_DAYS} days at a time.`);
+    if (count > PLAN_DAYS || ((picks.length || !count) && those.length > PLAN_DAYS)) say(`I plan up to ${PLAN_DAYS} days at a time.`);
     if (stock && needs2.length) say(`To make ${some.length === 1 ? "it" : "them all"}, you'd need ${few(needs2, 6)}.`);
     if (unsure.length) say(`Check there's enough ${list(unsure.slice(0, 4))}: the Pantry counts ${unsure.length === 1 ? "that" : "those"} in another unit.`);
-    if (taken.length) say(`I left out ${few(taken, 3, ([date, , title]) => `${weekday(date)} (${title})`)}, which ${taken.length === 1 ? "is" : "are"} planned already.`);
+    const left = [...new Set(taken.map(([date, , title]) => `${weekday(date)} (${title})`))]; if (left.length) say(`I left out ${few(left, 3)}, which ${left.length === 1 ? "is" : "are"} planned already.`);
+    const far = some.filter(one => one.close); if (far.length) say(`Nothing I know is all of what you asked for on ${few(far, 3, one => weekday(one.day))}, so ${far.length === 1 ? "that one comes" : "those come"} closest.`);
     const use = some.find(one => one.uses.length); if (use) say(`${use.title}, on ${weekday(use.day)}, uses the ${list([...new Set(use.uses.map(item => item.from))])}, which ${expire(use.uses)} soon.`);
     if (request.free.length) lines.splice(2, 0, `I left out every recipe with ${list(request.free, "or")} in its foods. Labels say what else is in them, so check those too.`);
     if (made.fit < Math.min(made.all, new Set(some.map(one => one.title)).size)) say(`${made.fit ? `Only ${made.fit} of my recipes ${made.fit === 1 ? "is" : "are"} all of what you asked for, so the rest come closest.` : "None of my recipes are all of what you asked for, so these come closest."}`);
