@@ -9932,8 +9932,11 @@ const SAVE_WAIT_MS = 30000;
 const KEEPALIVE_BYTES = 60000; // (Bytes: browsers keep at most 64 KB of these going at once)
 // What ends this sign-in itself, asked for in Settings. The server's answer comes a moment after it's done, so another
 // request refused by then (refusedMeanwhile, its token) waits for that answer: done, it isn't news (Layout.js
-// ENDED_SIGN_IN), and otherwise the page signs out over it.
+// ENDED_SIGN_IN), and otherwise the page signs out over it. This browser's other windows share the sign-in, and one of
+// them refused by then waits too (ENDING_KEY, when it was asked, kept a second past the answer): clearing the sign-in
+// would sign this window out with it, a new password's new one on its way.
 const ENDS_SIGN_IN = /^\/api\/account\/(password|sign-out-everywhere|delete)$/;
+const ENDING_KEY = "prismal_ending_sign_in";
 let endingSignIn = false;
 let refusedMeanwhile = null;
 // A request still on its way when the page is left is cut off by the browser: no failure anyone needs to hear about. The
@@ -9948,7 +9951,10 @@ async function budgetApi(endpoint, payload, save = false) {
   if (!token) return { ok: false, status: 401, data: null };
   const leavesBefore = pageLeaves;
   const ends = ENDS_SIGN_IN.test(endpoint);
-  if (ends) endingSignIn = true;
+  if (ends) {
+    endingSignIn = true;
+    try { localStorage.setItem(ENDING_KEY, String(Date.now())); } catch (e) {}
+  }
   const body = payload === undefined ? undefined : JSON.stringify(payload);
   const stop = save && body !== undefined && typeof AbortController === "function" ? new AbortController() : null;
   const timer = stop ? setTimeout(() => stop.abort(), SAVE_WAIT_MS + Math.round(body.length / 10)) : null;
@@ -9987,6 +9993,8 @@ async function budgetApi(endpoint, payload, save = false) {
     if (timer) clearTimeout(timer);
     if (ends) {
       endingSignIn = false;
+      if (window.ENDED_SIGN_IN === token) setTimeout(() => localStorage.removeItem(ENDING_KEY), 1000);
+      else localStorage.removeItem(ENDING_KEY);
       const refused = refusedMeanwhile;
       refusedMeanwhile = null;
       if (refused) signedOutElsewhere(refused);
@@ -10006,6 +10014,10 @@ function signedOutElsewhere(refused) {
   if (window.ENDED_SIGN_IN && (refused === window.ENDED_SIGN_IN || (!refused && pageIsLeaving()))) return;
   if (endingSignIn) {
     refusedMeanwhile = refused;
+    return;
+  }
+  if (Date.now() - Number(localStorage.getItem(ENDING_KEY) || 0) < SAVE_WAIT_MS) {
+    setTimeout(() => signedOutElsewhere(refused), 500);
     return;
   }
   if (typeof useNewerSignIn === "function" && useNewerSignIn(refused)) return;
