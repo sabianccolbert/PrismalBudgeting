@@ -110,7 +110,7 @@
     "/Javascript/Login.js": "80867d9737",
     "/Javascript/Moves.js": "dc27cbb6ed",
     "/Javascript/Notifications.js": "0cad206366",
-    "/Javascript/Open Day.js": "d31d1d33db",
+    "/Javascript/Open Day.js": "047c2b5a29",
     "/Javascript/Passkeys.js": "5bb712fb48",
     "/Javascript/Process Budget.js": "eebb5597e9",
     "/Javascript/Quick Calendar.js": "c8f6601f8a",

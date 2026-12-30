@@ -274,7 +274,9 @@ function closeZoomedDay(immediate = false) {
   const hadFocus = box.contains(document.activeElement) || document.activeElement === document.body;
   cell.classList.remove('is-editing');
   box.hidden = true;
-  cell.querySelector('.cell-content').replaceChildren();
+  const content = cell.querySelector('.cell-content');
+  content.replaceChildren();
+  content.style.transform = ''; // (A finger may have it partway across)
   showPickedDay();
   afterOpenChange();
   if (immediate) return;
