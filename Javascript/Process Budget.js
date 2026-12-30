@@ -9930,6 +9930,12 @@ const SAVE_WAIT_MS = 30000;
 // so the page signs out (see signedOutElsewhere); a budget that's gone opens the account's own (see budgetIsGone); and a
 // save refused because this account can only look at the budget now loads the page again (reloadForNewerBudget).
 const KEEPALIVE_BYTES = 60000; // (Bytes: browsers keep at most 64 KB of these going at once)
+// What ends this sign-in itself, asked for in Settings. The server's answer comes a moment after it's done, so another
+// request refused by then (refusedMeanwhile, its token) waits for that answer: done, it isn't news (Layout.js
+// ENDED_SIGN_IN), and otherwise the page signs out over it.
+const ENDS_SIGN_IN = /^\/api\/account\/(password|sign-out-everywhere|delete)$/;
+let endingSignIn = false;
+let refusedMeanwhile = null;
 // A request still on its way when the page is left is cut off by the browser: no failure anyone needs to hear about. The
 // page is leaving while a link's slide out runs (Layout.js IS_TRANSITION_ACTIVE), and has left once it's been hidden or
 // asked to unload since the request began (pageLeaves counts those).
@@ -9941,6 +9947,8 @@ async function budgetApi(endpoint, payload, save = false) {
   const token = localStorage.getItem('prismal_jwt');
   if (!token) return { ok: false, status: 401, data: null };
   const leavesBefore = pageLeaves;
+  const ends = ENDS_SIGN_IN.test(endpoint);
+  if (ends) endingSignIn = true;
   const body = payload === undefined ? undefined : JSON.stringify(payload);
   const stop = save && body !== undefined && typeof AbortController === "function" ? new AbortController() : null;
   const timer = stop ? setTimeout(() => stop.abort(), SAVE_WAIT_MS + Math.round(body.length / 10)) : null;
@@ -9962,6 +9970,7 @@ async function budgetApi(endpoint, payload, save = false) {
     try { data = await res.json(); } catch (e) {}
     // (An account near one of the API's limits, like its test notifications: see Limits.fromApi)
     if (data && data.limitNote) Limits.fromApi(data.limitNote);
+    if (ends && res.ok) window.ENDED_SIGN_IN = token;
     if (res.status === 401) signedOutElsewhere(token);
     // (Can Edit was turned off since this page loaded: what it couldn't save never will be)
     if (save && res.status === 403 && data && data.viewOnly) reloadForNewerBudget("refused");
@@ -9976,17 +9985,29 @@ async function budgetApi(endpoint, payload, save = false) {
     return { ok: false, status: 0, data: null };
   } finally {
     if (timer) clearTimeout(timer);
+    if (ends) {
+      endingSignIn = false;
+      const refused = refusedMeanwhile;
+      refusedMeanwhile = null;
+      if (refused) signedOutElsewhere(refused);
+    }
   }
 }
 
 // The session ended on the server (Sign Out Everywhere, a new password on another device, or it ran
 // out), so this page signs out too instead of trying to save again and again. Nothing more is saved
 // (the server would refuse it), and the login page says why. It slides right, like any sign-out.
-// refused: the sign-in (token) the server refused. When this browser has a newer one by now, that one stays.
+// refused: the sign-in (token) the server refused. When this browser has a newer one by now, that one stays. One this page
+// ended itself isn't news (Layout.js ENDED_SIGN_IN, and ENDS_SIGN_IN above), nor is a request made with none as it leaves.
 let signingOut = false;
 function signedOutElsewhere(refused) {
   // (A Snapshot icon's page has no session of its own: whatever login this browser holds is left alone)
   if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || SNAPSHOT_KEY) return;
+  if (window.ENDED_SIGN_IN && (refused === window.ENDED_SIGN_IN || (!refused && pageIsLeaving()))) return;
+  if (endingSignIn) {
+    refusedMeanwhile = refused;
+    return;
+  }
   if (typeof useNewerSignIn === "function" && useNewerSignIn(refused)) return;
   signingOut = true;
   workspaceLoaded = false;
