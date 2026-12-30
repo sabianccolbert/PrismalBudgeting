@@ -3,19 +3,20 @@
 // grow for good.
 //   FOODS    each food once, by its id: { name (as a recipe shows it), also (other names people's Pantries call it), has (its
 //            allergens, of ALLERGENS), meat ("poultry", "ground", "whole", or "fish": how hot it has to get, HEAT;
-//            "ready" for one cooked already, or made from meat) }
+//            "ready" for one cooked already, or made from meat), animal (true for one that's no meat and has no allergen, but
+//            isn't vegan: honey), veg (true for a vegetable), or (ids of foods that do the same job in a recipe) }
 //   RECIPES  { id, name, meals (of MEALS), tags (of TAGS), minutes (all of them, start to finish), wait (minutes more it only
 //            sits, like a night in the fridge), foods [[food's id, amount, unit]], extras (the same, for what's always
 //            optional: seasonings and toppings), steps }
 // To add one: put any food FOODS doesn't have there first, then the recipe at the end of RECIPES, every amount for one
-// person's serving (Bob multiplies it for more). The steps are in our own words and name every food. "Quick", "vegetarian",
-// allergens, and meat's temperature are worked out from the rest (about), never typed. Then run site-tests/bob-recipes.mjs.
+// person's serving (Bob multiplies it for more). The steps are in our own words and name every food. "Quick", "easy",
+// "vegetarian", "vegan", allergens, and meat's temperature are worked out from the rest (about), never typed. Then run site-tests/bob-recipes.mjs.
 
 const freeze = (value) => { if (value && typeof value === "object" && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freeze); } return value; };
 
 export const MEALS = freeze(["breakfast", "lunch", "dinner", "side", "snack", "dessert"]);
-// What somebody can ask for, as many at once as they like (the first two of these are worked out: about)
-export const TAGS = freeze(["quick", "vegetarian", "cheap", "fancy", "comforting", "light", "spicy", "no cook", "one pan"]);
+// What somebody can ask for, as many at once as they like (the first four of these are worked out: about)
+export const TAGS = freeze(["quick", "easy", "vegetarian", "vegan", "cheap", "fancy", "comforting", "light", "spicy", "no cook", "one pan"]);
 export const ALLERGENS = freeze(["milk", "eggs", "fish", "shellfish", "tree nuts", "peanuts", "wheat", "soy", "sesame"]);
 // How hot its middle has to get, by the kind of meat (the USDA's safe temperatures)
 export const HEAT = freeze({
@@ -24,16 +25,16 @@ export const HEAT = freeze({
   whole: "Beef and pork are done at 145°F in the middle, then 3 minutes of rest.",
   fish: "Fish is done at 145°F, or once it flakes easily with a fork."
 });
-const QUICK_MINUTES = 20;
+const QUICK_MINUTES = 20, EASY = { foods: 5, steps: 5, minutes: 30 };
 
 export const FOODS = freeze({
   banana: { name: "Banana", also: ["bananas"] },
   beef: { name: "Beef", also: ["steak", "sirloin", "flank steak", "stew beef", "beef strips"], meat: "whole" },
   bread: { name: "Bread", also: ["sandwich bread", "white bread", "wheat bread", "sourdough", "loaf of bread"], has: ["wheat"] },
-  broccoli: { name: "Broccoli", also: ["broccoli florets", "frozen broccoli"] },
+  broccoli: { name: "Broccoli", also: ["broccoli florets", "frozen broccoli"], veg: true },
   broth: { name: "Broth", also: ["stock", "chicken broth", "vegetable broth", "chicken stock", "vegetable stock", "bouillon"], meat: "ready" },
   butter: { name: "Butter", also: ["salted butter", "unsalted butter"], has: ["milk"] },
-  carrot: { name: "Carrot", also: ["carrots", "baby carrots"] },
+  carrot: { name: "Carrot", also: ["carrots", "baby carrots"], veg: true },
   cheese: { name: "Shredded Cheese", also: ["cheese", "cheddar", "cheddar cheese", "mozzarella", "monterey jack", "mexican cheese"], has: ["milk"] },
   chicken: { name: "Chicken Breast", also: ["chicken", "chicken breasts", "chicken thighs", "chicken tenders"], meat: "poultry" },
   chives: { name: "Chives", also: ["green onion", "green onions", "scallions"] },
@@ -49,11 +50,11 @@ export const FOODS = freeze({
   maplesyrup: { name: "Maple Syrup", also: ["syrup", "pancake syrup"] },
   mayonnaise: { name: "Mayonnaise", also: ["mayo"], has: ["eggs"] },
   milk: { name: "Milk", also: ["whole milk", "2% milk", "skim milk"], has: ["milk"] },
-  mushrooms: { name: "Mushrooms", also: ["button mushrooms", "cremini mushrooms", "baby bella mushrooms"] },
+  mushrooms: { name: "Mushrooms", also: ["button mushrooms", "cremini mushrooms", "baby bella mushrooms"], veg: true },
   nutmeg: { name: "Nutmeg", also: ["ground nutmeg"] },
   oats: { name: "Oats", also: ["rolled oats", "old fashioned oats", "oatmeal"] },
-  oil: { name: "Cooking Oil", also: ["oil", "vegetable oil", "canola oil", "avocado oil"] },
-  oliveoil: { name: "Olive Oil", also: ["extra virgin olive oil", "evoo"] },
+  oil: { name: "Cooking Oil", also: ["oil", "vegetable oil", "canola oil", "avocado oil"], or: ["oliveoil"] },
+  oliveoil: { name: "Olive Oil", also: ["extra virgin olive oil", "evoo"], or: ["oil"] },
   onion: { name: "Onion", also: ["onions", "yellow onion", "white onion", "red onion", "shallot"] },
   paprika: { name: "Paprika", also: ["smoked paprika", "sweet paprika"] },
   parmesan: { name: "Parmesan", also: ["parmesan cheese", "grated parmesan", "pecorino"], has: ["milk"] },
@@ -61,7 +62,7 @@ export const FOODS = freeze({
   peanutbutter: { name: "Peanut Butter", also: ["creamy peanut butter", "crunchy peanut butter"], has: ["peanuts"] },
   pepper: { name: "Black Pepper", also: ["pepper", "ground pepper"] },
   pepperflakes: { name: "Red Pepper Flakes", also: ["chili flakes", "crushed red pepper"] },
-  potato: { name: "Potato", also: ["potatoes", "russet potatoes", "gold potatoes", "red potatoes"] },
+  potato: { name: "Potato", also: ["potatoes", "russet potatoes", "gold potatoes", "red potatoes"], veg: true },
   raisins: { name: "Raisins", also: ["golden raisins"] },
   relish: { name: "Pickle Relish", also: ["relish", "sweet relish", "sweet pickle relish"] },
   rice: { name: "White Rice", also: ["rice", "long grain rice", "jasmine rice", "basmati rice"] },
@@ -74,7 +75,7 @@ export const FOODS = freeze({
   spaghetti: { name: "Spaghetti", also: ["pasta", "noodles", "linguine", "angel hair"], has: ["wheat"] },
   sugar: { name: "Sugar", also: ["white sugar", "granulated sugar"] },
   thyme: { name: "Thyme", also: ["dried thyme", "italian seasoning", "herbes de provence"] },
-  tomato: { name: "Tomato", also: ["tomatoes", "roma tomatoes"] },
+  tomato: { name: "Tomato", also: ["tomatoes", "roma tomatoes"], veg: true },
   tortilla: { name: "Flour Tortilla", also: ["tortilla", "tortillas", "flour tortillas", "burrito tortillas"], has: ["wheat"] },
   tuna: { name: "Canned Tuna", also: ["tuna", "tuna fish", "can of tuna", "albacore tuna"], has: ["fish"], meat: "ready" },
   whitewine: { name: "White Wine", also: ["cooking wine", "dry white wine"] },
@@ -226,13 +227,19 @@ export const RECIPES = freeze([
   }
 ]);
 
-// What's worked out from a recipe: { tags (its own, with quick and vegetarian), allergens (of its foods; extras: of what's
+// What's worked out from a recipe: { tags (its own, with quick, easy, vegetarian, and vegan), allergens (of its foods; extras: of what's
 // only in its extras), heat (what to say of its meat, or "") }
 export function about(recipe) {
   const has = (list) => new Set(list.flatMap(([id]) => FOODS[id].has || []));
-  const inFoods = has(recipe.foods), inExtras = has(recipe.extras), meats = [...recipe.foods, ...recipe.extras].map(([id]) => FOODS[id].meat).filter(Boolean);
+  const every = [...recipe.foods, ...recipe.extras].map(([id]) => FOODS[id]), inFoods = has(recipe.foods), inExtras = has(recipe.extras), meats = every.map(food => food.meat).filter(Boolean);
+  // (Fish sauce and the like have no meat in them to cook, but they're fish)
+  const vegetarian = meats.length === 0 && !every.some(food => (food.has || []).some(one => one === "fish" || one === "shellfish"));
+  const worked = {
+    quick: recipe.minutes <= QUICK_MINUTES && !recipe.wait, easy: recipe.foods.length <= EASY.foods && recipe.steps.length <= EASY.steps && recipe.minutes <= EASY.minutes,
+    vegetarian, vegan: vegetarian && !every.some(food => food.animal || (food.has || []).some(one => one === "milk" || one === "eggs"))
+  };
   return {
-    tags: TAGS.filter(tag => (tag === "quick" ? recipe.minutes <= QUICK_MINUTES && !recipe.wait : tag === "vegetarian" ? meats.length === 0 : recipe.tags.includes(tag))),
+    tags: TAGS.filter(tag => worked[tag] ?? recipe.tags.includes(tag)),
     allergens: ALLERGENS.filter(one => inFoods.has(one)), extras: ALLERGENS.filter(one => inExtras.has(one) && !inFoods.has(one)),
     heat: [...new Set(meats)].map(meat => HEAT[meat]).filter(Boolean).join(" ")
   };

@@ -417,6 +417,16 @@ window.Kitchen = (() => {
     return false;
   }
 
+  // How the Pantry stands against an amount of a food, for a recipe that isn't the person's own, so its units may not be
+  // theirs: "have" (enough, or one kept without an amount), "check" (some is there, in a unit this can't be compared with),
+  // "short" (some, but not enough), or "missing"
+  function covers(name, amount, unit) {
+    const lots = stockToUse().lots(foodKey(name)).filter(lot => lot.amount === null || lot.amount > NONE_LEFT);
+    if (lots.length === 0) return "missing";
+    if (take(stockToUse(), [name, amount, unit])) return "have";
+    return lots.every(lot => lot.unit.group === unitOf(unit).group) ? "short" : "check";
+  }
+
   // The first day whose meals the Pantry still has to cover: today, or tomorrow once today's came out of it
   function walkStart() {
     const first = formatToYMD(today);
@@ -777,15 +787,17 @@ window.Kitchen = (() => {
   }
 
   // The foods to buy again because of their day (the Shopping list's): each past it or within EXPIRES_SOON_DAYS of it, by
-  // when the last of it in the Pantry expires, soonest first: [{ key, name, days }]. One the Pantry also has more of that
-  // lasts longer, or has no day, isn't one.
+  // when the last of it in the Pantry expires, soonest first: [{ key, name (as its first row has it), days }]. One the Pantry
+  // also has more of that lasts longer, or has no day, isn't one.
   function expiringToBuy() {
-    const foods = new Map();
+    const foods = new Map(), names = new Map();
     for (const row of data().pantry) {
-      if (!isFood(row) || row[1] === 0) continue;
+      if (!isFood(row)) continue;
       const key = foodKey(row[0]);
+      if (!names.has(key)) names.set(key, row[0]);
+      if (row[1] === 0) continue;
       const days = expiresIn(row) ?? Infinity;
-      if (!foods.has(key) || days > foods.get(key).days) foods.set(key, { key, name: row[0], days });
+      if (!foods.has(key) || days > foods.get(key).days) foods.set(key, { key, name: names.get(key), days });
     }
     return [...foods.values()].filter(food => food.days <= EXPIRES_SOON_DAYS).sort((a, b) => a.days - b.days);
   }
@@ -1175,6 +1187,7 @@ window.Kitchen = (() => {
     labelOf,
     labelsFor,
     togetherWords,
+    covers,
     rowName,
     expiresIn,
     expiresWords,

@@ -93,9 +93,9 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
 
   // ---- The kitchen and the lists ----
 
-  // { recipes [{ name, foods [{ name, amount (in words) }], can (the Pantry has enough), lacks (the foods it hasn't) }], pantry
+  // { recipes [{ name, notes, foods [{ name, amount (in words) }], can (the Pantry has enough), lacks (the foods it hasn't) }], pantry
   // [{ name, amount (0 once it's used up, null when it has none), words ("2 cups"), low, lowAt, dates (the days it expires,
-  // soonest first) }], each food once, several of it (brands, sizes, days) together, meals(from, to) [{ title, date, foods }],
+  // soonest first) }], each food once, several of it (brands, sizes, days) together, covers(name, amount, unit) (Kitchen.js's), meals(from, to) [{ title, date, foods }],
   // short(date) (the foods the meals need more of by then: [{ name, date }]), expiring (the ones to buy again because of
   // their day: [names]), settings }
   const kitchen = () => once("kitchen", () => {
@@ -108,9 +108,10 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
       return { name: rows[0][0], key, amount: left.length === 0 ? 0 : left.some(row => row[1] === null) ? null : left[0][1], words: Kitchen.togetherWords(rows), low: Kitchen.isLow(rows[0]), lowAt: rows.find(row => typeof row[4] === "number")?.[4] ?? null, dates: days.sort((a, b) => a - b) };
     };
     return {
-      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: Kitchen.lacking(one.foods).map(food => food[0]) })),
+      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, notes: one.notes || "", foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: Kitchen.lacking(one.foods).map(food => food[0]) })),
       pantry: [...foods].map(together),
       keyOf: (name) => Kitchen.foodKey(name),
+      covers: (name, amount, unit) => Kitchen.covers(name, amount, unit),
       meals: (from, to) => Kitchen.mealsBetween(isoOf(from), isoOf(to)).map(({ meal, day }) => ({ title: Kitchen.mealTitle(meal), date: dayOf(day), foods: Kitchen.mealFoods(meal).map(food => food[0]) })),
       short: (date) => [...Kitchen.shortFoods(isoOf(date)).values()].map(one => ({ name: one.name, date: dayOf(one.day) })),
       expiring: Kitchen.expiringToBuy().map(one => one.name),
@@ -124,7 +125,7 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
     return (typeof kitchenData !== "undefined" && kitchenData?.lists?.groups || []).flatMap(group => group.lists.map(one => ({
       name: one.name, group: group.name, ref: JSON.stringify([String(group.id), String(one.id), one.name]),
       items: one.items.map(item => ({ title: item.title, date: item.day ? createSafeMidnight(item.day, true) : null, checked: !!item.checked, repeats: !!item.repeat })).filter(item => !(item.repeats && item.date > end)),
-      kitchen: group.id === LISTS_SHOPPING && one.id === LISTS_SHOPPING ? [...new Map(needs.map(name => [own.keyOf(name), name])).values()] : []
+      kitchen: group.id === LISTS_SHOPPING && one.id === LISTS_SHOPPING ? needs.filter((name, at) => needs.findIndex(other => own.keyOf(other) === own.keyOf(name)) === at) : []
     })));
   });
 

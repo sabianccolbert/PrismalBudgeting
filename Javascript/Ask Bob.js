@@ -52,7 +52,7 @@
     "Home/Coming up": "What's Coming Up", "Home/Compare": "Compare Two Times", "Home/Biggest": "The Biggest Ones", "Home/Usual spending": "What's Usual", "Bob/Bob's tips": "A Check-Up", "Bob/Tracker": "The Tracker", "Equity/Equity": "An Account's Balance",
     "Accrual Calculator/Gems": "Your Gems", "Business/Business": "How The Business Did", "How It Works/Site words": "One Of The Site's Words", "How It Works/Site trouble": "Something Isn't Working", "Recurring Entries/Recurring": "Your Recurring Entries",
     "Can't do/Change something": "Changing Something", "Can't do/Advice": "Help Deciding", "Can't do/Do my taxes": "Doing Your Taxes", "About Bob/What can you do": "What I Can Do", "About Bob/Who is Bob": "Who I Am", "About Bob/Ideas": "Sharing An Idea",
-    "Lists/List items": "What's On A List", "Recipes/Pantry": "What's In The Pantry", "Recipes/Meals": "The Meals Planned", "Money basics/Calculator": "Some Math", "Money basics/Growth": "What It Grows To", "Page guides/Changing an icon": "Changing A Home Screen Icon"
+    "Lists/List items": "What's On A List", "Recipes/Pantry": "What's In The Pantry", "Recipes/How to make": "How To Make Something", "Recipes/Meals": "The Meals Planned", "Money basics/Calculator": "Some Math", "Money basics/Growth": "What It Grows To", "Page guides/Changing an icon": "Changing A Home Screen Icon"
   };
   // And what to say of it under its name, where the index's own words aren't for the person
   const DOES = {
@@ -401,7 +401,7 @@
     [/^Accrual Calculator\//, "That's from your gems in the Accrual Calculator, with the same math it uses."],
     [/^Business\//, "I added up this budget's entries by the business types they're set to."],
     [/^Taxes\//, "Those are the figures the Taxes page uses. It checks them against the tax agencies' own pages."],
-    [/^Recipes\//, "That's from your Pantry, your recipes, and the meals you've planned."],
+    [/^Recipes\//, "That's from your Pantry, your recipes, the meals you've planned, and my own recipe book."],
     [/^Lists\//, "That's what's on your lists right now."],
     [/^Change Logs\//, "That's from Change Logs, which keeps each change with its time and its device."],
     [/^Money basics\/(Loans|Saving|Calculator|Date math)$/, "That's plain math with the figures you gave me."],
@@ -598,9 +598,15 @@
 
   // ---- Cards ----
 
-  // An answer's card: one of Snapshot's (drawn by the page's own code), a list of entries, or a list of figures
+  // An answer's card: one of Snapshot's (drawn by the page's own code), a list of entries, a list of figures, or steps
   function drawCard(one, wanted) {
     const box = el("div", "askCard");
+    if (wanted.steps) {
+      const list = el("ol", "askSteps");
+      list.append(...wanted.steps.map(step => el("li", "", step)));
+      box.append(cardHead(wanted.title), list);
+      return box;
+    }
     if (wanted.entries || wanted.rows) {
       box.append(cardHead(wanted.title), wanted.entries ? entryTable(wanted.entries.slice(0, SHOWN_ROWS)) : rowTable(wanted.rows));
       if (wanted.entries && wanted.entries.length > SHOWN_ROWS) {

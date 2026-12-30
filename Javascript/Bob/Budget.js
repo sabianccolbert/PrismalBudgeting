@@ -12,7 +12,8 @@
 //   understood  what he took the question to mean, with the days he used
 //   text        six lines at most: what was asked first, then what's near it
 //   cards       up to three: { type, ref } is one of Snapshot's, { type: "entries", title, entries } a list of entries, and
-//               { type: "rows", title, rows: [{ name, amount, note }] } a list of figures (amount may be null)
+//               { type: "rows", title, rows: [{ name, amount, note }] } a list of figures (amount may be null, or words, like
+//               "1/2 cup"), and { type: "steps", title, steps } how to do something, in order
 //   offers      the sections next to it, up to four, each a button: [{ says, way, section, asks }] (says: the button's words;
 //               way: any tool's; section: one of the way's own, if any; asks: the question it stands for, read like any other)
 //   figures     the numbers in it, for a follow-up and for the tests

@@ -5678,6 +5678,20 @@ html.lessMotion .calculatorForm.prismFlash {
   white-space: nowrap;
 }
 
+/* How to do something, a step at a time */
+.askSteps {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.askSteps li {
+  padding: 0.3em 0;
+}
+
+.askSteps li::marker {
+  color: var(--TEXT_DIM);
+}
+
 /* His download, over the box */
 .askSetup {
   display: grid;
