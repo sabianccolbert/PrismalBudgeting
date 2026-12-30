@@ -2803,7 +2803,7 @@ const BudgetUI = (() => {
 
   // A window over the form it's opened from, to pick one of a list: New Entry's Prisms and Shards, and a meal's Recipes,
   // so all three look the same. A search box is its first line, then a button for each. items: [{ title, detail (a
-  // second line, or none), color (its edge, or none), isPlaceholder (yellow), isShort (orange) }]; onPick(item) runs
+  // second line, or none), color (its edge, or none), isPlaceholder (yellow), isShort (red) }]; onPick(item) runs
   // once one is tapped, after the window closes. empty: what it says with none at all. add: { label, hint, run } for a
   // button that saves one more from the form it was opened from (New Entry's Add Prism and Add Shard): run resolves to
   // { message } (said once the window closes) or { error } (said in the window).

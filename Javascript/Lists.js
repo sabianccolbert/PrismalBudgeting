@@ -3,7 +3,7 @@
 // so everyone the budget is shared with sees them, and every change is a step for Undo like the kitchen's.
 //   - Groups, each with its lists, each with its items. The Shopping group and its Shopping list are always there.
 //   - The Shopping list also shows, by itself, the Pantry's low foods (at or below their Low At: red), the foods the meals
-//     on the calendar's five weeks are short of (orange), and the ones about to expire, or past their day (orange), each
+//     on the calendar's five weeks are short of (red), and the ones about to expire, or past their day (orange), each
 //     switch in Settings' Kitchen Settings card (Kitchen.js listLow, listMeals, listExpiring). They're worked out from the
 //     Kitchen's own figures (Kitchen.lowFoods, Kitchen.shortFoods, Kitchen.expiringToBuy), never kept, so they come off once
 //     the Pantry has enough.
@@ -284,7 +284,7 @@ window.Lists = (() => {
   }
 
   // What the Shopping list shows from the kitchen, by itself: [{ key, name, kind ("low": at or below its Low At, red;
-  // "short": the meals need more, orange; "expiring": near its expiration day, or past it, orange), mark (the word at its
+  // "short": the meals need more, red; "expiring": near its expiration day, or past it, orange), mark (the word at its
   // left), detail }]. Each food is there once, as the first of those it is.
   function fromKitchen() {
     if (!window.Kitchen) return [];
@@ -534,7 +534,7 @@ window.Lists = (() => {
     return li;
   }
 
-  // One the kitchen puts on the Shopping list: red (low) or orange (the meals need more, or it's about to expire) at its
+  // One the kitchen puts on the Shopping list: red (low, or the meals need more) or orange (it's about to expire) at its
   // left, like the Pantry's rows; tapping it goes to the Pantry, where it's changed
   function kitchenRow(food) {
     const li = el("li", `listItem kitchenItem ${{ low: "isLow", short: "isShort", expiring: "isExpiring" }[food.kind]}`);

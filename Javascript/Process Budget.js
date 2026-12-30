@@ -11073,7 +11073,7 @@ function labelDay(cell, date, cellText) {
   if (!content) return;
   const lines = String(cellText ?? '').split('\n').slice(1).map(text => readLine(text)).filter(line => !line.blank && !line.system);
   const inBank = readInBank(cellText);
-  const looks = [['isReminded', ' An entry on it has a reminder.'], ['isNegative', ' It ends below $0.'], ['isMealShort', window.Kitchen ? window.Kitchen.dayWords(date) : ''], ['isUnsure', ' It has a placeholder.']];
+  const looks = [['isReminded', ' An entry on it has a reminder.'], ['isNegative', ' It ends below $0.'], ['isMealShort', window.Kitchen ? window.Kitchen.dayWords(date) : ''], ['isExpiring', window.Kitchen ? window.Kitchen.dayWords(date) : ''], ['isUnsure', ' It has a placeholder.']];
   content.dataset.label = `${LONG_WEEKDAYS[date.getDay()]} ${showDate(date)}${date.getTime() === today.getTime() ? ', today' : ''}. ${inBank === null ? '' : `In Bank ${formatMoney(inBank)}. `}${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}.${looks.filter(([name]) => cell.classList.contains(name)).map(([, words]) => words).join('')}`;
   updateDayAccess(cell);
 }
@@ -11104,16 +11104,18 @@ function updateDayAccess(cell) {
 }
 
 // What a day needs looked at, and when it is, on its cell (or List Mode's section for it): today, a day before today, red
-// for ending below $0, orange for a meal the Pantry doesn't have enough for or a food in it that expires (isMealShort:
-// Kitchen.js dayNeeds says which), yellow for a placeholder, and the yellow bar of a reminder that hasn't been seen (from
-// today on). text: the day as its budget stores it.
+// for ending below $0, a red corner for a meal the Pantry doesn't have enough for (isMealShort) or an orange one for a food
+// in it that expires (isExpiring; Kitchen.js dayGlows says which), yellow for a placeholder, and the yellow bar of a
+// reminder that hasn't been seen (from today on). text: the day as its budget stores it.
 function markDay(el, date, text) {
   // (A day isn't red while the calendar shows only calendar entries: its In Bank is hidden then)
   const money = !(window.Fractals && window.Fractals.view() === 'calendar');
   el.classList.toggle('isToday', date.getTime() === today.getTime());
   el.classList.toggle('isPast', date < today);
   el.classList.toggle('isNegative', money && dayBelowZero(text, date));
-  el.classList.toggle('isMealShort', !!window.Kitchen && window.Kitchen.dayGlows(date));
+  const kitchen = window.Kitchen ? window.Kitchen.dayGlows(date) : '';
+  el.classList.toggle('isMealShort', kitchen === 'short');
+  el.classList.toggle('isExpiring', kitchen === 'expiring');
   el.classList.toggle('isReminded', money && remindedToday().has(date.getTime()));
   el.classList.toggle('isUnsure', money && String(text ?? '').split('\n').slice(1).some(line => {
     const read = readLine(line);

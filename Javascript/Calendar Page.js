@@ -80,7 +80,7 @@ document.addEventListener("reminders:ok", (event) => {
   BudgetUI.refreshReminderSquares();
 });
 
-// Settings' Kitchen Settings switches (on this device, or in another tab) change which days glow orange
+// Settings' Kitchen Settings switches (on this device, or in another tab) change which days glow red or orange
 document.addEventListener("kitchen:settings", () => {
   if (!workspaceLoaded) return;
   renderCalendar();

@@ -5,7 +5,7 @@
 //   - Units: grams, ounces, pounds, and the rest of mass go together, cups, spoons, liters, and the rest of volume, and a
 //     count (blank, each, dozen); any other unit only with itself (unitOf)
 //   - The Pantry against the meals: the meals from today on (after the last day that already came out of it) use it up in
-//     order, and a day whose meals it doesn't have enough for is short (walk), which glows orange on Home while this
+//     order, and a day whose meals it doesn't have enough for is short (walk), which glows red on Home while this
 //     device's switch is on (Settings' Kitchen Settings card)
 //   - Several of a food: the Pantry can have a name more than once (brands, sizes, expiration days), each with a label;
 //     they're one food to everything else here (labelRows, lowFoods, take)
@@ -524,7 +524,7 @@ window.Kitchen = (() => {
   // #region THIS DEVICE'S SETTINGS
   // =====================================================================
   // Settings' Kitchen Settings card (each on to start, until it's turned off on the device): glowDays (Home's days the Pantry is
-  // short on glow orange, while Meals shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab),
+  // short on glow red, while Meals shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab),
   // glowPantry (the Pantry's foods the calendar's meals run short of glow), glowExpiring (the Pantry's foods near their
   // expiration day, or past it, glow, and so do Home's days they expire on), useMeals (a meal's foods come out of the
   // Pantry on its day, from useSince: the day it was turned on, or first read on), and the Lists page's Shopping list
@@ -568,7 +568,7 @@ window.Kitchen = (() => {
     document.dispatchEvent(new CustomEvent("kitchen:settings"));
   });
 
-  // What a day of Home's calendar glows orange for, while the calendar shows Meals, each with its switch: { short (the
+  // What a day of Home's calendar glows for, while the calendar shows Meals, each with its switch: { short (the
   // Pantry doesn't have enough for its meals), expires (the names of the Pantry's foods that expire on it, from today on) },
   // or null for neither. Never on the Quick Calendar page, which doesn't see the Pantry. Whether Meals shows is read once,
   // until what the calendar shows changes, not for every day drawn.
@@ -584,7 +584,11 @@ window.Kitchen = (() => {
     const expires = (glowExpiring && date >= today && expireDays().get(formatToYMD(date))) || [];
     return short || expires.length > 0 ? { short, expires } : null;
   }
-  const dayGlows = (date) => dayNeeds(date) !== null;
+  // How it glows: "short" (red, whatever else it needs), "expiring" (orange), or "" for not at all
+  function dayGlows(date) {
+    const needs = dayNeeds(date);
+    return !needs ? "" : needs.short ? "short" : "expiring";
+  }
 
   // And in words, after a day's others for a screen reader (Process Budget.js labelDay): "" when it doesn't glow
   function dayWords(date) {

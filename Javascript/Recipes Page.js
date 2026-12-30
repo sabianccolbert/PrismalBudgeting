@@ -7,8 +7,9 @@
 //   - Your Foods: each food used, with the unit used last and its other names; Edit moves and deletes, with Select All
 // The tables and their Edit mode are Budget Pages.js's (buildRowTable), which draws this page like the menu data pages
 // (PAGE_RENDERERS.recipes). Undo and Redo are Home's (Budget UI.js: the same steps). The windows are Kitchen UI.js's, and
-// the changes Kitchen.js's. With Settings' switches on, the Pantry's foods the calendar's meals run short of glow orange,
-// and so do the ones near their expiration day (or past it) and the recipes the Pantry can't make now.
+// the changes Kitchen.js's. With Settings' switches on, the Pantry's foods the calendar's meals run short of glow red,
+// and so do the recipes the Pantry can't make now. The foods near their expiration day (or past it) glow orange, unless
+// they're red.
 
 (() => {
   "use strict";
@@ -156,9 +157,11 @@
       renderEntry(tr, row, index) {
         const isShort = short.has(Kitchen.foodKey(row[0]));
         const low = Kitchen.isLow(row);
+        // (Red, for not having enough, comes before the orange of one that's about to expire)
         const days = Kitchen.expiresIn(row);
         tr.classList.toggle("isShopping", low);
-        tr.classList.toggle("isShort", isShort || (glowExpiring && days !== null && days <= Kitchen.EXPIRES_SOON_DAYS));
+        tr.classList.toggle("isShort", isShort);
+        tr.classList.toggle("isExpiring", !low && !isShort && glowExpiring && days !== null && days <= Kitchen.EXPIRES_SOON_DAYS);
         tr.append(shopCell(row, index));
         const title = noTranslate(clippedCell(row[0], "titleCell"));
         const label = Kitchen.labelOf(row);

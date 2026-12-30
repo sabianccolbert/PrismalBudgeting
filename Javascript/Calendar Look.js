@@ -683,7 +683,7 @@ window.CalendarLook = (() => {
     }
     if (glass.cell === cell) return;
     glass.cell = cell;
-    glass.box.className = `dayGlass ${["isToday", "isNegative", "isMealShort", "isReminded", "isUnsure"].filter(name => cell.classList.contains(name)).join(" ")}`;
+    glass.box.className = `dayGlass ${["isToday", "isNegative", "isMealShort", "isExpiring", "isReminded", "isUnsure"].filter(name => cell.classList.contains(name)).join(" ")}`;
     const lines = [...cell.querySelector(".cell-content").children].filter(node => !node.matches(".dayTop, .dayMarks")).map(node => node.cloneNode(true));
     glass.box.replaceChildren(...lines);
     const area = cell.getBoundingClientRect();
@@ -756,7 +756,8 @@ window.CalendarLook = (() => {
     ["isToday", () => el("b", "", "9"), "Today, in the theme's color"],
     ["isReminded", () => window.Icons.mark("bell"), "A reminder, until you've seen it"],
     ["isNegative", null, "The day ends below $0"],
-    ["isMealShort", null, "The Pantry is short for a meal, or a food in it expires"],
+    ["isMealShort", null, "The Pantry doesn't have enough for a meal"],
+    ["isExpiring", null, "A food in the Pantry expires"],
     ["isUnsure", null, "A placeholder: expected, not known yet"]
   ];
   function marksKey() {

@@ -272,7 +272,7 @@ const REMINDER_KINDS = [
 const KITCHEN_KINDS = ["meals", "expired"];
 // The Kitchen Settings card's ? for each of its reminders
 const KITCHEN_REMINDER_HELP = {
-  meals: [["When: ", "on a day whose meals the Pantry won't have enough for, worked out the same way as the days that glow orange."], ["Whose: ", "your account's, the same switch as the Reminders card's, so it comes on every device you get reminders on."]],
+  meals: [["When: ", "on a day whose meals the Pantry won't have enough for, worked out the same way as the days with a red corner."], ["Whose: ", "your account's, the same switch as the Reminders card's, so it comes on every device you get reminders on."]],
   expired: [["When: ", "3 days before a food in the Pantry expires, and again on the day (its expiration day, in the Pantry). A food that's used up is left out."], ["Without it: ", "the Kitchen tab's Pantry still shows what expires within a week, and what's past its day."]]
 };
 function renderReminderCard() {
@@ -328,25 +328,26 @@ async function setReminderKind(key, on) {
 // Settings' Kitchen Settings card: this device's own switches (Kitchen.js settings, each on to start), and the account's two
 // kitchen reminders (the Reminders card's own switches for them, shown here too, once they're in)
 const RECIPE_SWITCHES = [
-  { key: "glowDays", label: "Glow days the Pantry is short", detail: "On Home, while the calendar shows Meals: a day whose meals the Pantry doesn't have enough for glows orange (red at its top and orange at its bottom when it's below $0 too)",
+  { key: "glowDays", label: "Glow days the Pantry is short", detail: "On Home, while the calendar shows Meals: a day whose meals the Pantry doesn't have enough for glows red from its top left corner",
     help: [
       ["How it's worked out: ", "the meals from today on use the Pantry up in order, the soonest first, and with several of a food, what expires first goes first. A day whose meals it doesn't have enough for glows, so once a food runs out, only the later days that need it do."],
       ["Names: ", "capitals, a plural (\"eggs\" and \"egg\"), and a food's other names in Your Foods count as the same food."],
       ["Units: ", "weights count together (g, kg, oz, lbs), and so do volumes (tsp, tbsp, cups, ml, liters, quarts, gallons) and counts (blank, each, a dozen). Any other unit only counts with the same unit."],
       ["Without an amount: ", "a meal's food only has to be in the Pantry, and a Pantry food never runs out."]
     ] },
-  { key: "glowRecipes", label: "Glow recipes the Pantry can't make", detail: "On the Kitchen tab: a recipe the Pantry doesn't have enough for now glows orange",
+  { key: "glowRecipes", label: "Glow recipes the Pantry can't make", detail: "On the Kitchen tab: a recipe the Pantry doesn't have enough for now glows red",
     help: [["Now: ", "a recipe glows when the Pantry, as it is now, doesn't have enough for all of its foods together. Its window says which ones."]] },
-  { key: "glowPantry", label: "Glow foods the meals run short of", detail: "In the Pantry: a food the meals on your calendar's five weeks need more of glows orange",
+  { key: "glowPantry", label: "Glow foods the meals run short of", detail: "In the Pantry: a food the meals on your calendar's five weeks need more of glows red",
     help: [
       ["Which foods: ", "the ones the meals from today through the end of your calendar's five weeks need more of than the Pantry will have when they come."],
-      ["Low too: ", "a food at or below its Low At is red, so one that's both is red on its left and orange on its right."],
+      ["Low too: ", "a food at or below its Low At is red with this on or off."],
       ["Not in the Pantry at all: ", "a note under the Pantry names the foods the meals need that it doesn't have."]
     ] },
-  { key: "glowExpiring", label: "Glow foods that expire soon", detail: "In the Pantry: a food that expires within a week, or already has, glows orange. On Home, while the calendar shows Meals: the day it expires glows orange too.",
+  { key: "glowExpiring", label: "Glow foods that expire soon", detail: "In the Pantry: a food that expires within a week, or already has, glows orange. On Home, while the calendar shows Meals: the day it expires glows orange from its top left corner.",
     help: [
       ["Which foods: ", "the Pantry's foods with an expiration day. One that's used up (an amount of 0) doesn't count."],
       ["On Home: ", "only today and later days glow. Open one to see which foods expire on it."],
+      ["Red comes first: ", "a food or a day that's also short of what the meals need is red."],
       ["Off: ", "the Pantry still says how soon each food expires, under its day."]
     ] },
   { key: "useMeals", label: "Use meals from the Pantry", detail: "On a meal's day, its foods come out of the Pantry, never below 0 (each meal once, from today's on). Change Logs can undo it.",
@@ -361,7 +362,7 @@ const RECIPE_SWITCHES = [
       ["Low At: ", "the box at a food's left in the Pantry. Once its amount is at or below it, the food is low. Several of a food, like two brands of milk, share one and count together."],
       ["Off the list: ", "it comes off by itself once the Pantry has more than that again."]
     ] },
-  { key: "listMeals", label: "Shopping list: foods the meals need", detail: "On the Lists page: the foods the meals on your calendar's five weeks need more of go on the Shopping list by themselves, in orange",
+  { key: "listMeals", label: "Shopping list: foods the meals need", detail: "On the Lists page: the foods the meals on your calendar's five weeks need more of go on the Shopping list by themselves, in red",
     help: [
       ["Which foods: ", "the same ones \"Glow foods the meals run short of\" finds, and the ones the Pantry doesn't have at all, with how much more the meals need when that's known."],
       ["Off the list: ", "it comes off by itself once the Pantry has enough."]

@@ -140,7 +140,7 @@ window.KitchenUI = (() => {
 
   // The recipes in order, under a box that searches their titles. onOpen(recipe, button): a recipe's row was tapped;
   // onAdd(recipe, button), when given: its + (on the row's right). With Settings' Glow Recipes switch on, a recipe the
-  // Pantry can't make now glows orange. draw() draws it again (after a change).
+  // Pantry can't make now glows red. draw() draws it again (after a change).
   function recipeList({ onOpen, onAdd = null, label = "Recipes" }) {
     const box = el("div", "recipeSearch");
     const search = el("input", "textInput recipeSearchBox");

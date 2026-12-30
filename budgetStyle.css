@@ -8322,47 +8322,36 @@ button.snapshotChoice:focus-visible {
  *  THE KITCHEN: RECIPES, THE PANTRY, AND MEALS (Recipes Page.js, Kitchen UI.js, Kitchen.js)
  *========================================*/
 
-/* The orange of what the Pantry is short of, the red of the shopping list, and both on one day (red at its top, orange
-   at its bottom); light cards' versions are at the end */
+/* The kitchen's two colors. Red: there isn't enough (a food at its Low At, one the meals need more of, a recipe the Pantry
+   can't make, a day short for its meals). Orange: it's about to expire, or has. What's both is red. On a day, they glow
+   from its top left corner. Light cards' versions are at the end. */
 :root {
-  --MEAL_DAY_FILL: linear-gradient(180deg, rgba(150, 70, 0, 0.72) 0%, rgba(150, 70, 0, 0) 50%);
-  --MEAL_DAY_SOLID: linear-gradient(180deg, rgb(106, 50, 4), rgb(46, 22, 2));
-  --MEAL_DAY_EDGE: rgba(255, 150, 40, 0.8);
-  --RED_ORANGE_DAY_FILL: linear-gradient(180deg, rgba(122, 14, 48, 0.78) 0%, rgba(150, 70, 0, 0.72) 100%);
-  --RED_ORANGE_DAY_SOLID: linear-gradient(180deg, rgb(112, 12, 44), rgb(106, 50, 4));
-  --SHOP_ROW_FILL: rgba(255, 60, 80, 0.22);
-  --SHOP_ROW_EDGE: rgba(255, 80, 100, 0.9);
-  --SHORT_ROW_FILL: rgba(255, 140, 30, 0.22);
-  --SHORT_ROW_EDGE: rgba(255, 150, 40, 0.9);
-  --SHORT_GLOW: rgba(255, 150, 40, 0.45);
-  --SHORT_TEXT: #ffb366;
+  --SHORT_CORNER: rgba(255, 50, 75, 0.72);
+  --SHORT_ROW_FILL: rgba(255, 60, 80, 0.22);
+  --SHORT_ROW_EDGE: rgba(255, 80, 100, 0.9);
+  --SHORT_GLOW: rgba(255, 80, 100, 0.45);
+  --SHORT_TEXT: #ff9aa5;
+  --EXPIRE_CORNER: rgba(255, 140, 30, 0.6);
+  --EXPIRE_ROW_FILL: rgba(255, 140, 30, 0.22);
+  --EXPIRE_ROW_EDGE: rgba(255, 150, 40, 0.9);
 }
 
 /* A day with an entry that has reminders glows yellow (Calendar Page.js, remindedToday: from when they're set until its
    day passes, unless the entry's OK stopped it): a yellow edge and glow on any day, and a yellow fill on one that isn't
-   red or orange already (light cards' versions are at the end). */
+   red already (light cards' versions are at the end). */
 :root {
   --REMIND_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.5) 0%, rgba(200, 170, 0, 0) 55%);
   --REMIND_DAY_EDGE: rgba(255, 220, 60, 0.95);
   --REMIND_DAY_GLOW: rgba(255, 220, 60, 0.55);
 }
 
-/* Yellow with the other colors: yellow at the top left, orange at the top right, and red along the bottom. Yellow and
-   orange: yellow on the left, orange on the right. Yellow and red: yellow at the top, red at the bottom. Solid while
-   it's zoomed or magnified, like every colored day. */
-/* (The solid yellow is no lighter than the solid orange, and darkens toward the bottom like it, so every theme's words
-   stay readable on a zoomed day; a lighter yellow put Spooky's words at 3.9:1) */
+/* Yellow and red: yellow at the top, red at the bottom. Solid while it's zoomed or magnified, like every colored day. (The
+   solid yellow darkens toward the bottom, so every theme's words stay readable on a zoomed day; a lighter yellow put
+   Spooky's words at 3.9:1) */
 :root {
   --REMIND_DAY_SOLID: linear-gradient(180deg, rgb(72, 58, 3), rgb(36, 29, 2));
-  --YELLOW_ORANGE_DAY_FILL: linear-gradient(90deg, rgba(200, 170, 0, 0.55) 0%, rgba(150, 70, 0, 0.72) 100%);
-  --YELLOW_ORANGE_DAY_SOLID: linear-gradient(180deg, rgba(30, 20, 2, 0) 40%, rgba(30, 20, 2, 0.6) 100%),
-    linear-gradient(90deg, rgb(72, 58, 3), rgb(106, 50, 4));
   --YELLOW_RED_DAY_FILL: linear-gradient(180deg, rgba(200, 170, 0, 0.55) 0%, rgba(122, 14, 48, 0.78) 100%);
   --YELLOW_RED_DAY_SOLID: linear-gradient(180deg, rgb(72, 58, 3), rgb(112, 12, 44));
-  --THREE_DAY_FILL: linear-gradient(180deg, rgba(122, 14, 48, 0) 35%, rgba(122, 14, 48, 0.88) 100%),
-    linear-gradient(90deg, rgba(200, 170, 0, 0.6) 0%, rgba(150, 70, 0, 0.75) 100%);
-  --THREE_DAY_SOLID: linear-gradient(180deg, rgba(112, 12, 44, 0) 35%, rgb(112, 12, 44) 100%),
-    linear-gradient(90deg, rgb(72, 58, 3), rgb(106, 50, 4));
 }
 
 /* The Kitchen tab's cards: each heading is a button that opens and closes it, with how many it has and an arrow. The
@@ -8545,8 +8534,8 @@ button.kitchenToggle:focus-visible {
   text-align: left;
   text-decoration: none;
   color: var(--TEXT_BRIGHT);
-  background: var(--SHORT_ROW_FILL);
-  box-shadow: inset 3px 0 0 var(--SHORT_ROW_EDGE);
+  background: var(--EXPIRE_ROW_FILL);
+  box-shadow: inset 3px 0 0 var(--EXPIRE_ROW_EDGE);
 }
 
 .expiresLine:hover:where(.hasMouse *),
@@ -8554,8 +8543,8 @@ button.kitchenToggle:focus-visible {
   text-decoration: underline;
 }
 
-/* The Pantry: each food's Low At box at its left; a low food (its amount at or below it) is red, one the calendar's meals
-   run short of or that's about to expire orange, and one that's both red on its left and orange on its right */
+/* The Pantry: each food's Low At box at its left; a low food (its amount at or below it) is red, and so is one the
+   calendar's meals run short of. One that's about to expire is orange, unless it's red already. */
 .pantryTable .shopCell {
   width: 3.6em;
   text-align: center;
@@ -8590,7 +8579,7 @@ button.kitchenToggle:focus-visible {
 }
 
 .dataTable.pantryTable tr.isShopping input.lowAtBox {
-  border-color: var(--SHOP_ROW_EDGE);
+  border-color: var(--SHORT_ROW_EDGE);
 }
 
 /* Touch screens: 16px at least, or iPhones zoom in on a box when it's tapped (the Lists page's box to add an item too) */
@@ -8607,32 +8596,20 @@ button.kitchenToggle:focus-visible {
   white-space: nowrap;
 }
 
-.dataTable.pantryTable tr.isShopping td {
-  background: var(--SHOP_ROW_FILL);
-}
-
-.dataTable.pantryTable tr.isShort td {
+.dataTable.pantryTable tr:is(.isShopping, .isShort) td {
   background: var(--SHORT_ROW_FILL);
 }
 
-.dataTable.pantryTable tr.isShopping.isShort td:nth-child(-n+2) {
-  background: var(--SHOP_ROW_FILL);
-}
-
-.dataTable.pantryTable tr.isShopping.isShort td:nth-child(3) {
-  background: linear-gradient(90deg, var(--SHOP_ROW_FILL), var(--SHORT_ROW_FILL));
-}
-
-.dataTable.pantryTable tr.isShopping td:first-child {
-  box-shadow: inset 3px 0 0 var(--SHOP_ROW_EDGE);
-}
-
-.dataTable.pantryTable tr.isShort:not(.isShopping) td:first-child {
+.dataTable.pantryTable tr:is(.isShopping, .isShort) td:first-child {
   box-shadow: inset 3px 0 0 var(--SHORT_ROW_EDGE);
 }
 
-.dataTable.pantryTable tr.isShort td:last-child {
-  box-shadow: inset -3px 0 0 var(--SHORT_ROW_EDGE);
+.dataTable.pantryTable tr.isExpiring td {
+  background: var(--EXPIRE_ROW_FILL);
+}
+
+.dataTable.pantryTable tr.isExpiring td:first-child {
+  box-shadow: inset 3px 0 0 var(--EXPIRE_ROW_EDGE);
 }
 
 .foodsTable .aliasesCell {
@@ -8640,7 +8617,7 @@ button.kitchenToggle:focus-visible {
   color: var(--TEXT_DIM);
 }
 
-/* The recipe list: a search box as its first line, then each recipe (a recipe the Pantry can't make now glows orange),
+/* The recipe list: a search box as its first line, then each recipe (a recipe the Pantry can't make now glows red),
    with its + on its right */
 .recipeSearch {
   display: flex;
@@ -9122,27 +9099,20 @@ button.foodRemove {
 
 /* Light cards (themes.css gives html lightCards): the same colors, light */
 html.lightCards {
-  --MEAL_DAY_FILL: linear-gradient(180deg, #ffedd5, #fff7ed);
-  --MEAL_DAY_SOLID: linear-gradient(180deg, #ffedd5, #fff7ed);
-  --MEAL_DAY_EDGE: rgba(234, 88, 12, 0.65);
-  --RED_ORANGE_DAY_FILL: linear-gradient(180deg, #fee2e2, #ffedd5);
-  --RED_ORANGE_DAY_SOLID: linear-gradient(180deg, #fee2e2, #ffedd5);
-  --SHOP_ROW_FILL: rgba(220, 38, 38, 0.12);
-  --SHOP_ROW_EDGE: rgba(220, 38, 38, 0.7);
-  --SHORT_ROW_FILL: rgba(234, 88, 12, 0.14);
-  --SHORT_ROW_EDGE: rgba(234, 88, 12, 0.75);
-  --SHORT_GLOW: rgba(234, 88, 12, 0.3);
-  --SHORT_TEXT: #9a3412;
+  --SHORT_CORNER: rgba(220, 38, 38, 0.38);
+  --SHORT_ROW_FILL: rgba(220, 38, 38, 0.12);
+  --SHORT_ROW_EDGE: rgba(220, 38, 38, 0.7);
+  --SHORT_GLOW: rgba(220, 38, 38, 0.3);
+  --SHORT_TEXT: #991b1b;
+  --EXPIRE_CORNER: rgba(234, 88, 12, 0.38);
+  --EXPIRE_ROW_FILL: rgba(234, 88, 12, 0.14);
+  --EXPIRE_ROW_EDGE: rgba(234, 88, 12, 0.75);
   --REMIND_DAY_FILL: linear-gradient(180deg, #fef3c7, #fffbeb);
   --REMIND_DAY_EDGE: rgba(202, 138, 4, 0.9);
   --REMIND_DAY_GLOW: rgba(202, 138, 4, 0.35);
   --REMIND_DAY_SOLID: linear-gradient(180deg, #fef3c7, #fffbeb);
-  --YELLOW_ORANGE_DAY_FILL: linear-gradient(90deg, #fef3c7, #ffedd5);
-  --YELLOW_ORANGE_DAY_SOLID: linear-gradient(90deg, #fef3c7, #ffedd5);
   --YELLOW_RED_DAY_FILL: linear-gradient(180deg, #fef3c7, #fee2e2);
   --YELLOW_RED_DAY_SOLID: linear-gradient(180deg, #fef3c7, #fee2e2);
-  --THREE_DAY_FILL: linear-gradient(180deg, rgba(254, 226, 226, 0) 35%, #fee2e2 100%), linear-gradient(90deg, #fef3c7, #ffedd5);
-  --THREE_DAY_SOLID: linear-gradient(180deg, rgba(254, 226, 226, 0) 35%, #fee2e2 100%), linear-gradient(90deg, #fef3c7, #ffedd5);
 }
 
 /* An icon's page (Quick Budget, Quick Calendar, Quick Lists, a Snapshot icon) showing what it had last, while the server's
@@ -9308,16 +9278,16 @@ html.lightCards {
   text-decoration: line-through;
 }
 
-/* The kitchen's: red at its left for a low food, orange for one the meals need more of or one about to expire, like the
+/* The kitchen's: red at its left for a low food or one the meals need more of, and orange for one about to expire, like the
    Pantry's rows */
-.listItem.kitchenItem.isLow {
-  background: var(--SHOP_ROW_FILL);
-  box-shadow: inset 3px 0 0 var(--SHOP_ROW_EDGE);
-}
-
-.listItem.kitchenItem:is(.isShort, .isExpiring) {
+.listItem.kitchenItem:is(.isLow, .isShort) {
   background: var(--SHORT_ROW_FILL);
   box-shadow: inset 3px 0 0 var(--SHORT_ROW_EDGE);
+}
+
+.listItem.kitchenItem.isExpiring {
+  background: var(--EXPIRE_ROW_FILL);
+  box-shadow: inset 3px 0 0 var(--EXPIRE_ROW_EDGE);
 }
 
 .kitchenMark {
