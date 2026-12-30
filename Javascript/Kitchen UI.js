@@ -1,8 +1,8 @@
 // Kitchen UI: the kitchen's windows and fields (Kitchen.js has the data and the changes): a recipe's window, a meal's (New
 // Entry's Meal, a Meals entry tapped on the calendar, and a recipe's + on the Kitchen tab), the rows of foods a recipe or a
 // meal has (amount, unit, and name: the name offers the foods list's names, and a known one fills in the unit it was used
-// with last), and the list of recipes with a search box as its first line. Home, the Kitchen tab, Recurring, and the
-// Quick Calendar page use it.
+// with last), and the list of recipes with a search box as its first line, and Ask Bob's plan of meals to look over. Home,
+// the Kitchen tab, Recurring, Ask Bob, and the Quick Calendar page use it.
 
 window.KitchenUI = (() => {
   "use strict";
@@ -564,6 +564,148 @@ window.KitchenUI = (() => {
 
   //#endregion
 
+  // =====================================================================
+  // #region A PLAN'S WINDOW (Ask Bob's Plan My Week)
+  // =====================================================================
+
+  // A plan of meals to look over before any of it is saved: each meal's switch (off leaves it out), its day (a day that has
+  // one of the plan's already swaps the two), and Change Recipe, with what the Pantry has for it once the days before it took
+  // theirs. The ones left on go on the calendar in one change, and with the switch under them, the recipes that aren't the
+  // person's own yet go in their recipes too.
+  // plan: { days [YYYY-MM-DD], meals [{ day, meal ("dinner"), title, foods, notes, recipe (its id, for one of their own),
+  // amount, time ("20 minutes") }], choices [the same, with meals (["lunch", "dinner"]) for the day and the meal], taken
+  // [[day, meal, title]] (what the calendar has already) }. saved() is called once it's on the calendar.
+  function openPlan(origin, plan, { saved = null } = {}) {
+    const first = Kitchen.walkStart();
+    const days = plan.days.filter(day => day >= first);
+    // (One of their own, as it is now. One that's gone keeps what the plan had, as the meal's own)
+    const current = (choice) => {
+      const recipe = choice.recipe && Kitchen.recipeById(choice.recipe);
+      return { ...choice, ...(recipe ? { title: recipe.title, foods: recipe.foods, notes: recipe.notes } : { recipe: null }) };
+    };
+    const meals = plan.meals.filter(meal => meal.day >= first).map(meal => ({ ...current(meal), on: true }));
+    if (meals.length === 0) return toast("That plan's days are over. Ask for a new one.", true);
+    const kinds = [...new Set(plan.meals.map(meal => meal.meal))];
+    const inOrder = () => meals.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : kinds.indexOf(a.meal) - kinds.indexOf(b.meal)));
+    const showDay = (day) => showWeekdayDate(createSafeMidnight(day, true));
+    const stocked = Kitchen.data().pantry.some(row => row[0] !== "-");
+    // What the Pantry doesn't have for one, in words, and whether that's not enough (some of it in another unit may be)
+    const standing = (lacks) => {
+      const short = lacks.filter(({ state }) => state !== "check");
+      const names = (some) => some.map(({ food, state }) => `${state === "short" ? "more " : ""}${food[0]}`).join(", ");
+      if (!stocked) return { words: "", isShort: false };
+      if (short.length > 0) return { words: `Needs ${names(short)}.`, isShort: true };
+      return { words: lacks.length > 0 ? `Check there's enough ${names(lacks)}: the Pantry's is in another unit.` : "The Pantry has it all.", isShort: false };
+    };
+    const isNew = (meal) => !meal.recipe && !Kitchen.data().recipes.some(recipe => cleanString(recipe.title) === cleanString(meal.title));
+
+    return BudgetUI.openPanel({
+      origin,
+      size: "large",
+      title: "Your Meal Plan",
+      help: "meal",
+      build(form, panel) {
+        panel.panel.classList.add("kitchenPanel", "planPanel");
+        const list = el("ul", "recipePicks");
+        const rows = new Map();
+        for (const meal of meals) {
+          const pick = BudgetUI.checkboxField({ label: meal.title, checked: true });
+          const item = own(el("li", "recipePick planMeal"));
+          const about = el("p", "panelHint");
+          about.id = `planMeal${Math.random().toString(36).slice(2, 9)}`;
+          pick.input.setAttribute("aria-describedby", about.id);
+          pick.input.addEventListener("change", () => { meal.on = pick.input.checked; draw(); });
+          const day = el("select", "selectInput planDay");
+          for (const one of days) {
+            const taken = plan.taken.find(([on, kind]) => on === one && kind === meal.meal);
+            day.append(new Option(`${showDay(one)}${taken ? ` (has ${taken[2]})` : ""}`, one));
+          }
+          day.addEventListener("change", () => {
+            const there = meals.find(other => other !== meal && other.meal === meal.meal && other.day === day.value);
+            if (there) there.day = meal.day;
+            meal.day = day.value;
+            draw();
+            day.focus();
+          });
+          const change = el("button", "budgetButton planChange", "Change Recipe");
+          change.type = "button";
+          change.addEventListener("click", () => changeRecipe(meal, change));
+          const controls = el("div", "planControls");
+          controls.append(day, change);
+          item.append(pick.el, about, controls);
+          rows.set(meal, { item, about, day, change, title: pick.el.querySelector("span") });
+        }
+
+        // The recipes a meal can be instead: the plan's choices for that meal, then the rest of their own
+        function changeRecipe(meal, button) {
+          const stock = Kitchen.stockAfter(days[days.length - 1]);
+          for (const other of meals) if (other.on && other !== meal) stock.take(Kitchen.mealFoods(other));
+          const choices = plan.choices.filter(choice => choice.meals.includes(meal.meal)).map(current);
+          const known = new Set(choices.map(choice => cleanString(choice.title)));
+          for (const recipe of Kitchen.recipesInOrder()) if (!known.has(cleanString(recipe.title))) choices.push({ title: recipe.title, foods: recipe.foods, notes: recipe.notes, recipe: recipe.id, amount: 1, time: "" });
+          BudgetUI.openPicker({
+            origin: button,
+            title: "Recipes",
+            empty: "No other recipes yet.",
+            items: choices.filter(choice => cleanString(choice.title) !== cleanString(meal.title)).map((choice) => {
+              const lacks = Kitchen.mealFoods(choice).map(food => ({ food, state: stock.covers(...food) })).filter(({ state }) => state !== "have");
+              const { words, isShort } = standing(lacks);
+              return { choice, isShort, title: choice.title, detail: [choice.recipe ? "Yours." : "", choice.time ? `${choice.time}.` : "", words].filter(Boolean).join(" ") };
+            }),
+            onPick: ({ choice }) => {
+              const { title, foods, notes, recipe, amount, time } = choice;
+              Object.assign(meal, { title, foods, notes, recipe, amount, time });
+              draw();
+              rows.get(meal).change.focus();
+            }
+          });
+        }
+
+        const keep = BudgetUI.checkboxField({ label: "Add these to my recipes too", checked: true });
+        const buttons = BudgetUI.buttonRow([{ label: "Add", kind: "primary", type: "submit" }, { label: "Cancel", onClick: () => panel.close() }]);
+        const add = buttons.querySelector("button");
+        // Everything as it is now, in the days' order: each meal's Pantry line counts what the ones before it use
+        function draw() {
+          const stock = Kitchen.stockAfter(days[days.length - 1]);
+          for (const meal of inOrder()) {
+            const row = rows.get(meal);
+            const { words, isShort } = standing(meal.on ? stock.take(Kitchen.mealFoods(meal)) : []);
+            row.title.textContent = meal.title;
+            row.about.textContent = [kinds.length > 1 ? `${capitalize(meal.meal)}.` : "", meal.amount > 1 ? `For ${meal.amount} people.` : "", meal.time ? `${meal.time}.` : "", meal.on ? words : "Left out."].filter(Boolean).join(" ");
+            row.item.classList.toggle("isShort", isShort);
+            row.item.classList.toggle("isOut", !meal.on);
+            row.day.value = meal.day;
+            row.day.setAttribute("aria-label", `Day for ${meal.title}`);
+            row.change.setAttribute("aria-label", `Change Recipe: ${meal.title}`);
+          }
+          const order = meals.map(meal => rows.get(meal).item);
+          if (order.some((item, at) => list.children[at] !== item)) list.replaceChildren(...order);
+          const on = meals.filter(meal => meal.on);
+          const fresh = new Set(on.filter(isNew).map(meal => cleanString(meal.title))).size;
+          add.textContent = on.length === 0 ? "Add" : `Add ${on.length} Meal${on.length === 1 ? "" : "s"}`;
+          keep.el.hidden = fresh === 0;
+          keep.el.querySelector("span").textContent = fresh === 1 ? "Add the new recipe to mine too" : `Add the ${fresh} new recipes to mine too`;
+        }
+        draw();
+        form.append(el("p", "panelText", "Nothing is saved until you add it. Turn off any you don't want, pick another day for one (a day that has one swaps the two), or change its recipe."), list, keep.el, buttons);
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const on = meals.filter(meal => meal.on);
+          if (on.length === 0) return panel.setError("Turn on at least one meal.");
+          const fields = on.map(({ day, title, foods, notes, recipe, amount }) => ({ start: day, title, foods, notes, recipe, amount }));
+          BudgetUI.submit(panel, () => Kitchen.addPlan(fields, { keep: !keep.el.hidden && keep.value() })).then((result) => {
+            if (!result.ok) return;
+            const many = result.recipes ? result.recipes.length : 0;
+            toast(`Added ${on.length} meal${on.length === 1 ? "" : "s"} to your calendar${many > 0 ? `, and ${many} recipe${many === 1 ? "" : "s"} to yours` : ""}.`);
+            if (saved) saved();
+          });
+        });
+      }
+    });
+  }
+
+  //#endregion
+
   return {
     useStore,
     foodNames,
@@ -575,6 +717,7 @@ window.KitchenUI = (() => {
     recipeList,
     openRecipe,
     openRecipes,
+    openPlan,
     openMeal,
     openNewMeal,
     addRecipeAsMeal

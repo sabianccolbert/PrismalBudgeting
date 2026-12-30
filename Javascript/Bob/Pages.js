@@ -97,7 +97,9 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
   // [{ name, amount (0 once it's used up, null when it has none), words ("2 cups"), low, lowAt, dates (the days it expires,
   // soonest first) }], each food once, several of it (brands, sizes, days) together, covers(name, amount, unit) (Kitchen.js's), meals(from, to) [{ title, date, foods }],
   // short(date) (the foods the meals need more of by then: [{ name, date }]), expiring (the ones to buy again because of
-  // their day: [names]), settings }
+  // their day: [names]), settings, and to plan with: first (the first day whose meals the Pantry still has to cover) and
+  // after(date) (Kitchen.js stockAfter: what the calendar's meals through that day leave). A recipe's rows are its foods as
+  // they're kept ([[name, amount, unit]]), and its ref is its id }
   const kitchen = () => once("kitchen", () => {
     if (typeof Kitchen === "undefined") return null;
     const foods = new Map();
@@ -108,14 +110,16 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
       return { name: rows[0][0], key, amount: left.length === 0 ? 0 : left.some(row => row[1] === null) ? null : left[0][1], words: Kitchen.togetherWords(rows), low: Kitchen.isLow(rows[0]), lowAt: rows.find(row => typeof row[4] === "number")?.[4] ?? null, dates: days.sort((a, b) => a - b) };
     };
     return {
-      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, notes: one.notes || "", foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: Kitchen.lacking(one.foods).map(food => food[0]) })),
+      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, ref: one.id, notes: one.notes || "", rows: one.foods.map(food => [...food]), foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: Kitchen.lacking(one.foods).map(food => food[0]) })),
       pantry: [...foods].map(together),
       keyOf: (name) => Kitchen.foodKey(name),
       covers: (name, amount, unit) => Kitchen.covers(name, amount, unit),
       meals: (from, to) => Kitchen.mealsBetween(isoOf(from), isoOf(to)).map(({ meal, day }) => ({ title: Kitchen.mealTitle(meal), date: dayOf(day), foods: Kitchen.mealFoods(meal).map(food => food[0]) })),
       short: (date) => [...Kitchen.shortFoods(isoOf(date)).values()].map(one => ({ name: one.name, date: dayOf(one.day) })),
       expiring: Kitchen.expiringToBuy().map(one => one.name),
-      settings: Kitchen.settings()
+      settings: Kitchen.settings(),
+      first: dayOf(Kitchen.walkStart()),
+      after: (date) => Kitchen.stockAfter(isoOf(date))
     };
   });
   // The Lists page's lists: [{ name, group, ref, items [{ title, date (or null), checked, repeats }], kitchen (the Shopping

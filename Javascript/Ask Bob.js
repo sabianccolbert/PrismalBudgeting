@@ -524,6 +524,7 @@
     const more = el("div", "askRow askMore");
     if (block.show) more.append(button("Show Me", (from) => showMe(block.show, from), "primary"));
     if (block.recipes) more.append(...recipeButton(one, block));
+    if (block.plan) more.append(...planButton(one, block));
     if (block.way === CRISIS || block.how) return void (more.childElementCount && box.append(more));
     if (block.sure === false && block.right === undefined) more.append(el("span", "askAsks", "Did I get that right?"), button("Yes", () => right(one, block)), button("No", () => notThat(one, block)));
     else if (block.right === true) more.append(el("span", "askAsks", "Good to know. I'll remember that."));
@@ -545,6 +546,17 @@
       if (left.length === 1) KitchenUI.openRecipe(from, null, { draft: left[0], saved }); else KitchenUI.openRecipes(from, left, { saved });
     };
     return [button("Add To My Recipes", open, "primary")];
+  }
+
+  // KEEPING A PLAN: Look It Over, for the meals in an answer (Plan My Week), to change before they go on the calendar
+  function planButton(one, block) {
+    if (block.planned) return [el("span", "askAsks", "It's on your calendar.")];
+    const open = async (from) => {
+      const { ready } = await files().catch(() => ({}));
+      if (!ready || !await ready.kitchen()) return BudgetUI.showToast("The window couldn't open. Check your connection, then try again.", true);
+      KitchenUI.openPlan(from, block.plan, { saved: () => change(one, block, { planned: true }) });
+    };
+    return [button("Look It Over", open, "primary")];
   }
 
   function drawChoices(box, one, block) {

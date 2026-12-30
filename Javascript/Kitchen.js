@@ -312,6 +312,7 @@ window.Kitchen = (() => {
   // What Pantry rows of one food come to together, in words ("3 cartons and 1 gal"): each kind of unit added up, in its first
   // row's unit, without what's used up (all of it used up is "0 gal"; an amount left blank adds nothing)
   function togetherWords(rows) {
+    if (rows.length > 0 && rows.every(row => row[1] === 0)) return amountWords(0, rows[0][2]);
     const kinds = new Map();
     for (const row of rows) {
       if (row[1] === null || (row[1] === 0 && rows.some(other => other[1] !== 0))) continue;
@@ -419,12 +420,26 @@ window.Kitchen = (() => {
 
   // How the Pantry stands against an amount of a food, for a recipe that isn't the person's own, so its units may not be
   // theirs: "have" (enough, or one kept without an amount), "check" (some is there, in a unit this can't be compared with),
-  // "short" (some, but not enough), or "missing"
-  function covers(name, amount, unit) {
-    const lots = stockToUse().lots(foodKey(name)).filter(lot => lot.amount === null || lot.amount > NONE_LEFT);
+  // "short" (some, but not enough), or "missing". stock: the amounts to go by, left as they are (to start, the whole Pantry)
+  function covers(name, amount, unit, stock = stockToUse()) {
+    const all = stock.lots(foodKey(name)).map(lot => ({ ...lot }));
+    const lots = all.filter(lot => lot.amount === null || lot.amount > NONE_LEFT);
     if (lots.length === 0) return "missing";
-    if (take(stockToUse(), [name, amount, unit])) return "have";
+    if (take({ lots: () => all }, [name, amount, unit])) return "have";
     return lots.every(lot => lot.unit.group === unitOf(unit).group) ? "short" : "check";
+  }
+
+  // What there is to plan more meals with: the Pantry once the calendar's meals through a day (YYYY-MM-DD) took theirs.
+  // { covers(name, amount, unit) (covers' words, for what's left), take(foods) (uses them up as far as there's any, and
+  // gives the ones there isn't enough of: [{ food, state }]) }
+  function stockAfter(through) {
+    const stock = stockToUse();
+    for (const { meal } of mealsBetween(walkStart(), through)) for (const food of mealFoods(meal)) take(stock, food);
+    const left = (name, amount, unit) => covers(name, amount, unit, stock);
+    return {
+      covers: left,
+      take: (foods) => foods.map(food => ({ food, state: left(...food), enough: take(stock, food) })).filter(({ enough }) => !enough).map(({ food, state }) => ({ food, state }))
+    };
   }
 
   // The first day whose meals the Pantry still has to cover: today, or tomorrow once today's came out of it
@@ -661,15 +676,21 @@ window.Kitchen = (() => {
     return { id: id || newKitchenId(), title, foods: foodRows(fields.foods), notes: String(fields.notes ?? "").slice(0, MAX_KITCHEN_NOTES) };
   }
 
-  // Several new recipes in one change, each its fields: all of them, or none when there isn't room
+  // New recipes put in, inside a change, each its fields: all of them, or none when there isn't room. Gives them back as kept
+  function putRecipes(recipes) {
+    const list = kitchenData.recipes;
+    if (list.length + recipes.length > MAX_RECIPES) throw new BudgetInputError(`You can keep up to ${MAX_RECIPES} recipes, and there's room for ${Math.max(0, MAX_RECIPES - list.length)} more. Pick fewer, or delete some first.`);
+    const added = recipes.map(fields => recipeOf(fields));
+    list.push(...added);
+    for (const recipe of added) learnFoods(recipe.foods);
+    return added;
+  }
+
+  // Several new recipes in one change
   function addRecipes(recipes) {
     const count = `${recipes.length} recipe${recipes.length === 1 ? "" : "s"}`;
     return run("🍳 Recipes", `added ${count}`, () => {
-      const list = kitchenData.recipes;
-      if (list.length + recipes.length > MAX_RECIPES) throw new BudgetInputError(`You can keep up to ${MAX_RECIPES} recipes, and there's room for ${Math.max(0, MAX_RECIPES - list.length)} more. Pick fewer, or delete some first.`);
-      const added = recipes.map(fields => recipeOf(fields));
-      list.push(...added);
-      for (const recipe of added) learnFoods(recipe.foods);
+      const added = putRecipes(recipes);
       fits();
       formEntryRow[3] = `Added: ${added.map(recipe => recipe.title).join(", ")}`;
       formEntryRow[4] = `Recipes: ${added.length}`;
@@ -1029,6 +1050,34 @@ window.Kitchen = (() => {
     });
   }
 
+  // A plan's meals (Ask Bob's Plan My Week), all in one change, so one Undo takes the plan back: each has a meal's fields
+  // (mealFrom), happens once, and follows its recipe when it has one. keep: the ones that don't are put in the recipes too,
+  // each title once (one the recipes have already isn't added again), and follow them from then on.
+  function addPlan(meals, { keep = false } = {}) {
+    const words = `${meals.length} meal${meals.length === 1 ? "" : "s"}`;
+    return run("🍽️ Meal Entries", `planned ${words}`, () => {
+      if (meals.length === 0) throw new BudgetInputError("Pick at least one meal.");
+      settleMeals();
+      const known = new Map(kitchenData.recipes.map(recipe => [cleanString(recipe.title), recipe.id]));
+      const fresh = new Map();
+      for (const meal of keep ? meals : []) {
+        const title = cleanString(meal.title);
+        if (!meal.recipe && !known.has(title) && !fresh.has(title)) fresh.set(title, meal);
+      }
+      const added = fresh.size > 0 ? putRecipes([...fresh.values()]) : [];
+      for (const recipe of added) known.set(cleanString(recipe.title), recipe.id);
+      for (const meal of meals) kitchenData.meals.push(mealFrom({ ...meal, recipe: meal.recipe || (keep && known.get(cleanString(meal.title))) || null, repeat: null, until: null }));
+      roomForMeals();
+      for (const meal of meals) learnFoods(foodRows(meal.foods));
+      fits();
+      const days = [...new Set(meals.map(meal => meal.start))].sort().map(day => showDate(createSafeMidnight(day, true)));
+      formEntryRow[3] = `Planned: ${meals.map(meal => kitchenText(meal.title, MAX_TITLE)).join(", ")}`;
+      formEntryRow[4] = `On: ${days.slice(0, 7).join(", ")}${days.length > 7 ? ` and ${days.length - 7} more` : ""}`;
+      formEntryRow[5] = added.length > 0 ? `Recipes Added: ${added.map(recipe => recipe.title).join(", ")}` : "";
+      return { recipes: added.map(recipe => recipe.id) };
+    });
+  }
+
   // A repeating meal's day like its others again (at: the day it would have landed), whatever it was changed to, moved to, or
   // negated
   function restoreMealDay(id, at) {
@@ -1206,6 +1255,8 @@ window.Kitchen = (() => {
     mealShortOf,
     saveRecipe,
     addRecipes,
+    addPlan,
+    stockAfter,
     deleteRecipe,
     savePantryFood,
     setLowAt,
