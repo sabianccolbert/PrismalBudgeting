@@ -18,7 +18,7 @@ const freeze = (value) => { if (value && typeof value === "object" && !Object.is
 
 export const MEALS = freeze(["breakfast", "lunch", "dinner", "side", "snack", "dessert"]);
 // What somebody can ask for, as many at once as they like (the first four of these are worked out: about)
-export const TAGS = freeze(["quick", "easy", "vegetarian", "vegan", "cheap", "fancy", "comforting", "light", "spicy", "no cook", "one pan"]);
+export const TAGS = freeze(["quick", "easy", "vegetarian", "vegan", "cheap", "fancy", "comforting", "light", "spicy", "no cook", "one pan", "Italian", "Mexican", "Asian", "Indian", "Mediterranean"]);
 export const ALLERGENS = freeze(["milk", "eggs", "fish", "shellfish", "tree nuts", "peanuts", "wheat", "soy", "sesame"]);
 export const KINDS = freeze(["beans", "beef", "cheese", "pasta", "pork", "turkey"]);
 // How hot its middle has to get, by the kind of meat (the USDA's safe temperatures)
@@ -175,7 +175,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "eggs-in-tomato-sauce", name: "Shakshouka (Eggs In Tomato Sauce)", meals: ["breakfast", "lunch", "dinner"], tags: ["cheap", "light", "one pan"], minutes: 25,
+    id: "eggs-in-tomato-sauce", name: "Shakshouka (Eggs In Tomato Sauce)", meals: ["breakfast", "lunch", "dinner"], tags: ["cheap", "light", "one pan", "Mediterranean"], minutes: 25,
     foods: [["egg", 2, ""], ["tomato", 2, ""], ["onion", 0.5, ""], ["garlic", 1, "cloves"], ["oliveoil", 1, "tbsp"]],
     extras: [["cumin", 0.5, "tsp"], ["paprika", 0.5, "tsp"], ["salt", 0.25, "tsp"], ["chives", 1, "tbsp"]],
     steps: [
@@ -187,7 +187,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "quesadilla", name: "Cheese Quesadilla", meals: ["lunch", "snack"], tags: ["cheap", "one pan"], minutes: 10,
+    id: "quesadilla", name: "Cheese Quesadilla", meals: ["lunch", "snack"], tags: ["cheap", "one pan", "Mexican"], minutes: 10,
     foods: [["tortilla", 1, ""], ["cheese", 0.5, "cups"], ["oil", 1, "tsp"]],
     extras: [["salsa", 2, "tbsp"]],
     steps: [
@@ -208,7 +208,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "garlic-spaghetti", name: "Spaghetti With Garlic And Olive Oil", also: ["Garlic Spaghetti"], meals: ["dinner", "lunch"], tags: ["cheap"], minutes: 20,
+    id: "garlic-spaghetti", name: "Spaghetti With Garlic And Olive Oil", also: ["Garlic Spaghetti"], meals: ["dinner", "lunch"], tags: ["cheap", "Italian"], minutes: 20,
     foods: [["spaghetti", 3, "oz"], ["oliveoil", 2, "tbsp"], ["garlic", 3, "cloves"]],
     extras: [["salt", 1, "tsp"], ["pepperflakes", 0.25, "tsp"], ["parsley", 1, "tbsp"], ["parmesan", 2, "tbsp"]],
     steps: [
@@ -220,7 +220,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "beef-and-broccoli", name: "Beef And Broccoli", meals: ["dinner"], tags: ["comforting"], minutes: 30,
+    id: "beef-and-broccoli", name: "Beef And Broccoli", meals: ["dinner"], tags: ["comforting", "Asian"], minutes: 30,
     foods: [["beef", 5, "oz"], ["broccoli", 1, "cups"], ["carrot", 1, ""], ["rice", 0.5, "cups"], ["soysauce", 1.5, "tbsp"], ["garlic", 1, "cloves"], ["cornstarch", 1, "tsp"], ["oil", 1, "tbsp"]],
     extras: [["ginger", 0.5, "tsp"], ["pepper", 0.125, "tsp"]],
     steps: [
@@ -258,7 +258,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "mushroom-risotto", name: "Mushroom Risotto", meals: ["dinner"], tags: ["fancy", "comforting"], minutes: 45,
+    id: "mushroom-risotto", name: "Mushroom Risotto", meals: ["dinner"], tags: ["fancy", "comforting", "Italian"], minutes: 45,
     foods: [["risottorice", 0.5, "cups"], ["mushrooms", 4, "oz"], ["broth", 2, "cups"], ["onion", 0.25, ""], ["garlic", 1, "cloves"], ["oliveoil", 1, "tbsp"], ["butter", 1, "tbsp"], ["parmesan", 0.25, "cups"]],
     extras: [["whitewine", 2, "tbsp"], ["salt", 0.25, "tsp"], ["pepper", 0.125, "tsp"]],
     steps: [
@@ -352,7 +352,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "breakfast-burrito", name: "Breakfast Burrito", meals: ["breakfast"], tags: ["cheap", "comforting", "one pan"], minutes: 15,
+    id: "breakfast-burrito", name: "Breakfast Burrito", meals: ["breakfast"], tags: ["cheap", "comforting", "one pan", "Mexican"], minutes: 15,
     foods: [["tortilla", 1, ""], ["egg", 2, ""], ["blackbeans", 0.25, "cups"], ["cheese", 0.25, "cups"], ["butter", 0.5, "tbsp"]],
     extras: [["salsa", 2, "tbsp"], ["salt", 0.125, "tsp"], ["hotsauce", 1, "tsp"]],
     steps: [
@@ -454,7 +454,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "burrito-bowl", name: "Black Bean Burrito Bowl", meals: ["lunch", "dinner"], tags: ["cheap", "light"], minutes: 25,
+    id: "burrito-bowl", name: "Black Bean Burrito Bowl", meals: ["lunch", "dinner"], tags: ["cheap", "light", "Mexican"], minutes: 25,
     foods: [["rice", 0.333, "cups"], ["blackbeans", 0.5, "cans"], ["corn", 0.25, "cups"], ["salsa", 0.25, "cups"]],
     extras: [["cumin", 0.25, "tsp"], ["chilipowder", 0.5, "tsp"], ["avocado", 0.5, ""], ["lime", 0.25, ""], ["cilantro", 1, "tbsp"]],
     steps: [
@@ -465,7 +465,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "chickpea-salad", name: "Chickpea Salad", meals: ["lunch", "side"], tags: ["cheap", "light", "no cook"], minutes: 10,
+    id: "chickpea-salad", name: "Chickpea Salad", meals: ["lunch", "side"], tags: ["cheap", "light", "no cook", "Mediterranean"], minutes: 10,
     foods: [["chickpeas", 0.5, "cans"], ["cucumber", 0.5, ""], ["tomato", 1, ""], ["oliveoil", 1, "tbsp"], ["lemon", 0.5, ""]],
     extras: [["onion", 0.25, ""], ["feta", 2, "tbsp"], ["parsley", 1, "tbsp"], ["salt", 0.25, "tsp"], ["pepper", 0.125, "tsp"]],
     steps: [
@@ -499,7 +499,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "egg-drop-ramen", name: "Egg Drop Ramen", meals: ["lunch", "dinner"], tags: ["cheap", "comforting", "one pan"], minutes: 10,
+    id: "egg-drop-ramen", name: "Egg Drop Ramen", meals: ["lunch", "dinner"], tags: ["cheap", "comforting", "one pan", "Asian"], minutes: 10,
     foods: [["ramen", 1, ""], ["egg", 1, ""], ["spinach", 0.5, "cups"], ["soysauce", 1, "tbsp"]],
     extras: [["garlicpowder", 0.25, "tsp"], ["ginger", 0.25, "tsp"], ["sesameoil", 0.5, "tsp"], ["chives", 1, "tbsp"], ["hotsauce", 1, "tsp"]],
     steps: [
@@ -511,7 +511,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "lentil-soup", name: "Lentil Soup", meals: ["lunch", "dinner"], tags: ["cheap", "comforting", "one pan"], minutes: 45,
+    id: "lentil-soup", name: "Lentil Soup", meals: ["lunch", "dinner"], tags: ["cheap", "comforting", "one pan", "Mediterranean"], minutes: 45,
     foods: [["lentils", 0.333, "cups"], ["cannedtomatoes", 0.5, "cans"], ["carrot", 1, ""], ["celery", 0.5, "cups"], ["onion", 0.25, ""], ["garlic", 1, "cloves"], ["oliveoil", 1, "tbsp"]],
     extras: [["cumin", 0.5, "tsp"], ["thyme", 0.25, "tsp"], ["salt", 0.5, "tsp"], ["pepper", 0.125, "tsp"], ["lemon", 0.25, ""]],
     steps: [
@@ -523,7 +523,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "tortilla-pizza", name: "Tortilla Pizza", meals: ["lunch", "snack", "dinner"], tags: ["cheap"], minutes: 15,
+    id: "tortilla-pizza", name: "Tortilla Pizza", meals: ["lunch", "snack", "dinner"], tags: ["cheap", "Italian"], minutes: 15,
     foods: [["tortilla", 1, ""], ["tomatosauce", 3, "tbsp"], ["cheese", 0.333, "cups"]],
     extras: [["oregano", 0.25, "tsp"], ["pepperflakes", 0.125, "tsp"], ["bellpepper", 0.25, ""], ["mushrooms", 1, "oz"]],
     steps: [
@@ -546,7 +546,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "hummus", name: "Hummus With Vegetables", also: ["Hummus"], meals: ["snack", "lunch"], tags: ["cheap", "light", "no cook"], minutes: 10,
+    id: "hummus", name: "Hummus With Vegetables", also: ["Hummus"], meals: ["snack", "lunch"], tags: ["cheap", "light", "no cook", "Mediterranean"], minutes: 10,
     foods: [["chickpeas", 0.5, "cans"], ["tahini", 1.5, "tbsp"], ["lemon", 0.5, ""], ["oliveoil", 1, "tbsp"], ["garlic", 1, "cloves"], ["carrot", 1, ""], ["cucumber", 0.5, ""]],
     extras: [["cumin", 0.125, "tsp"], ["salt", 0.25, "tsp"], ["paprika", 0.125, "tsp"]],
     steps: [
@@ -595,7 +595,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "beef-tacos", name: "Beef Tacos", meals: ["dinner", "lunch"], tags: ["one pan"], minutes: 20,
+    id: "beef-tacos", name: "Beef Tacos", meals: ["dinner", "lunch"], tags: ["one pan", "Mexican"], minutes: 20,
     foods: [["groundbeef", 4, "oz"], ["corntortilla", 3, ""], ["cheese", 0.25, "cups"], ["lettuce", 0.5, "cups"], ["tomato", 0.5, ""]],
     extras: [["chilipowder", 1, "tsp"], ["cumin", 0.25, "tsp"], ["garlicpowder", 0.25, "tsp"], ["salt", 0.25, "tsp"], ["salsa", 2, "tbsp"], ["sourcream", 1, "tbsp"]],
     steps: [
@@ -607,7 +607,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "spaghetti-meat-sauce", name: "Spaghetti With Meat Sauce", also: ["Spaghetti Bolognese"], meals: ["dinner"], tags: ["comforting"], minutes: 30,
+    id: "spaghetti-meat-sauce", name: "Spaghetti With Meat Sauce", also: ["Spaghetti Bolognese"], meals: ["dinner"], tags: ["comforting", "Italian"], minutes: 30,
     foods: [["spaghetti", 3, "oz"], ["groundbeef", 4, "oz"], ["tomatosauce", 0.75, "cups"], ["onion", 0.25, ""], ["garlic", 1, "cloves"]],
     extras: [["oregano", 0.5, "tsp"], ["salt", 1, "tsp"], ["pepper", 0.125, "tsp"], ["parmesan", 2, "tbsp"]],
     steps: [
@@ -654,7 +654,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "turkey-meatballs", name: "Turkey Meatballs In Tomato Sauce", also: ["Turkey Meatballs"], meals: ["dinner"], tags: ["comforting", "one pan"], minutes: 30,
+    id: "turkey-meatballs", name: "Turkey Meatballs In Tomato Sauce", also: ["Turkey Meatballs"], meals: ["dinner"], tags: ["comforting", "one pan", "Italian"], minutes: 30,
     foods: [["groundturkey", 5, "oz"], ["breadcrumbs", 3, "tbsp"], ["milk", 1, "tbsp"], ["tomatosauce", 1, "cups"], ["garlic", 1, "cloves"], ["oil", 1, "tbsp"]],
     extras: [["oregano", 0.5, "tsp"], ["salt", 0.25, "tsp"], ["pepper", 0.125, "tsp"], ["parmesan", 2, "tbsp"], ["parsley", 1, "tbsp"]],
     steps: [
@@ -666,7 +666,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "chicken-fried-rice", name: "Chicken Fried Rice", meals: ["dinner", "lunch"], tags: ["cheap", "comforting"], minutes: 40,
+    id: "chicken-fried-rice", name: "Chicken Fried Rice", meals: ["dinner", "lunch"], tags: ["cheap", "comforting", "Asian"], minutes: 40,
     foods: [["rice", 0.5, "cups"], ["chicken", 4, "oz"], ["egg", 1, ""], ["peas", 0.25, "cups"], ["carrot", 1, ""], ["garlic", 1, "cloves"], ["soysauce", 1.5, "tbsp"], ["oil", 1.5, "tbsp"]],
     extras: [["ginger", 0.25, "tsp"], ["sesameoil", 0.5, "tsp"], ["chives", 1, "tbsp"]],
     steps: [
@@ -679,7 +679,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "chicken-stir-fry", name: "Chicken Stir Fry", meals: ["dinner"], tags: ["light"], minutes: 30,
+    id: "chicken-stir-fry", name: "Chicken Stir Fry", meals: ["dinner"], tags: ["light", "Asian"], minutes: 30,
     foods: [["chicken", 5, "oz"], ["broccoli", 1, "cups"], ["bellpepper", 0.5, ""], ["carrot", 1, ""], ["rice", 0.5, "cups"], ["soysauce", 1.5, "tbsp"], ["honey", 1, "tsp"], ["cornstarch", 1, "tsp"], ["garlic", 1, "cloves"], ["oil", 1, "tbsp"]],
     extras: [["ginger", 0.5, "tsp"], ["pepperflakes", 0.125, "tsp"]],
     steps: [
@@ -718,7 +718,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "shrimp-pasta", name: "Lemon Garlic Shrimp Pasta", also: ["Shrimp Scampi"], meals: ["dinner"], tags: ["fancy"], minutes: 25,
+    id: "shrimp-pasta", name: "Lemon Garlic Shrimp Pasta", also: ["Shrimp Scampi"], meals: ["dinner"], tags: ["fancy", "Italian"], minutes: 25,
     foods: [["spaghetti", 3, "oz"], ["shrimp", 5, "oz"], ["garlic", 3, "cloves"], ["butter", 1.5, "tbsp"], ["oliveoil", 1, "tbsp"], ["lemon", 0.5, ""]],
     extras: [["salt", 1, "tsp"], ["whitewine", 2, "tbsp"], ["pepperflakes", 0.25, "tsp"], ["parsley", 1, "tbsp"]],
     steps: [
@@ -731,7 +731,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "fish-tacos", name: "Fish Tacos", meals: ["dinner", "lunch"], tags: ["light"], minutes: 25,
+    id: "fish-tacos", name: "Fish Tacos", meals: ["dinner", "lunch"], tags: ["light", "Mexican"], minutes: 25,
     foods: [["cod", 5, "oz"], ["corntortilla", 3, ""], ["cabbage", 0.5, "cups"], ["sourcream", 2, "tbsp"], ["lime", 0.5, ""], ["oil", 1, "tbsp"]],
     extras: [["chilipowder", 0.5, "tsp"], ["cumin", 0.25, "tsp"], ["salt", 0.25, "tsp"], ["avocado", 0.25, ""], ["cilantro", 1, "tbsp"], ["hotsauce", 1, "tsp"]],
     steps: [
@@ -791,7 +791,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "chickpea-curry", name: "Chickpea Curry", meals: ["dinner"], tags: ["cheap", "comforting"], minutes: 35,
+    id: "chickpea-curry", name: "Chickpea Curry", meals: ["dinner"], tags: ["cheap", "comforting", "Indian"], minutes: 35,
     foods: [["chickpeas", 0.5, "cans"], ["cannedtomatoes", 0.5, "cans"], ["spinach", 1, "cups"], ["onion", 0.5, ""], ["garlic", 2, "cloves"], ["rice", 0.5, "cups"], ["oil", 1, "tbsp"]],
     extras: [["currypowder", 2, "tsp"], ["ginger", 0.5, "tsp"], ["salt", 0.25, "tsp"], ["lime", 0.25, ""], ["cilantro", 1, "tbsp"]],
     steps: [
@@ -817,7 +817,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "tofu-stir-fry", name: "Tofu Stir Fry", meals: ["dinner"], tags: ["light"], minutes: 35,
+    id: "tofu-stir-fry", name: "Tofu Stir Fry", meals: ["dinner"], tags: ["light", "Asian"], minutes: 35,
     foods: [["tofu", 6, "oz"], ["greenbeans", 1, "cups"], ["bellpepper", 0.5, ""], ["rice", 0.5, "cups"], ["soysauce", 1.5, "tbsp"], ["cornstarch", 1, "tbsp"], ["brownsugar", 1, "tsp"], ["garlic", 1, "cloves"], ["oil", 1.5, "tbsp"]],
     extras: [["ginger", 0.5, "tsp"], ["sesameoil", 0.5, "tsp"], ["chives", 1, "tbsp"]],
     steps: [
@@ -830,7 +830,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "peanut-noodles", name: "Spicy Peanut Noodles", meals: ["dinner", "lunch"], tags: ["cheap", "spicy"], minutes: 15,
+    id: "peanut-noodles", name: "Spicy Peanut Noodles", meals: ["dinner", "lunch"], tags: ["cheap", "spicy", "Asian"], minutes: 15,
     foods: [["spaghetti", 3, "oz"], ["peanutbutter", 2, "tbsp"], ["soysauce", 1, "tbsp"], ["hotsauce", 2, "tsp"], ["lime", 0.5, ""], ["brownsugar", 1, "tsp"]],
     extras: [["garlicpowder", 0.25, "tsp"], ["sesameoil", 0.5, "tsp"], ["cucumber", 0.25, ""], ["chives", 1, "tbsp"]],
     steps: [
@@ -853,7 +853,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "zucchini-tomato-pasta", name: "Zucchini And Tomato Pasta", meals: ["dinner", "lunch"], tags: ["light"], minutes: 25,
+    id: "zucchini-tomato-pasta", name: "Zucchini And Tomato Pasta", meals: ["dinner", "lunch"], tags: ["light", "Italian"], minutes: 25,
     foods: [["macaroni", 3, "oz"], ["zucchini", 1, ""], ["tomato", 2, ""], ["garlic", 2, "cloves"], ["oliveoil", 1.5, "tbsp"]],
     extras: [["salt", 1, "tsp"], ["oregano", 0.25, "tsp"], ["pepperflakes", 0.125, "tsp"], ["parmesan", 2, "tbsp"]],
     steps: [
@@ -865,7 +865,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "spicy-chicken-tacos", name: "Spicy Chicken Tacos", meals: ["dinner", "lunch"], tags: ["spicy", "one pan"], minutes: 25,
+    id: "spicy-chicken-tacos", name: "Spicy Chicken Tacos", meals: ["dinner", "lunch"], tags: ["spicy", "one pan", "Mexican"], minutes: 25,
     foods: [["chicken", 5, "oz"], ["corntortilla", 3, ""], ["hotsauce", 1, "tbsp"], ["cabbage", 0.5, "cups"], ["lime", 0.5, ""], ["oil", 1, "tbsp"]],
     extras: [["chilipowder", 1, "tsp"], ["cumin", 0.25, "tsp"], ["garlicpowder", 0.25, "tsp"], ["salt", 0.25, "tsp"], ["sourcream", 1, "tbsp"], ["cilantro", 1, "tbsp"]],
     steps: [
@@ -989,7 +989,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "guacamole-chips", name: "Guacamole And Chips", also: ["Guacamole"], meals: ["snack"], tags: ["cheap", "no cook"], minutes: 10,
+    id: "guacamole-chips", name: "Guacamole And Chips", also: ["Guacamole"], meals: ["snack"], tags: ["cheap", "no cook", "Mexican"], minutes: 10,
     foods: [["avocado", 1, ""], ["lime", 0.5, ""], ["tortillachips", 2, "oz"]],
     extras: [["onion", 0.25, ""], ["tomato", 0.25, ""], ["cilantro", 1, "tbsp"], ["salt", 0.25, "tsp"], ["hotsauce", 1, "tsp"]],
     steps: [
@@ -1010,7 +1010,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "nachos", name: "Nachos", meals: ["snack", "lunch"], tags: ["cheap", "comforting", "one pan"], minutes: 15,
+    id: "nachos", name: "Nachos", meals: ["snack", "lunch"], tags: ["cheap", "comforting", "one pan", "Mexican"], minutes: 15,
     foods: [["tortillachips", 3, "oz"], ["cheese", 0.5, "cups"], ["blackbeans", 0.25, "cups"]],
     extras: [["salsa", 2, "tbsp"], ["sourcream", 1, "tbsp"], ["tomato", 0.25, ""], ["avocado", 0.25, ""], ["hotsauce", 1, "tsp"]],
     steps: [
@@ -1125,7 +1125,7 @@ export const RECIPES = freeze([
     ]
   },
   {
-    id: "caprese-salad", name: "Caprese Salad", meals: ["side", "lunch"], tags: ["fancy", "light", "no cook"], minutes: 10,
+    id: "caprese-salad", name: "Caprese Salad", meals: ["side", "lunch"], tags: ["fancy", "light", "no cook", "Italian"], minutes: 10,
     foods: [["tomato", 1, ""], ["freshmozzarella", 3, "oz"], ["basil", 2, "tbsp"], ["oliveoil", 1, "tbsp"]],
     extras: [["salt", 0.125, "tsp"], ["pepper", 0.125, "tsp"], ["vinegar", 1, "tsp"]],
     steps: [
