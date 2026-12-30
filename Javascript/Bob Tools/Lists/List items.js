@@ -42,13 +42,13 @@ export function run(details, { asked, read }) {
     const name = rest.join(" "), stays = found.filter(one => !one.checked), gone = found.filter(one => one.checked); figures.found = stays.length; understood = `Whether ${name} is on a list`;
     if (stays.length) say(stays.length === 1 ? `Yes: ${stays[0].title} is on your ${stays[0].list} list${stays[0].date ? `, for ${weekday(stays[0].date)}, ${away(stays[0].date)}` : ""}.` : `Yes: ${few(stays, 4, one => `${one.title} on your ${one.list} list`)}.`);
     if (gone.length) say(`${gone[0].title} is on your ${gone[0].list} list, already checked off.`);
-    const food = kitchen && [...new Set(lists.flatMap(one => one.kitchen))].find(one => holds(one)); if (food && !stays.length) { figures.found = 1; say(`Yes: ${food} is on your Shopping list, from your Kitchen: it's running low, or a planned meal needs it.`); }
+    const food = kitchen && [...new Set(lists.flatMap(one => one.kitchen))].find(one => holds(one)); if (food && !stays.length) { figures.found = 1; say(`Yes: ${food} is on your Shopping list, from your Kitchen: it's running low, a planned meal needs it, or it expires soon.`); }
     if (!lines.length) say(`Nothing like "${name}" is on any of your lists.`);
     const stock = kitchen?.pantry.find(one => holds(one.name) === rest.length); if (stock) say(stock.amount === 0 ? `The Pantry is out of ${stock.name}.` : `The Pantry has ${stock.name}${stock.words ? ` (${stock.words})` : ""}.`);
     if (!found.length && !food) say(`Quick Lists' + can add it to ${lists.length > 4 ? "any of your lists" : list(lists.map(one => one.name), "or")}.`);
     const one = lists.find(item => item.name === (stays[0] || gone[0])?.list) || shopping; if (one) { if (lines.length < 4) left(one); cards.push({ type: "lists.list", ref: one.ref }); }
   }
-  function left(one) { const mine = open(one), need = one.kitchen; if (mine.length) say(`Left on your ${one.name} list: ${few(mine, 6, about)}.`); else if (!need.length) say(`Nothing is left on your ${one.name} list.`); if (need.length) say(`${mine.length ? "It also has" : `Your ${one.name} list has`} ${few(need, 5)} from your Kitchen, by what's low and what your meals need.`); }
+  function left(one) { const mine = open(one), need = one.kitchen; if (mine.length) say(`Left on your ${one.name} list: ${few(mine, 6, about)}.`); else if (!need.length) say(`Nothing is left on your ${one.name} list.`); if (need.length) say(`${mine.length ? "It also has" : `Your ${one.name} list has`} ${few(need, 5)} from your Kitchen, by what's low, what your meals need, and what expires soon.`); }
 
   // One list, or all of them
   function whole() {

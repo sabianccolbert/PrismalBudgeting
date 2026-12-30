@@ -756,7 +756,7 @@ window.CalendarLook = (() => {
     ["isToday", () => el("b", "", "9"), "Today, in the theme's color"],
     ["isReminded", () => window.Icons.mark("bell"), "A reminder, until you've seen it"],
     ["isNegative", null, "The day ends below $0"],
-    ["isMealShort", null, "The Pantry is short for a meal"],
+    ["isMealShort", null, "The Pantry is short for a meal, or a food in it expires"],
     ["isUnsure", null, "A placeholder: expected, not known yet"]
   ];
   function marksKey() {

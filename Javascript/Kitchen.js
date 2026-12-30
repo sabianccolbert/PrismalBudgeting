@@ -7,6 +7,8 @@
 //   - The Pantry against the meals: the meals from today on (after the last day that already came out of it) use it up in
 //     order, and a day whose meals it doesn't have enough for is short (walk), which glows orange on Home while this
 //     device's switch is on (Settings' Kitchen Settings card)
+//   - Expirations: a food near its day, or past it, glows orange in the Pantry, its day glows on Home, and it goes on the
+//     Shopping list, each with a switch there too (dayNeeds, expiringToBuy)
 //   - A meal's day: with Use Meals From The Pantry on (this device), its foods come out of the Pantry (useMeals)
 //   - Every change runs like any change to the budget (runBudgetAction), and Home's Undo (and the Kitchen tab's, the same
 //     steps) can take it back
@@ -17,7 +19,9 @@ window.Kitchen = (() => {
 
   const MEALS_ID = "meals";          // The Meals fractal's id on the calendar (Fractals.js)
   const SETTINGS_KEY = "prismal_kitchen"; // This device's Kitchen settings (kept through a sign-out: Layout.js DEVICE_SETTINGS)
-  const SETTING_NAMES = ["glowDays", "glowRecipes", "glowPantry", "useMeals", "listLow", "listMeals"];
+  const SETTING_NAMES = ["glowDays", "glowRecipes", "glowPantry", "glowExpiring", "useMeals", "listLow", "listMeals", "listExpiring"];
+  const EXPIRES_SOON_DAYS = 7;       // The Pantry marks a food this many days before it expires
+  const EXPIRES_AHEAD_DAYS = 3;      // Its reminder comes this many days before, and again on the day
   const WALK_AHEAD_DAYS = 120;       // The fewest days the Pantry is walked ahead (more when a later day is asked about)
   const KITCHEN_FULL = "Your recipes, Pantry, and meals are full (about 1.9 MB together). Delete some, or make some notes shorter, first.";
 
@@ -58,8 +62,8 @@ window.Kitchen = (() => {
   document.addEventListener("budget:updated", changed);
 
   // What's worked out once per change (and again for another kitchen: the budget's once it's in, or one an Undo put back):
-  // the foods' names (name, other names -> the food's key), each name's food (foodKey), the Pantry as amounts (stock), and
-  // the Pantry's walk
+  // the foods' names (name, other names -> the food's key), each name's food (foodKey), the Pantry as amounts (stock), the
+  // Pantry's walk, and the days its foods expire (expires)
   function index() {
     const source = data();
     if (kept.version === version && kept.source === source && kept.usedThrough === source.usedThrough) return kept;
@@ -75,7 +79,7 @@ window.Kitchen = (() => {
         if (key && !keys.has(key)) keys.set(key, nameKey(row[0]));
       }
     }
-    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null };
+    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null, expires: null };
     return kept;
   }
 
@@ -162,7 +166,7 @@ window.Kitchen = (() => {
   units("volume", 1000, ["l", "ls", "liter", "liters", "litre", "litres", "ltr"]);
   units("volume", 4.92892159375, ["tsp", "tsps", "teaspoon", "teaspoons"]);
   units("volume", 14.78676478125, ["tbsp", "tbsps", "tbs", "tablespoon", "tablespoons"]);
-  units("volume", 29.5735295625, ["fl oz", "floz", "fluid ounce", "fluid ounces", "fl ounce", "fl ounces"]);
+  units("volume", 29.5735295625, ["fl oz", "floz", "fluid ounce", "fluid ounces", "fl ounce", "fl ounces", "fluid oz"]);
   units("volume", 236.5882365, ["c", "cup", "cups"]);
   units("volume", 473.176473, ["pt", "pts", "pint", "pints"]);
   units("volume", 946.352946, ["qt", "qts", "quart", "quarts"]);
@@ -170,11 +174,16 @@ window.Kitchen = (() => {
   units("count", 1, ["", "each", "ea", "count", "ct", "item", "items", "piece", "pieces", "pc", "pcs", "whole"]);
   units("count", 12, ["dozen", "dozens", "doz"]);
 
-  // A word without a plural's ending ("berries" berry, "tomatoes" tomato, "boxes" box, "eggs" egg; "hummus" stays)
+  // A word without a plural's ending ("berries" berry, "tomatoes" tomato, "boxes" box, "leaves" leaf, "eggs" egg; "hummus"
+  // stays). It's only for comparing, never shown, so a word whose plural could be another's comes to the same thing from
+  // either: "cookies" and "cookie" are both cooky, and "quiches" and "quiche" both quich.
   function singular(word) {
+    if (/(lea|loa|hal|cal|kni|shea)ves$/.test(word)) return `${word.slice(0, -3)}f`;
     if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
+    if (word.length > 3 && word.endsWith("ie")) return `${word.slice(0, -2)}y`;
     if (word.length > 4 && /(ss|x|z|ch|sh|o)es$/.test(word)) return word.slice(0, -2);
-    if (word.length > 2 && word.endsWith("s") && !/(ss|us|is)$/.test(word)) return word.slice(0, -1);
+    if (word.length > 4 && /(ss|x|z|ch|sh|o)e$/.test(word)) return word.slice(0, -1);
+    if (word.length > (word.endsWith("is") ? 4 : 2) && word.endsWith("s") && !/(ss|us)$/.test(word)) return word.slice(0, -1);
     return word;
   }
 
@@ -261,13 +270,13 @@ window.Kitchen = (() => {
 
   // Take a food ([name, amount, unit]) from what's left, in order (what's there is used even when it isn't enough): true
   // when there was enough. One without an amount only has to be there. Amounts in another kind of unit (grams against
-  // cups) don't count; one without an amount covers any.
+  // cups) don't count; the Pantry's without an amount never runs out, so it covers any, in any unit.
   function take(stock, food) {
     const lots = stock.lots(foodKey(food[0]));
     if (!food[1]) return lots.some(lot => lot.amount === null || lot.amount > NONE_LEFT);
+    if (lots.some(lot => lot.amount === null)) return true;
     const unit = unitOf(food[2]);
     const same = lots.filter(lot => lot.unit.group === unit.group);
-    if (same.some(lot => lot.amount === null)) return true;
     const need = food[1] * unit.factor;
     let left = need;
     for (const lot of same) {
@@ -344,16 +353,25 @@ window.Kitchen = (() => {
     return foods.every(food => take(stock, food));
   }
 
+  // The foods it doesn't have enough for, each after the ones before it took theirs (none when canMake says it can)
+  function lacking(foods) {
+    const stock = stockToUse();
+    return foods.filter(food => !take(stock, food));
+  }
+
   // The reminders' plan's days from one day through another (YYYY-MM-DD): { day: { meals (true: the Pantry is short
-  // that day), expired (how many of the Pantry's foods expire that day) } }, only the days with either
+  // that day), expired (how many of the Pantry's foods expire that day, less any used up), expiring ({ foods: how many
+  // expire in a few days, days: how many days }) } }, only the days with any
   function planDays(from, to) {
     const days = {};
     const day = (ymd) => (days[ymd] = days[ymd] || {});
     for (const ymd of walk(to).short) if (ymd >= from && ymd <= to) day(ymd).meals = true;
     for (const row of data().pantry) {
-      if (String(row[0]).trim() === "-" || !row[3]) continue;
+      if (String(row[0]).trim() === "-" || !row[3] || row[1] === 0) continue;
       const ymd = formatToYMD(createSafeMidnight(row[3], true));
       if (ymd >= from && ymd <= to) day(ymd).expired = (day(ymd).expired || 0) + 1;
+      const ahead = Repeats.plusDays(ymd, -EXPIRES_AHEAD_DAYS);
+      if (ahead >= from && ahead <= to) day(ahead).expiring = { foods: (day(ahead).expiring?.foods || 0) + 1, days: EXPIRES_AHEAD_DAYS };
     }
     return days;
   }
@@ -365,10 +383,12 @@ window.Kitchen = (() => {
   // =====================================================================
   // Settings' Kitchen Settings card (each on to start, until it's turned off on the device): glowDays (Home's days the Pantry is
   // short on glow orange, while Meals shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab),
-  // glowPantry (the Pantry's foods the calendar's meals run short of glow), useMeals (a meal's foods come out of the
+  // glowPantry (the Pantry's foods the calendar's meals run short of glow), glowExpiring (the Pantry's foods near their
+  // expiration day, or past it, glow, and so do Home's days they expire on), useMeals (a meal's foods come out of the
   // Pantry on its day, from useSince: the day it was turned on, or first read on), and the Lists page's Shopping list
-  // taking in what's low in the Pantry (listLow) and what the meals are short of (listMeals). Its two reminders are the
-  // account's (Settings Page.js), like the Reminders card's, and stay off to start.
+  // taking in what's low in the Pantry (listLow), what the meals are short of (listMeals), and what's about to expire
+  // (listExpiring). Its two reminders are the account's (Settings Page.js), like the Reminders card's, and stay off to
+  // start.
 
   let settingsRead = null;
 
@@ -406,15 +426,29 @@ window.Kitchen = (() => {
     document.dispatchEvent(new CustomEvent("kitchen:settings"));
   });
 
-  // Does a day of Home's calendar glow orange? (The switch is on, the calendar shows Meals, and the Pantry is short then.
-  // Never on the Quick Calendar page, which doesn't see the Pantry.) Whether Meals shows is read once, until what the
-  // calendar shows changes, not for every day drawn.
+  // What a day of Home's calendar glows orange for, while the calendar shows Meals, each with its switch: { short (the
+  // Pantry doesn't have enough for its meals), expires (the names of the Pantry's foods that expire on it, from today on) },
+  // or null for neither. Never on the Quick Calendar page, which doesn't see the Pantry. Whether Meals shows is read once,
+  // until what the calendar shows changes, not for every day drawn.
   let mealsShown = null;
   document.addEventListener("fractals:changed", () => { mealsShown = null; });
-  function dayGlows(date) {
-    if (given || !settings().glowDays || !window.Fractals) return false;
+  function dayNeeds(date) {
+    if (given || !window.Fractals) return null;
+    const { glowDays, glowExpiring } = settings();
+    if (!glowDays && !glowExpiring) return null;
     if (mealsShown === null) mealsShown = window.Fractals.shows().meals;
-    return mealsShown && shortOn(date);
+    if (!mealsShown) return null;
+    const short = glowDays && shortOn(date);
+    const expires = (glowExpiring && date >= today && expireDays().get(formatToYMD(date))) || [];
+    return short || expires.length > 0 ? { short, expires } : null;
+  }
+  const dayGlows = (date) => dayNeeds(date) !== null;
+
+  // And in words, after a day's others for a screen reader (Process Budget.js labelDay): "" when it doesn't glow
+  function dayWords(date) {
+    const needs = dayNeeds(date);
+    if (!needs) return "";
+    return `${needs.short ? " The Pantry doesn't have enough for its meals." : ""}${needs.expires.length > 0 ? ` Expires in the Pantry: ${needs.expires.join(", ")}.` : ""}`;
   }
 
   //#endregion
@@ -561,6 +595,49 @@ window.Kitchen = (() => {
   function isLow(row) {
     if (!row || String(row[0]).trim() === "-" || typeof row[4] !== "number") return false;
     return (typeof row[1] === "number" ? row[1] : 0) <= row[4];
+  }
+
+  // How many days until a Pantry food expires (0 today, less than 0 once its day passed), or null for one with no day, or
+  // that's used up
+  function expiresIn(row) {
+    if (!row || String(row[0]).trim() === "-" || !row[3] || row[1] === 0) return null;
+    return Repeats.daysBetween(formatToYMD(today), formatToYMD(createSafeMidnight(row[3], true)));
+  }
+  const expiresWords = (days) => (days < 0 ? "expired" : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`);
+
+  // The Pantry's foods past their day, and the ones that expire within EXPIRES_SOON_DAYS, each soonest first: { expired, soon },
+  // each [{ name, days }]
+  function expiringFoods() {
+    const dated = data().pantry.map(row => ({ name: row[0], days: expiresIn(row) })).filter(food => food.days !== null && food.days <= EXPIRES_SOON_DAYS).sort((a, b) => a.days - b.days);
+    return { expired: dated.filter(food => food.days < 0), soon: dated.filter(food => food.days >= 0) };
+  }
+
+  // The days the Pantry's foods expire (YYYY-MM-DD -> their names, each once), less any used up, worked out once per change
+  function expireDays() {
+    const known = index();
+    if (known.expires) return known.expires;
+    known.expires = new Map();
+    for (const row of data().pantry) {
+      if (expiresIn(row) === null) continue;
+      const ymd = formatToYMD(createSafeMidnight(row[3], true));
+      const names = known.expires.get(ymd) || [];
+      if (!names.includes(row[0])) known.expires.set(ymd, [...names, row[0]]);
+    }
+    return known.expires;
+  }
+
+  // The foods to buy again because of their day (the Shopping list's): each past it or within EXPIRES_SOON_DAYS of it, by
+  // when the last of it in the Pantry expires, soonest first: [{ key, name, days }]. One the Pantry also has more of that
+  // lasts longer, or has no day, isn't one.
+  function expiringToBuy() {
+    const foods = new Map();
+    for (const row of data().pantry) {
+      if (String(row[0]).trim() === "-" || !row[0] || row[1] === 0) continue;
+      const key = foodKey(row[0]);
+      const days = expiresIn(row) ?? Infinity;
+      if (!foods.has(key) || days > foods.get(key).days) foods.set(key, { key, name: row[0], days });
+    }
+    return [...foods.values()].filter(food => food.days <= EXPIRES_SOON_DAYS).sort((a, b) => a.days - b.days);
   }
 
   /* ---------- Your foods ---------- */
@@ -905,6 +982,7 @@ window.Kitchen = (() => {
 
   return {
     MEALS_ID,
+    EXPIRES_SOON_DAYS,
     data,
     useData,
     isWaiting,
@@ -930,16 +1008,23 @@ window.Kitchen = (() => {
     shortOn,
     shortFoods,
     canMake,
+    lacking,
     planDays,
     settings,
     setSetting,
+    dayNeeds,
     dayGlows,
+    dayWords,
     mealShortOf,
     saveRecipe,
     deleteRecipe,
     savePantryFood,
     setLowAt,
     isLow,
+    expiresIn,
+    expiresWords,
+    expiringFoods,
+    expiringToBuy,
     saveFood,
     saveMeal,
     deleteMeal,

@@ -266,14 +266,14 @@ const REMINDER_KINDS = [
   { key: "uncommon", label: "✔️ Uncommon recurring payments", detail: "An uncommon recurring payment (every 3 months or less often) in the calendar's five weeks" },
   { key: "cost", label: "❗️ Days with a cost", detail: "A day you have a cost" },
   { key: "meals", label: "🍽️ Days the Pantry is short", detail: "A day whose meals the Pantry doesn't have enough for (Kitchen)" },
-  { key: "expired", label: "🥫 Foods that expire", detail: "A day a food in the Pantry expires (Kitchen)" }
+  { key: "expired", label: "🥫 Foods that expire", detail: "3 days before a food in the Pantry expires, and on the day (Kitchen)" }
 ];
 // The kitchen's two, which Settings' Kitchen Settings card shows too (the same switches: either one changes both)
 const KITCHEN_KINDS = ["meals", "expired"];
 // The Kitchen Settings card's ? for each of its reminders
 const KITCHEN_REMINDER_HELP = {
   meals: [["When: ", "on a day whose meals the Pantry won't have enough for, worked out the same way as the days that glow orange."], ["Whose: ", "your account's, the same switch as the Reminders card's, so it comes on every device you get reminders on."]],
-  expired: [["When: ", "on the day a food in the Pantry expires (its expiration day, in the Pantry)."], ["Only this: ", "expiration days are only for this reminder. Nothing else goes by them."]]
+  expired: [["When: ", "3 days before a food in the Pantry expires, and again on the day (its expiration day, in the Pantry). A food that's used up is left out."], ["Without it: ", "the Kitchen tab's Pantry still shows what expires within a week, and what's past its day."]]
 };
 function renderReminderCard() {
   showReminderChoices();
@@ -343,6 +343,12 @@ const RECIPE_SWITCHES = [
       ["Low too: ", "a food at or below its Low At is red, so one that's both is red on its left and orange on its right."],
       ["Not in the Pantry at all: ", "a note under the Pantry names the foods the meals need that it doesn't have."]
     ] },
+  { key: "glowExpiring", label: "Glow foods that expire soon", detail: "In the Pantry: a food that expires within a week, or already has, glows orange. On Home, while the calendar shows Meals: the day it expires glows orange too.",
+    help: [
+      ["Which foods: ", "the Pantry's foods with an expiration day. One that's used up (an amount of 0) doesn't count."],
+      ["On Home: ", "only today and later days glow. Open one to see which foods expire on it."],
+      ["Off: ", "the Pantry still says how soon each food expires, under its day."]
+    ] },
   { key: "useMeals", label: "Use meals from the Pantry", detail: "On a meal's day, its foods come out of the Pantry, never below 0 (each meal once, from today's on). Change Logs can undo it.",
     help: [
       ["When: ", "the first time Prismal Planning opens on or after a meal's day, on a device with this on (starting with the day it's turned on)."],
@@ -359,6 +365,11 @@ const RECIPE_SWITCHES = [
     help: [
       ["Which foods: ", "the same ones \"Glow foods the meals run short of\" finds, and the ones the Pantry doesn't have at all, with how much more the meals need when that's known."],
       ["Off the list: ", "it comes off by itself once the Pantry has enough."]
+    ] },
+  { key: "listExpiring", label: "Shopping list: foods that expire soon", detail: "On the Lists page: the Pantry's foods that expire within a week, or already have, go on the Shopping list by themselves, in orange",
+    help: [
+      ["More that lasts longer: ", "a food stays off the list while the Pantry also has some that expires later, or that has no expiration day."],
+      ["Off the list: ", "it comes off by itself once its day is changed, it's used up (an amount of 0), or it's deleted from the Pantry."]
     ] }
 ];
 

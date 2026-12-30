@@ -668,7 +668,7 @@ window.SnapshotCards = (() => {
       if (figure) row.append(BudgetUI.noTranslate(el("span", "snapshotListFigure", figure)));
       lines.append(row);
     };
-    for (const food of foods) add(food.name, food.kind === "low" ? "Low" : "Meals");
+    for (const food of foods) add(food.name, food.mark);
     for (const item of items) add(item.title, item.day ? showDay(createSafeMidnight(item.day, true)) : "", !!item.checked);
     const total = lines.children.length;
     const show = () => {

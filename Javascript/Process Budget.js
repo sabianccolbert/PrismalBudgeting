@@ -7367,10 +7367,12 @@ function newKitchenId() {
 // Words kept as typed (single spaces, trimmed, at most max characters); anything but words or a number is none
 const kitchenText = (value, max) => (typeof value === "string" || typeof value === "number" ? String(value).replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-// An amount of food: a number from 0 up (to three decimal places), or null for none
+// An amount of food: a number from 0 up (to three decimal places), or null for none. A typed comma is a decimal's ("1,5"),
+// unless it's where thousands go ("1,000").
 function kitchenAmount(value) {
   if (value === null || value === undefined || String(value).trim() === "") return null;
-  const number = typeof value === "number" ? value : Number(String(value).replace(",", "."));
+  const text = String(value).trim();
+  const number = typeof value === "number" ? value : Number(/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", "."));
   if (!Number.isFinite(number) || number < 0) return null;
   return Math.round(Math.min(number, MAX_FOOD_AMOUNT) * 1000) / 1000;
 }
@@ -9684,13 +9686,14 @@ function buildReminderPlan() {
     if (days[key].entries.length < MAX_DAY_REMINDERS) days[key].entries.push({ title: entry.title, date: formatToYMD(entry.date), days: entry.days });
   }
 
-  // The kitchen's (Kitchen.js): days the Pantry doesn't have enough for the meals (meals), and how many of its foods
-  // expire on a day (expired)
+  // The kitchen's (Kitchen.js): days the Pantry doesn't have enough for the meals (meals), how many of its foods expire
+  // on a day (expired), and how many do a few days after it (expiring)
   if (window.Kitchen) {
     for (const [key, kitchen] of Object.entries(window.Kitchen.planDays(formatToYMD(today), formatToYMD(lastDay)))) {
       if (!days[key]) days[key] = { negative: false, uncommon: 0, cost: false };
       if (kitchen.meals) days[key].meals = true;
       if (kitchen.expired) days[key].expired = kitchen.expired;
+      if (kitchen.expiring) days[key].expiring = kitchen.expiring;
     }
   }
   return { from: formatToYMD(today), to: formatToYMD(lastDay), days: days };
@@ -11065,7 +11068,7 @@ function labelDay(cell, date, cellText) {
   if (!content) return;
   const lines = String(cellText ?? '').split('\n').slice(1).map(text => readLine(text)).filter(line => !line.blank && !line.system);
   const inBank = readInBank(cellText);
-  const looks = [['isReminded', ' An entry on it has a reminder.'], ['isNegative', ' It ends below $0.'], ['isMealShort', " The Pantry doesn't have enough for its meals."], ['isUnsure', ' It has a placeholder.']];
+  const looks = [['isReminded', ' An entry on it has a reminder.'], ['isNegative', ' It ends below $0.'], ['isMealShort', window.Kitchen ? window.Kitchen.dayWords(date) : ''], ['isUnsure', ' It has a placeholder.']];
   content.dataset.label = `${LONG_WEEKDAYS[date.getDay()]} ${showDate(date)}${date.getTime() === today.getTime() ? ', today' : ''}. ${inBank === null ? '' : `In Bank ${formatMoney(inBank)}. `}${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}.${looks.filter(([name]) => cell.classList.contains(name)).map(([, words]) => words).join('')}`;
   updateDayAccess(cell);
 }
@@ -11096,8 +11099,9 @@ function updateDayAccess(cell) {
 }
 
 // What a day needs looked at, and when it is, on its cell (or List Mode's section for it): today, a day before today, red
-// for ending below $0, orange for a meal the Pantry doesn't have enough for, yellow for a placeholder, and the yellow bar
-// of a reminder that hasn't been seen (from today on). text: the day as its budget stores it.
+// for ending below $0, orange for a meal the Pantry doesn't have enough for or a food in it that expires (isMealShort:
+// Kitchen.js dayNeeds says which), yellow for a placeholder, and the yellow bar of a reminder that hasn't been seen (from
+// today on). text: the day as its budget stores it.
 function markDay(el, date, text) {
   // (A day isn't red while the calendar shows only calendar entries: its In Bank is hidden then)
   const money = !(window.Fractals && window.Fractals.view() === 'calendar');

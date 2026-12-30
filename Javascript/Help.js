@@ -54,7 +54,7 @@ window.Help = (() => {
         ["Amount:", "how many times its foods it makes, like 3 for three servings."],
         ["Recipes", "fills the meal in from a recipe of yours. Left as the recipe has it, the meal changes when the recipe does."],
         ["The Pantry", "goes down by the meal's foods on its day (Settings' Kitchen Settings can turn that off)."],
-        ["Not enough?", `A day whose meals the Pantry can't cover ${say("has an orange corner", "glows orange")}, unless Kitchen Settings turns that off.`],
+        ["Not enough?", `A day whose meals the Pantry can't cover ${say("has an orange corner", "glows orange")}, unless Kitchen Settings turns that off. A day when a Pantry food expires does too.`],
         ["Repeating:", "a meal that repeats is made on Recurring Entries (<strong>Add To Recurring</strong> takes what you typed there). On its day, <strong>Negate</strong> leaves that day out, and <strong>Restore</strong> brings it back."]
       )}`
     },

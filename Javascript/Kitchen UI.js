@@ -207,8 +207,7 @@ window.KitchenUI = (() => {
         const parts = [title.el, foods.el, notes.el];
         // (With Settings' Glow Recipes switch on: what the Pantry doesn't have enough of now)
         if (recipe && Kitchen.settings().glowRecipes && !Kitchen.canMake(recipe.foods)) {
-          const missing = recipe.foods.filter(food => !Kitchen.canMake([food])).map(foodWords);
-          parts.push(own(el("p", "panelHint kitchenShortNote", `The Pantry doesn't have enough ${missing.length > 0 ? `of: ${missing.join(", ")}` : "for all of it together"}.`)));
+          parts.push(own(el("p", "panelHint kitchenShortNote", `The Pantry doesn't have enough of: ${Kitchen.lacking(recipe.foods).map(foodWords).join(", ")}.`)));
         }
         const buttons = [{ label: recipe ? "Save" : "Add Recipe", kind: "primary", type: "submit" }];
         if (recipe) {

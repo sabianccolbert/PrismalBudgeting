@@ -1,13 +1,14 @@
 // Recipes Page: the Kitchen tab (menu/recipes.html). Three cards that open and close by their headings (each stays as it
 // was left, on this device):
-//   - Pantry: each food's name, amount, unit, and expiration, with a Low At box at its left (at or below it, the food
-//     is low: red, and on the Lists page's Shopping list); Edit adds sections, moves foods, and deletes, like Recurring Entries'
+//   - Pantry: each food's name, amount, unit, and expiration (marked once it's a week away, and counted in the card's
+//     heading, open or closed), with a Low At box at its left (at or below it, the food is low: red, and on the Lists
+//     page's Shopping list); Edit adds sections, moves foods, and deletes, like Recurring Entries'
 //   - Recipes: a list with a search box as its first line (tap one to open it, its + to put it on the calendar as a meal)
 //   - Your Foods: each food used, with the unit used last and its other names; Edit moves and deletes, with Select All
 // The tables and their Edit mode are Budget Pages.js's (buildRowTable), which draws this page like the menu data pages
 // (PAGE_RENDERERS.recipes). Undo and Redo are Home's (Budget UI.js: the same steps). The windows are Kitchen UI.js's, and
 // the changes Kitchen.js's. With Settings' switches on, the Pantry's foods the calendar's meals run short of glow orange,
-// and so do the recipes the Pantry can't make now.
+// and so do the ones near their expiration day (or past it) and the recipes the Pantry can't make now.
 
 (() => {
   "use strict";
@@ -58,6 +59,9 @@
       document.getElementById(`${card}Card`).classList.toggle("isOpen", open[card]);
       document.getElementById(`${card}Count`).textContent = counts[card] > 0 ? String(counts[card]) : "";
     }
+    const { expired, soon } = Kitchen.expiringFoods();
+    const dated = [expired.length > 0 ? `${expired.length} expired` : "", soon.length > 0 ? `${soon.length} expiring soon` : ""].filter(Boolean);
+    if (dated.length > 0) document.getElementById("pantryCount").textContent += ` (${dated.join(", ")})`;
     if (open.pantry) drawPantry();
     if (open.recipes) drawRecipes();
     if (open.foods) drawFoods();
@@ -139,6 +143,8 @@
     // (With Settings' switch on: the foods the meals on the calendar's five weeks run short of)
     const glow = Kitchen.settings().glowPantry;
     const short = glow ? Kitchen.shortFoods(formatToYMD(gridEndDate)) : new Map();
+    // (And with its own switch: the ones near their expiration day, or past it)
+    const glowExpiring = Kitchen.settings().glowExpiring;
     const table = buildRowTable({
       tableName: "pantry",
       columns: [{ label: "Low At", className: "shopHead" }, { label: "Food", className: "titleHead" }, "Amount", "Unit", "Expires"],
@@ -148,18 +154,19 @@
       renderEntry(tr, row, index) {
         const isShort = short.has(Kitchen.foodKey(row[0]));
         const low = Kitchen.isLow(row);
+        const days = Kitchen.expiresIn(row);
         tr.classList.toggle("isShopping", low);
-        tr.classList.toggle("isShort", isShort);
+        tr.classList.toggle("isShort", isShort || (glowExpiring && days !== null && days <= Kitchen.EXPIRES_SOON_DAYS));
         tr.append(shopCell(row, index));
         const title = noTranslate(clippedCell(row[0], "titleCell"));
         if (low) title.append(el("span", "srOnly", ", low"));
         if (isShort) title.append(el("span", "srOnly", ", not enough for the calendar's meals"));
-        tr.append(title, noTranslate(cell(Kitchen.showAmount(row[1]), "kitchenAmountCell")), noTranslate(cell(row[2], "unitCell")), row[3] ? noTranslate(dateCell(row[3])) : cell("", "dateCell"));
+        tr.append(title, noTranslate(cell(Kitchen.showAmount(row[1]), "kitchenAmountCell")), noTranslate(cell(row[2], "unitCell")), expiresCell(row));
       },
       onEntryClick: (index, origin) => openPantryFood(origin, index)
     });
     table.addEventListener("click", () => showSelection("pantry"));
-    const parts = [wrapScroll(table)];
+    const parts = [...expiresNote(), wrapScroll(table)];
     // The calendar's meals need some foods the Pantry doesn't have at all
     if (glow) {
       const have = new Set(kitchenData.pantry.filter(row => !isSeparatorRow(row)).map(row => Kitchen.foodKey(row[0])));
@@ -168,6 +175,25 @@
     }
     view.replaceChildren(...parts);
     markClipped(table);
+  }
+
+  // A food's expiration day, with how soon it is under it once it's within a week ("in 3 days"), or that it passed
+  function expiresCell(row) {
+    if (!row[3]) return cell("", "dateCell");
+    const td = noTranslate(dateCell(row[3]));
+    const days = Kitchen.expiresIn(row);
+    if (days !== null && days <= Kitchen.EXPIRES_SOON_DAYS) td.append(el("span", "expiresSoon", Kitchen.expiresWords(days)));
+    return td;
+  }
+
+  // Over the Pantry: which foods are past their day, and which expire within a week
+  function expiresNote() {
+    const { expired, soon } = Kitchen.expiringFoods();
+    const names = (foods, words) => `${foods.slice(0, 8).map(words).join(", ")}${foods.length > 8 ? `, and ${foods.length - 8} more` : ""}.`;
+    const lines = [];
+    if (soon.length > 0) lines.push(`Expiring soon: ${names(soon, food => `${food.name} (${Kitchen.expiresWords(food.days)})`)}`);
+    if (expired.length > 0) lines.push(`Past the expiration day: ${names(expired, food => food.name)}`);
+    return lines.map(line => noTranslate(el("p", "panelHint kitchenExpiresNote", line)));
   }
 
   // A food's Low At box at its left: a number, and once its amount is at or below it, the food is low (red, and on the Lists
@@ -221,7 +247,7 @@
         const unit = KitchenUI.unitBox(row ? row[2] : "");
         const name = KitchenUI.foodNameBox(row ? row[0] : "", unit, "Food");
         const amount = KitchenUI.amountBox(row ? row[1] : null);
-        const expires = BudgetUI.dateField({ label: "Expires", date: row && row[3] ? createSafeMidnight(row[3], true) : null, optional: true, hint: "Only for its reminder (Settings' Kitchen Settings card). Nothing else goes by it." });
+        const expires = BudgetUI.dateField({ label: "Expires", date: row && row[3] ? createSafeMidnight(row[3], true) : null, optional: true, hint: "The Pantry marks it from a week before. Settings' Kitchen Settings can remind you too. Meals still use a food past its day." });
         const buttons = [{ label: row ? "Save" : "Add Food", kind: "primary", type: "submit" }];
         if (row) {
           buttons.push({ label: "Delete", kind: "danger", onClick: () => {

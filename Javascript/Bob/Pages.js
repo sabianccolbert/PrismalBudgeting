@@ -95,23 +95,25 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
 
   // { recipes [{ name, foods [{ name, amount (in words) }], can (the Pantry has enough), lacks (the foods it hasn't) }], pantry
   // [{ name, amount, words ("2 cups"), low, lowAt, expires (a day, or null) }], meals(from, to) [{ title, date, foods }],
-  // short(date) (the foods the meals need more of by then: [{ name, date }]), settings }
+  // short(date) (the foods the meals need more of by then: [{ name, date }]), expiring (the ones to buy again because of
+  // their day: [names]), settings }
   const kitchen = () => once("kitchen", () => {
     if (typeof Kitchen === "undefined") return null;
     const { pantry } = Kitchen.data(), foods = pantry.filter(row => row[0] !== "-" && row[0]);
     return {
-      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: one.foods.filter(food => !Kitchen.canMake([food])).map(food => food[0]) })),
+      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: Kitchen.lacking(one.foods).map(food => food[0]) })),
       pantry: foods.map(row => ({ name: row[0], key: Kitchen.foodKey(row[0]), amount: row[1], words: row[1] === null ? "" : Kitchen.amountWords(row[1], row[2]), low: Kitchen.isLow(row), lowAt: row[4], expires: row[3] ? createSafeMidnight(row[3], true) : null })),
       keyOf: (name) => Kitchen.foodKey(name),
       meals: (from, to) => Kitchen.mealsBetween(isoOf(from), isoOf(to)).map(({ meal, day }) => ({ title: Kitchen.mealTitle(meal), date: dayOf(day), foods: Kitchen.mealFoods(meal).map(food => food[0]) })),
       short: (date) => [...Kitchen.shortFoods(isoOf(date)).values()].map(one => ({ name: one.name, date: dayOf(one.day) })),
+      expiring: Kitchen.expiringToBuy().map(one => one.name),
       settings: Kitchen.settings()
     };
   });
   // The Lists page's lists: [{ name, group, ref, items [{ title, date (or null), checked, repeats }], kitchen (the Shopping
   // list's, from the Pantry and the meals: [names]) }]. One that repeats waits for its day, as it does there
   const lists = () => once("lists", () => {
-    const own = kitchen(), end = addDays(today, 0), needs = own ? [...(own.settings.listLow ? own.pantry.filter(one => one.low).map(one => one.name) : []), ...(own.settings.listMeals ? own.short(gridEndDate).map(one => one.name) : [])] : [];
+    const own = kitchen(), end = addDays(today, 0), needs = own ? [...(own.settings.listLow ? own.pantry.filter(one => one.low).map(one => one.name) : []), ...(own.settings.listMeals ? own.short(gridEndDate).map(one => one.name) : []), ...(own.settings.listExpiring ? own.expiring : [])] : [];
     return (typeof kitchenData !== "undefined" && kitchenData?.lists?.groups || []).flatMap(group => group.lists.map(one => ({
       name: one.name, group: group.name, ref: JSON.stringify([String(group.id), String(one.id), one.name]),
       items: one.items.map(item => ({ title: item.title, date: item.day ? createSafeMidnight(item.day, true) : null, checked: !!item.checked, repeats: !!item.repeat })).filter(item => !(item.repeats && item.date > end)),

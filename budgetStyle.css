@@ -8485,8 +8485,38 @@ button.kitchenToggle:focus-visible {
   white-space: normal;
 }
 
+/* How soon a food expires, under its day, and the note of them over the Pantry */
+.expiresSoon {
+  display: block;
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+.kitchenExpiresNote {
+  color: var(--TEXT);
+}
+
+/* On a day with room for it, the Pantry's foods that expire then, in the Pantry's orange */
+.expiresLine {
+  display: block;
+  box-sizing: border-box;
+  margin-top: 0.4em;
+  padding: 0.5em 0.7em;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-decoration: none;
+  color: var(--TEXT_BRIGHT);
+  background: var(--SHORT_ROW_FILL);
+  box-shadow: inset 3px 0 0 var(--SHORT_ROW_EDGE);
+}
+
+.expiresLine:hover:where(.hasMouse *),
+.expiresLine:focus-visible {
+  text-decoration: underline;
+}
+
 /* The Pantry: each food's Low At box at its left; a low food (its amount at or below it) is red, one the calendar's meals
-   run short of orange, and one that's both red on its left and orange on its right */
+   run short of or that's about to expire orange, and one that's both red on its left and orange on its right */
 .pantryTable .shopCell {
   width: 3.6em;
   text-align: center;
@@ -9218,13 +9248,14 @@ html.lightCards {
   text-decoration: line-through;
 }
 
-/* The kitchen's: red at its left for a low food, orange for one the meals need more of, like the Pantry's rows */
+/* The kitchen's: red at its left for a low food, orange for one the meals need more of or one about to expire, like the
+   Pantry's rows */
 .listItem.kitchenItem.isLow {
   background: var(--SHOP_ROW_FILL);
   box-shadow: inset 3px 0 0 var(--SHOP_ROW_EDGE);
 }
 
-.listItem.kitchenItem.isShort {
+.listItem.kitchenItem:is(.isShort, .isExpiring) {
   background: var(--SHORT_ROW_FILL);
   box-shadow: inset 3px 0 0 var(--SHORT_ROW_EDGE);
 }

@@ -766,6 +766,17 @@ window.Fractals = (() => {
     return line;
   }
 
+  // The Pantry's foods that expire on a day, as a line of its own that goes to the Pantry (null for none, or when Settings'
+  // switch for them is off): only where a day has room for its reasons (open, zoomed in, or in List Mode)
+  function expiresLine(date) {
+    const needs = window.Kitchen ? window.Kitchen.dayNeeds(date) : null;
+    if (!needs || needs.expires.length === 0) return null;
+    const line = el("a", "expiresLine fractalPart", "Expires in the Pantry: ");
+    line.href = "/menu/recipes.html#pantryCard";
+    line.append(BudgetUI.noTranslate(el("span", "", needs.expires.join(", "))));
+    return line;
+  }
+
   // A repeating entry's day changed by itself, still on its own day: "Changed •" before its title (it doesn't follow
   // changes to the entry anymore), or nothing for any other
   function changedWords(part) {
@@ -1077,8 +1088,10 @@ window.Fractals = (() => {
     const parts = eventsOn(date);
     td.classList.toggle("hasEvents", parts.length > 0);
     if (!td.classList.contains("is-editing")) addLines(content, parts.map(eventLine));
-    else if (CLASSIC_STYLE) drawZoomedParts(td, content, parts, date);
-    else drawOpenSections(content.querySelector(".openBody"), parts, date);
+    else if (CLASSIC_STYLE) {
+      drawZoomedParts(td, content, parts, date);
+      addLines(content, [expiresLine(date)].filter(Boolean));
+    } else drawOpenSections(content.querySelector(".openBody"), parts, date);
   }
 
   // A day's calendar lines after its budget's (and before a Classic day's own buttons, which come last)
@@ -1183,6 +1196,11 @@ window.Fractals = (() => {
         more.href = "/menu/lists.html#list-shopping";
         box.append(more);
       }
+      const expires = expiresLine(date);
+      if (expires) {
+        expires.classList.remove("fractalPart");
+        box.append(expires);
+      }
     }
   }
 
@@ -1226,7 +1244,7 @@ window.Fractals = (() => {
   }
 
   // Home's List Mode (Calendar Page.js): a day's calendar entries as lines, each a stop for the Tab key (none while the
-  // calendar shows only the budget), and a tapped one opened
+  // calendar shows only the budget), and a tapped one opened, then the Pantry's foods that expire that day
   function listLines(date) {
     if (!data || view() === "budget") return [];
     const parts = eventsOn(date);
@@ -1240,7 +1258,8 @@ window.Fractals = (() => {
     // (Today's have the now-line among them)
     const nowAt = nowIndex(parts, date);
     if (nowAt !== null) lines.splice(nowAt, 0, nowLine(nowOn(date)));
-    return lines;
+    const expires = expiresLine(date);
+    return expires ? [...lines, expires] : lines;
   }
   const openLine = (node) => { openTapped(node); };
 
