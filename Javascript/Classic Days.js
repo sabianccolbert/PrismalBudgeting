@@ -535,6 +535,7 @@ function closeZoomedDay(immediate = false) {
   window.editingCell = false;
   activeEditCell = null;
   zoomAnchor = null;
+  daySwipe = null; // (A finger still on it is done with it)
   if (zoomBackdrop) zoomBackdrop.classList.remove('shown');
   document.documentElement.classList.remove('dayZoomed');
   if (!cell) return;
@@ -704,6 +705,7 @@ function slideToDay(step, dragged = 0) {
   const from = activeEditCell;
   const to = nextZoomableDay(from, step);
   if (!to) return;
+  daySwipe = null;
   window.Sounds?.play("soft");
   // The focus goes along from the day left, so the new day is read out, and the Tab key goes on to its entries (Enter on
   // the day left would zoom it back in)

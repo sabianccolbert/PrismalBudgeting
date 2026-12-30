@@ -90,7 +90,7 @@
     "/Javascript/Calendar Page.js": "7adcb4f3e8",
     "/Javascript/Calendars Page.js": "aa43e3070e",
     "/Javascript/Calendars.js": "ffdf76bd23",
-    "/Javascript/Classic Days.js": "9ff83468e4",
+    "/Javascript/Classic Days.js": "50ffdbefa2",
     "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "81ebc43540",
     "/Javascript/Debug.js": "8ebdd719db",
