@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.29.2026.C";
+  const SITE_VERSION = "12.29.2026.D";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,7 +27,7 @@
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Ask Bob.js": "ed64ffbd87",
-    "/Javascript/Bob Page.js": "285065b98b",
+    "/Javascript/Bob Page.js": "b485d6bf18",
     "/Javascript/Bob Tools/About Bob/Crisis.js": "62f8510a2d",
     "/Javascript/Bob Tools/About Bob/Hello and thanks.js": "a2d9e57aa0",
     "/Javascript/Bob Tools/About Bob/Ideas.js": "c75e1945bd",
@@ -47,7 +47,7 @@
     "/Javascript/Bob Tools/Home/Calendar.js": "7a5b2e5b24",
     "/Javascript/Bob Tools/Home/Coming up.js": "e5db5760c6",
     "/Javascript/Bob Tools/Home/In Bank.js": "626112624a",
-    "/Javascript/Bob Tools/Home/Money.js": "81cafb8f61",
+    "/Javascript/Bob Tools/Home/Money.js": "bd5338c433",
     "/Javascript/Bob Tools/How It Works/How it works.js": "cb973cd0be",
     "/Javascript/Bob Tools/Lists/List items.js": "9a9e46a337",
     "/Javascript/Bob Tools/Money basics/Calculator.js": "61ac0755db",
@@ -59,7 +59,7 @@
     "/Javascript/Bob Tools/Money topics/Topics.js": "98841a4c74",
     "/Javascript/Bob Tools/Page guides/Guide.js": "de9c4a1127",
     "/Javascript/Bob Tools/Paycheck Calculator/Paychecks.js": "e088e3935a",
-    "/Javascript/Bob Tools/Recipes/Kitchen.js": "6b62d1b072",
+    "/Javascript/Bob Tools/Recipes/Kitchen.js": "924c51425b",
     "/Javascript/Bob Tools/Settings/What's new.js": "01178dc432",
     "/Javascript/Bob Tools/Snapshot/Show a card.js": "22135e4424",
     "/Javascript/Bob Tools/Taxes/Figures.js": "e7ee6d6273",
@@ -67,8 +67,8 @@
     "/Javascript/Bob Tools/Taxes/My estimate.js": "d254f571c7",
     "/Javascript/Bob Tools/index.json": "2114f7a71f",
     "/Javascript/Bob Tools/layer.bin": "277ecbe712",
-    "/Javascript/Bob Tools/passages.bin": "c976f84f31",
-    "/Javascript/Bob Tools/passages.json": "6d32bcdfdb",
+    "/Javascript/Bob Tools/passages.bin": "77f5b2aa94",
+    "/Javascript/Bob Tools/passages.json": "5c3beeb787",
     "/Javascript/Bob Tools/points.bin": "c022361f6e",
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "cd9a5a7be0",
@@ -78,7 +78,7 @@
     "/Javascript/Bob/Pages.js": "f9840c5644",
     "/Javascript/Bob/Reader.js": "a79d2b1a4d",
     "/Javascript/Bob/Ready.js": "1be3d5f4e1",
-    "/Javascript/Bob/Reference.js": "edc382d462",
+    "/Javascript/Bob/Reference.js": "cbe1ff2b52",
     "/Javascript/Bob/Show.js": "b1604af3e6",
     "/Javascript/Bob/Steps.js": "ab5b17fd79",
     "/Javascript/Bob/Worker.js": "fc1caf87b1",
@@ -112,7 +112,7 @@
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "847f350120",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "f71c16db2d",
+    "/Javascript/Process Budget.js": "68d77e5737",
     "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
@@ -173,7 +173,7 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "8ea988e2b9",
+    "/budgetStyle.css": "715df8b09b",
     "/classic.css": "3e0d5355f6",
     "/stylesheet.css": "a1fec524b3",
     "/themes.css": "74b5299476",

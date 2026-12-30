@@ -426,7 +426,7 @@ export const SITE = freeze([
         { part: "tracker", says: "Open Bills And The Tracker, then tap Tracker." }, { part: "tracker-new", says: "Tap New Row, name it, and add the entry titles it should count." },
       ] },
       { id: "sort-undefined", name: "Sort what's in Undefined", names: ["sort undefined", "clear out undefined", "empty the undefined row", "put undefined entries in a row", "whats undefined on the tracker", "give undefined titles a row"], read: "sort-undefined", steps: [
-        { part: "bills", says: "Open Bills And The Tracker, then tap Tracker." }, { part: "tracker", says: "Tap Undefined, then Sort Undefined. Tap the row each title belongs in, and the next one comes up." },
+        { part: "bills", says: "Open Bills And The Tracker, then tap Tracker." }, { part: "tracker", says: "Tap Undefined, then Sort Undefined. Tap the row each title belongs in, and the next one comes up. Above the rows, Count can take only its costs or gains, and Transfers and Interest turn those on or off in the row." },
       ] },
       { id: "compare", name: "Compare things on one graph", names: ["compare on a graph", "graph two things", "add something to the spectrum graph"], read: "spectrum-graph", steps: [
         { part: "spectrum-graph", says: "Open the Spectrum Graph by its title." }, { part: "spectrum-add", says: "Pick what to add, then tap Add. It holds up to 12 lines." },

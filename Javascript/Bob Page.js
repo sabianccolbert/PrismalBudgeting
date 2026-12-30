@@ -2025,7 +2025,11 @@ const SORT_REST_MS = 350; // A new title's rows don't take a tap for this long: 
 // Sort Undefined: its titles one at a time, each with a button for every ordinary row. One tap makes the title an alias of
 // that row, and the next one comes up. Multiple Rows checks the rows tapped instead, and Next gives the title to all of
 // them. New Row makes one for it, Skip leaves it in Undefined, and Back goes to the title before, taking it out of the rows
-// it was given. key: whose days (see trackerDays).
+// it was given. Over the rows are a tracker row's settings, for the title showing: which of its amounts count, and whether
+// the rows it's given to count transfers and add interest (No Change leaves each as it is). They start over with every
+// title. key: whose days (see trackerDays).
+const SORT_COUNTS = [{ key: "all", label: "All" }, { key: "costs", label: "Costs" }, { key: "gains", label: "Gains" }];
+const SORT_SWITCHES = [{ key: "same", label: "No Change" }, { key: "on", label: "On" }, { key: "off", label: "Off" }];
 function openSortWindow(origin, key = "bob") {
   openWindow({
     origin,
@@ -2034,10 +2038,11 @@ function openSortWindow(origin, key = "bob") {
     title: "Sort Undefined",
     help: "tracker",
     build(form, panel) {
-      const done = []; // The titles gone past, newest last: { title, rows ([{ name, count }], what each counted of it before; null for a skipped one) }
+      const done = []; // The titles gone past, newest last: { title, rows (what takeTitleFromRows puts back; null for a skipped one) }
       const picked = new Set(); // The rows checked for the title showing
       let several = false;
       let current = null;
+      let fresh = true; // The title showing just came up, so everything picked for it starts over
       let shownAt = 0;
       let busy = false;
 
@@ -2046,13 +2051,39 @@ function openSortWindow(origin, key = "bob") {
       head.tabIndex = -1; // (Focus goes to each new title, so a keyboard and a screen reader follow it)
       const about = BudgetUI.noTranslate(BudgetUI.element("p", "panelText sortAbout"));
       const hint = BudgetUI.element("p", "panelHint");
+      // The settings: a line each, its name beside its choices
+      const setting = (name, choices, onChange) => {
+        const pick = BudgetUI.segmented(choices, choices[0].key, onChange);
+        pick.el.setAttribute("aria-label", name);
+        const line = BudgetUI.element("div", "sortSetting");
+        line.append(BudgetUI.element("span", "fieldLabel", name), pick.el);
+        return { line, value: pick.value, set: pick.set };
+      };
+      const count = setting("Count", SORT_COUNTS, () => showSettings());
+      const transfers = setting("Transfers", SORT_SWITCHES, () => showSettings());
+      const interest = setting("Interest", SORT_SWITCHES, () => showSettings());
+      const switchHint = BudgetUI.element("p", "panelHint");
+      const settings = BudgetUI.element("div", "sortSettings");
+      settings.append(count.line, transfers.line, interest.line, switchHint);
+      const switchOf = (one) => (one.value() === "same" ? undefined : one.value() === "on");
+      // Interest is only asked about while the title pays into an Equity account that has some (as a row's own switch is)
+      const showSettings = () => {
+        const into = current ? trackerInterestReach([{ index: 0, aliases: normalizeAliases([{ title: current.name, count: count.value() }]), countsTransfers: switchOf(transfers) !== false }]).rows.get(0) : null;
+        interest.line.hidden = !into;
+        if (!into) interest.set("same");
+        const said = [];
+        if (switchOf(transfers) !== undefined) said.push(switchOf(transfers) ? "The row will count every ⭕️ Transfer its aliases match." : "The row won't count ⭕️ Transfers.");
+        if (switchOf(interest) !== undefined) said.push(switchOf(interest) ? `The row will add the interest of ${accountNamesInWords(into)}.` : "The row will leave interest to the Interest row.");
+        switchHint.textContent = said.join(" ");
+        switchHint.hidden = said.length === 0;
+      };
       const box = BudgetUI.noTranslate(BudgetUI.element("div", "bobScroll sortRows"));
       const said = BudgetUI.element("p", "searchSummary sortSaid");
       said.setAttribute("aria-live", "polite");
       const buttons = BudgetUI.buttonRow([
         { label: "Next", kind: "primary", onClick: () => give([...picked]) },
         { label: "Multiple Rows", onClick: () => { several = !several; picked.clear(); draw(); } },
-        { label: "New Row", onClick: (event) => openTrackerPanel(event.currentTarget, null, [{ title: current.name, count: current.count }]) },
+        { label: "New Row", onClick: (event) => openTrackerPanel(event.currentTarget, null, { aliases: [{ title: current.name, count: count.value() }], transfers: switchOf(transfers), interest: switchOf(interest) }) },
         { label: "Skip", onClick: () => { done.push({ title: current, rows: null }); said.textContent = ""; draw(); } },
         { label: "See Skipped", onClick: () => { done.splice(0, done.length, ...done.filter(one => one.rows)); draw(); } },
         { label: "Back", onClick: () => goBack() },
@@ -2098,13 +2129,18 @@ function openSortWindow(origin, key = "bob") {
         const past = new Set(done.filter(one => !one.rows).map(one => one.title.key));
         const left = undefinedTitles(from, to).filter(title => !past.has(title.key));
         const now = left.find(title => title.key === current?.key) || left[0] || null;
-        const isNew = now?.key !== current?.key;
+        const isNew = fresh || now?.key !== current?.key;
+        fresh = false;
+        current = now;
         if (isNew) {
           picked.clear();
           several = false;
           shownAt = performance.now();
+          count.set(now?.count || "all");
+          transfers.set("same");
+          interest.set("same");
         }
-        current = now;
+        showSettings();
         for (const name of [...picked]) if (!ordinaryTrackerRow(name)) picked.delete(name); // (Gone on another device)
         place.textContent = now ? `${done.length + 1} of ${done.length + left.length}` : "";
         head.textContent = now ? now.name : "All Done";
@@ -2116,7 +2152,7 @@ function openSortWindow(origin, key = "bob") {
           : none ? "There are no rows to put it in yet. New Row makes one."
           : several ? "Tap every row it belongs in, then Next."
           : "Tap the row it belongs in, and the next title comes up.";
-        for (const part of [place, about]) part.hidden = !now;
+        for (const part of [place, about, settings]) part.hidden = !now;
         box.hidden = !now || none;
         multiple.hidden = !now || none;
         multiple.setAttribute("aria-pressed", String(several));
@@ -2134,10 +2170,12 @@ function openSortWindow(origin, key = "bob") {
 
       // A change to the budget, with the buttons held until it's made. True once it is.
       const make = async (change) => {
+        const held = [...form.querySelectorAll("button")].filter(button => button.textContent !== "Close" && !button.disabled);
         busy = true;
-        for (const button of form.querySelectorAll(".sortRows button, .panelButtons button")) if (button.textContent !== "Close") button.disabled = true;
+        for (const button of held) button.disabled = true;
         const result = await change();
         busy = false;
+        for (const button of held) button.disabled = false;
         if (!result.ok) BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
         else BudgetUI.warnIfUnsaved(result);
         return result.ok;
@@ -2145,11 +2183,18 @@ function openSortWindow(origin, key = "bob") {
 
       const give = async (rows) => {
         if (busy || !current || rows.length === 0) return;
-        const title = current;
-        const before = rows.map(name => ({ name, count: aliasList(ordinaryTrackerRow(name)?.[4]).find(alias => alias.clean === title.key)?.count || null }));
-        if (await make(() => giveTitleToRows(title.name, rows, title.count))) {
+        const title = current, counted = count.value(), switches = { transfers: switchOf(transfers), interest: switchOf(interest) };
+        // (Each row as it was, by the title it has after: the ⭕️ of one that counts transfers is part of it)
+        const before = rows.map(name => {
+          const row = ordinaryTrackerRow(name);
+          return { name: transfersTitle(name, switches.transfers), count: aliasList(row?.[4]).find(alias => alias.clean === title.key)?.count || null, transfers: rowCountsTransfers(name), interest: addsInterest(row) };
+        });
+        if (await make(() => giveTitleToRows(title.name, rows, counted, switches))) {
           done.push({ title, rows: before });
-          said.textContent = `${title.name} is in ${new Intl.ListFormat("en", { type: "conjunction" }).format(rows)}.`;
+          fresh = true;
+          const { from, to } = trackerDays(key);
+          const rest = undefinedTitles(from, to).some(one => one.key === title.key);
+          said.textContent = `${title.name}${counted === "all" ? "" : ` (${counted})`} is in ${new Intl.ListFormat("en", { type: "conjunction" }).format(before.map(row => row.name))}.${rest ? " This is the rest of it." : ""}`;
         }
         draw();
       };
@@ -2160,18 +2205,10 @@ function openSortWindow(origin, key = "bob") {
         if (!last.rows || await make(() => takeTitleFromRows(last.title.name, last.rows))) {
           done.pop();
           said.textContent = "";
-          current = { key: null };
-          drawAt(last.title);
-        } else draw();
-      };
-      // Back at a title: it's the one showing, whatever its place among the others
-      const drawAt = (title) => {
-        current = title;
-        picked.clear();
-        several = false;
-        shownAt = performance.now();
+          current = last.title; // (The one showing now, whatever its place among the others)
+          fresh = true;
+        }
         draw();
-        head.focus({ preventScroll: true });
       };
 
       // (Drawn again when the budget changes while it's open: New Row, or another device)
@@ -2181,16 +2218,16 @@ function openSortWindow(origin, key = "bob") {
       };
       document.addEventListener("budget:updated", follow);
       form.addEventListener("submit", (event) => event.preventDefault()); // (Nothing to send)
-      form.append(place, head, about, hint, box, said, buttons);
+      form.append(place, head, about, settings, hint, box, said, buttons);
       draw();
     }
   });
 }
 
-// New tracker row (index null, with these aliases to start) or change an ordinary one: its title, its aliases (each with
-// All / Costs / Gains), whether it counts transfers, and whether it adds the interest of the accounts its entries pay into.
-// It opens over the Tracker window, which comes back when it closes.
-function openTrackerPanel(origin, index, startAliases = []) {
+// New tracker row (index null, started with { aliases, transfers, interest }) or change an ordinary one: its title, its
+// aliases (each with All / Costs / Gains), whether it counts transfers, and whether it adds the interest of the accounts its
+// entries pay into. It opens over the Tracker window, which comes back when it closes.
+function openTrackerPanel(origin, index, { aliases: startAliases = [], transfers: startTransfers = false, interest: startInterest = true } = {}) {
   const existing = index === null ? null : trackerData[index];
   openWindow({
     origin,
@@ -2203,12 +2240,12 @@ function openTrackerPanel(origin, index, startAliases = []) {
       const title = BudgetUI.textField({ label: "Title", value: existingTitle, placeholder: "Groceries, car stuff...", maxLength: MAX_TITLE });
       const aliases = BudgetUI.aliasField({ aliases: existing ? aliasList(existing[4]) : startAliases });
       // Whether the row counts transfers too (its title then starts with ⭕️): an on/off switch
-      const transferSwitch = BudgetUI.checkboxField({ label: "Count ⭕️ Transfers in this row", checked: existing ? String(existing[0]).startsWith("⭕️") : false });
+      const transferSwitch = BudgetUI.checkboxField({ label: "Count ⭕️ Transfers in this row", checked: existing ? String(existing[0]).startsWith("⭕️") : startTransfers });
       const transfers = BudgetUI.field("Transfers", transferSwitch.el, { hint: "Rows leave transfers out unless this is on (the Transfers row has every one either way)." });
       // Whether it adds the interest of the Equity accounts its entries pay into (on to start), shown once they do, as
       // its aliases and transfers switch are changed
       const reachNow = () => trackerInterestReach([{ index: 0, aliases: normalizeAliases(aliases.value()), countsTransfers: transferSwitch.value() }]).rows.get(0) || new Set();
-      const interest = trackerInterestField(existing ? addsInterest(existing) : true, reachNow());
+      const interest = trackerInterestField(existing ? addsInterest(existing) : startInterest, reachNow());
       let looking = 0;
       const lookAgain = () => {
         cancelAnimationFrame(looking);

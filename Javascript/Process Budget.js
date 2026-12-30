@@ -1738,13 +1738,15 @@ function saveTrackerEntry(fields, index = null) {
 }
 
 // A title from Undefined given to rows (Bob Page.js openSortWindow): it becomes an alias of each one named in rows, counting
-// all of its amounts, only its "costs", or only its "gains". Rows go by their titles as stored, never their places, so
-// this can be made again on a budget someone else changed meanwhile.
-function giveTitleToRows(title, rows, count = "all") {
-  return runBudgetAction("🔧 Tracker Entries", () => titleToRows(title, rows, count), { again: () => rows.every(ordinaryTrackerRow) });
+// all of its amounts, only its "costs", or only its "gains". settings: { transfers, interest }, each true or false to turn
+// that switch on or off in the rows it's given to, and left out to leave it as each row has it. Rows go by their titles as
+// stored, never their places, so this can be made again on a budget someone else changed meanwhile.
+function giveTitleToRows(title, rows, count = "all", settings = {}) {
+  return runBudgetAction("🔧 Tracker Entries", () => titleToRows(title, rows, count, settings), { again: () => rows.every(ordinaryTrackerRow) });
 }
 
-// And taken back: each row counts of the title what it did before (rows: [{ name, count (null: nothing) }])
+// And taken back: each row counts of the title what it did before, with its switches as they were (rows: [{ name (its
+// title now), count (null: nothing), transfers, interest }])
 function takeTitleFromRows(title, rows) {
   return runBudgetAction("🔧 Tracker Entries", () => titleFromRows(title, rows), { again: () => rows.every(({ name }) => ordinaryTrackerRow(name)) });
 }
@@ -3360,17 +3362,10 @@ function trackerEntry(fields, index) {
   if (TRACKER_AUTO_ROWS.includes(cleanString(baseTitle))) {
     throw new BudgetInputError("Costs, Gains, Transfers, Interest, and Undefined fill in by themselves, so pick another title.");
   }
-  let twin = trackerData.findIndex((other, i) => i > 0 && other !== row && String(other[0]).trim() !== "-" &&
-    cleanString(other[0]) === cleanString(baseTitle) && String(other[0]).trim().startsWith("⭕️") === countsTransfers);
-  if (twin !== -1) {
-    throw new BudgetInputError(`There's already a tracker row called ${trackerData[twin][0]}${countsTransfers ? " (it counts transfers)" : ""}. Tap that one in the list to change it.`);
-  }
+  refuseTrackerTwin(row, fullTitle);
 
   if (row) {
-    // (The Spectrum Graph's lines for it follow its new title)
-    const oldTitle = String(row[0]).trim();
-    for (const line of accountsData?.bob?.spectrum || []) if (line.kind === "tracker" && line.name === oldTitle) line.name = fullTitle;
-    row[0] = fullTitle;
+    renameTrackerRow(row, fullTitle);
     row[4] = aliases;
     if (typeof fields.addsInterest === "boolean") row[5] = interestMark(fields.addsInterest);
     formEntryRow[3] = "Changed: " + row[0];
@@ -3384,6 +3379,35 @@ function trackerEntry(fields, index) {
   return {};
 }
 
+// Whether a row counts transfers is part of its title as stored
+const rowCountsTransfers = (name) => String(name).trim().startsWith("⭕️");
+// (Its title once that switch is on or off, and as it is when it already was, or on is undefined)
+const transfersTitle = (name, on) => (typeof on !== "boolean" || on === rowCountsTransfers(name) ? name : (on ? "⭕️" : "") + String(name).replace(/⭕️/g, "").trim());
+
+// Refuses a title another row has already, with the same transfers setting (row: the one it's for, null for a new one)
+function refuseTrackerTwin(row, fullTitle) {
+  const twin = trackerData.find((other, i) => i > 0 && other !== row && String(other[0]).trim() !== "-" &&
+    cleanString(other[0]) === cleanString(fullTitle) && rowCountsTransfers(other[0]) === rowCountsTransfers(fullTitle));
+  if (twin) throw new BudgetInputError(`There's already a tracker row called ${twin[0]}${rowCountsTransfers(fullTitle) ? " (it counts transfers)" : ""}. Tap that one in the list to change it.`);
+}
+
+// A row's new title, which the Spectrum Graph's lines for it follow
+function renameTrackerRow(row, fullTitle) {
+  const oldTitle = String(row[0]).trim();
+  for (const line of accountsData?.bob?.spectrum || []) if (line.kind === "tracker" && line.name === oldTitle) line.name = fullTitle;
+  row[0] = fullTitle;
+}
+
+// A row's Transfers and Interest switches turned on or off (either left out stays as it is)
+function setTrackerSwitches(row, { transfers, interest }) {
+  const fullTitle = transfersTitle(row[0], transfers);
+  if (fullTitle !== row[0]) {
+    refuseTrackerTwin(row, fullTitle);
+    renameTrackerRow(row, fullTitle);
+  }
+  if (typeof interest === "boolean") row[5] = interest ? "" : NO_INTEREST_MARK;
+}
+
 // An ordinary tracker row by its title as stored ("⭕️Savings" counts transfers), or undefined
 function ordinaryTrackerRow(name) {
   return trackerData.find((row, index) => index > 0 && String(row[0]).trim() === name && name !== "-" && !TRACKER_AUTO_ROWS.includes(cleanString(name)));
@@ -3391,22 +3415,27 @@ function ordinaryTrackerRow(name) {
 
 // A title made an alias of each row named (see giveTitleToRows). A row that counted only its costs or only its gains, given
 // the other, counts all of it.
-function titleToRows(title, rows, count) {
+function titleToRows(title, rows, count, settings = {}) {
   const found = rows.map(ordinaryTrackerRow);
   if (found.length === 0 || found.includes(undefined)) throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
-  for (const row of found) row[4] = normalizeAliases([...aliasList(row[4]), { title, count }]);
+  for (const row of found) {
+    row[4] = normalizeAliases([...aliasList(row[4]), { title, count }]);
+    setTrackerSwitches(row, settings);
+  }
+  const switched = [["Transfers", settings.transfers], ["Interest", settings.interest]].filter(([, on]) => typeof on === "boolean").map(([name, on]) => `${name}: ${on ? "On" : "Off"}`);
   formEntryRow[3] = "Changed: " + found.map(row => row[0]).join(", ");
-  formEntryRow[4] = "Added: " + describeAliases(normalizeAliases([{ title, count }]));
+  formEntryRow[4] = ["Added: " + describeAliases(normalizeAliases([{ title, count }])), ...switched].join("; ");
   return {};
 }
 
 // And put back as it was (see takeTitleFromRows), in its place among the row's aliases
 function titleFromRows(title, rows) {
   const clean = cleanString(title);
-  const found = rows.map(({ name, count }) => ({ row: ordinaryTrackerRow(name), count }));
+  const found = rows.map(({ name, ...was }) => ({ row: ordinaryTrackerRow(name), was }));
   if (found.some(({ row }) => !row)) throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
-  for (const { row, count } of found) {
-    row[4] = normalizeAliases(aliasList(row[4]).flatMap(alias => (alias.clean !== clean ? [alias] : count ? [{ title: alias.title, count }] : [])));
+  for (const { row, was } of found) {
+    row[4] = normalizeAliases(aliasList(row[4]).flatMap(alias => (alias.clean !== clean ? [alias] : was.count ? [{ title: alias.title, count: was.count }] : [])));
+    setTrackerSwitches(row, was);
   }
   formEntryRow[3] = "Changed: " + found.map(({ row }) => row[0]).join(", ");
   formEntryRow[4] = "Taken back: " + String(title).trim();
@@ -12090,19 +12119,28 @@ function liveUpdateWaits() {
 // open, or being typed in, like any live update), so it never saves the budget with an older version's code, which would
 // leave out whatever the newer version keeps that it doesn't know about. Checked every VERSION_CHECK_MS while the page
 // is on the screen, and again as it comes back into view (Boot.js is never cached, so it's always the live one).
+// A release takes a minute or so to reach every server the site is sent from, and a page that opens before then can get
+// some of its files from the version before. So a page that's open already waits until the release is SETTLE_MS old.
 const VERSION_CHECK_MS = 10 * 60 * 1000;
+const SETTLE_MS = 5 * 60 * 1000;
 let versionCheckedAt = Date.now();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") versionCheckedAt = 0;
 });
 
-// Does the site have a newer version than this page's? (No answer: no)
+// Does the site have a newer version than this page's? (No answer: no.) One that only just went out isn't answered yes
+// until it's settled, and is looked for again right then. When it went out is in Boot.js's X-Released header, by the
+// server's clock like the answer's own Date, so a device whose clock is wrong waits no longer.
 async function newerSiteVersion() {
   try {
     const response = await fetch("/Javascript/Boot.js", { cache: "no-store" });
     if (!response.ok) return false;
     const live = (await response.text()).match(/const SITE_VERSION = "([^"]+)"/);
-    return !!live && !!window.SITE_VERSION && live[1] !== window.SITE_VERSION;
+    if (!live || !window.SITE_VERSION || live[1] === window.SITE_VERSION) return false;
+    const age = Date.parse(response.headers.get("Date")) - Date.parse(response.headers.get("X-Released"));
+    if (!(age < SETTLE_MS)) return true; // (No header, like a copy of the site somewhere else, is settled)
+    versionCheckedAt = Date.now() - VERSION_CHECK_MS + Math.min(SETTLE_MS - age, SETTLE_MS);
+    return false;
   } catch (e) {
     return false;
   }
