@@ -90,7 +90,8 @@ export function run(details, { way, asked, read }) {
     if (!one || span.from > read.today || days.outWords) return;
     const back = read.before(span);
     if (back.from < read.oldest()) return;
-    const then = side(read.totals(inDays(back).filter(mine))), here = side(now), off = read.cents(here - then);
+    // (None left out of these days, so none of the ones before: "this month besides last week", in a month's first week)
+    const then = side(read.totals(read.entries(back.from, back.to).filter(mine))), here = side(now), off = read.cents(here - then);
     if (!then && !here) return;
     say(`${Math.abs(off) < 0.01 ? "That's the same as" : `That's ${money(Math.abs(off))} ${off > 0 ? "more" : "less"} than`} ${when(back.from, back.to)} (${money(then)}).`);
     figures.before = then;

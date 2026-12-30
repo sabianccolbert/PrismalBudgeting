@@ -43,7 +43,7 @@ window.Help = (() => {
         ["Share with:", "type someone's username or email, or pick someone from the list. They see it once they join it, and only you can change it."],
         ["Shards", "fill the form in from an entry you saved, like your usual shift."],
         ["More Start Days", "puts it on other days too, like a month of shifts typed once. Tap <strong>Tap To Add</strong>, then each day on the calendar, then <strong>Done</strong>."],
-        ["Repeating:", "one that repeats is made on Recurring Entries (<strong>Add To Recurring</strong> takes what you typed there). Tapped on the calendar, a change to it is for that day only, and <strong>Go To Recurring</strong> opens it for every time."],
+        ["Repeating:", "one that repeats is made on Recurring Entries (<strong>Add To Recurring</strong> takes what you typed there). Tapped on the calendar, a change to it is for that day only, and <strong>Go To Recurring</strong> opens it for every time. <strong>Negate</strong> leaves that day out, and <strong>Restore</strong> brings back a day that was negated or moved."],
         ["Time zones:", "it keeps the time zone it was made in, so away from home it shows at its time where you are."]
       )}`
     },
@@ -55,7 +55,7 @@ window.Help = (() => {
         ["Recipes", "fills the meal in from a recipe of yours. Left as the recipe has it, the meal changes when the recipe does."],
         ["The Pantry", "goes down by the meal's foods on its day (Settings' Kitchen Settings can turn that off)."],
         ["Not enough?", `A day whose meals the Pantry can't cover ${say("has an orange corner", "glows orange")}, unless Kitchen Settings turns that off.`],
-        ["Repeating:", "a meal that repeats is made on Recurring Entries (<strong>Add To Recurring</strong> takes what you typed there)."]
+        ["Repeating:", "a meal that repeats is made on Recurring Entries (<strong>Add To Recurring</strong> takes what you typed there). On its day, <strong>Negate</strong> leaves that day out, and <strong>Restore</strong> brings it back."]
       )}`
     },
     editing: {
@@ -63,6 +63,8 @@ window.Help = (() => {
       body: () => `${list(
         ["Tap an entry", `on ${say("an open day", "a zoomed day")}, in List Mode, or in Search to change its title, type, account, amount, day, or note, or to delete it.`],
         ["Hold it down", "(or right-click it) for Edit, Move, Copy, and Delete."],
+        ["Negate", "is there in Delete's place for one that repeats: that day goes without it, and its other days stay."],
+        ["Restore", "brings back a day that was negated or moved, from the dimmed one on its own day or from the one that moved, which comes off. Tapping the dimmed one says where it is now."],
         ["The next one:", "‹ and › at the window's top (or a swipe) go to the entry before it and the one after it, on to the next day."],
         ["One that repeats:", "on the calendar, a change is for that day only. <strong>Go To Recurring</strong> opens the entry itself, for every day it lands on, and its title is changed there too."],
         ["Two the same:", "a new title or type that matches an entry already on the day adds the two together."],

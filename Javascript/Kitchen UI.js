@@ -390,7 +390,10 @@ window.KitchenUI = (() => {
           panel.close();
           BudgetUI.goToRecurring({ kind: "meal", draft: { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), amount } });
         } });
-        if (meal) buttons.push({ label: "Delete", kind: "danger", onClick: () => removeMeal(panel, meal, view, day, oneDay, ownDay) });
+        // (Just this day: Negate, since it still repeats, and Restore for one that was moved, or changed on its own day)
+        const wasMoved = !!(oneDay && dayMeal !== meal && ownDay !== day);
+        if (oneDay && dayMeal !== meal) buttons.push({ label: "Restore", onClick: () => restoreDay(panel, meal, view, day, ownDay) });
+        if (meal && !wasMoved) buttons.push({ label: oneDay ? "Negate" : "Delete", kind: "danger", onClick: () => removeMeal(panel, meal, view, day, oneDay, ownDay) });
         buttons.push({ label: "Cancel", onClick: () => panel.close() });
         form.append(...kindPicker, pickField, titleField.el, dayField.el, ...(more ? [more.el] : []), ...repeatParts.els, amountField.el, foods.el, recurringNote, BudgetUI.buttonRow(buttons), notes.el);
 
@@ -443,18 +446,26 @@ window.KitchenUI = (() => {
     return panelApi;
   }
 
-  // A meal's Delete: every time, or just the day tapped of a repeating one (ownDay: a day already its own)
+  // A repeating meal's day like its others again (ownDay: the day it would have landed)
+  async function restoreDay(panel, meal, view, day, ownDay) {
+    const own = showDate(createSafeMidnight(ownDay, true));
+    if (!window.confirm(ownDay === day ? `Restore ${view.title} on ${own}? What was changed for that day goes.` : `Restore ${view.title} to ${own}? The one on ${showDate(createSafeMidnight(day, true))} comes off.`)) return;
+    const result = await BudgetUI.submit(panel, () => Kitchen.restoreMealDay(meal.id, ownDay));
+    if (result.ok) toast(`Restored ${view.title} on ${own}.`);
+  }
+
+  // A meal's Delete: every time, or its Negate: just the day tapped of a repeating one (ownDay: a day already its own)
   async function removeMeal(panel, meal, view, day, one, ownDay = null) {
     const on = day ? showDate(createSafeMidnight(day, true)) : "";
-    if (!window.confirm(one ? `Delete ${view.title} on ${on} only?` : `Delete ${view.title}${meal.repeat ? ", every time it repeats" : ""}?`)) return;
+    if (!window.confirm(one ? `Negate ${view.title} on ${on}? It stays on the other days it repeats on.` : `Delete ${view.title}${meal.repeat ? ", every time it repeats" : ""}?`)) return;
     panel.setError("");
     panel.setBusy(true);
     const options = { day, scope: one ? "one" : "all", ownDay };
     const result = store ? await store.remove(meal, options) : await Kitchen.deleteMeal(meal.id, options);
     panel.setBusy(false);
-    if (!result.ok) return panel.setError(result.message || "Couldn't delete it. Please try again.");
+    if (!result.ok) return panel.setError(result.message || `Couldn't ${one ? "negate" : "delete"} it. Please try again.`);
     panel.close();
-    toast(`Deleted ${view.title}${one ? ` on ${on}` : ""}.`);
+    toast(one ? `Negated ${view.title} on ${on}.` : `Deleted ${view.title}.`);
   }
 
   // A meal that only shows here (the Quick Calendar page's, once it's on the calendar): what it has, and Close

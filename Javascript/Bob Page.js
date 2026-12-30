@@ -1522,11 +1522,6 @@ function entryPart(line) {
   return { key: line.titleClean, name: capitalize(title || account) };
 }
 
-// A tracker row's stored aliases ("rent-, paycheck+, atm") as [{ title, clean, count }]
-function aliasList(text) {
-  return String(text ?? "").split(",").map(alias => parseAlias(alias)).filter(alias => alias.clean);
-}
-
 // Every amount the tracker counts from `from` through `to`: visit(the row's index in trackerData, part, date, amount), where part
 // is what in the row it came from ({ key, name }: an alias; for Transfers and Undefined, the entry's title; for Interest, the
 // account; an account's interest added to a row, see INTEREST_PART), or null for Costs and Gains
@@ -1706,7 +1701,7 @@ const AUTO_ROW_HELP = {
   ],
   undefined: [
     "Undefined lists the entry titles no other row counts yet, and adds them up, so nothing slips through.",
-    "To move a title out of it, add the title as an alias to a row (tap the row, then Change Row, or New Row for a new one). Still here after that? The alias counts only Costs or only Gains, so entries of the other kind still need one. It fills in by itself, so it can't be changed or deleted."
+    "Sort Undefined shows its titles one at a time, and a tap on a row puts the title in it. Or add a title as an alias yourself (tap a row, then Change Row, or New Row for a new one). Still here after that? The alias counts only Costs or only Gains, so entries of the other kind still need one. It fills in by itself, so it can't be changed or deleted."
   ]
 };
 
@@ -1964,8 +1959,15 @@ function openTrackerRowWindow(origin, index, key = "bob") {
     build(form, panel) {
       form.addEventListener("submit", (event) => event.preventDefault()); // (Nothing to send)
       form.append(BudgetUI.noTranslate(BudgetUI.element("p", "panelText", `${formatMoney(figure.total)} from ${showDate(from)} through ${showDate(to)}.`)));
-      for (const words of isAuto ? AUTO_ROW_HELP[type] || [] : []) form.append(BudgetUI.element("p", "panelHint", words));
       const parts = [...figure.parts.values()];
+      // (Sort Undefined opens in this window's place, over the Tracker window, like Change Row)
+      if (type === "undefined" && parts.length > 0 && !SNAPSHOT_KEY && !budgetViewOnly()) {
+        form.append(BudgetUI.buttonRow([{ label: "Sort Undefined", kind: "primary", onClick: () => {
+          panel.close();
+          openSortWindow(trackerWindow?.view.querySelector(`tr[data-index="${index}"]`) || trackerWindow?.view || origin, key);
+        } }]));
+      }
+      for (const words of isAuto ? AUTO_ROW_HELP[type] || [] : []) form.append(BudgetUI.element("p", "panelHint", words));
       if (parts.length > 0) form.append(tableBox([type === "interest" ? "Account" : isAuto ? "Title" : "Alias", "Total"], parts.map(part => [part.name, amountCell(part.total)])));
       else if (!isAuto) form.append(BudgetUI.element("p", "panelHint", "This row has no aliases yet: Change Row adds them."));
       const interestKeys = [...figure.parts.keys()].filter(part => part.startsWith(INTEREST_PART));
@@ -1998,10 +2000,197 @@ function openTrackerRowWindow(origin, index, key = "bob") {
   });
 }
 
-// New tracker row (index null) or change an ordinary one: its title, its aliases (each with All / Costs / Gains),
-// whether it counts transfers, and whether it adds the interest of the accounts its entries pay into. It opens over the
-// Tracker window, which comes back when it closes.
-function openTrackerPanel(origin, index) {
+// The titles in Undefined from `from` through `to`, biggest first: [{ key (as compared), name, total, entries (how many), last (the
+// latest one's day), count (which of its amounts a row it's given to should count: only the kind that's in Undefined when
+// another row counts the rest of them, or that row's would be counted twice) }]
+function undefinedTitles(from, to) {
+  const at = trackerRowIndex("undefined");
+  const titles = new Map();
+  trackerWalk(from, to, (index, part, date, amount) => {
+    if (index !== at || !part.key) return; // (A title of only punctuation can't be an alias)
+    const title = titles.get(part.key) || { ...part, total: 0, entries: 0, last: date, costs: false, gains: false };
+    title.total += amount;
+    title.entries++;
+    if (date > title.last) title.last = date;
+    title[amount < 0 ? "costs" : "gains"] = true;
+    titles.set(part.key, title);
+  });
+  const tracked = new Set(trackerData.slice(1).filter(row => !isSeparatorRow(row) && !TRACKER_AUTO_ROWS.includes(cleanString(row[0]))).flatMap(row => aliasList(row[4]).map(alias => alias.clean)));
+  return [...titles.values()].map(({ costs, gains, ...title }) => ({ ...title, total: cents(title.total), count: !tracked.has(title.key) || (costs && gains) ? "all" : costs ? "costs" : "gains" }))
+    .sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
+}
+
+const SORT_REST_MS = 350; // A new title's rows don't take a tap for this long: a double tap's second would land on it
+
+// Sort Undefined: its titles one at a time, each with a button for every ordinary row. One tap makes the title an alias of
+// that row, and the next one comes up. Multiple Rows checks the rows tapped instead, and Next gives the title to all of
+// them. New Row makes one for it, Skip leaves it in Undefined, and Back goes to the title before, taking it out of the rows
+// it was given. key: whose days (see trackerDays).
+function openSortWindow(origin, key = "bob") {
+  openWindow({
+    origin,
+    size: "large",
+    stacked: true,
+    title: "Sort Undefined",
+    help: "tracker",
+    build(form, panel) {
+      const done = []; // The titles gone past, newest last: { title, rows ([{ name, count }], what each counted of it before; null for a skipped one) }
+      const picked = new Set(); // The rows checked for the title showing
+      let several = false;
+      let current = null;
+      let shownAt = 0;
+      let busy = false;
+
+      const place = BudgetUI.element("p", "panelHint sortPlace");
+      const head = BudgetUI.noTranslate(BudgetUI.element("h4", "sortTitle"));
+      head.tabIndex = -1; // (Focus goes to each new title, so a keyboard and a screen reader follow it)
+      const about = BudgetUI.noTranslate(BudgetUI.element("p", "panelText sortAbout"));
+      const hint = BudgetUI.element("p", "panelHint");
+      const box = BudgetUI.noTranslate(BudgetUI.element("div", "bobScroll sortRows"));
+      const said = BudgetUI.element("p", "searchSummary sortSaid");
+      said.setAttribute("aria-live", "polite");
+      const buttons = BudgetUI.buttonRow([
+        { label: "Next", kind: "primary", onClick: () => give([...picked]) },
+        { label: "Multiple Rows", onClick: () => { several = !several; picked.clear(); draw(); } },
+        { label: "New Row", onClick: (event) => openTrackerPanel(event.currentTarget, null, [{ title: current.name, count: current.count }]) },
+        { label: "Skip", onClick: () => { done.push({ title: current, rows: null }); said.textContent = ""; draw(); } },
+        { label: "See Skipped", onClick: () => { done.splice(0, done.length, ...done.filter(one => one.rows)); draw(); } },
+        { label: "Back", onClick: () => goBack() },
+        { label: "Close", onClick: () => panel.close() }
+      ]);
+      const [next, multiple, newRow, skip, seeSkipped, back] = buttons.children;
+
+      // One row's button: a tap gives it the title, or checks it while Multiple Rows is on
+      const rowButton = (name) => {
+        const button = BudgetUI.element("button", "budgetButton", name);
+        button.type = "button";
+        button.disabled = busy;
+        if (several) button.setAttribute("aria-pressed", String(picked.has(name)));
+        button.addEventListener("click", () => {
+          if (busy || performance.now() - shownAt < SORT_REST_MS) return;
+          if (!several) return give([name]);
+          if (!picked.delete(name)) picked.add(name);
+          button.setAttribute("aria-pressed", String(picked.has(name)));
+          next.disabled = picked.size === 0;
+        });
+        return button;
+      };
+
+      // The rows, under their sections' names
+      const drawRows = () => {
+        const parts = [];
+        let group = null;
+        for (const row of trackerData.slice(1)) {
+          const name = String(row[0]).trim();
+          if (isSeparatorRow(row)) {
+            group = null;
+            parts.push(BudgetUI.element("h5", "sortSection", String(row[1] ?? "").trim()));
+          } else if (!TRACKER_AUTO_ROWS.includes(cleanString(name))) {
+            if (!group) parts.push(group = BudgetUI.element("div", "purposeTitleChoices"));
+            group.append(rowButton(name));
+          }
+        }
+        box.replaceChildren(...parts.filter((part, at) => part.tagName !== "H5" || parts[at + 1]?.tagName === "DIV"));
+      };
+
+      const draw = () => {
+        const { from, to } = trackerDays(key);
+        const past = new Set(done.filter(one => !one.rows).map(one => one.title.key));
+        const left = undefinedTitles(from, to).filter(title => !past.has(title.key));
+        const now = left.find(title => title.key === current?.key) || left[0] || null;
+        const isNew = now?.key !== current?.key;
+        if (isNew) {
+          picked.clear();
+          several = false;
+          shownAt = performance.now();
+        }
+        current = now;
+        for (const name of [...picked]) if (!ordinaryTrackerRow(name)) picked.delete(name); // (Gone on another device)
+        place.textContent = now ? `${done.length + 1} of ${done.length + left.length}` : "";
+        head.textContent = now ? now.name : "All Done";
+        about.textContent = now ? `${formatMoney(now.total)}, ${now.entries} ${now.entries === 1 ? "entry" : "entries"}, ${now.entries === 1 ? "on" : "the last on"} ${showDate(now.last)}` : "";
+        drawRows();
+        const none = box.childElementCount === 0;
+        hint.textContent = !now
+          ? past.size > 0 ? `Every other title from ${showDate(from)} to ${showDate(to)} is in a row. ${past.size} you skipped ${past.size === 1 ? "is" : "are"} still in Undefined.` : `Every title from ${showDate(from)} to ${showDate(to)} is in a row.`
+          : none ? "There are no rows to put it in yet. New Row makes one."
+          : several ? "Tap every row it belongs in, then Next."
+          : "Tap the row it belongs in, and the next title comes up.";
+        for (const part of [place, about]) part.hidden = !now;
+        box.hidden = !now || none;
+        multiple.hidden = !now || none;
+        multiple.setAttribute("aria-pressed", String(several));
+        next.hidden = !now || !several;
+        next.disabled = busy || picked.size === 0;
+        newRow.hidden = skip.hidden = !now;
+        seeSkipped.hidden = !!now || past.size === 0;
+        back.hidden = done.length === 0;
+        for (const button of [multiple, newRow, skip, seeSkipped, back]) button.disabled = busy;
+        if (isNew && form.isConnected) {
+          box.scrollTop = 0;
+          head.focus({ preventScroll: true });
+        }
+      };
+
+      // A change to the budget, with the buttons held until it's made. True once it is.
+      const make = async (change) => {
+        busy = true;
+        for (const button of form.querySelectorAll(".sortRows button, .panelButtons button")) if (button.textContent !== "Close") button.disabled = true;
+        const result = await change();
+        busy = false;
+        if (!result.ok) BudgetUI.showToast(result.message || "That didn't work. Please try again.", true);
+        else BudgetUI.warnIfUnsaved(result);
+        return result.ok;
+      };
+
+      const give = async (rows) => {
+        if (busy || !current || rows.length === 0) return;
+        const title = current;
+        const before = rows.map(name => ({ name, count: aliasList(ordinaryTrackerRow(name)?.[4]).find(alias => alias.clean === title.key)?.count || null }));
+        if (await make(() => giveTitleToRows(title.name, rows, title.count))) {
+          done.push({ title, rows: before });
+          said.textContent = `${title.name} is in ${new Intl.ListFormat("en", { type: "conjunction" }).format(rows)}.`;
+        }
+        draw();
+      };
+
+      const goBack = async () => {
+        const last = done[done.length - 1];
+        if (busy || !last) return;
+        if (!last.rows || await make(() => takeTitleFromRows(last.title.name, last.rows))) {
+          done.pop();
+          said.textContent = "";
+          current = { key: null };
+          drawAt(last.title);
+        } else draw();
+      };
+      // Back at a title: it's the one showing, whatever its place among the others
+      const drawAt = (title) => {
+        current = title;
+        picked.clear();
+        several = false;
+        shownAt = performance.now();
+        draw();
+        head.focus({ preventScroll: true });
+      };
+
+      // (Drawn again when the budget changes while it's open: New Row, or another device)
+      const follow = () => {
+        if (!panel.panel.isConnected || panel.panel.classList.contains("isClosing")) document.removeEventListener("budget:updated", follow);
+        else if (!busy) draw();
+      };
+      document.addEventListener("budget:updated", follow);
+      form.addEventListener("submit", (event) => event.preventDefault()); // (Nothing to send)
+      form.append(place, head, about, hint, box, said, buttons);
+      draw();
+    }
+  });
+}
+
+// New tracker row (index null, with these aliases to start) or change an ordinary one: its title, its aliases (each with
+// All / Costs / Gains), whether it counts transfers, and whether it adds the interest of the accounts its entries pay into.
+// It opens over the Tracker window, which comes back when it closes.
+function openTrackerPanel(origin, index, startAliases = []) {
   const existing = index === null ? null : trackerData[index];
   openWindow({
     origin,
@@ -2012,7 +2201,7 @@ function openTrackerPanel(origin, index) {
     build(form, panel) {
       const existingTitle = existing ? String(existing[0]).replace("⭕️", "") : "";
       const title = BudgetUI.textField({ label: "Title", value: existingTitle, placeholder: "Groceries, car stuff...", maxLength: MAX_TITLE });
-      const aliases = BudgetUI.aliasField({ aliases: existing ? aliasList(existing[4]) : [] });
+      const aliases = BudgetUI.aliasField({ aliases: existing ? aliasList(existing[4]) : startAliases });
       // Whether the row counts transfers too (its title then starts with ⭕️): an on/off switch
       const transferSwitch = BudgetUI.checkboxField({ label: "Count ⭕️ Transfers in this row", checked: existing ? String(existing[0]).startsWith("⭕️") : false });
       const transfers = BudgetUI.field("Transfers", transferSwitch.el, { hint: "Rows leave transfers out unless this is on (the Transfers row has every one either way)." });

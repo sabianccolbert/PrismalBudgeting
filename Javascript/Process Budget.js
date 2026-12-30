@@ -1084,7 +1084,7 @@ function addCalendarEntry(entry) {
   return runBudgetAction("", () => {
     addEntryNow(entry);
     return {};
-  }, { label: `added ${capitalize(String(entry.title || "").trim())} (${entryAmountWords(entry)}) on ${showDay(createSafeMidnight(entry.date || today))}`, dates: [entry.date || today], again: true });
+  }, { label: `added ${capitalize(String(entry.title || "").trim())} (${entryAmountWords(entry)}) on ${showDay(createSafeMidnight(entry.date || today))}`, dates: changedDays({ ...entry, date: entry.date || today }), again: true });
 }
 
 // The same entry on several days (New Entry's More Start Days): entries as addCalendarEntry takes them, one for each day,
@@ -1135,7 +1135,27 @@ const entryAmountWords = (entry) => (typeof entry.percent === "number" ? showPer
 // addCalendarEntry), note (its own, see ENTRY NOTES; left out, it keeps the one it has), reminder (its reminders' days
 // before its day, or null for none, see ENTRY REMINDERS; left out, it keeps the one it has) }. Can be undone.
 function changeCalendarEntry(change) {
-  return runBudgetAction("", () => keepEntryDetails(entryChange(change), change), { label: describeEntryChange(change), dates: [change.date, change.moveDate].filter(Boolean), again: stillThere(change) });
+  return runBudgetAction("", () => keepEntryDetails(entryChange(change), change), { label: describeEntryChange(change), dates: changedDays(change), again: stillThere(change) });
+}
+
+// The days a change to an entry touches, for its Undo step: its own, the one it moves to, and the greyed-out days of any
+// recurring entry's moved into either (see WHERE A RECURRING DAY WENT), which say where theirs is
+function changedDays(change) {
+  const days = [change.date, change.moveDate].filter(Boolean);
+  if (!workspaceLoaded) return days;
+  const keyOn = (date, title, sprite) => entryNoteKey(date, title, sprite || entryOnDay(title, "", createSafeMidnight(date))?.sprite);
+  const keys = [keyOn(change.date, change.title, change.sprite), keyOn(change.moveDate || change.date, changedTitle(change), change.newSprite ?? change.sprite)];
+  return [...days, ...keys.flatMap(movedInto).map(({ key }) => createSafeMidnight(key.slice(0, 10), true))];
+}
+
+// Restore: a recurring entry's day (or a connected spreadsheet's or calendar's) back as it lands by itself, from the
+// greyed-out one on its own day, or from where it was moved to (see restoreOf). Can be undone.
+function restoreEntry({ title, sprite, date }) {
+  const day = createSafeMidnight(date);
+  const found = workspaceLoaded ? restoreOf(title, sprite, day) : null;
+  const days = (found ? found.from : []).flatMap(own => [own.date, own.place?.date]).filter(Boolean);
+  const names = (found ? found.from : []).map(own => `${own.title} on ${showDay(own.date)}`).join(" and ");
+  return runBudgetAction("", () => restoreDays(title, sprite, day), { label: `restored ${names || title}`, dates: [day, ...days], again: () => !!restoreOf(title, sprite, day) });
 }
 
 // For making a change to an entry again when someone else saved first (makeChangesAgain): is the entry it changes still there,
@@ -1152,7 +1172,9 @@ function stillThere({ title, sprite, date }) {
 function entryOutcome({ action, notFound, landed, was }) {
   if (notFound) return "Not Found";
   const amountWords = (amount, percent) => (percent !== null && percent !== undefined ? `${showPercent(percent)} (${formatMoney(amount)})` : formatMoney(amount));
-  if (action === "delete" || !landed) return was ? `Deleted (it was ${formatMoney(was.amount)})` : "Deleted";
+  // (One from a recurring entry is negated: the recurring entry is still there)
+  const off = was && entryMark(was.sprite) ? "Negated" : "Deleted";
+  if (action === "delete" || !landed) return was ? `${off} (it was ${formatMoney(was.amount)})` : off;
   if (!was) return `Amount: ${amountWords(landed.amount, landed.percent)}${landed.into ? ", added into the one already on that day" : ""}`;
   const parts = [];
   const before = percentOf(was.sprite);
@@ -1245,6 +1267,10 @@ function renameEntry(change) {
     placeholder = mergedPlaceholder(into.oldSprite, from.oldSprite) || "";
   }
   injectOrDefer("set", date, amount, newTitle, sprite, {}, placeholder);
+  // (A recurring entry's day still to come that was moved here says it's this one now)
+  const here = entryNoteKey(date, newTitle, special);
+  if (merging) shareEntry(here, into.oldAmt);
+  moveGone(movedInto(entryNoteKey(date, change.title, special)), date, newTitle, special, from.oldAmt, merging && into.oldAmt !== 0);
   formEntryRow[2] = "✏️ Rename Entry";
   formEntryRow[3] = `${baseSprite(from.oldSprite)} ${capitalize(String(change.title || "").trim())}`;
   formEntryRow[4] = "On: " + showDate(date);
@@ -1275,7 +1301,7 @@ function landsByItself(title, sprite, date) {
 // itself leaves a $0.00 temp), then goes on as the new one, adding into an entry already there with that title and type
 // (a day has one of each). Can be undone in one step.
 function changeEntryKind(change) {
-  return runBudgetAction("", () => keepEntryDetails(entryKindChange(change), change), { label: describeKindChange(change), dates: [change.date, change.moveDate].filter(Boolean), again: stillThere(change) });
+  return runBudgetAction("", () => keepEntryDetails(entryKindChange(change), change), { label: describeKindChange(change), dates: changedDays(change), again: stillThere(change) });
 }
 
 // changeEntryKind's change itself: off as it was, then on as the new one (a new title of its own too, where it can have
@@ -1283,24 +1309,29 @@ function changeEntryKind(change) {
 function entryKindChange(change) {
   const percent = readPercent(change.percent);
   const amount = Math.round(Number(change.amount) * 100) / 100;
-  if (percent === null && (!Number.isFinite(amount) || amount === 0)) throw new BudgetInputError("Enter an amount, like 12.50. To take the entry off, tap Delete.");
+  if (percent === null && (!Number.isFinite(amount) || amount === 0)) throw new BudgetInputError("Enter an amount, like 12.50. To take the entry off, tap Negate or Delete.");
   const ownTitle = (title) => cleanString(splitAccount(String(title || "")).title);
   if (ownTitle(change.title) !== ownTitle(change.newTitle) && landsByItself(change.title, change.sprite, createSafeMidnight(change.date))) {
     throw new BudgetInputError(RENAME_LANDED);
   }
-  unique({ title: change.title, sprite: change.sprite, date: change.date, action: "delete", goneTo: change.moveDate || null });
+  // (A recurring entry's day becomes an entry of its own: its reminders go with it, see followEntryNote)
+  change.wasRecurring = landsByItself(change.title, change.sprite, createSafeMidnight(change.date));
+  const off = unique({ title: change.title, sprite: change.sprite, date: change.date, action: "delete" });
   if (notFound) return {};
-  return unique({
+  const on = unique({
     title: change.newTitle,
     sprite: change.newSprite,
     date: change.moveDate || change.date,
     action: (percent ?? amount) > 0 ? "add" : "subtract",
     amount: percent === null ? String(Math.abs(amount)) : "",
     percent,
-    placeholder: change.placeholder,
-    ...(change.until !== undefined ? { until: change.until } : {}),
+    // (Left out, it's a placeholder if it was one, kept until the same day or as many days)
+    placeholder: change.placeholder ?? !!off.placeholder,
+    ...(change.until !== undefined ? { until: change.until } : off.placeholder ? { until: placeholderKeeps(off.placeholder) } : {}),
     adding: true
   });
+  moveGone(off.going, createSafeMidnight(change.moveDate || change.date), change.newTitle, on.entryType, on.added, on.into);
+  return on;
 }
 
 // "changed Payday on 10/05 to Payday → HSA (Transfer)", for Undo and Redo
@@ -1317,6 +1348,7 @@ function describeKindChange(change) {
 function changeHistoryEntry(change) {
   const isKind = change.newTitle !== undefined;
   const dates = [change.date, change.moveDate].filter(Boolean);
+  const touched = changedDays(change);
   const label = isKind ? describeKindChange(change) : describeEntryChange(change);
   const keepBalances = !change.moveDate || change.moveDate <= today;
   return runBudgetAction("", () => {
@@ -1326,7 +1358,7 @@ function changeHistoryEntry(change) {
     const balances = accountBalancesToday();
     const result = keepEntryDetails((isKind ? entryKindChange(change) : entryChange(change)) || {}, change);
     return keepBalances ? { ...result, afterRefresh: () => keepAccountBalances(balances) } : result;
-  }, { label, dates, keepBalances });
+  }, { label, dates: touched, keepBalances });
 }
 
 /* ---------- In Bank and the last Catchup ---------- */
@@ -1569,7 +1601,10 @@ function describeEntryChange(change) {
   if (change.moveDate && day(change.moveDate) !== day(change.date)) {
     return `moved ${title} from ${day(change.date)} to ${day(change.moveDate)}${amountChanged ? " and changed its amount" : ""}`;
   }
-  if (action === "delete") return `deleted ${title} on ${day(change.date)}`;
+  if (action === "delete") {
+    const there = workspaceLoaded ? entryOnDay(title, change.sprite, createSafeMidnight(change.date || today)) : null;
+    return `${there && entryMark(there.sprite) ? "negated" : "deleted"} ${title} on ${day(change.date)}`;
+  }
   if (action === "set" && amountChanged) return `set ${title} on ${day(change.date)} to ${hasPercent ? showPercent(change.percent) : formatMoney(amount)}`;
   if (action === "add") return `added ${hasPercent ? showPercent(change.percent) : formatMoney(amount)} to ${title} on ${day(change.date)}`;
   if (action === "subtract") return `took ${hasPercent ? showPercent(change.percent) : formatMoney(amount)} off ${title} on ${day(change.date)}`;
@@ -1700,6 +1735,18 @@ function endRecurringAtZero(index) {
 // New or changed tracker row (index = the row that was clicked, null from the New Entry panel)
 function saveTrackerEntry(fields, index = null) {
   return runBudgetAction("🔧 Tracker Entries", () => trackerEntry(fields, index));
+}
+
+// A title from Undefined given to rows (Bob Page.js openSortWindow): it becomes an alias of each one named in rows, counting
+// all of its amounts, only its "costs", or only its "gains". Rows go by their titles as stored, never their places, so
+// this can be made again on a budget someone else changed meanwhile.
+function giveTitleToRows(title, rows, count = "all") {
+  return runBudgetAction("🔧 Tracker Entries", () => titleToRows(title, rows, count), { again: () => rows.every(ordinaryTrackerRow) });
+}
+
+// And taken back: each row counts of the title what it did before (rows: [{ name, count (null: nothing) }])
+function takeTitleFromRows(title, rows) {
+  return runBudgetAction("🔧 Tracker Entries", () => titleFromRows(title, rows), { again: () => rows.every(({ name }) => ordinaryTrackerRow(name)) });
 }
 
 // The Transfers row's Interest switch flipped (index: its row)
@@ -2590,6 +2637,9 @@ function unique(entry) {
     hasBlocker: false
   };
   let isExisting = !injectOrDefer("delete", dateObj, 0, title, sprite, outData);
+  // Recurring entries' days that were moved here, whose entry this is, or is in (see WHERE A RECURRING DAY WENT)
+  const going = isExisting ? movedInto(entryNoteKey(dateObj, title, outData.oldSprite)) : [];
+  const inside = going.length;
   // Only days from today on have entries that land by themselves: the daily update turns every day that passed into
   // temps (and days long after the budget was last used never got them), so a past day never takes one in
   let isOriginalVirginRecurring = (!!source && !isExisting && !outData.hasBlocker && dateObj.getTime() >= today.getTime());
@@ -2673,14 +2723,14 @@ function unique(entry) {
 
   // 5. Inject $0 Blockers (Unless is going into history tab). A placeholder's blocker is one too, so it goes with
   // its day.
-  // A day deleted or moved by itself says so on its day while it's ahead (goneWords: "Deleted •" or "Moved 12/05 •").
-  // entry.goneTo: the day a delete is taking it to (a change of its type or Equity account that also moves it comes off
-  // its day first, then goes on there), so it says Moved too.
-  const goneTo = action === "delete" && entry.goneTo ? createSafeMidnight(entry.goneTo) : null;
+  // A day negated or moved by itself says so on its day while it's ahead (goneWords: "Negated •" or "Moved 12/05 •"): it's
+  // one of those going, with how much of the entry is its own when others were moved into it.
+  const moving = action !== "delete" && dateObj.getTime() !== dateMove.getTime();
   const noteGone = (blockerSprite) => {
-    if (!notesData.gone || dateObj < today || (action !== "delete" && dateObj.getTime() === dateMove.getTime())) return;
-    const movedTo = goneTo && goneTo.getTime() !== dateObj.getTime() ? goneTo : action === "delete" ? null : dateMove;
-    notesData.gone[entryNoteKey(dateObj, title, blockerSprite)] = movedTo ? formatToYMD(movedTo) : "deleted";
+    if (dateObj < today || (action !== "delete" && !moving)) return;
+    const others = going.reduce((sum, { share }) => sum + (share ?? 0), 0);
+    const share = inside > 0 ? Math.round(((isExisting ? outData.oldAmt : source.amount) - others) * 100) / 100 : null;
+    going.push({ key: entryNoteKey(dateObj, title, blockerSprite), share });
   };
   if (dateObj.getTime() >= gridStartDate.getTime()) {
     if (isOriginalVirginRecurring || isMismatchedVirgin) {
@@ -2727,13 +2777,14 @@ function unique(entry) {
         if (mergeValid && targetIncomingSpecial === destSpecial) {
           landed = { into: true };
           moveAmt += destAmt;
-          moveSprite = targetIncomingSpecial + (destMark || (isOriginalVirginRecurring ? virginMark : "") || entryMark(moveSprite));
+          moveSprite = targetIncomingSpecial + (destMark || virginMark || entryMark(moveSprite));
           // (Two entries become one there: a placeholder only if both were, keeping the last day of the one there, and a
           // plain amount)
           const destSprite = moveIsExisting ? moveOutData.oldSprite : moveBaseSprite;
           placeholder = placeholder && isPlaceholder(destSprite) ? placeholderPart(destSprite) : "";
           finalPercent = null;
-        } else if (isOriginalVirginRecurring) {
+        } else if (virginMark) {
+          // (Every time it moves: without its mark, it wouldn't be its recurring entry's anymore)
           moveSprite = targetIncomingSpecial + virginMark;
         } else if (followed) {
           moveSprite = targetIncomingSpecial + SHEET_MARK;
@@ -2766,6 +2817,24 @@ function unique(entry) {
   } else {
     if (isExisting && dateObj.getTime() < gridStartDate.getTime()) historyEdited = true;
   }
+  // What it went into there: another entry with an amount (not a $0.00 one that only holds its day)
+  const into = moving ? !!landed?.into && !(moveIsExisting && moveOutData.oldAmt === 0)
+    : (isExisting && outData.oldAmt !== 0) || isOriginalVirginRecurring || isMismatchedVirgin;
+  if (notesData.gone) {
+    const here = entryNoteKey(dateObj, title, outData.oldSprite || sprite);
+    // (A $0.00 one that held its day is taken off it, so what it said goes too)
+    if (isExisting && outData.oldAmt === 0 && (moving || action === "delete")) delete notesData.gone[here];
+    if (action === "delete") {
+      for (const { key } of going) notesData.gone[key] = "deleted";
+    } else if (moving && landed) {
+      if (into) shareEntry(entryNoteKey(dateMove, title, landed.sprite), moveOutData.oldAmt);
+      moveGone(going, dateMove, title, landed.sprite, finalAmt, into);
+    } else if (landed && entry.adding) {
+      if (into) shareEntry(here, outData.oldAmt);
+    } else if (landed && inside === 0 && landed.amount !== 0) {
+      delete notesData.gone[here]; // (Given an amount of its own, the day has its entry again)
+    }
+  }
   // 8. Change Logs row
   let formEntryType = "Missing";
   if (!isExisting && !isOriginalVirginRecurring) formEntryType = "❗️ Create Unique";
@@ -2775,7 +2844,9 @@ function unique(entry) {
   formEntryRow[6] = entryOutcome({ action, notFound, landed,
     was: wasThere ? { amount: isExisting ? outData.oldAmt : source.amount, sprite: isExisting ? outData.oldSprite : source.sprite } : null });
   if (landed && dateMove.getTime() !== dateObj.getTime()) formEntryRow[5] = "Moved To: " + showDate(dateMove);
-  return { entryType: targetIncomingSpecial }; // The refraction type it landed as (Auto picks one), for its note
+  // The refraction type it landed as (Auto picks one), for its note, and for entryKindChange: the recurring days whose
+  // entry came off, the amount added, whether that went into another entry, and the ⏳ part the one there had
+  return { entryType: targetIncomingSpecial, going, added: amt, into, placeholder: wasPart };
 }
 
 // Put an entry on a day (calendar, History, or Future Dates, depending on the date), combining it
@@ -2976,7 +3047,8 @@ function injectOrDefer(action, dateObj, newAmt, title, sprite = "❗️", outDat
 
 // The entry a new one would go into on date (a day has one per title and type, see unique): the day's own entry with
 // this title (and Equity account: "Payday → Savings") and refraction type ("" for Auto: any type), or a recurring or
-// connected spreadsheet's entry that lands there. { amount, sprite } or null. New Entry offers to set it or add to it.
+// connected spreadsheet's entry that lands there. { amount, sprite, title (as it's written, when it's on the day already) }
+// or null. New Entry offers to set it or add to it.
 function entryOnDay(title, sprite, date) {
   const clean = cleanString(title);
   if (!clean || !(date instanceof Date) || isNaN(date.getTime())) return null;
@@ -3001,11 +3073,11 @@ function entryOnDay(title, sprite, date) {
       line = first ? found.find(({ sprite: there }) => getSpecialType(there) === getSpecialType(first.sprite)) : null;
     }
     line = line || found[0];
-    return line ? { amount: line.amount, sprite: line.sprite } : null;
+    return line ? { amount: line.amount, sprite: line.sprite, title: line.title } : null;
   }
   // After the calendar: Upcoming, then what lands there by itself (unless a temp in Upcoming already stands in for it)
   for (const row of futureData.slice(1)) {
-    if (isUpcomingOn(row, date) && matches(String(row[3]).trim(), String(row[0]))) return { amount: parseAmount(row[1]), sprite: String(row[3]).trim() };
+    if (isUpcomingOn(row, date) && matches(String(row[3]).trim(), String(row[0]))) return { amount: parseAmount(row[1]), sprite: String(row[3]).trim(), title: String(row[0]).trim() };
   }
   const landing = scheduledHit(title, date, special);
   return landing ? { amount: landing.amount, sprite: landing.sprite } : null;
@@ -3312,6 +3384,35 @@ function trackerEntry(fields, index) {
   return {};
 }
 
+// An ordinary tracker row by its title as stored ("⭕️Savings" counts transfers), or undefined
+function ordinaryTrackerRow(name) {
+  return trackerData.find((row, index) => index > 0 && String(row[0]).trim() === name && name !== "-" && !TRACKER_AUTO_ROWS.includes(cleanString(name)));
+}
+
+// A title made an alias of each row named (see giveTitleToRows). A row that counted only its costs or only its gains, given
+// the other, counts all of it.
+function titleToRows(title, rows, count) {
+  const found = rows.map(ordinaryTrackerRow);
+  if (found.length === 0 || found.includes(undefined)) throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
+  for (const row of found) row[4] = normalizeAliases([...aliasList(row[4]), { title, count }]);
+  formEntryRow[3] = "Changed: " + found.map(row => row[0]).join(", ");
+  formEntryRow[4] = "Added: " + describeAliases(normalizeAliases([{ title, count }]));
+  return {};
+}
+
+// And put back as it was (see takeTitleFromRows), in its place among the row's aliases
+function titleFromRows(title, rows) {
+  const clean = cleanString(title);
+  const found = rows.map(({ name, count }) => ({ row: ordinaryTrackerRow(name), count }));
+  if (found.some(({ row }) => !row)) throw new BudgetInputError("That tracker row couldn't be found. Please try again.");
+  for (const { row, count } of found) {
+    row[4] = normalizeAliases(aliasList(row[4]).flatMap(alias => (alias.clean !== clean ? [alias] : count ? [{ title: alias.title, count }] : [])));
+  }
+  formEntryRow[3] = "Changed: " + found.map(({ row }) => row[0]).join(", ");
+  formEntryRow[4] = "Taken back: " + String(title).trim();
+  return {};
+}
+
 // The Transfers row's Interest switch (index: its row), which nothing else about it changes
 function trackerInterestSwitch(index, on) {
   const row = trackerData[index];
@@ -3389,6 +3490,11 @@ function parseAlias(text, defaultCount = "all") {
   let title = suffix ? trimmed.slice(0, -1).trim() : trimmed;
   let count = { "-": "costs", "+": "gains", "=": "all" }[suffix] || defaultCount;
   return { title, clean: cleanString(title), count };
+}
+
+// A tracker row's stored aliases ("rent-, paycheck+, atm") as [{ title, clean, count }]
+function aliasList(text) {
+  return String(text ?? "").split(",").map(alias => parseAlias(alias)).filter(alias => alias.clean);
 }
 
 // Does an alias with this count include this amount?
@@ -5734,8 +5840,8 @@ function normalizeApiNotes(stored) {
         const text = reminderText(readReminder(value));
         if (text && !/^\d{4}-\d{2}-\d{2}\|/.test(key)) notes.recurringReminders[key] = text;
       } else if (part === "gone") {
-        // (A recurring entry's day deleted or moved by itself: "deleted", or the day it moved to)
-        if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && (value === "deleted" || /^\d{4}-\d{2}-\d{2}$/.test(String(value)))) notes.gone[key] = value;
+        // (A recurring entry's day negated or moved by itself: "deleted", or where it is now)
+        if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && (value === "deleted" || GONE_PLACE.test(String(value)))) notes.gone[key] = value;
       } else if (part === "follows") {
         // (A spreadsheet's or calendar's entry moved by itself: its own day and the amount it was last given)
         if (/^\d{4}-\d{2}-\d{2}\|/.test(key) && /^\d{4}-\d{2}-\d{2}\|-?\d+(\.\d{1,2})?$/.test(String(value))) notes.follows[key] = value;
@@ -5760,14 +5866,176 @@ function dayNoteKey(day, title, sprite) {
   return `${day}|${cleanString(title)}|${NOTE_TYPES[getSpecialType(sprite)]}`;
 }
 
-// What a recurring entry's $0.00 blocker on a day says in place of its amount when that day was deleted or moved by
-// itself (notesData.gone, kept by unique() as it puts the blocker in): "Deleted", or "Moved" and the day it moved to as
-// people read it ("Moved 12/05"), shown before its title ("Deleted • Rent", "Moved 12/05 • Rent"); "" for any other line
+/* ---------- Where a recurring day went ---------- */
+// A recurring entry's day (or a connected spreadsheet's or calendar's) that's negated, moved, or made another type by itself
+// leaves a $0.00 temp on its own day, greyed out, which holds the day and says so ("Negated • Rent", "Moved 12/05 • Rent").
+// notesData.gone keeps where its entry is now, however many times it moves: { its own day's key (see entryNoteKey):
+// "deleted" (negated), the day it's on ("2026-12-05", under the same title and type), or all of that entry's key
+// ("2026-12-05|rent → hsa|transfer") }, with how much of it is this one's when it went into another entry there
+// ("2026-12-05|rent|regular|-1200"). unique() keeps them as it moves entries, and they go once their own day has passed.
+// Restore, on the greyed-out one or on the one that moved, takes the moved one off and lets the day land by itself again.
+
+const GONE_PLACE = /^(\d{4}-\d{2}-\d{2})(?:\|(.*)\|(regular|hidden|transfer)(?:\|(-?\d+(?:\.\d{1,2})?))?)?$/;
+
+// An entry's key read back: { key, date (its day), clean (its title as it's compared), special (its type) }
+function readNoteKey(key) {
+  const end = key.lastIndexOf("|");
+  const special = Object.keys(NOTE_TYPES).find(type => NOTE_TYPES[type] === key.slice(end + 1)) || "❗️";
+  return { key, date: createSafeMidnight(key.slice(0, 10), true), clean: key.slice(11, end), special };
+}
+
+// Where a greyed-out day's entry is now (key: its own day's): readNoteKey of that entry, and share (how much of it is this
+// one's, or null for all of it). null for one that was negated, or a key that isn't kept.
+function gonePlace(key) {
+  const found = GONE_PLACE.exec(String(notesData?.gone?.[key] ?? ""));
+  if (!found) return null;
+  const [, day, clean, type, share] = found;
+  return { ...readNoteKey(type ? `${day}|${clean}|${type}` : `${day}${key.slice(10)}`), share: share === undefined ? null : Number(share) };
+}
+
+// The greyed-out days whose entry is the one with this key, or is in it: [{ key (its own day's), share }]
+function movedInto(there) {
+  return Object.keys(notesData?.gone || {}).map(key => ({ key, place: gonePlace(key) })).filter(({ place }) => place?.key === there)
+    .map(({ key, place }) => ({ key, share: place.share }));
+}
+
+// Within a change: a greyed-out day's entry is the one with this key now
+function keepPlace(key, there, share = null) {
+  notesData.gone[key] = share !== null ? `${there}|${share}` : there.slice(10) === key.slice(10) ? there.slice(0, 10) : there;
+}
+
+// Within a change: something else goes into an entry that was all one greyed-out day's (amount: what it was), so from now
+// on that much of it is
+function shareEntry(there, amount) {
+  for (const { key, share } of movedInto(there)) if (share === null) keepPlace(key, there, amount);
+}
+
+// Within a change: greyed-out days' entries (list: movedInto's) are on date now, under this title and type (sprite). amount:
+// how much went there, and into: whether it went into another entry. One that's back on its own day isn't greyed out
+// anymore, and with the amount it lands with, it's just as it lands again.
+function moveGone(list, date, title, sprite, amount, into) {
+  if (!notesData?.gone) return;
+  const special = getSpecialType(sprite);
+  const there = entryNoteKey(date, title, special);
+  for (const { key, share } of list) {
+    if (key !== there) {
+      keepPlace(key, there, share ?? (into ? amount : null));
+      continue;
+    }
+    delete notesData.gone[key];
+    const now = entryOnDay(title, special, date);
+    const lands = scheduledHit(title, date, special);
+    if (!into && now && lands && Math.round(now.amount * 100) === Math.round(lands.amount * 100) && placeholderPart(now.sprite) === placeholderPart(lands.sprite)) {
+      injectOrDefer("delete", date, 0, title, special);
+    }
+  }
+}
+
+// Within a rename: the titles in notesData.gone follow it. renamed(key): an entry's key as it is now (the same one when
+// nothing about it changed)
+function renameGone(renamed) {
+  const kept = Object.keys(notesData.gone).map(key => ({ key: renamed(key), place: gonePlace(key) }));
+  notesData.gone = {};
+  for (const { key, place } of kept) {
+    if (place) keepPlace(key, renamed(place.key), place.share);
+    else notesData.gone[key] = "deleted";
+  }
+}
+
+// What Restore would put back for the entry with this title and type on date, or null when there's nothing to: { kind:
+// "moved" (from its greyed-out day, or from where it went), "negated", or "changed" (its day's own amount, still on its
+// day), from: [{ key, date (its own day), title, special, mark, lands (as scheduledHit), place (see gonePlace, or null) }] }.
+// Only a day from today on that its recurring entry (or spreadsheet) still lands on can come back.
+function restoreOf(title, sprite, date) {
+  if (!notesData?.gone || !(date instanceof Date) || isNaN(date.getTime())) return null;
+  const there = entryOnDay(title, getSpecialType(sprite), date);
+  if (!there) return null;
+  const key = entryNoteKey(date, title, there.sprite);
+  const ownDay = (ownKey) => {
+    const own = readNoteKey(ownKey);
+    if (isNaN(own.date.getTime()) || own.date < today) return null;
+    const held = entryOnDay(own.clean, own.special, own.date);
+    const mark = held ? entryMark(held.sprite) : "";
+    if (!mark || held.sprite.startsWith(mark)) return null; // (Not held off its day)
+    const lands = scheduledHit(own.clean, own.date, own.special);
+    return lands ? { ...own, title: held.title, mark, lands, place: gonePlace(ownKey) } : null;
+  };
+  const moved = movedInto(key).map(one => ownDay(one.key)).filter(Boolean);
+  if (moved.length > 0) return { kind: "moved", from: moved };
+  const own = ownDay(key);
+  if (!own) return null;
+  return { kind: own.place ? "moved" : there.amount === 0 ? "negated" : "changed", from: [own] };
+}
+
+// Restore's change (see restoreEntry): each day it brings back, with the entry it was moved to taken off (or its part of
+// it), and that one's note, reminders, and wavelength brought back with it
+const RESTORE_GONE = "There's nothing to restore here anymore. Its recurring entry may have changed, or it may already be back.";
+function restoreDays(title, sprite, date) {
+  const found = restoreOf(title, sprite, date);
+  if (!found) throw new BudgetInputError(RESTORE_GONE);
+  for (const own of found.from) {
+    if (own.place) takeMovedOff(own);
+    const held = { oldAmt: 0, oldSprite: "", hasBlocker: false };
+    injectOrDefer("delete", own.date, 0, own.title, own.special, held);
+    // (An entry added on its greyed-out day stays, with what lands there in it)
+    if (found.kind !== "changed" && held.oldAmt !== 0) injectOrDefer("set", own.date, Math.round((held.oldAmt + own.lands.amount) * 100) / 100, own.title, held.oldSprite);
+    delete notesData.gone[own.key];
+  }
+  const first = found.from[0];
+  formEntryRow[2] = `${first.mark} Restore Entry`;
+  formEntryRow[3] = `${first.special} ${found.from.map(own => own.title).join(", ")}`;
+  formEntryRow[4] = `On: ${found.from.map(own => showDate(own.date)).join(", ")}`;
+  formEntryRow[5] = first.place ? `Moved Back From: ${showDate(first.place.date)}` : "";
+  formEntryRow[6] = `Amount: ${found.from.map(own => formatMoney(own.lands.amount)).join(", ")}`;
+  return {};
+}
+
+// Within Restore: a greyed-out day's entry comes off the day it was moved to. One that went into another there leaves the
+// rest of it, and a day that's held or landed on by that title too stays that way.
+function takeMovedOff({ key, date, special, place }) {
+  const there = entryOnDay(place.clean, place.special, place.date);
+  if (!there) return;
+  takeFollow(place.date, place.clean, place.special);
+  const rest = place.share === null ? 0 : Math.round((there.amount - place.share) * 100) / 100;
+  const lands = place.date >= today ? scheduledHit(place.clean, place.date, place.special) : null;
+  const held = notesData.gone[place.key] !== undefined;
+  injectOrDefer("delete", place.date, 0, place.clean, place.special);
+  const asItLands = lands && !held && (place.share === null || Math.round(rest * 100) === Math.round(lands.amount * 100));
+  const others = movedInto(place.key).length > 1;
+  if (held || (rest !== 0 && !asItLands)) injectOrDefer("set", place.date, rest, there.title, held || lands || others ? there.sprite : rebasedSprite(there.sprite, place.special));
+  if (rest !== 0 || held) return; // (What's still there keeps the note)
+  putNote("entries", key, joinNotes(noteText("entries", key), noteText("entries", place.key)));
+  // (A reminder or wavelength like its recurring entry's is that one's already)
+  for (const [part, recurring] of [["reminders", "recurringReminders"], ["purposes", "recurringPurposes"]]) {
+    const moved = noteText(part, place.key);
+    if (moved && moved !== noteText(recurring, key.slice(11)) && !noteText(part, key) && (part !== "reminders" || date > today)) putNote(part, key, moved);
+    putNote(part, place.key, "");
+  }
+  putNote("entries", place.key, "");
+}
+
+// What takes an entry off its day (its window's and its quick menu's button): { kind: "restore" (it was negated or moved),
+// "negate" (it's from a recurring entry, or a connected spreadsheet or calendar, which stays), or "delete" (it's its own),
+// restore (restoreOf's, one that's only changed on its day too, or null) }
+function entryOff(line, date) {
+  const parts = getParts(line);
+  const restore = restoreOf(parts.slice(2).join(" "), parts[0], date);
+  if (restore && restore.kind !== "changed") return { kind: "restore", restore };
+  const mark = entryMark(parts[0]);
+  return { kind: mark && (parseAmount(parts[1]) !== 0 || parts[0].startsWith(mark)) ? "negate" : "delete", restore };
+}
+
+// What a recurring entry's $0.00 temp on a day says in place of its amount when that day was negated, moved, or made
+// another type by itself: "Negated", "Moved" and the day it's on now as people read it ("Moved 12/05"), or "Changed" (it's
+// an entry of its own on the same day), shown before its title ("Negated • Rent", "Moved 12/05 • Rent"); "" for any other
+// line
 function goneWords(date, line) {
   const parts = getParts(line);
   if (!notesData || !notesData.gone || !(date instanceof Date) || parseAmount(parts[1]) !== 0 || !entryMark(parts[0])) return "";
-  const gone = notesData.gone[entryNoteKey(date, parts.slice(2).join(" "), parts[0])];
-  return gone === "deleted" ? "Deleted" : gone ? `Moved ${showDay(createSafeMidnight(gone, true))}` : "";
+  const key = entryNoteKey(date, parts.slice(2).join(" "), parts[0]);
+  if (!notesData.gone[key]) return "";
+  const place = gonePlace(key);
+  return !place ? "Negated" : place.date.getTime() === date.getTime() ? "Changed" : `Moved ${showDay(place.date)}`;
 }
 
 // Whether a line on a day is a recurring entry's day changed by itself (a temp: its type before its ✔️, from today on,
@@ -5856,7 +6124,9 @@ function followEntryNote(change, deleted) {
   if (!notesData) return;
   const from = entryNoteKey(change.date, change.title, change.sprite);
   const old = noteText("entries", from);
-  const oldReminder = noteText("reminders", from);
+  // (A recurring entry's day that becomes an entry of its own, of another type or account, takes the reminders its
+  // recurring entry gave it along: only its days get those by themselves, see recurringRemindedDays)
+  const oldReminder = noteText("reminders", from) || (change.wasRecurring ? noteText("recurringReminders", from.slice(11)) : "");
   const oldPurpose = noteText("purposes", from);
   if (deleted) {
     putNote("reminders", from, "");
@@ -5942,6 +6212,9 @@ function moveDayNotes(oldTitle, oldSprite, newTitle, newSprite, from) {
       putNote(part, to, part === "entries" ? joinNotes(noteText(part, to), note) : note);
     }
   }
+  // (And the days it was negated, moved, or changed on by themselves, see WHERE A RECURRING DAY WENT)
+  const newPart = `|${cleanString(newTitle)}|${NOTE_TYPES[getSpecialType(newSprite)]}`;
+  renameGone(key => (key.slice(10) === oldPart && key.slice(0, 10) >= first ? key.slice(0, 10) + newPart : key));
 }
 
 // Within an account's rename (renameAccountEntries): the notes on its entries and recurring entries follow its new name
@@ -5954,7 +6227,12 @@ function renameAccountNotes(oldClean, newName) {
     const fromIt = !!account && !!from && from === oldClean;
     return toIt || fromIt ? cleanString(withAccount(own, toIt ? newName : account, fromIt ? newName : from)) : null;
   };
-  for (const part of NOTE_PARTS) {
+  renameGone(key => {
+    const end = key.lastIndexOf("|");
+    const title = renamed(key.slice(11, end));
+    return title === null ? key : `${key.slice(0, 11)}${title}${key.slice(end)}`;
+  });
+  for (const part of NOTE_PARTS.filter(name => name !== "gone")) {
     for (const key of Object.keys(notesData[part])) {
       // (An entry's key starts with its day, YYYY-MM-DD|, and so do its reminder's and its own wavelength's; the type is
       // after the last |)
@@ -6013,7 +6291,7 @@ function dropStrayNotes() {
     for (const key of recurringPurposeKeys) if (!rows.has(key)) delete notesData.recurringPurposes[key];
     for (const key of recurringReminderKeys) if (!rows.has(key)) delete notesData.recurringReminders[key];
   }
-  // A day's "Deleted" or "moved to" goes once the day has passed (it's History's then, like any day)
+  // A day's "Negated" or "Moved" goes once the day has passed (it's History's then, like any day)
   const todayKey = formatToYMD(today);
   for (const key of Object.keys(notesData.gone || {})) if (key.slice(0, 10) < todayKey) delete notesData.gone[key];
   // Reminders go once their entry's day has come, or when their entry is gone
@@ -9393,7 +9671,8 @@ const MAX_DAY_REMINDERS = LIMITS.dayReminders; // Entries' reminders on one day 
 
 // The days recurring entries with reminders of their own (notesData.recurringReminders) land on, for each reminder that
 // comes from today through lastDay: [{ date, title, days (that reminder's) }]. A day is looked at as the budget has it
-// (a day it was changed on keeps it, under its own amount; one it was deleted from, or $0.00 on, doesn't), and a day
+// (a day it was changed on keeps it, under its own amount, and so does one it was moved to; one it was negated on, moved
+// from, or $0.00 on doesn't), and a day
 // whose entry has reminders of its own (own: remindedEntries) is left to those. recurringRows, futureByDate, and
 // sheetDays: buildReminderPlan's.
 // landing: the days they land on from today through lastDay instead, once each, whenever their reminders come (Home's
@@ -9402,6 +9681,7 @@ function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetD
   const wanted = notesData?.recurringReminders || {};
   if (Object.keys(wanted).length === 0) return [];
   const found = [];
+  const moved = recurringTempDays();
   for (const row of recurringRows) {
     const list = readReminder(wanted[recurringNoteKey(row.title, row.sprite)]);
     if (!Array.isArray(list)) continue;
@@ -9419,6 +9699,36 @@ function recurringRemindedDays(lastDay, own, recurringRows, futureByDate, sheetD
         else found.push({ date, title: landed.title, days });
       }
     }
+    for (const { date, title, key } of moved.get(recurringNoteKey(row.title, row.sprite)) || []) {
+      if (own.has(key) || recurringRowHits(row.parsed, date)) continue; // (On a day it lands on by itself: above)
+      if (landing && date <= lastDay) found.push({ date, title, key, list });
+      for (const days of landing ? [] : list) if (addDays(date, -days) >= today && addDays(date, -days) <= lastDay) found.push({ date, title, days });
+    }
+  }
+  return found;
+}
+
+// Recurring entries' days from today on that were changed or moved by themselves (their temps, on the calendar and in
+// Upcoming), without the $0.00 ones: Map(recurringNoteKey -> [{ date, title, key (its day's) }])
+function recurringTempDays() {
+  const found = new Map();
+  const add = (date, title, sprite, amount) => {
+    if (date < today || entryMark(sprite) !== RECURRING_MARK || sprite.startsWith(RECURRING_MARK) || Math.round(amount * 100) === 0) return;
+    const key = recurringNoteKey(title, sprite);
+    if (!found.has(key)) found.set(key, []);
+    found.get(key).push({ date, title, key: entryNoteKey(date, title, sprite) });
+  };
+  for (let r = 0; r < CALENDAR_ROWS; r++) {
+    for (let c = 0; c < 7; c++) {
+      for (const text of String(calendarData[r]?.[c] ?? "").split("\n").slice(1)) {
+        const line = readLine(text);
+        if (!line.blank && !line.system && line.title) add(gridDates[r][c], line.title, line.sprite, line.amount);
+      }
+    }
+  }
+  for (const row of futureData.slice(1)) {
+    const date = createSafeMidnight(row[2], true);
+    if (String(row[0] ?? "").trim() && !isNaN(date.getTime())) add(date, String(row[0]).trim(), String(row[3] ?? "").trim(), parseAmount(row[1]));
   }
   return found;
 }

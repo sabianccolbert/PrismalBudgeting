@@ -2213,8 +2213,94 @@ const BudgetUI = (() => {
     });
   }
 
+  // What asks before a Restore (see restoreOf in Process Budget.js): what comes back, and what comes off. "" for a negated
+  // day, which only comes back.
+  function restoreQuestion(restore, line, date) {
+    if (restore.kind === "negated") return "";
+    const names = restore.from.map(own => `${own.title} on ${showDay(own.date)}`).join(" and ");
+    if (restore.kind === "changed") return `Restore ${names} to ${formatMoney(restore.from[0].lands.amount)}? It's ${formatMoney(parseAmount(getParts(line)[1]))} now.`;
+    const off = restore.from.map(({ place }) => {
+      const there = place && entryOnDay(place.clean, place.special, place.date);
+      if (!there) return "";
+      return place.share === null ? ` ${there.title} on ${showDay(place.date)} comes off.` : ` ${formatMoney(place.share)} comes off ${there.title} on ${showDay(place.date)}.`;
+    });
+    return `Restore ${names}?${off.join("")}`;
+  }
+
+  // What asks before a Negate: the day goes without it, and what it comes from stays
+  function negateQuestion(line, date) {
+    const parts = getParts(line);
+    const from = entryMark(parts[0]) === RECURRING_MARK ? "The recurring entry stays, and so do its other days." : "The spreadsheet or calendar it comes from isn't changed.";
+    return `Negate ${parts.slice(2).join(" ")} on ${showDay(date)}? ${from}`;
+  }
+
+  // Restore an entry (its line, on date), after asking. run(change) makes it ({ ok, message }): a window's submit, or by itself.
+  async function restoreLine(restore, line, date, run) {
+    const question = restoreQuestion(restore, line, date);
+    if (question && !window.confirm(question)) return;
+    const parts = getParts(line);
+    const result = await run(() => restoreEntry({ title: parts.slice(2).join(" "), sprite: parts[0], date }));
+    if (result.ok) showToast(`Restored ${restore.from.map(own => `${own.title} on ${showDay(own.date)}`).join(" and ")}.`);
+    return result;
+  }
+
+  // Where a greyed-out day's entry is now, as it is there ({ amount, sprite, title }), or null when it was negated or is gone
+  function movedEntry(own) {
+    return own.place ? entryOnDay(own.place.clean, own.place.special, own.place.date) : null;
+  }
+
+  // Move for a greyed-out day's entry: from the day it's on now to another one
+  function moveAgain(origin, own, there) {
+    const { date, special } = own.place;
+    openMoveTo(origin, {
+      hint: `${there.title} moves from ${showDay(date)}, where it is now, to the day you pick, with its note and reminders. ${showDay(own.date)} is its own day: picking that puts it back.`,
+      date,
+      past: date < today,
+      move: (to) => (to.getTime() === date.getTime() ? Promise.resolve({ ok: true })
+        : (date < gridStartDate ? changeHistoryEntry : changeCalendarEntry)({ title: there.title, sprite: special, date, action: "set", amount: "", moveDate: to }))
+    });
+  }
+
+  // A greyed-out entry's window: a recurring entry's own day (or a connected spreadsheet's or calendar's) that was negated,
+  // moved, or made another type by itself (see WHERE A RECURRING DAY WENT in Process Budget.js). It says where its entry is
+  // now, however many times that moved, with Restore, Move (from there), and Go To Recurring. restore: restoreOf's.
+  function openGoneEntry(origin, line, date, restore, { lineIndex = 1, stacked = false } = {}) {
+    const [own] = restore.from;
+    const there = movedEntry(own);
+    const fromRecurring = recurringOf(line);
+    const sameDay = !!own.place && own.place.date.getTime() === date.getTime();
+    const where = !own.place
+      ? `Negated: ${own.title} doesn't count on this day. ${fromRecurring ? "Its recurring entry is still there, and so are its other days." : "The spreadsheet or calendar it comes from isn't changed."}`
+      : !there ? `It was moved to ${showDay(own.place.date)}, and it isn't there anymore.`
+      : sameDay ? `Changed to ${there.title} (${REFRACTION_NAMES.get(own.place.special)}) on this day, ${formatMoney(there.amount)}.`
+      : own.place.share === null ? `Moved to ${showDay(own.place.date)}, where it's ${formatMoney(there.amount)}.`
+      : `Moved to ${showDay(own.place.date)}, into the ${there.title} there (${formatMoney(own.place.share)} of its ${formatMoney(there.amount)}).`;
+    const opened = openPanel({
+      origin,
+      size: "small",
+      stacked,
+      title: `${showDay(date)} Entry`,
+      help: "editing",
+      build(form, panel) {
+        const display = renderEntryLine(line, lineIndex, date);
+        display.classList.add("panelEntry");
+        form.append(display, noTranslate(element("p", "panelText goneWhere", where)),
+          element("p", "panelHint", `Restore puts it back on this day, ${formatMoney(own.lands.amount)}${there ? `, and takes it off ${sameDay ? "as it is now" : showDay(own.place.date)}` : ""}.`),
+          buttonRow([
+            { label: "Restore", kind: "primary", onClick: () => restoreLine(restore, line, date, (change) => submit(panel, change)) },
+            ...(there && !sameDay ? [{ label: "Move", onClick: (event) => moveAgain(event.currentTarget, own, there) }] : []),
+            ...(fromRecurring ? [{ label: "Go To Recurring", onClick: () => goToRecurring(fromRecurring) }] : []),
+            { label: "Close", onClick: () => panel.close() }
+          ]));
+        form.addEventListener("submit", (event) => event.preventDefault()); // (Nothing to send)
+      }
+    });
+    if (!stacked) document.dispatchEvent(new CustomEvent("entry:opened", { detail: { panel: opened, kind: "budget", date, line } }));
+  }
+
   // A budget entry held down or right-clicked (its line as its day stores it, on date): Edit (its window, as a tap opens),
-  // Move, Copy, and Delete. inHistory: a day in History, where the same changes keep the Equity accounts' balances.
+  // Move, Copy, and what takes it off its day (see entryOff in Process Budget.js): Delete, Negate for one from a recurring
+  // entry, or Restore for one that was moved. A greyed-out one has Restore, and Move when it was moved. inHistory: a day in History, where the same changes keep the Equity accounts' balances.
   // stacked: its window opens over the one that's open (an account's Entries).
   function entryQuickMenu(target, line, date, { lineIndex = 1, inHistory = false, stacked = false, point = null } = {}) {
     const parts = getParts(line);
@@ -2222,6 +2308,26 @@ const BudgetUI = (() => {
     const title = parts.slice(2).join(" ");
     const changeEntry = inHistory ? changeHistoryEntry : changeCalendarEntry;
     const name = `${capitalize(title)} on ${showDay(date)}`;
+    const off = entryOff(line, date);
+    // (Made by itself, with no window: it says when it couldn't be)
+    const alone = async (change) => {
+      const result = await change();
+      if (!result.ok) showToast(result.message || "That didn't work. Please try again.", true);
+      else warnIfUnsaved(result);
+      return result;
+    };
+    const restoreItem = { label: "Restore", onClick: () => restoreLine(off.restore, line, date, alone) };
+    const recurring = inHistory ? null : recurringOf(line);
+    if (off.kind === "restore" && goneWords(date, line)) {
+      const [own] = off.restore.from;
+      const there = movedEntry(own);
+      quickMenu(target, [
+        restoreItem,
+        ...(there && own.place.date.getTime() !== date.getTime() ? [{ label: "Move", onClick: () => moveAgain(target, own, there) }] : []),
+        ...(recurring ? [{ label: "Go To Recurring", onClick: () => goToRecurring(recurring) }] : [])
+      ], { label: name, point });
+      return;
+    }
     quickMenu(target, [
       { label: "Edit", onClick: () => openEntryOptions(target, line, date, { lineIndex, inHistory, stacked }) },
       { label: "Move", onClick: () => openMoveTo(target, {
@@ -2231,14 +2337,14 @@ const BudgetUI = (() => {
         move: (to) => (to.getTime() === date.getTime() ? Promise.resolve({ ok: true }) : changeEntry({ title, sprite: refraction, date, action: "set", amount: "", moveDate: to }))
       }) },
       { label: "Copy", onClick: () => copyBudgetEntry(target, line, date) },
-      ...(!inHistory && recurringOf(line) ? [{ label: "Go To Recurring", onClick: () => goToRecurring(recurringOf(line)) }] : []),
-      { label: "Delete", danger: true, onClick: async () => {
-        if (!window.confirm(`Delete ${title} on ${showDay(date)}?`)) return;
-        const result = await changeEntry({ title, sprite: refraction, date, action: "delete" });
-        if (!result.ok) return showToast(result.message || "Couldn't delete it. Please try again.", true);
-        warnIfUnsaved(result);
-        showToast(`Deleted ${title} on ${showDay(date)}.`);
-      } }
+      ...(recurring ? [{ label: "Go To Recurring", onClick: () => goToRecurring(recurring) }] : []),
+      ...(off.restore ? [restoreItem] : []),
+      ...(off.kind === "restore" ? [] : [{ label: off.kind === "negate" ? "Negate" : "Delete", danger: true, onClick: async () => {
+        const negates = off.kind === "negate";
+        if (!window.confirm(negates ? negateQuestion(line, date) : `Delete ${title} on ${showDay(date)}?`)) return;
+        const result = await alone(() => changeEntry({ title, sprite: refraction, date, action: "delete" }));
+        if (result.ok) showToast(`${negates ? "Negated" : "Deleted"} ${title} on ${showDay(date)}.`);
+      } }])
     ], { label: name, point });
   }
 
@@ -2431,7 +2537,9 @@ const BudgetUI = (() => {
   // Budget.js: any entry before today, and from today on one that doesn't land by itself from a recurring entry or a
   // connected spreadsheet), its refraction type and Equity account, Set to or Add to it, Move to another day, whether it's a
   // placeholder (for a day from today on), its reminder (for a day after today), its title's Wavelength (once Bob's card
-  // for it is on), Delete, Copy (to another day, as it is), and its note (under the buttons). Changing its type or account
+  // for it is on), what takes it off its day (see entryOff in Process Budget.js: Delete, Negate for one from a recurring
+  // entry, or Restore for one that was moved), Copy (to another day, as it is), and its note (under the buttons). A
+  // greyed-out one has a window of its own (openGoneEntry). Changing its type or account
   // takes it off as it is and puts it on as the new one,
   // adding into an entry already on that day with the same title and type (changeEntryKind). One that lands
   // by itself on a day after the calendar (Search's, which isn't in the budget yet) goes into Upcoming for that day once
@@ -2451,6 +2559,9 @@ const BudgetUI = (() => {
     const renamable = canRenameEntry(parts[0], date);
     // (One from a recurring entry: a change here is for this day, and Go To Recurring changes every day it lands on)
     const fromRecurring = inHistory ? null : recurringOf(line);
+    const off = entryOff(line, date);
+    const offLabel = { restore: "Restore", negate: "Negate", delete: "Delete" }[off.kind];
+    if (off.kind === "restore" && goneWords(date, line)) return openGoneEntry(origin, line, date, off.restore, { lineIndex, stacked });
 
     const opened = openPanel({
       origin,
@@ -2502,6 +2613,10 @@ const BudgetUI = (() => {
           ? textField({ label: "Title", value: ownTitle, placeholder: ownAccount ? "None of its own" : "Coffee, paycheck, gas...", maxLength: MAX_TITLE })
           : null;
         if (titleBox) titleBox.input.dataset.skipFocus = "1";
+        // (One that was moved here from its own day says which)
+        const movedNote = off.kind !== "restore" || !off.restore.from[0].place ? null : element("p", "panelHint movedFrom",
+          off.restore.from[0].place.date.getTime() === off.restore.from[0].date.getTime() ? "It was changed from its recurring entry's for this day. Restore puts that back."
+            : `Moved here from ${off.restore.from.map(own => showDay(own.date)).join(" and ")}. Restore puts it back there.`);
         const titleNote = renamable ? null : element("p", "panelHint", "Its title comes from its recurring entry or connected spreadsheet, so from today on it's changed there.");
 
         // Its refraction type and Equity account can change too. Then it comes off as it is and goes on as the new
@@ -2519,6 +2634,9 @@ const BudgetUI = (() => {
         // Its reminder (for a day after today, see ENTRY REMINDERS): it follows Move to's day too
         const currentReminder = inHistory ? null : entryReminder(date, title, refraction);
         const reminder = reminderField({ days: currentReminder });
+        // (Its recurring entry's reminders come for this day too, wherever it's moved to, unless it has its own)
+        const givenReminder = fromRecurring && !currentReminder && date > today ? recurringReminder(title, parts[0]) : null;
+        const givenNote = Array.isArray(givenReminder) ? element("p", "panelHint givenReminder", `Its recurring entry already reminds you: ${reminderWords(givenReminder)}. Reminders set here take their place for this day.`) : null;
         const showPlaceholder = () => {
           const move = moveTo.value();
           const target = move instanceof Date ? move : date;
@@ -2548,10 +2666,11 @@ const BudgetUI = (() => {
         const currentNote = entryNote(date, title, refraction);
         const note = noteField({ note: currentNote });
 
-        form.append(display, ...[accountNote, historyNote, titleBox?.el, titleNote].filter(Boolean), type.el, accountPicker.el, field("Change the amount", modeToggle.el), amount.el, moveTo.el, placeholder.el, reminder.el, purpose.el, business.el, buttonRow([
+        form.append(display, ...[movedNote, accountNote, historyNote, titleBox?.el, titleNote].filter(Boolean), type.el, accountPicker.el, field("Change the amount", modeToggle.el), amount.el, moveTo.el, placeholder.el, reminder.el, ...(givenNote ? [givenNote] : []), purpose.el, business.el, buttonRow([
           { label: "Save", kind: "primary", type: "submit" },
           ...(fromRecurring ? [{ label: "Go To Recurring", onClick: () => goToRecurring(fromRecurring) }] : []),
-          { label: "Delete", kind: "danger", onClick: deleteEntry },
+          ...(off.restore ? [{ label: "Restore", onClick: () => restoreLine(off.restore, line, date, (change) => submit(panel, change)) }] : []),
+          ...(off.kind === "restore" ? [] : [{ label: offLabel, kind: "danger", onClick: deleteEntry }]),
           { label: "Copy", onClick: (event) => copyEntry(event.currentTarget) },
           { label: "Cancel", onClick: () => panel.close() }
         ]), note.el);
@@ -2599,7 +2718,7 @@ const BudgetUI = (() => {
             if (Math.abs(total) > MAX_AMOUNT) return panel.setError(AMOUNT_TOO_BIG);
             const newTitle = withAccount(newOwn, newAccount, newFrom);
             // "→ Savings" has no title of its own, so it can't leave its account without one
-            if (!newTitle) return panel.setError(titleBox ? "Give the entry a title, or keep its Equity account." : "This entry has no title of its own, so it needs an Equity account. To take it off, tap Delete.");
+            if (!newTitle) return panel.setError(titleBox ? "Give the entry a title, or keep its Equity account." : `This entry has no title of its own, so it needs an Equity account. To take it off, tap ${offLabel}.`);
             const kind = { title, sprite: refraction, date, newTitle, newSprite, amount: total, percent: newPercent, placeholder: newPlaceholder, ...(newUntil !== undefined ? { until: newUntil } : {}), purpose: newPurpose, purposePerTitle: newPerTitle, business: newBusiness, note: newNote, reminder: newReminder };
             if (move && move.getTime() !== date.getTime()) kind.moveDate = move;
             return send(kind, () => changeKind(kind));
@@ -2642,9 +2761,9 @@ const BudgetUI = (() => {
           else submit(panel, work);
         }
 
-        // Delete: it comes off its day (one that landed there by itself leaves a $0.00 temp)
+        // Delete, or Negate: it comes off its day (one that landed there by itself leaves a $0.00 temp, greyed out)
         function deleteEntry() {
-          if (!window.confirm(`Delete ${title} on ${showDay(date)}?`)) return;
+          if (!window.confirm(off.kind === "negate" ? negateQuestion(line, date) : `Delete ${title} on ${showDay(date)}?`)) return;
           submit(panel, () => changeEntry({ title, sprite: refraction, date, action: "delete" }));
         }
 
@@ -3283,7 +3402,7 @@ const BudgetUI = (() => {
       if (day) el.appendChild(noTranslate(element("span", "", showStoredDate(day[2]))));
       return el;
     }
-    // (A recurring entry's day deleted or moved by itself: "⭕️✔️ Deleted • Rent", or the day it moved to, "Moved 12/05 • Rent";
+    // (A recurring entry's day negated or moved by itself: "⭕️✔️ Negated • Rent", or the day it's on now, "Moved 12/05 • Rent";
     // changed by itself: "⭕️✔️ -$30.00 Changed • Rent", after a percent when it has one: "-$30.00 (10%) Changed •
     // Rent")
     const gone = date ? goneWords(date, line) : "";

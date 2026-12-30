@@ -437,7 +437,7 @@ window.Fractals = (() => {
         const day = isTimed(event) ? here(occurrence.day, event.startTime).ymd : occurrence.day;
         const gone = kept.start && isTimed(kept) ? here(kept.start, kept.startTime).ymd : occurrence.gone;
         // (One that moved only in its own zone's days is still on the same day here)
-        if (day >= from && day <= to && gone !== day) shown.push({ ...occurrence, day, last: day, gone });
+        if (day >= from && day <= to && gone !== day) shown.push({ ...occurrence, day, last: day, gone, zoneDay: occurrence.day });
         continue;
       }
       const one = occurrence.event;
@@ -772,13 +772,31 @@ window.Fractals = (() => {
     return part.changed ? [el("span", "eventGone", "Changed"), " • "] : [];
   }
 
-  // A repeating entry's day deleted or moved by itself, on the day it would have landed: "Deleted • Title", or the day it
-  // moved to, "Moved 12/05 • Title", dimmed. It isn't one to tap: its own day is.
+  // Can a repeating entry's day be changed by itself here? Not one that's shared with the account, linked, or a holiday, nor on
+  // the Quick Calendar page with Full Editing off, nor a meal there (it's changed on Home).
+  function changesDays(event) {
+    if (!event.repeat || !event.owned || event.linked || event.holiday || event.waiting || quickOnlyShows()) return false;
+    return !event.meal || !store.quick;
+  }
+
+  // What a repeating entry's day negated or moved by itself carries, so a tap opens it (openGoneDay): the day it would have
+  // landed. One that can't be changed here only shows.
+  function markGone(node, part) {
+    if (!changesDays(part.event)) return false;
+    node.dataset.event = part.event.id;
+    node.dataset.day = part.zoneDay || part.day;
+    node.dataset.gone = "1";
+    return true;
+  }
+
+  // A repeating entry's day negated or moved by itself, on the day it would have landed: "Negated • Title", or the day it's
+  // on now, "Moved 12/05 • Title", dimmed.
   function goneLine(part) {
     const line = BudgetUI.noTranslate(el("div", "lineEvent fractalPart isGone"));
     colorIn(line, part);
-    line.append(el("span", "eventGone", part.gone === "deleted" ? "Deleted" : `Moved ${showDay(dayOf(part.gone))}`), ` • ${part.event.title}`);
-    line.setAttribute("aria-label", part.gone === "deleted" ? `${part.event.title}, deleted on this day` : `${part.event.title}, moved to ${showWeekdayDate(dayOf(part.gone))}`);
+    if (markGone(line, part)) line.classList.add("fractalEvent");
+    line.append(el("span", "eventGone", part.gone === "deleted" ? "Negated" : `Moved ${showDay(dayOf(part.gone))}`), ` • ${part.event.title}`);
+    line.setAttribute("aria-label", part.gone === "deleted" ? `${part.event.title}, negated on this day` : `${part.event.title}, moved to ${showWeekdayDate(dayOf(part.gone))}`);
     return line;
   }
 
@@ -1099,7 +1117,7 @@ window.Fractals = (() => {
     }
     // Each line (a List's, or an all-day one over the times) is a stop for the Tab key that Enter or Space opens, like
     // the budget's entries and the blocks (a line hidden behind the blocks is skipped)
-    content.querySelectorAll(".lineEvent:not(.isGone)").forEach(line => {
+    content.querySelectorAll(".lineEvent.fractalEvent").forEach(line => {
       line.tabIndex = 0;
       line.setAttribute("role", "button");
     });
@@ -1122,7 +1140,7 @@ window.Fractals = (() => {
     const line = (part) => {
       const made = eventLine(part);
       made.classList.remove("fractalPart");
-      if (!part.gone) {
+      if (made.classList.contains("fractalEvent")) {
         made.tabIndex = 0;
         made.setAttribute("role", "button");
       }
@@ -1194,10 +1212,17 @@ window.Fractals = (() => {
     return own && event.own && event.own[own] ? ownView(event, own) : event;
   }
 
-  // The entry a tapped line or block is: { event, day }, or null
+  // The entry a tapped line or block is: { event, day, gone (a repeating one's day that was negated or moved) }, or null
   function tapped(node) {
     const event = keptEvent(node.dataset.event, node.dataset.own);
-    return event ? { event, day: node.dataset.day } : null;
+    return event ? { event, day: node.dataset.day, gone: node.dataset.gone === "1" } : null;
+  }
+
+  // And its window
+  function openTapped(node) {
+    const found = tapped(node);
+    if (!found) return null;
+    return found.gone ? openGoneDay(node, found.event, found.day) : openEvent(node, found.event, found.day);
   }
 
   // Home's List Mode (Calendar Page.js): a day's calendar entries as lines, each a stop for the Tab key (none while the
@@ -1207,7 +1232,7 @@ window.Fractals = (() => {
     const parts = eventsOn(date);
     const lines = parts.map((part) => {
       const line = eventLine(part);
-      if (part.gone) return line;
+      if (!line.classList.contains("fractalEvent")) return line;
       line.tabIndex = 0;
       line.setAttribute("role", "button");
       return line;
@@ -1217,18 +1242,14 @@ window.Fractals = (() => {
     if (nowAt !== null) lines.splice(nowAt, 0, nowLine(nowOn(date)));
     return lines;
   }
-  function openLine(node) {
-    const found = tapped(node);
-    if (found) openEvent(node, found.event, found.day);
-  }
+  const openLine = (node) => { openTapped(node); };
 
   // A tap on the open day's entry opens it
   document.addEventListener("click", (event) => {
     const node = event.target.closest && event.target.closest(".elastic-table .fractalEvent");
     const td = node && node.closest("td");
     if (!td || !td.classList.contains("is-editing") || td.classList.contains("isZoomClosing")) return;
-    const found = tapped(node);
-    if (found) openEvent(node, found.event, found.day);
+    openTapped(node);
   });
 
   //#endregion
@@ -2867,9 +2888,105 @@ window.Fractals = (() => {
     return saveEvent(series.id, series.fractal, { ...storedOf(series), own: { ...(series.own || {}), [at]: kept } });
   }
 
-  // A repeating entry's Delete, Just this day: that day is kept in it as deleted, and says so on its day ("Deleted •")
-  function deleteOneDay(event, day) {
-    return saveOwnDay(event, day, { deleted: true });
+  // A repeating entry's Negate: that day is kept in it as deleted, and says so on its day ("Negated •")
+  function negateDay(event, day) {
+    return undoable(`negated ${event.title} on ${showDay(dayOf(day))} on your calendar`, () => saveOwnDay(event, day, { deleted: true }));
+  }
+
+  // Its Restore: a day negated, moved, or changed by itself is like its others again (at: the day it would have landed). A
+  // meal's is the kitchen's.
+  function restoreDay(event, at) {
+    if (event.meal) return window.Kitchen.restoreMealDay(event.meal, at);
+    const series = seriesOf(event);
+    const own = { ...(series.own || {}) };
+    delete own[at];
+    return undoable(`restored ${series.title} on ${showDay(dayOf(at))} on your calendar`, () => saveEvent(series.id, series.fractal, { ...storedOf(series), own }));
+  }
+
+  // The day a changed day of a repeating entry was moved from (the one it would have landed), or null when it's still on it
+  const movedFrom = (event) => (event.ownDay && event.start !== event.ownDay ? event.ownDay : null);
+
+  // What asks before a Negate, and before a Restore that takes something off (event: the day as it is)
+  const negateQuestion = (title, day) => `Negate ${title} on ${showDate(dayOf(day))}? It stays on the other days it repeats on.`;
+  function restoreQuestion(event) {
+    const from = movedFrom(event);
+    return from ? `Restore ${event.title} to ${showDate(dayOf(from))}? The one on ${showDate(dayOf(event.start))} comes off.`
+      : `Restore ${event.title} on ${showDate(dayOf(event.ownDay))}? What was changed for that day goes.`;
+  }
+
+  // Restore a day of its own, after asking. work(change): how it's run (a window says it's busy). Whether it was.
+  async function restoreOwn(event, question, work = (change) => change()) {
+    if (question && !window.confirm(question)) return false;
+    const result = await work(() => restoreDay(event, event.ownDay));
+    if (!result.ok) {
+      toast(result.message || "Couldn't restore it. Please try again.", true);
+      return false;
+    }
+    toast(`Restored ${event.title} on ${showDate(dayOf(event.ownDay))}.`);
+    return true;
+  }
+
+  // A repeating entry's day that was negated or moved, tapped where it would have landed (day): where it is now, however many
+  // times it moved, with Restore, Move (from there), and Go To Recurring
+  function openGoneDay(origin, event, day) {
+    const kept = (event.own || {})[day];
+    if (!kept) return null;
+    // (moved: it went into another fractal, as an entry of its own there, which this one doesn't follow)
+    const now = kept.deleted || kept.moved ? null : ownView(event, day);
+    const view = now || { ...event, ownDay: day };
+    return BudgetUI.openPanel({
+      origin,
+      size: "small",
+      title: "Calendar Entry",
+      help: event.meal ? "meal" : "calendarEntry",
+      build(form, panel) {
+        const where = kept.deleted ? `Negated: it isn't on ${showWeekdayDate(dayOf(day))}. It stays on the other days it repeats on.`
+          : kept.moved ? `Moved from ${showWeekdayDate(dayOf(day))} to ${showWeekdayDate(dayOf(kept.moved))}, as an entry of its own.`
+          : `Moved from ${showWeekdayDate(dayOf(day))} to ${showWeekdayDate(dayOf(kept.start))}.`;
+        const after = kept.moved ? "Restore puts it back on its own day. The entry it was moved to stays, so delete that one if you don't need it."
+          : `Restore puts it back on its own day${now ? `, and takes it off ${showDay(dayOf(kept.start))}` : ""}.`;
+        form.append(BudgetUI.noTranslate(el("p", "panelText eventHeading", event.title)), el("p", "panelText goneWhere", where), el("p", "panelHint", after), BudgetUI.buttonRow([
+          { label: "Restore", kind: "primary", onClick: async () => {
+            const restored = await restoreOwn(view, now ? restoreQuestion(now) : "", async (change) => {
+              panel.setBusy(true);
+              const result = await change();
+              panel.setBusy(false);
+              return result;
+            });
+            if (restored) panel.close();
+          } },
+          ...(now ? [{ label: "Move", onClick: (clicked) => moveOneDay(clicked.currentTarget, now, now.start) }] : []),
+          ...(store.quick ? [] : [{ label: "Go To Recurring", onClick: () => {
+            panel.close();
+            BudgetUI.goToRecurring(event.meal ? { kind: "meal", id: event.meal } : { kind: "event", id: event.id });
+          } }]),
+          { label: "Close", onClick: () => panel.close() }
+        ]));
+        const heading = form.querySelector(".eventHeading");
+        heading.style.background = colorOf(event.fractal);
+        heading.style.color = textOn(colorOf(event.fractal));
+      }
+    });
+  }
+
+  // Move for one day of a repeating entry (event: as it is on day): it goes to the day picked, at the same times, and its own
+  // day says where it went
+  function moveOneDay(origin, event, day) {
+    const from = movedFrom(event);
+    const span = daysBetween(event.start, event.end);
+    BudgetUI.openMoveTo(origin, {
+      date: dayOf(day),
+      hint: `${event.title} repeats. Only ${showDay(dayOf(day))}'s moves to the day you pick, at the same times.${from ? ` ${showDay(dayOf(from))} is its own day: picking that puts it back there.` : ` To move every one, ${store.quick ? "use Edit and pick Every time" : "use Go To Recurring"}.`}`,
+      move: (target) => {
+        const to = formatToYMD(target);
+        if (to === day) return Promise.resolve({ ok: true });
+        if (event.meal) return window.Kitchen.moveMealDay(event.meal, { day, ownDay: event.ownDay || null, to });
+        // (Back on its own day with nothing else about it changed, it's like the others again)
+        const asKept = (entry) => JSON.stringify({ ...ownOf(entry), start: "", end: daysBetween(entry.start, entry.end) });
+        if (to === from && asKept(event) === asKept(seriesOf(event))) return restoreDay(event, from);
+        return undoable(`moved ${event.title} (just ${showDay(dayOf(day))}) to ${showDay(target)} on your calendar`, () => saveOwnDay(event, day, { ...ownOf(event), start: to, end: plusDays(to, span) }));
+      }
+    });
   }
 
   // A tapped entry's window. One shared with the account (or, on the Quick Calendar page with Full Editing off, one
@@ -2949,7 +3066,7 @@ window.Fractals = (() => {
         recurringNote.hidden = !toRecurring;
         if (repeating) {
           for (const part of fields.repeatEls) {
-            for (const type of ["input", "change"]) part.addEventListener(type, () => scope.set("all"));
+            for (const type of ["input", "change"]) part.addEventListener(type, () => { scope.set("all"); nameOff(); });
           }
         }
         form.append(...fields.els, scopeField, recurringNote, BudgetUI.buttonRow([
@@ -2958,23 +3075,46 @@ window.Fractals = (() => {
             panel.close();
             BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id });
           } }] : []),
+          // (Just this day: Negate, since it still repeats, or Restore for one that was moved, see negates. One changed on its
+          // own day has both.)
+          ...(event.ownDay && !movedFrom(event) ? [{ label: "Restore", onClick: () => restoreHere() }] : []),
           { label: "Delete", kind: "danger", onClick: async () => {
             const one = repeating && scope.value() === "one";
-            if (!window.confirm(one ? `Delete ${event.title} on ${showDate(dayOf(day))} only?` : `Delete ${event.title}${repeating ? ", every time it repeats" : ""}?${store.quick ? " This can't be undone." : ""}`)) return;
+            if (one && movedFrom(event)) return restoreHere();
+            if (!window.confirm(one ? negateQuestion(event.title, day) : `Delete ${event.title}${repeating ? ", every time it repeats" : ""}?${store.quick ? " This can't be undone." : ""}`)) return;
             panel.setBusy(true);
-            const deleted = await undoable(one ? `deleted ${event.title} (just ${showDay(dayOf(day))}) from your calendar` : `deleted ${event.title} from your calendar`, async () => {
-              if (one) return deleteOneDay(event, day);
+            const deleted = one ? await negateDay(event, day) : await undoable(`deleted ${event.title} from your calendar`, async () => {
               const result = await removeEvent(event.id);
               return result.ok && result.data && !result.data.error ? { ok: true } : { ok: false, message: (result.data && result.data.error) || problem(result, "Couldn't delete it. Please try again.") };
             });
             panel.setBusy(false);
-            if (!deleted.ok) return panel.setError(deleted.message || "Couldn't delete it. Please try again.");
+            if (!deleted.ok) return panel.setError(deleted.message || `Couldn't ${one ? "negate" : "delete"} it. Please try again.`);
             panel.close();
-            toast(`Deleted ${event.title}${one ? ` on ${showDate(dayOf(day))}` : ""}.`);
+            toast(one ? `Negated ${event.title} on ${showDate(dayOf(day))}.` : `Deleted ${event.title}.`);
           } },
           { label: "Copy", onClick: (clicked) => copyEvent(clicked.currentTarget) },
           { label: "Cancel", onClick: () => panel.close() }
         ]), fields.noteEl);
+
+        // What the button that takes it off says: Delete for the whole entry, and for just one of its days, Negate or Restore
+        const offButton = [...form.querySelectorAll(".panelButtons .budgetButton.danger")].find(button => button.textContent === "Delete");
+        function nameOff() {
+          const one = repeating && scope.value() === "one";
+          offButton.textContent = !one ? "Delete" : movedFrom(event) ? "Restore" : "Negate";
+          offButton.classList.toggle("danger", !(one && movedFrom(event)));
+        }
+        scope.el.addEventListener("click", nameOff);
+        nameOff();
+
+        async function restoreHere() {
+          const restored = await restoreOwn(event, restoreQuestion(event), async (change) => {
+            panel.setBusy(true);
+            const result = await change();
+            panel.setBusy(false);
+            return result;
+          });
+          if (restored) panel.close();
+        }
 
         // Copy: the entry as the form has it now goes on another day too, once (it doesn't repeat), at the same times and
         // for as many days, in the fractal picked, with its alerts (not who it's shared with)
@@ -3030,8 +3170,9 @@ window.Fractals = (() => {
   }
 
   // A calendar entry held down or right-clicked (node: its line or block, see tapped; point: where): Edit (its window), Move,
-  // Copy, and Delete, each the way its window does them, as Undo steps. A repeating one's Move and Delete are for that day
-  // only, and Go To Recurring opens it on the Recurring Entries page, to change every time (on the Quick Calendar page,
+  // Copy, and Delete, each the way its window does them, as Undo steps. A repeating one has Negate or Restore in Delete's
+  // place, and those and its Move are for that day only (one that was negated or moved, tapped where it would have landed,
+  // has Restore, and Move), and Go To Recurring opens it on the Recurring Entries page, to change every time (on the Quick Calendar page,
   // which has neither Undo nor that page, its Edit's Every time does). One that can't be changed here (shared with the
   // account, linked, a holiday, a meal, or on the Quick Calendar page one waiting or any with Full Editing off) just opens,
   // as a tap opens it. False when there's no entry to open.
@@ -3039,32 +3180,35 @@ window.Fractals = (() => {
     const found = tapped(node);
     if (!found) return false;
     const { event, day } = found;
+    if (found.gone) {
+      const kept = (event.own || {})[day];
+      if (!kept) return false;
+      const now = kept.deleted || kept.moved ? null : ownView(event, day);
+      BudgetUI.quickMenu(node, [
+        { label: "Restore", onClick: () => restoreOwn(now || { ...event, ownDay: day }, now ? restoreQuestion(now) : "") },
+        ...(now ? [{ label: "Move", onClick: () => moveOneDay(node, now, now.start) }] : []),
+        ...(store.quick ? [] : [{ label: "Go To Recurring", onClick: () => BudgetUI.goToRecurring(event.meal ? { kind: "meal", id: event.meal } : { kind: "event", id: event.id }) }])
+      ], { label: `${event.title} on ${showDay(dayOf(day))}`, point });
+      return true;
+    }
     if (!event.owned || event.linked || event.meal || event.holiday || event.waiting || quickOnlyShows()) return openEvent(node, event, day);
     const repeating = !!event.repeat;
     const span = daysBetween(event.start, event.end);
     const when = showDay(dayOf(day));
-    const everyTime = store.quick ? "use Edit and pick Every time" : "use Go To Recurring";
     BudgetUI.quickMenu(node, [
       { label: "Edit", onClick: () => openEvent(node, event, day) },
       { label: "Move", onClick: () => {
+        // (A repeating one: just this day's, see moveOneDay)
+        if (repeating) return moveOneDay(node, event, day);
         BudgetUI.openMoveTo(node, {
           date: dayOf(day),
-          hint: repeating
-            ? `${event.title} repeats (${repeatWords(event).toLowerCase()}). Only ${when}'s moves to the day you pick, at the same times. To move every one, ${everyTime}.`
-            : `${event.title} moves to the day you pick, at the same times.`,
+          hint: `${event.title} moves to the day you pick, at the same times.`,
           move: (target) => {
             const to = formatToYMD(target);
             if (to === day) return Promise.resolve({ ok: true });
-            const one = repeating;
-            return undoable(one ? `moved ${event.title} (just ${when}) to ${showDay(target)} on your calendar` : `moved ${event.title} to ${showDay(target)} on your calendar`, async () => {
-              // (Just this day: the day is kept in the repeating entry, on the new day, and its own day says where it went)
-              if (one) return saveOwnDay(event, day, { ...ownOf(event), start: to, end: plusDays(to, span) });
-              const series = seriesOf(event);
-              const stored = storedOf(series);
-              const moved = daysBetween(day, to);
-              const first = plusDays(series.start, moved);
-              return saveEvent(series.id, series.fractal, { ...stored, start: first, end: plusDays(first, daysBetween(series.start, series.end)),
-                ...(repeating ? { skip: (series.skip || []).map(skipped => plusDays(skipped, moved)), until: series.until ? plusDays(series.until, moved) : null, ...(series.own ? { own: shiftOwn(series.own, moved) } : {}) } : {}) });
+            return undoable(`moved ${event.title} to ${showDay(target)} on your calendar`, () => {
+              const first = plusDays(event.start, daysBetween(day, to));
+              return saveEvent(event.id, event.fractal, { ...storedOf(event), start: first, end: plusDays(first, span) });
             });
           }
         });
@@ -3077,30 +3221,29 @@ window.Fractals = (() => {
         }
       }) },
       ...(repeating && !store.quick ? [{ label: "Go To Recurring", onClick: () => BudgetUI.goToRecurring({ kind: "event", id: seriesOf(event).id }) }] : []),
-      { label: "Delete", danger: true, onClick: () => deleteFromMenu(node, event, day) }
+      ...(event.ownDay ? [{ label: "Restore", onClick: () => restoreOwn(event, restoreQuestion(event)) }] : []),
+      ...(movedFrom(event) ? [] : [{ label: repeating ? "Negate" : "Delete", danger: true, onClick: () => (repeating ? negateFromMenu(event, day) : deleteFromMenu(event)) }])
     ], { label: `${event.title} on ${when}`, point });
   }
 
-  // A calendar entry's Delete from its quick menu, after asking: the entry, or a repeating one's day (deleting every time is
-  // on the Recurring Entries page)
-  function deleteFromMenu(node, event, day) {
-    const when = showDate(dayOf(day));
-    const run = async (one) => {
-      const result = await undoable(one ? `deleted ${event.title} (just ${showDay(dayOf(day))}) from your calendar` : `deleted ${event.title} from your calendar`, async () => {
-        if (one) return deleteOneDay(event, day);
-        const removed = await removeEvent(event.id);
-        return removed.ok && removed.data && !removed.data.error ? { ok: true } : { ok: false, message: (removed.data && removed.data.error) || problem(removed, "Couldn't delete it. Please try again.") };
-      });
-      if (!result.ok) return toast(result.message || "Couldn't delete it. Please try again.", true);
-      toast(`Deleted ${event.title}${one ? ` on ${when}` : ""}.`);
-    };
-    // (The Quick Calendar page has no Undo, and no Recurring Entries page: its Edit's Every time deletes every one)
-    const final = store.quick ? " This can't be undone." : "";
-    if (!event.repeat) {
-      if (window.confirm(`Delete ${event.title}?${final}`)) run(false);
-      return;
-    }
-    if (window.confirm(`Delete ${event.title} on ${when} only? (To delete every time, ${store.quick ? "use Edit and pick Every time" : "use Go To Recurring"}.)${final}`)) run(true);
+  // A calendar entry's Delete from its quick menu, after asking (the Quick Calendar page has no Undo)
+  async function deleteFromMenu(event) {
+    if (!window.confirm(`Delete ${event.title}?${store.quick ? " This can't be undone." : ""}`)) return;
+    const result = await undoable(`deleted ${event.title} from your calendar`, async () => {
+      const removed = await removeEvent(event.id);
+      return removed.ok && removed.data && !removed.data.error ? { ok: true } : { ok: false, message: (removed.data && removed.data.error) || problem(removed, "Couldn't delete it. Please try again.") };
+    });
+    if (!result.ok) return toast(result.message || "Couldn't delete it. Please try again.", true);
+    toast(`Deleted ${event.title}.`);
+  }
+
+  // A repeating one's Negate there: just that day (deleting every time is on the Recurring Entries page, and on the Quick
+  // Calendar page, Edit's Every time)
+  async function negateFromMenu(event, day) {
+    if (!window.confirm(negateQuestion(event.title, day))) return;
+    const result = await negateDay(event, day);
+    if (!result.ok) return toast(result.message || "Couldn't negate it. Please try again.", true);
+    toast(`Negated ${event.title} on ${showDate(dayOf(day))}.`);
   }
 
   //#endregion
@@ -3976,6 +4119,7 @@ window.Fractals = (() => {
     openNewEvent,
     wireShards,
     openEvent,
+    markGone,
     quickMenu,
     openShare,
     personRow,
