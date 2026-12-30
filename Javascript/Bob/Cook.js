@@ -4,7 +4,9 @@
 //   cook.asked("3 quick recipes with chicken, no onions")
 //     { count (or null), page, many (servings, 1 to start), tags, not (tags to leave out: "not too spicy"), meals, minutes (at
 //       most, or null), ownOnly (only their own recipes), haveOnly (only what the Pantry has the food for), foods, without (both: ids of FOODS), groups ("meat", "fish", "vegetables"), free (ALLERGENS to leave
-//       out), names (words of recipes' names: "soup"), other (phrases it doesn't know: "okra") }
+//       out), names (words of recipes' names: "soup"), any (whether one of its foods is enough: "chicken or beef"), diets (ones
+//       the book can't tell: "keto"), other (phrases it doesn't know: "okra") }
+//   cook.is("beef", "Lean Ground Beef")          whether a food, by any of its names, is one of a kind (GROUP_WORDS)
 //   cook.dish("how do i make french toast")      the recipe whose name is all there, or null
 //   cook.find(request, pantry)                   { list [{ recipe, items, missing, check, uses }], close (true when nothing
 //                                                fits all of it, and these fit the most of it) }, the best ones first
@@ -40,21 +42,36 @@ const TAG_WORDS = {
   cheap: "not (too |very |so )?expensive|(wont|doesnt) cost (too )?much|cheap(er|est|ly)?|inexpensive|affordable|low cost|frugal|thrifty|on a budget|budget friendly|broke|save money|saves money",
   fancy: "fanc(y|ier|iest)|impressive|impress|elegant|gourmet|date night|romantic|restaurant style|classy|special occasion|something special",
   comforting: "comfort(ing)?|comfort food|cozy|hearty|homey|homestyle|warming",
-  light: "light(er|est)?|healthy|healthier|low calorie",
+  light: "light(er|est)?(?! (brown sugar|mayo(nnaise)?|cream|soy sauce))|healthy|healthier|low calorie",
   spicy: "spicy|spicier|with a kick|with heat",
   "no cook": "(no cook(ing)?|without cooking)(?! (oil|wine|spray))|no bake|without a stove|no stove",
   "one pan": "one pan|one pot|one skillet|single pan|sheet pan|(few|fewer|less) dishes",
   vegan: "vegan|plant based",
   vegetarian: "vegetarian|veggie(?! (chips|broth|stock))|meatless|meat free"
 };
-const NOT_WORDS = { spicy: "not (too |very |so |that )?spicy|(no|without|without any) (spice|heat)|nothing (too )?spicy|mild" };
+const NOT_WORDS = { spicy: "not (too |very |so |that )?spicy|(no|without|without any) (spice|heat)|nothing (too )?spicy|mild(?! (cheddar|salsa|sausage))" };
 const MEAL_WORDS = { breakfast: "breakfasts?|brunch|morning meal", lunch: "lunch(es)?|brunch", dinner: "dinners?|suppers?|main dish(es)?|entrees?", side: "sides?|side dish(es)?", snack: "snacks?|snacking|munchies", dessert: "desserts?|something sweet|sweet treats?|a treat" };
 // What somebody can't have, by what it's called
 const FREE_WORDS = { milk: "milk|dairy|lactose|cheese and milk", eggs: "eggs?", fish: "fish|seafood", shellfish: "shellfish|seafood|shrimp|crab", "tree nuts": "tree nuts?|nuts?", peanuts: "peanuts?|nuts?", wheat: "wheat|gluten|celiac", soy: "soy", sesame: "sesame" };
-// Words for more than one food
-const GROUP_WORDS = { meat: "meats?", fish: "fish(?! (sauce|sticks?|oil))|seafood", vegetables: "(vegetables?|veggies|veg)(?! (oil|broth|stock|soup))" };
+// Diets a recipe here can't be told to be
+const DIETS = "keto|ketogenic|paleo|whole ?30|low carb|no carbs?|high protein|high fiber|low sodium|low salt|low fat|fat free|low sugar|diabetic|halal|kosher(?! salt)|(low )?fodmap|mediterranean|weight watchers";
+// Words for more than one food, unless the words beside them make it one ("green beans", "cream cheese"). Each of the book's
+// KINDS is here, by its own name
+const GROUP_WORDS = {
+  meat: "(?<!(hamburger|lunch|crab) )meats?", fish: "(?<!(white|tuna) )fish(?! (sauce|sticks?|oil))", seafood: "seafood", shellfish: "shellfish", vegetables: "(vegetables?|veggies|veg)(?! (oil|broth|stock|soup))",
+  beans: "(?<!(black|kidney|red|green|string|garbanzo|pinto|baked|refried|navy|white|cannellini|lima|coffee|jelly|vanilla|canned) )beans?",
+  beef: "(?<!(ground|minced|corned|stew|roast) )beef(?! (broth|stock|strips?|jerky|bouillon))",
+  cheese: "(?<!(shredded|sliced|cheddar|parmesan|feta|swiss|american|mexican|cream|cottage|goat|blue|ricotta) )cheeses?(?! slices?)",
+  pasta: "pasta(?! sauce)|(?<!(egg|ramen|rice|instant|macaroni|elbow|cup|glass|soba|udon|lasagna|zucchini) )noodles?",
+  pork: "pork(?! (chops?|loin|rinds?))", turkey: "(?<!(ground|sliced|deli|minced) )turkey(?! (slices?|breast slices?))"
+};
 // Foods named with another food's word in them, which aren't it ("almond milk" isn't milk). Any that FOODS has comes first
-const OTHERS = "sweet potato|cream cheese|cottage cheese|almond milk|oat milk|soy milk|coconut milk|condensed milk|evaporated milk|bell pepper|hot pepper|jalapeno pepper|tomato sauce|tomato paste|tomato soup|egg noodle|rice noodle|ramen noodle|rice vinegar|rice flour|almond flour|coconut oil|sesame oil|almond butter|apple butter|banana pepper|onion powder|chicken wing|chicken noodle soup|ground beef|ground turkey|ground chicken|corned beef|garlic bread|banana bread|corn bread|bread crumb|brown sugar|powdered sugar|ice cream".split("|");
+const OTHERS = "cream cheese|cottage cheese|goat cheese|blue cheese|ricotta cheese|almond milk|oat milk|soy milk|coconut milk|condensed milk|evaporated milk|hot pepper|jalapeno pepper|chili pepper|chile pepper|serrano pepper|poblano pepper|tomato paste|rice noodle|rice flour|almond flour|coconut oil|almond butter|apple butter|banana pepper|onion powder|chicken wing|ground chicken|corned beef|roast beef|garlic bread|banana bread|corn bread|corn syrup|corn dog|corn flake|powdered sugar|ice cream|whipped cream|heavy cream|whipping cream|cream|chocolate milk|white chocolate|hot chocolate|hot cocoa|apple juice|apple cider|apple sauce|orange juice|tomato juice|honey mustard|mustard seed|vanilla bean|vanilla yogurt|almond extract|potato chip|white bean|navy bean|cannellini bean|lima bean|refried bean|baked bean|coffee bean|jelly bean|hot dog|cocoa butter|butter bean|butter lettuce|cinnamon roll|lunch meat|crab meat|beef jerky".split("|");
+// "Peppers" are the vegetable, and "pepper" the spice, unless another word says which
+const PEPPERS = /(?<!\b(?:bell|hot|chili|chile|banana|jalapeno|green|red|sweet|yellow|orange|serrano|poblano) )\bpeppers\b/g;
+// Words of recipes' names that only say what kind of something it is: beside a word he doesn't know, they aren't the dish
+// ("roasted cauliflower" isn't roasted broccoli)
+const LOOSE = new Set("black green sweet red mini loaded covered roasted mashed fried grilled creamy scrambled stovetop garden drop stir ice cream pulled melt mug".split(" "));
 const NUMBERS = new Map("one two three four five six seven eight nine ten eleven twelve".split(" ").map((word, at) => [word, at + 1]).concat([["a couple", 2], ["a couple of", 2], ["couple", 2], ["a few", 3], ["few", 3], ["several", 4], ["a dozen", 12], ["a bunch of", 6], ["some", null]]));
 const NUMBER = `\\d{1,3}|${[...NUMBERS.keys()].sort((a, b) => b.length - a.length).join("|")}`, numberOf = (word) => (/^\d/.test(word) ? Number(word) : NUMBERS.get(word) ?? null);
 // Words around what's asked for, which say nothing about it
@@ -65,13 +82,13 @@ const FILLER = new Set(("a an the and or but with without of to in on at from by
   "pantry fridge freezer cupboard cupboards kitchen house home hand already now right tonight today tomorrow week weekend night day days month morning evening afternoon later soon time times hour hours minute minutes min mins half less than under within or about around eat eating ate feed people person persons family kids kid children guests everyone everybody son daughter wife husband spouse partner mom mother dad father brother sister friend friends roommate roommates boyfriend girlfriend fiance toddler baby serving servings serves serve single myself two three four five six seven eight nine ten couple few several dozen bunch lot lots book page next " +
   "yes yeah yep yup sure one ones both first second third fourth last " +
   "help helping plan plans planned planning planner menu calendar schedule organize sort map figure weekly weeknight weeknights weekday weekdays weekends nights rest full entire upcoming coming ahead monday tuesday wednesday thursday friday saturday sunday mondays tuesdays wednesdays thursdays fridays saturdays sundays through until till between own only " +
-  "start starts starting begin begins beginning except skip skipping work working school yours buy buying shop shopping store trip already spend spending january february march april may june july august september october november december " +
+  "leftover leftovers homemade fresh fluffy soft gooey moist thick thin perfect famous hot cold warm big small large little huge filling classic traditional authentic real crispy crunchy tender juicy style start starts starting begin begins beginning except skip skipping work working school yours buy buying shop shopping store trip already spend spending january february march april may june july august september october november december " +
   "way ways instructions directions steps step know lets let try going gonna wanna gotta there here based off left over out allergic allergy intolerant free cant dont hate hates avoid avoiding besides except minus skip never thanks thank expire expires expiring go bad before first much many enough whole").split(" "));
 
 // ("tomatoes" and "tomato" the same, and accents left off)
-const single = (word) => (word.length < 4 || /(ss|us|is)$/.test(word) ? word : word.replace(/ies$/, "y").replace(/([aeiou][a-z]*)oes$/, "$1o").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, ""));
+const single = (word) => (word.length < 4 || /(ss|us|is)$/.test(word) ? word : word.replace(/(^p|cook|smooth|brown|vegg|calor)ies$/, "$1ie").replace(/ies$/, "y").replace(/([aeiou][a-z]*)oes$/, "$1o").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, ""));
 const wordsOf = (text) => String(text).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/['\u2019]/g, "").split(/[^\p{L}\p{N}%]+/u).filter(Boolean);
-const plain = (text) => wordsOf(text).map(single).join(" ");
+const plain = (text) => wordsOf(text).join(" ").replace(PEPPERS, "bell pepper").split(" ").map(single).join(" ");
 
 // ---- Amounts ----
 
@@ -91,52 +108,58 @@ export function amountOf(given, givenUnit) {
   return [number, unitFor(amount, unit)].filter(Boolean).join(" ");
 }
 
-export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
+export function cookbook({ RECIPES, FOODS, KINDS, TAGS, MEALS, ALLERGENS, about }) {
   const known = new Map(RECIPES.map(one => [one.id, about(one)]));
   // Every name a food goes by, the longest first: "peanut butter" is found before "butter"
   const names = Object.entries(FOODS).flatMap(([id, food]) => [food.name, ...food.also].map(name => [plain(name), id])).concat(OTHERS.map(name => [plain(name), ""])).sort((a, b) => b[0].length - a[0].length || (b[1] ? 1 : 0) - (a[1] ? 1 : 0));
   const byName = new Map([...names].reverse().filter(([, id]) => id));
-  const kindOf = { meat: (food) => !!food.meat && food.meat !== "fish" && food.meat !== "ready", fish: (food) => (food.has || []).some(one => one === "fish" || one === "shellfish"), vegetables: (food) => !!food.veg };
-  const nameWords = new Map(RECIPES.map(one => [one.id, one.name.split(/[()]/).map(part => wordsOf(part).map(single).filter(word => !FILLER.has(word))).filter(part => part.length)]));
-  const inNames = new Set([...nameWords.values()].flat(2));
+  const kindOf = { meat: (food) => !!food.meat && !["fish", "shrimp", "ready"].includes(food.meat), fish: (food) => !!food.has?.includes("fish"), shellfish: (food) => !!food.has?.includes("shellfish"), seafood: (food) => kindOf.fish(food) || kindOf.shellfish(food), vegetables: (food) => !!food.veg, ...Object.fromEntries(KINDS.map(kind => [kind, (food) => food.kind === kind])) };
+  const nameWords = new Map(RECIPES.map(one => [one.id, [...one.name.split(/[()]/), ...(one.also || [])].map(part => wordsOf(part).map(single).filter(word => !FILLER.has(word))).filter(part => part.length)]));
+  // (Only what a dish is called besides its foods: "chili" in Black Bean Chili, or black olives would be one)
+  const inNames = new Set([...nameWords.values()].flat().flatMap(part => { const { rest, others } = foodsIn(part.join(" ")); return [rest.replace(/[|~]+/g, " "), ...others].join(" ").split(" ").filter(Boolean); }));
+  const together = (words) => [...nameWords.values()].flat().some(part => words.every(word => part.includes(word)));
 
   // ---- What's asked for ----
 
-  // The foods named in some words, in order, and the words left with those taken out: { ids, rest }
+  // The foods named in some words, in order, the words left with those taken out, and the OTHERS among them: { ids, rest, others }
   function foodsIn(words) {
-    let rest = ` ${words} `; const found = [];
+    let rest = ` ${words} `; const found = [], others = [];
     for (const [name, id] of names) for (let at = rest.indexOf(` ${name} `); at >= 0; at = rest.indexOf(` ${name} `)) {
-      if (id) found.push([at, id]);
+      if (id) found.push([at, id]); else others.push(name);
       rest = rest.slice(0, at + 1) + (id ? "|" : "~").repeat(name.length) + rest.slice(at + 1 + name.length);
     }
-    return { ids: [...new Set(found.sort((a, b) => a[0] - b[0]).map(([, id]) => id))], rest };
+    return { ids: [...new Set(found.sort((a, b) => a[0] - b[0]).map(([, id]) => id))], rest, others };
   }
   const patterns = (list) => Object.entries(list).map(([id, words]) => [id, new RegExp(`\\b(?:${words})\\b`, "g")]);
   const TAGGED = patterns(TAG_WORDS), NOT_TAGGED = patterns(NOT_WORDS), MEALED = patterns(MEAL_WORDS), GROUPED = patterns(GROUP_WORDS);
   // What's left out: "no onions", "without eggs or milk", "allergic to peanuts", "dairy free". (A list goes on through its
   // commas, "or", and "and", until a word that starts something else)
-  const OUT = new RegExp(`\\b(?:(allergic to|allergy to|intolerant to|cant have|cant eat|can not have|can not eat)|no|not|without|without any|hold the|skip the|minus|except|besides|dont like|do not like|hates?|avoid(?:ing)?|dont have|out of)\\s+(?:any |the |using |use |my )*((?:(?!\\b(?:with|for|using|that|which|but|please|in|under|i|we|have|has|recipes?)\\b)[^.;?!])+)`, "g");
+  const OUT = new RegExp(`\\b(?:(allergic to|allergy to|intolerant to|cant have|cant eat|can not have|can not eat)|no|not|without|without any|hold the|skip the|minus|except|besides|(?:dont|do not|doesnt|does not|wont|never) (?:like|eats?|want(?! to\\b))|hates?|avoid(?:ing)?|dont have|out of)\\s+(?:any |the |using |use |my |(?:anything|something|recipes?|foods?|meals?|stuff|dishes) (?:with|that has|that have|containing) )*((?:(?!\\b(?:with|for|using|that|which|but|please|in|under|i|we|have|has|recipes?)\\b)[^.;?!])+)`, "g");
 
   function asked(said) {
     let text = ` ${String(said).slice(0, LONGEST).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/['\u2019]/g, "").replace(/-/g, " ").replace(/\s+/g, " ").trim()} `;
     const take = (pattern, use) => { text = text.replace(pattern, (...found) => { use(...found); return " , "; }); };
-    const adds = ADDS.test(text) && !NOT_ADDS.test(text), request = { adds, count: null, page: 1, many: 1, tags: [], not: [], meals: [], minutes: null, foods: [], without: [], groups: [], free: [], names: [], other: [], ownOnly: /\b(from|with|only|just|using|use) (only |just )?(my|our)( own)? recipes?\b(?! (and|or|plus|with) )|\b(my|our) own recipes?\b(?! (and|or|plus|with) )/.test(text),
+    const adds = ADDS.test(text) && !NOT_ADDS.test(text), request = { adds, count: null, page: 1, many: 1, tags: [], not: [], meals: [], minutes: null, foods: [], without: [], groups: [], free: [], names: [], any: false, diets: [], other: [], ownOnly: /\b(from|with|only|just|using|use) (only |just )?(my|our)( own)? recipes?\b(?! (and|or|plus|with) )|\b(my|our) own recipes?\b(?! (and|or|plus|with) )/.test(text),
       haveOnly: /\bwithout (having to |needing to )?(buy|shop|go(ing)? to the store|(a |another )?trip to the store|spend)|\b(no|nothing to|dont (want|need) to|not) (shop(ping)?|buy(ing)?)\b|\b(only|just) (with |using |use |from )?(what|whats|the (food|foods|stuff|things)|things|stuff|food|foods|my pantry|the pantry|our pantry)\b|\bwhat (i|we) already have\b/.test(text) };
     // (Tuna fish is tuna, not any fish. "That one" and "the second one" aren't how many)
-    text = text.replace(/\btuna fish\b/g, "tuna").replace(/\b(that|this|the|first|second|third|fourth|last|next|other|another) ones?\b/g, "$1");
+    text = text.replace(PEPPERS, "bell pepper").replace(/\btuna fish\b/g, "tuna").replace(/\b(that|this|the|first|second|third|fourth|last|next|other|another) ones?\b/g, "$1");
     take(/,?\s*\bpage (\d{1,2})\b/, (all, page) => { request.page = Math.max(1, Number(page)); });
     // (A tag that says "no" or "without" comes before what's left out)
+    take(new RegExp(`\\b(?:${DIETS})\\b(?: friendly)?`, "g"), (words) => { request.diets.push(words.replace(/ friendly$/, "")); });
     for (const [tag, pattern] of NOT_TAGGED) take(pattern, () => { if (!request.not.includes(tag)) request.not.push(tag); });
     for (const [tag, pattern] of TAGGED) take(pattern, () => { if (!request.tags.includes(tag)) request.tags.push(tag); });
     const frees = (words) => Object.entries(FREE_WORDS).filter(([, names]) => new RegExp(`\\b(?:${names})\\b`).test(words)).map(([id]) => id);
     take(new RegExp(`\\b(${Object.values(FREE_WORDS).join("|")}) free\\b`, "g"), (all, words) => { request.free.push(...frees(words)); });
     take(/\bceliacs?\b/g, () => { request.free.push("wheat"); });
     take(new RegExp(`\\b(${Object.values(FREE_WORDS).join("|")}) (?:allerg(?:y|ies|ic)|intoleran(?:t|ce))\\b`, "g"), (all, words) => { request.free.push(...frees(words)); });
+    // ("Cheese free": any food can be, not only an allergen)
+    text = text.replace(/\b(\w+) free\b/g, (all, word) => (foodsIn(plain(word)).ids.length || GROUPED.some(([, pattern]) => word.match(pattern)) ? `no ${word} ; ` : all));
     take(OUT, (all, allergic, list) => {
-      const { ids, rest } = foodsIn(plain(list)), left = rest.replace(/[|~]+/g, " ");
+      list = list.replace(/\bred meats?\b/g, "beef or pork");
+      const { ids } = foodsIn(plain(list));
       // (An allergy is about everything with it in it, and so are words for a whole kind, like dairy)
       request.free.push(...(allergic ? frees(list) : frees(list.replace(/\b(milk|eggs?|cheese and milk|shrimp|crab)\b/g, " "))));
-      const kinds = GROUPED.filter(([, pattern]) => left.match(pattern)).map(([group]) => group);
+      const kinds = GROUPED.filter(([, pattern]) => list.match(pattern)).map(([group]) => group);
       // (No meat is vegetarian, which leaves out its broth too)
       if (kinds.includes("meat") && !request.tags.includes("vegetarian")) request.tags.push("vegetarian");
       request.without.push(...ids, ...kinds.filter(group => group !== "meat").flatMap(group => Object.keys(FOODS).filter(id => kindOf[group](FOODS[id]))));
@@ -147,23 +170,34 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
     for (const [meal, pattern] of MEALED) { if (text.match(pattern)) request.meals.push(meal); }
     take(new RegExp(`\\b(${NUMBER})(?= (?:[^\\d.?!]*\\b)?(?:recipes?|ideas?|dish(?:es)?|meals?|options?|things?|dinners?|lunch(?:es)?|breakfasts?|snacks?|desserts?|sides?|suppers?|suggestions?|of (?:them|those))\\b)`), (all, number) => { request.count = numberOf(number); });
     for (const [, pattern] of MEALED) text = text.replace(pattern, " , ");
+    // ("Beef or chicken" is either one: what's right beside an "or" is a food, or a word for many)
+    request.any = /\| or (\w+ ){0,2}\|/.test(foodsIn(plain(GROUPED.reduce((words, [, pattern]) => words.replace(pattern, " zz "), text))).rest.replace(/ zz(?= )/g, " |"));
     for (const [group, pattern] of GROUPED) take(pattern, () => { if (!request.groups.includes(group)) request.groups.push(group); });
     // The foods in what's left, then the words it knows from recipes' names, then what it doesn't know, in phrases
-    const { ids, rest } = foodsIn(text.split(/[^\p{L}\p{N}%]+/u).map(word => single(word)).join(" "));
+    const { ids, rest, others } = foodsIn(text.split(/[^\p{L}\p{N}%]+/u).map(word => single(word)).join(" "));
     request.foods = ids;
-    for (const { phrase, food } of leftWords(text, rest)) (!food && phrase.split(" ").some(word => inNames.has(single(word))) ? request.names.push(...phrase.split(" ").map(single).filter(word => inNames.has(word))) : request.other.push(phrase));
-    for (const key of ["without", "free", "names", "other"]) request[key] = [...new Set(request[key])];
+    for (const { phrase, food } of leftWords(text, rest, others)) {
+      const words = phrase.split(" "), knows = (word) => inNames.has(single(word)), strange = words.some(word => !knows(word));
+      // ("Ice cream" is a food he has no recipe with, and part of a dish's name. "Cream" is only the food)
+      if (food ? words.length < 2 || !together(words.map(single)) : !words.some(knows)) { request.other.push(phrase); continue; }
+      const dish = words.filter(word => knows(word) && !(strange && LOOSE.has(single(word)))), unknown = words.filter(word => !dish.includes(word));
+      request.names.push(...dish.map(single)); if (unknown.length) request.other.push(unknown.join(" "));
+    }
+    request.without.push(...Object.keys(FOODS).filter(id => request.without.includes(FOODS[id].from)));
+    for (const key of ["without", "free", "names", "diets", "other"]) request[key] = [...new Set(request[key])];
+    // (Kosher and halal leave out pork whatever else they ask, and kosher shellfish too)
+    if (request.diets.some(diet => /halal|kosher/.test(diet))) request.without.push(...Object.keys(FOODS).filter(id => !request.without.includes(id) && (FOODS[id].kind === "pork" || (request.diets.includes("kosher") && kindOf.shellfish(FOODS[id])))));
     if (request.count !== null) request.count = Math.max(1, request.count);
     return request;
   }
   // The words that aren't foods, tags, or filler, those side by side as one: [{ phrase, food (it's one of OTHERS, a food it
   // knows of but has no recipe for: "sweet potato") }]
-  function leftWords(text, rest) {
+  function leftWords(text, rest, others) {
     const found = []; let phrase = [], isFood = false;
     const done = () => { if (phrase.length && phrase.length < 5) found.push({ phrase: phrase.join(" "), food: isFood }); phrase = []; isFood = false; };
     for (const piece of text.split(/[^\p{L}\p{N}% ]+/u)) {
       for (const word of piece.split(/\s+/).filter(Boolean)) {
-        const other = OTHERS.some(name => plain(name).split(" ").includes(single(word)) && ` ${plain(piece)} `.includes(` ${plain(name)} `));
+        const other = others.some(name => name.split(" ").includes(single(word)) && ` ${plain(piece)} `.includes(` ${name} `));
         if (phrase.length && other !== isFood) done();
         isFood = other;
         if (!other && (FILLER.has(word) || FILLER.has(single(word)) || /^\d/.test(word) || !rest.includes(` ${single(word)} `))) done(); else phrase.push(word);
@@ -173,19 +207,36 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
     return found;
   }
 
-  // The recipe a question names: every word of its name is there (one with two names, "Shakshouka (Eggs In Tomato Sauce)", by
-  // either), the longest name when there's more than one
+  // The recipe a question names: every word of its name is there, in any order, with nothing between them that says something
+  // else ("grilled chicken with cheese" isn't Grilled Cheese), and not only part of a food ("pancake syrup"). One with more
+  // names, "Shakshouka (Eggs In Tomato Sauce)", goes by any of them, and the longest name wins when there's more than one. A food
+  // right before it makes it another dish ("turkey burger"), and so does leaving out what it has ("gluten free pancakes")
   function dish(said) {
-    const words = new Set(wordsOf(said).map(single));
-    return RECIPES.map(recipe => [recipe, Math.max(0, ...nameWords.get(recipe.id).filter(part => part.every(word => words.has(word))).map(part => part.length))]).filter(([, size]) => size > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    const words = wordsOf(String(said).slice(0, LONGEST)), ones = words.map(single), filler = words.map((word, at) => FILLER.has(word) || FILLER.has(ones[at]));
+    const line = ` ${ones.join(" ")} `, KIND = /^(meat|fish|seafood|shellfish|veggy|vegetable|bean|beef|cheese|pasta|noodle|pork|turkey)$/, foods = names.filter(([name]) => line.includes(` ${name} `)).map(([name]) => { const from = line.slice(0, line.indexOf(` ${name} `) + 1).split(" ").length - 2; return [from, from + name.split(" ").length - 1]; });
+    const named = (part) => ones.some((word, from) => {
+      if (!part.includes(word)) return false;
+      const left = new Set(part); let at = from;
+      for (; at < ones.length && left.size; at++) { if (part.includes(ones[at])) left.delete(ones[at]); else if (!filler[at]) return false; }
+      return !left.size && !foods.some(([first, last]) => (last > first && first <= from && at - 1 <= last) || last === from - 1) && !KIND.test(ones[from - 1] || "");
+    }), request = asked(said);
+    // ("Tacos with beef or chicken" is a few dishes)
+    if (request.any) return null;
+    return RECIPES.filter(recipe => fits(recipe, request)).map(recipe => [recipe, Math.max(0, ...nameWords.get(recipe.id).filter(named).map(part => part.length))]).filter(([, size]) => size > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   }
 
   // ---- The Pantry ----
 
   // Words a Pantry's name can have around a food's own ("Organic Boneless Chicken Breasts")
-  const DESCRIBES = new Set("fresh frozen organic raw large small medium big extra jumbo boneless skinless sliced diced chopped shredded grated minced lowfat reduced nonfat skim unsalted salted natural pure store brand great value bag box pack package of the a natural low fat free range grass fed gluten".split(" "));
-  const inOrder = (words) => words.filter(word => !DESCRIBES.has(word)).sort().join(" "), byWords = new Map([...byName].map(([name, id]) => [inOrder(name.split(" ")), id]));
-  const idOf = (name) => byName.get(plain(name)) || byWords.get(inOrder(plain(name).split(" "))) || "";
+  const DESCRIBES = new Set("fresh frozen organic raw large small medium big extra jumbo boneless skinless sliced diced chopped shredded grated minced lowfat reduced nonfat skim unsalted salted natural pure store brand great value bag box pack package of the a natural low fat free range grass fed gluten light lite dark real dry whole wheat can jar bottle fillet yukon".split(" "));
+  // (The longest name that's all there, with nothing else but those: "Great Value Diced Tomatoes" are canned ones, and "Fresh
+  // Tomatoes" aren't)
+  const parts = [...byName].map(([name, id]) => [name.split(" "), id]).sort((a, b) => b[0].length - a[0].length), idsOf = new Map();
+  const idOf = (name) => {
+    const whole = plain(name); if (idsOf.has(whole)) return idsOf.get(whole);
+    const words = whole.split(" "), id = byName.get(whole) || parts.find(([part]) => part.every(word => words.includes(word)) && words.every(word => part.includes(word) || DESCRIBES.has(word)))?.[1] || "";
+    idsOf.set(whole, id); return id;
+  };
   // Each of FOODS as the Pantry has it: Map(id -> [the Pantry's foods that are it]). The person's own names for a food count
   function stocked(pantry) {
     const found = new Map(), add = (id, food) => { const mine = found.get(id) || []; if (!mine.includes(food)) found.set(id, [...mine, food]); };
@@ -221,23 +272,27 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
 
   // ---- What fits ----
 
-  // How much of a request a recipe fits: [what fits, all that was asked]. A dish or a food counts more than a meal, and a meal
-  // more than a tag ("easy soup" is a soup first). What's left out is never bent
+  // How much of a request a recipe fits: [what fits, all that was asked, how many foods another one stands for]. A dish or a
+  // food counts more than a meal, and a meal more than a tag ("easy soup" is a soup first). A food that does the same job
+  // counts nearly as much: strawberries in a recipe with berries. What's left out is never bent
+  const COUNTS = { tag: 100, meal: 1000, food: 10000, stands: 9990 };
   function fits(recipe, request) {
     const { tags, allergens, extras } = known.get(recipe.id), ids = recipe.foods.map(([id]) => id), all = nameWords.get(recipe.id).flat();
     if (request.free.some(one => allergens.includes(one) || extras.includes(one)) || request.without.some(id => ids.includes(id))) return null;
     if (request.not.some(tag => tags.includes(tag))) return null;
     if ((request.tags.includes("vegetarian") || request.tags.includes("vegan")) && !tags.includes(request.tags.includes("vegan") ? "vegan" : "vegetarian")) return null;
+    const food = (id) => (ids.includes(id) || recipe.extras.some(([extra]) => extra === id) ? COUNTS.food : ids.some(one => FOODS[one].or?.includes(id)) ? COUNTS.stands : 0), kinds = (group) => (ids.some(id => kindOf[group](FOODS[id])) ? COUNTS.food : 0);
+    const wants = [...request.foods.map(food), ...request.groups.map(kinds)], fed = request.any ? [Math.max(0, ...wants)] : wants;
     const every = [
-      ...request.tags.map(tag => [1, tags.includes(tag)]),
-      ...(request.meals.length ? [[10, request.meals.some(meal => recipe.meals.includes(meal))]] : []),
-      ...(request.minutes ? [[1, recipe.minutes + (recipe.wait || 0) <= request.minutes]] : []),
-      ...request.foods.map(id => [100, ids.includes(id) || recipe.extras.some(([extra]) => extra === id)]),
-      ...request.groups.map(group => [100, ids.some(id => kindOf[group](FOODS[id]))]),
-      ...request.names.map(word => [100, all.includes(word)])
+      ...request.tags.map(tag => [COUNTS.tag, tags.includes(tag)]),
+      ...(request.meals.length ? [[COUNTS.meal, request.meals.some(meal => recipe.meals.includes(meal))]] : []),
+      ...(request.minutes ? [[COUNTS.tag, recipe.minutes + (recipe.wait || 0) <= request.minutes]] : []),
+      ...request.names.map(word => [COUNTS.food, all.includes(word)])
     ], sum = (some) => some.reduce((total, [counts]) => total + counts, 0);
-    return [sum(every.filter(([, yes]) => yes)), sum(every)];
+    return [sum(every.filter(([, yes]) => yes)) + fed.reduce((total, one) => total + one, 0), sum(every) + fed.length * COUNTS.food, fed.filter(one => one === COUNTS.stands).length];
   }
+  // (What it fits, with a food that stands for another counted as the food itself)
+  const fitOf = ([sum, , stands]) => sum + stands * (COUNTS.food - COUNTS.stands);
   function find(request, pantry) {
     const some = RECIPES.map((recipe, at) => ({ recipe, at, fit: fits(recipe, request) })).filter(one => one.fit), most = Math.max(0, ...some.map(one => one.fit[0])), asks = some[0]?.fit[1] || 0;
     if (asks && !most) return { list: [], close: false };
@@ -249,21 +304,21 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
     const day = (one) => (one.uses.length ? Math.min(...one.uses.map(item => +item.date)) : Infinity);
     // (The fewest foods missing, then what uses up the food that expires soonest, then what's surest to be enough, then time)
     list.sort((a, b) => a.missing.length - b.missing.length || (day(a) === day(b) ? 0 : day(a) - day(b)) || a.check.length - b.check.length || a.recipe.minutes + (a.recipe.wait || 0) - b.recipe.minutes - (b.recipe.wait || 0) || a.at - b.at);
-    return { list, close: asks > 0 && most < asks };
+    return { list, close: asks > 0 && !list.some(({ fit }) => fitOf(fit) === asks) };
   }
 
   // ---- A plan ----
 
   // The meals a title is for. Their own recipes and the calendar's meals don't say, so it's by their words, the first that
   // fits: anything else is a lunch or a dinner
-  const KINDS = [
+  const TITLE_WORDS = [
     [["breakfast"], /\b(breakfast|brunch|pancakes?|waffles?|oatmeal|oats|porridge|cereal|granola|french toast|omelet(te)?s?|scrambled eggs|smoothies?|bagels?|muffins?|parfaits?)\b/],
     [["lunch"], /\blunch(es)?\b/], [["dinner"], /\b(dinner|supper)s?\b/],
     [["dessert"], /\b(desserts?|cookies?|brownies?|(?!crab|fish|rice|potato)\w+ cakes?|cakes?$|cheesecake|cupcakes?|ice cream|pudding|fudge|cobbler|candy|(apple|pumpkin|pecan|cherry|cream|lime|lemon|berry|blueberry|peach|chocolate) pie)\b/],
     [["snack"], /\b(snacks?|popcorn|trail mix|(protein )?shakes?|coffee|juice)\b|\bdip$/],
     [["side"], /\b(sides?|coleslaw|dressing|sauce|gravy|frosting|seasoning|marinade|dough|syrup|jam|rolls|biscuits)$/]
   ];
-  const kinds = (title) => KINDS.find(([, words]) => words.test(wordsOf(title).join(" ")))?.[0] || ["lunch", "dinner"];
+  const kinds = (title) => TITLE_WORDS.find(([, words]) => words.test(wordsOf(title).join(" ")))?.[0] || ["lunch", "dinner"];
   // What a dish is mostly: its meat, or its first food, so two chicken dinners don't land side by side
   const mainOf = (ids) => ids.find(id => FOODS[id]?.meat && FOODS[id].meat !== "ready") || ids[0] || "";
 
@@ -273,10 +328,11 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
     // those is asked for. One with the name of one of the book's is theirs)
     const theirs = tags.length || not.length || minutes || free.length ? [] : mine.filter(one => one.rows.length).map(one => {
       const ids = one.rows.map(([name]) => idOf(name)), words = new Set(wordsOf(one.name).map(single));
-      const every = [...foods.map(id => ids.includes(id)), ...groups.map(group => ids.some(id => id && kindOf[group](FOODS[id]))), ...names.map(word => words.has(word))];
-      return without.some(id => ids.includes(id)) ? null : { own: one, ids, meals: kinds(one.name), fit: every.filter(Boolean).length * 100, asks: every.length * 100, minutes: 30 };
+      const fed = [...foods.map(id => ids.includes(id)), ...groups.map(group => ids.some(id => id && kindOf[group](FOODS[id])))];
+      const every = [...(request.any ? [fed.some(Boolean)] : fed), ...names.map(word => words.has(word))];
+      return without.some(id => ids.includes(id)) ? null : { own: one, ids, meals: kinds(one.name), fit: every.filter(Boolean).length * COUNTS.food, asks: every.length * COUNTS.food, minutes: 30 };
     }).filter(Boolean);
-    const book = request.ownOnly ? [] : RECIPES.filter(recipe => !own.has(title(recipe.name))).map(recipe => ({ recipe, ids: recipe.foods.map(([id]) => id), meals: recipe.meals, fit: fits(recipe, whole), minutes: recipe.minutes + (recipe.wait || 0) })).filter(one => one.fit).map(one => ({ ...one, fit: one.fit[0], asks: one.fit[1] }));
+    const book = request.ownOnly ? [] : RECIPES.filter(recipe => !own.has(title(recipe.name))).map(recipe => ({ recipe, ids: recipe.foods.map(([id]) => id), meals: recipe.meals, fit: fits(recipe, whole), minutes: recipe.minutes + (recipe.wait || 0) })).filter(one => one.fit).map(one => ({ ...one, fit: fitOf(one.fit), asks: one.fit[1] }));
     const all = [...theirs, ...book].map((one, at) => ({ ...one, at, name: title((one.own || one.recipe).name), main: mainOf(one.ids), used: 0 })), wanted = all.filter(one => spots.some(spot => one.meals.includes(spot.meal)));
     const lately = new Set(had.map(title)), left = pantry && { ...pantry, covers: pantry.after.covers };
     // How the Pantry stands against one on a day: { missing, check, uses }, each the foods as against has them
@@ -313,15 +369,20 @@ export function cookbook({ RECIPES, FOODS, TAGS, MEALS, ALLERGENS, about }) {
   const hours = (minutes) => (minutes % 60 ? `${minutes} minutes` : minutes === 60 ? "1 hour" : `${minutes / 60} hours`);
   const time = ({ minutes, wait }) => `${minutes} minutes${wait ? `, then ${hours(wait)} of waiting` : ""}`;
   function says(request) {
-    const { tags, not, meals, minutes, foods, groups, without, free, names, many } = request, called = (ids) => ids.map(id => FOODS[id].name);
+    const { tags, not, meals, minutes, foods, groups, without, free, names, many } = request, called = (ids) => ids.map(id => FOODS[id].name), named = (group) => group[0].toUpperCase() + group.slice(1);
     // (Every food of a kind left out is said as the kind)
-    const kinds = Object.keys(kindOf).filter(group => { const all = Object.keys(FOODS).filter(id => kindOf[group](FOODS[id])); return all.length > 1 && all.every(id => without.includes(id)); }), rest = without.filter(id => !kinds.some(group => kindOf[group](FOODS[id])));
+    const its = (group) => Object.keys(FOODS).filter(id => kindOf[group](FOODS[id])), whole = Object.keys(kindOf).filter(group => { const all = its(group); return all.length > 1 && all.every(id => without.includes(id)); });
+    // (Not both seafood and the fish that's part of it)
+    const kinds = whole.filter(group => !whole.some(other => its(other).length > its(group).length && its(group).every(id => its(other).includes(id)))), rest = without.filter(id => !kinds.some(group => kindOf[group](FOODS[id])) && !without.includes(FOODS[id].from));
     return [
       [...TAGS.filter(tag => tags.includes(tag)), ...not.map(tag => `not ${tag}`)].join(", "), join(MEALS.filter(meal => meals.includes(meal)), "or"), names.join(" "), "recipes",
-      foods.length || groups.length ? `with ${join([...called(foods), ...groups])}` : "", rest.length || kinds.length || free.length ? `without ${join([...new Set([...called(rest), ...kinds, ...free])], "or")}` : "",
+      foods.length || groups.length ? `with ${join([...called(foods), ...groups.map(named)], request.any ? "or" : "and")}${rest.length || kinds.length || free.length ? "," : ""}` : "", rest.length || kinds.length || free.length ? `without ${join([...new Set([...called(rest), ...kinds.map(named), ...free])], "or")}` : "",
       minutes ? `in ${minutes} minutes or less` : "", many > 1 ? `for ${many} people` : ""
     ].filter(Boolean).join(" ");
   }
 
-  return { asked, dish, find, against, toKeep, plan, kinds, time, says, about: (recipe) => known.get(recipe.id), foods: FOODS, allergens: ALLERGENS, few: FEW, most: MOST };
+  // Whether a food, by any name, is one of a kind: is("beef", "Lean Ground Beef")
+  const is = (group, name) => !!FOODS[idOf(name)] && kindOf[group](FOODS[idOf(name)]);
+
+  return { asked, dish, is, find, against, toKeep, plan, kinds, time, says, about: (recipe) => known.get(recipe.id), foods: FOODS, allergens: ALLERGENS, few: FEW, most: MOST };
 }
