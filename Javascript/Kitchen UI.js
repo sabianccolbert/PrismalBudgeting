@@ -1,8 +1,8 @@
 // Kitchen UI: the kitchen's windows and fields (Kitchen.js has the data and the changes): a recipe's window, a meal's (New
 // Entry's Meal, a Meals entry tapped on the calendar, and a recipe's + on the Kitchen tab), the rows of foods a recipe or a
 // meal has (amount, unit, and name: the name offers the foods list's names, and a known one fills in the unit it was used
-// with last), and the list of recipes with a search box as its first line, and Ask Bob's plan of meals to look over. Home,
-// the Kitchen tab, Recurring, Ask Bob, and the Quick Calendar page use it.
+// with last), the list of recipes with a search box as its first line, Ask Bob's plan of meals to look over, and a recipe to
+// share with him. Home, the Kitchen tab, Recurring, Ask Bob, and the Quick Calendar page use it.
 
 window.KitchenUI = (() => {
   "use strict";
@@ -283,6 +283,67 @@ window.KitchenUI = (() => {
             if (!result.ok) return;
             toast(some.length === 1 ? `${some[0].title} is in your recipes.` : `Added ${some.length} recipes.`);
             if (saved) saved();
+          });
+        });
+      }
+    });
+  }
+
+  //#endregion
+
+  // =====================================================================
+  // #region A RECIPE TO SHARE WITH BOB
+  // =====================================================================
+
+  // All of what would be sent, to change first: nothing in it changes the budget, or goes anywhere before Send. recipe: one of
+  // theirs to start from (null for a new one). cover(text) gives the text with anything that looks like a private detail
+  // covered, send(recipe) sends it and resolves to what went wrong ("" for nothing), and sent() is called once it's gone.
+  function openShare(origin, { recipe = null, cover = (text) => text, send, sent = null }) {
+    return BudgetUI.openPanel({
+      origin,
+      size: "large",
+      title: "Share A Recipe",
+      build(form, panel) {
+        panel.panel.classList.add("kitchenPanel");
+        const title = BudgetUI.textField({ label: "Title", value: cover(recipe ? recipe.title : ""), placeholder: "Like Pancakes or Chili", maxLength: MAX_TITLE });
+        const serves = BudgetUI.textField({ label: "How Many It Serves", optional: true, placeholder: "Like 4", maxLength: 3 });
+        serves.input.inputMode = "numeric";
+        const foods = foodRowsField({ rows: (recipe ? recipe.foods : [["", null, ""]]).map(([name, amount, unit]) => [cover(name), amount, unit]) });
+        const steps = BudgetUI.textField({ label: "Steps", value: cover(recipe ? recipe.notes : "").slice(0, LIMITS.sharedSteps), multiline: true, optional: true, placeholder: "How to make it, a step on each line", maxLength: LIMITS.sharedSteps });
+        steps.input.rows = 8;
+        own(steps.input);
+        const says = el("p", "panelHint", "Only what's here is sent, to Prismal Planning, without your name. It's kept for 90 days to be looked over, and it could end up in Bob's recipe book for everyone, in our own words. Send only one that's yours to share, not one copied from a book or a website. The ");
+        says.append(Object.assign(el("a", "", "Privacy Policy"), { href: "/privacy%20and%20terms.html#ask-bob" }), " has more.");
+        form.append(title.el, serves.el, foods.el, steps.el, says, BudgetUI.buttonRow([{ label: "Send", kind: "primary", type: "submit" }, { label: "Cancel", onClick: () => panel.close() }]));
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const typed = serves.value();
+          const many = typed ? Number(typed) : null;
+          if (!title.value()) return panel.setError("Give the recipe a title.");
+          if (many !== null && !(Number.isInteger(many) && many > 0 && many <= LIMITS.sharedServes)) return panel.setError(`How many it serves is a whole number from 1 to ${LIMITS.sharedServes}.`);
+          let rows;
+          try {
+            rows = Kitchen.foodRows(foods.value()).map(([name, amount, unit]) => [name, amount || null, unit]);
+          } catch (error) {
+            return panel.setError(error.message);
+          }
+          if (rows.length > LIMITS.sharedFoods) return panel.setError(`A shared recipe can have up to ${LIMITS.sharedFoods} foods.`);
+          if (rows.length === 0 && !steps.input.value.trim()) return panel.setError("Add its foods, or how to make it.");
+          // (Typed here by mistake: covered where it can be seen, and sent only by another tap)
+          const covered = { title: cover(title.value()), steps: cover(steps.input.value), foods: rows.map(row => [cover(row[0]), row[1], row[2]]) };
+          if (covered.title !== title.value() || covered.steps !== steps.input.value || covered.foods.some((row, at) => row[0] !== rows[at][0])) {
+            title.input.value = covered.title;
+            steps.input.value = covered.steps;
+            foods.set(covered.foods);
+            return panel.setError("Something in it looked like a private detail, like an account number, so it's covered now. Look it over, then tap Send again.");
+          }
+          BudgetUI.submit(panel, async () => {
+            const problem = await send({ title: covered.title, serves: many, foods: covered.foods, steps: covered.steps });
+            return { ok: !problem, message: problem };
+          }).then((result) => {
+            if (!result.ok) return;
+            toast("Thank you. Your recipe is on its way.");
+            if (sent) sent();
           });
         });
       }
@@ -718,6 +779,7 @@ window.KitchenUI = (() => {
     openRecipe,
     openRecipes,
     openPlan,
+    openShare,
     openMeal,
     openNewMeal,
     addRecipeAsMeal

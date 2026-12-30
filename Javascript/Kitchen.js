@@ -1241,6 +1241,7 @@ window.Kitchen = (() => {
     unitOf,
     showAmount,
     amountWords,
+    foodRows,
     walkStart,
     shortOn,
     shortFoods,

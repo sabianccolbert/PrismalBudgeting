@@ -8,7 +8,7 @@
 //                                                           pages)
 // A tool has sections, so nobody gets all of it at once: each way of asking it (index.json), and a way with a lot in it has
 // smaller ones of its own. named(list) gives the ones a question names (Matcher.js sectionsNamed), or the one a button did.
-// A tool answers with { understood, text, cards, offers, figures, recipes, ask, links, show, suggest, fresh }:
+// A tool answers with { understood, text, cards, offers, figures, recipes, plan, share, ask, links, show, suggest, fresh }:
 //   understood  what he took the question to mean, with the days he used
 //   text        six lines at most: what was asked first, then what's near it
 //   cards       up to three: { type, ref } is one of Snapshot's, { type: "entries", title, entries } a list of entries, and
@@ -19,6 +19,9 @@
 //   figures     the numbers in it, for a follow-up and for the tests
 //   recipes     recipes in it the person could keep: [{ title, foods [[name, amount, unit]], notes, about }]. The card has Add
 //               To My Recipes for them (Kitchen UI.js), and only what's picked and saved there goes in their budget
+//   plan        a plan of meals to look over (Bob Tools/Recipes/Kitchen.js says what's in one): the card has Look It Over
+//   share       { id }: a recipe to share with him, one of theirs, or "" to pick one there: the card has Share A Recipe, and
+//               only that window's Send sends it
 //   ask         with what there is to say, the one thing that's missing: { says }
 //   links       pages of the site, or official ones, that have more: [{ name, url }]
 //   show        what Show Me opens: { page, url, kind ("part", "how", or "tour"), id }, one of Reference.js's SITE (Show.js

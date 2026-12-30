@@ -1,8 +1,8 @@
 // Ask Bob: the first card on Bob's page (menu/bob.html #askBob), where someone asks him in their own words, or searches
 // their entries. What he says comes from his tools (Bob Tools/), and which tool a question is for from his sentence model
 // (Bob/Worker.js, in a thread of its own). Nothing here changes the budget by itself: Add To My Recipes opens the kitchen's
-// own window, and what's saved there is the person's change (see KEEPING A RECIPE). Only two things send anything: Suggest
-// This, and Help Bob Learn, once it's been answered (see LEARNING and SENDING).
+// own window, and what's saved there is the person's change (see KEEPING A RECIPE). Only three things send anything: Suggest
+// This, Share A Recipe, and Help Bob Learn, once it's been answered (see LEARNING and SENDING).
 //
 // A message, step by step:
 //   1. hear()     which tool it's for, and the details in it (Bob/Matcher.js's conversation): in the worker, or before his
@@ -525,6 +525,7 @@
     if (block.show) more.append(button("Show Me", (from) => showMe(block.show, from), "primary"));
     if (block.recipes) more.append(...recipeButton(one, block));
     if (block.plan) more.append(...planButton(one, block));
+    if (block.share) more.append(...shareButton(one, block));
     if (block.way === CRISIS || block.how) return void (more.childElementCount && box.append(more));
     if (block.sure === false && block.right === undefined) more.append(el("span", "askAsks", "Did I get that right?"), button("Yes", () => right(one, block)), button("No", () => notThat(one, block)));
     else if (block.right === true) more.append(el("span", "askAsks", "Good to know. I'll remember that."));
@@ -557,6 +558,26 @@
       KitchenUI.openPlan(from, block.plan, { saved: () => change(one, block, { planned: true }) });
     };
     return [button("Look It Over", open, "primary")];
+  }
+
+  // SHARING ONE: Share A Recipe, for an answer about sharing one with him. It opens the recipe it's about, or asks which of
+  // theirs (the ones that aren't from his book), or a new one, and that window's Send is what sends it (sendRecipe)
+  function shareButton(one, block) {
+    const open = async (from) => {
+      const { ready, details } = await files().catch(() => ({}));
+      if (!ready || !await ready.kitchen()) return BudgetUI.showToast("The window couldn't open. Check your connection, then try again.", true);
+      const share = (recipe) => KitchenUI.openShare(from, { recipe, cover: details.masked, send: sendRecipe, sent: () => change(one, block, { shared: true }) });
+      const about = !block.shared && block.share.id ? Kitchen.recipeById(block.share.id) : null, mine = Kitchen.recipesInOrder().filter(recipe => !/From Bob's recipe book\.\s*$/.test(recipe.notes));
+      if (about || !mine.length) return share(about);
+      BudgetUI.openPicker({
+        origin: from,
+        title: "Recipes",
+        empty: "",
+        items: [{ title: "A New One", detail: "Fill it in now.", recipe: null }, ...mine.map(recipe => ({ title: recipe.title, detail: "Yours.", recipe }))],
+        onPick: ({ recipe }) => share(recipe)
+      });
+    };
+    return [...(block.shared ? [el("span", "askAsks", "Thank you for the recipe.")] : []), button(block.shared ? "Share Another" : "Share A Recipe", open, block.shared ? "askQuiet" : "primary")];
   }
 
   function drawChoices(box, one, block) {
@@ -815,8 +836,28 @@
   // =====================================================================
   // #region SENDING
   // =====================================================================
-  // Suggest This: the question's own words, after they're shown and Send is tapped (the API's src/suggest.js keeps no name
-  // with them)
+  // Suggest This: the question's own words, after they're shown and Send is tapped. Share A Recipe: what its window has, on its
+  // Send. (The API's src/suggest.js keeps no name with either)
+
+  // Sent, with the sign-in: { ok, said (its answer) }, or what fetch throws with no connection
+  async function sendOff(path, body) {
+    const token = localStorage.getItem("prismal_jwt");
+    const answer = await fetch(`${window.API_BASE_URL}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const said = await answer.json().catch(() => ({}));
+    if (said.limitNote) Limits.fromApi(said.limitNote);
+    if (answer.status === 401 && typeof signedOutElsewhere === "function") signedOutElsewhere(token);
+    return { ok: answer.ok, said };
+  }
+  // What went wrong with a recipe, or "" once it's sent
+  async function sendRecipe(recipe) {
+    const failed = "That didn't send. Check your connection, then try again.";
+    try {
+      const { ok, said } = await sendOff("/api/bob/recipe", recipe);
+      return ok ? "" : said.error || failed;
+    } catch {
+      return failed;
+    }
+  }
 
   const suggestButton = (one, block) => {
     const made = button("Suggest This", () => change(one, block, { sending: "asks" }), "askQuiet");
@@ -842,12 +883,8 @@
     change(one, block, { sending: "going" });
     let sending = "failed";
     try {
-      const token = localStorage.getItem("prismal_jwt");
-      const answer = await fetch(`${window.API_BASE_URL}/api/suggest`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ words: details.masked(words), about }) });
-      const said = await answer.json().catch(() => ({}));
-      if (said.limitNote) Limits.fromApi(said.limitNote);
-      if (answer.status === 401 && typeof signedOutElsewhere === "function") signedOutElsewhere(token);
-      sending = answer.ok ? "sent" : said.full ? said.error : "failed";
+      const { ok, said } = await sendOff("/api/suggest", { words: details.masked(words), about });
+      sending = ok ? "sent" : said.full ? said.error : "failed";
     } catch {}
     change(one, block, { sending });
   }

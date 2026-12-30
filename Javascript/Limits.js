@@ -150,6 +150,9 @@ const LIMITS = Object.freeze({
   themeName: 40,
   imageFile: 15728640,      // The biggest image an icon reads (15 MB: it's cut down to the icon's size)
   suggestion: 300,          // Characters in a question to Bob, and in one sent with Suggest This (the API keeps the same)
+  sharedFoods: 40,          // Foods in a recipe shared with Bob (the API keeps the same, and the next two)
+  sharedSteps: 3000,        // Characters in its steps
+  sharedServes: 50,         // The most people it's for
   emoji: 16,                // An icon's emoji, as typed (one emoji can take several characters)
   iconCopyChars: 1500000,   // What icons' pages keep of what they last showed, all together, on the device (one past it keeps none)
 
