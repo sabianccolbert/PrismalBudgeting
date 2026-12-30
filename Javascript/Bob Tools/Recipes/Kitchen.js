@@ -43,6 +43,8 @@ const A_WEEK = /\b(the|my|our|this|a|one|whole|full|entire|1)( whole| full| enti
 const SKIPS = "\\b(not|no|skip(ping)?|except( for)?|(all|day|night) but|without|minus|besides|leav(e|ing) out|(eat|eating|go|going|dining|dinner|out to) (out|eat)|away|leftovers?|take ?out|order(ing)? (in|out|pizza|takeout)|busy)( (on|for|any|the|meals?|dinners?|lunch(es)?|breakfasts?|cooking|plans?|planning))* ", STARTS = "\\b(start(ing)?|begin(ning)?)( (on|from|with))* ", WEEKDAYS = "sunday monday tuesday wednesday thursday friday saturday".split(" "), SKIPPED = new RegExp(`${SKIPS}((${WEEKDAYS.join("|")}|weekend)s?\\b[ ,]*((and|or) )?)+`, "g");
 // The dinners of a plan as a whole, beside what one of its days has ("plan my dinners but tacos on tuesday")
 const ALL_OF_THEM = /\b(my|our|the|all|every) (\w+ )?(dinners?|lunch(es)?|breakfasts?|suppers?|meals?|nights?)\b/, ALTERNATE = /\b(every (other|second)|alternat(e|ing)) (days?|nights?|evenings?)\b/;
+// How hot, or when it's done
+const HOW_HOT = /\b(temp(erature)?s?|degrees|how hot|safe to eat|cooked (through|enough|all the way)|fully cooked|under ?cooked|(know|tell|sure) (when|if|its|that) .*\b(done|cooked|ready))\b/;
 const PLANNED = /^\W*((so|hey|hi|ok|okay|bob)\W+)*(whats?|what's|which|when|do (i|we)|did (i|we)|have (i|we)|is|are|show|see)\b(?!.*\b(should|could|can|would)\b)/;
 function plans(said) {
   return !PLANNED.test(said) && (NEW_PLAN.test(said) || /\b(plan(ning)?|map out|prep)\b/.test(said.replace(/\b(meal|menu|food|dinner|lunch|breakfast|weekly|the|my|our|your|a|this|that|any|no) plans?\b/g, " ")));
@@ -104,7 +106,8 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   const gives = GIVES.test(said) && !/\bmy\b.*\brecipe/.test(said);
   if (gives && picked2 === "Recipes/Share a recipe") first = "make"; else if (picked2 === "Recipes/Share a recipe" || (!gives && first !== "plan" && /^Recipes\//.test(way) && SHARES.test(said))) first = "share";
   let planned = null, shared = null, wanted = "";
-  const itself = first; ({ make, low, expires, meals, buy, pantry: whole, food, dish: recipe, how, plan, share })[first]();
+  const hot = cook && first !== "plan" && /^Recipes\//.test(way) && HOW_HOT.test(said) ? cook.heat(request) : []; if (hot.length) first = "done";
+  const itself = first; ({ done, make, low, expires, meals, buy, pantry: whole, food, dish: recipe, how, plan, share })[first]();
 
   // ---- The Pantry ----
 
@@ -234,6 +237,7 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   function makes(recipe, many) { const name = recipe.name.replace(/ \(.*$/, ""); return { says: [name, ...(recipe.also || [])].find(one => one.length <= 30) || name.slice(0, 30), way: "Recipes/How to make", section: "how", asks: `how do i make ${name.toLowerCase()}${many > 1 ? ` for ${many} people` : ""}` }; }
 
   // How to make something: the recipe it names, or the only one that fits, or else the ones that come nearest
+  function done() { const these = [...request.foods.map(id => cook.foods[id].name), ...request.groups]; understood = `When ${list(these)} ${these.length > 1 ? "are" : "is"} done`; for (const line of hot) say(line); say("A food thermometer in the middle is the way to be sure."); }
   function how() {
     const fit = !bookDish && (request.names.length || request.foods.length || request.groups.length) ? cook.find(request, stock) : null, one = bookDish || (fit && !fit.close && fit.list.length === 1 && !request.other.length ? fit.list[0].recipe : null);
     if (one) return bookRecipe(one);
@@ -414,7 +418,7 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   if (itself === "dish" && !adds && !bookDish && dish.foods.length) offers.push({ says: "Share It With Bob", way: "Recipes/Share a recipe", section: "share", asks: `share my ${dish.name.toLowerCase()} recipe with you` });
   const NEAR = { share: ["make", "pantry"], plan: ["buy", "make"], make: ["buy", "low", "expires"], how: ["make", "buy"], food: ["low", "make", "pantry"], dish: ["make", "buy"], pantry: ["low", "make", "expires"], low: ["buy", "make", "pantry"], expires: ["make", "low"], meals: ["buy", "make", "low"], buy: ["low", "meals", "make"] };
   const ASKS = { plan: ["Recipes/Plan my week", "plan my dinners for the week"], buy: ["Recipes/Meals", "what do i still need for my meals this week"], low: ["Recipes/Pantry", "what's running low in the pantry"], expires: ["Recipes/Pantry", "what in the pantry expires soon"], make: ["Recipes/What can I make", "what can i make with what's in the pantry"], meals: ["Recipes/Meals", "what meals are planned this week"], pantry: ["Recipes/Pantry", "what's in the pantry"] };
-  for (const id of NEAR[itself]) if (ASKS[id][1] !== said) offers.push({ says: SECTIONS.find(one => one.id === id).name, way: ASKS[id][0], section: id, asks: ASKS[id][1] });
+  for (const id of NEAR[itself === "done" ? "how" : itself]) if (ASKS[id][1] !== said) offers.push({ says: SECTIONS.find(one => one.id === id).name, way: ASKS[id][0], section: id, asks: ASKS[id][1] });
   offers.push({ says: "What's On My Shopping List", way: "Lists/List items", asks: "what's on my shopping list" });
   // (Whoever asks about recipes or meals is offered a plan of them, among the four shown)
   if (cook && ["make", "how", "dish", "meals", "share"].includes(itself)) offers.splice(Math.min(offers.length, adds ? 2 : 3), 0, { says: "Plan My Week", way: ASKS.plan[0], section: "plan", asks: ASKS.plan[1] });

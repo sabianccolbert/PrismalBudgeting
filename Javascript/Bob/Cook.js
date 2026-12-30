@@ -93,7 +93,7 @@ const FILLER = new Set(("a an the and or but with without of to in on at from by
   "yes yeah yep yup sure one ones both first second third fourth last " +
   "help helping plan plans planned planning planner menu calendar schedule organize sort map figure weekly weeknight weeknights weekday weekdays weekends nights rest full entire upcoming coming ahead monday tuesday wednesday thursday friday saturday sunday mondays tuesdays wednesdays thursdays fridays saturdays sundays through until till between own only " +
   "leftover leftovers homemade friendly picky eater eaters pleasing pleaser approved crowd party potluck fresh fluffy soft gooey moist thick thin perfect famous hot cold warm big small large little huge filling classic traditional authentic real crispy crunchy tender juicy style start starts starting begin begins beginning except skip skipping work working school yours buy buying shop shopping store trip already spend spending january february march april may june july august september october november december " +
-  "way ways instructions directions steps step know lets let try going goes go take taking bring bringing surprise whatever tired sick bored popular usual someone somebody nobody thinking feeling mood craving crave gonna wanna gotta there here based off left over out allergic allergy intolerant free cant dont hate hates avoid avoiding besides except minus skip never thanks thank expire expires expiring go bad before first much many enough whole").split(" "));
+  "way ways instructions directions steps step know lets let try long longer temperature temp degrees internal double twice triple going goes go take taking bring bringing surprise whatever tired sick bored popular usual someone somebody nobody thinking feeling mood craving crave gonna wanna gotta there here based off left over out allergic allergy intolerant free cant dont hate hates avoid avoiding besides except minus skip never thanks thank expire expires expiring go bad before first much many enough whole").split(" "));
 
 // ("tomatoes" and "tomato" the same, and accents left off)
 const single = (word) => (word.length < 4 || /(ss|us|is)$/.test(word) ? word : word.replace(/(^p|cook|smooth|brown|vegg|calor)ies$/, "$1ie").replace(/ies$/, "y").replace(/([aeiou][a-z]*)oes$/, "$1o").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, ""));
@@ -209,6 +209,7 @@ export function cookbook({ RECIPES, FOODS, KINDS, TAGS, MEALS, ALLERGENS, about 
     });
     take(/\b(?:in |under |within |less than |at most |max |or )*(\d{1,3}|half an|an|one|two) ?(?:a |an )?(minutes?|mins?|hours?|hrs?)(?: or less| or under| max| tops)?\b/g, (all, number, unit) => { request.minutes = Math.round((number === "half an" ? 0.5 : /^an?$/.test(number) ? 1 : numberOf(number)) * (unit.startsWith("h") ? 60 : 1)); });
     take(new RegExp(`\\b(?:for|feeds?|serves?|serving)\\s+(?:my |our |the |a )?(?:family of |party of |group of )?(${NUMBER})(?: of us| people| persons?| adults| kids| guests| servings?| portions)?\\b(?! (?:days|nights|weeks|dinners|lunches|breakfasts|meals|recipes|minutes|hours))`), (all, number) => { request.many = Math.min(CROWD, Math.max(1, numberOf(number) || 1)); });
+    take(/\b(double|twice|triple)\b(?! (?:chocolate|cream|fudge|baked|decker|stack))/, (all, word) => { request.many = word === "triple" ? 3 : 2; });
     take(new RegExp(`\\b(${NUMBER}) (?:people|servings?|portions)\\b`), (all, number) => { request.many = Math.min(CROWD, Math.max(1, numberOf(number) || 1)); });
     for (const [meal, pattern] of MEALED) { if (text.match(pattern) && !request.meals.includes(meal)) request.meals.push(meal); }
     // ("3 dinners and 2 lunches")
@@ -442,5 +443,8 @@ export function cookbook({ RECIPES, FOODS, KINDS, TAGS, MEALS, ALLERGENS, about 
   // Whether a food, by any name, is one of a kind: is("beef", "Lean Ground Beef")
   const is = (group, name) => !!FOODS[idOf(name)] && kindOf[group](FOODS[idOf(name)]);
 
-  return { asked, dish, is, find, against, toKeep, plan, kinds, time, says, about: (recipe) => known.get(recipe.id), foods: FOODS, allergens: ALLERGENS, few: FEW, most: MOST };
+  // When the meat in a request is done, in lines (Recipes.js's HEAT)
+  const heat = ({ foods, groups }) => [...new Set([...foods, ...groups.flatMap(group => Object.keys(FOODS).filter(id => kindOf[group](FOODS[id])))].map(id => about({ foods: [[id, 1, ""]], extras: [], steps: [], tags: [], minutes: 0 }).heat).filter(Boolean))];
+
+  return { asked, dish, is, heat, find, against, toKeep, plan, kinds, time, says, about: (recipe) => known.get(recipe.id), foods: FOODS, allergens: ALLERGENS, few: FEW, most: MOST };
 }
