@@ -7393,13 +7393,14 @@ html.lightCards {
   overflow-wrap: anywhere;
 }
 
-/* A row checked while Multiple Rows is on, and Multiple Rows itself: a ✓ too, so it isn't told by color alone */
-.sortRows .budgetButton[aria-pressed="true"], .panelButtons .budgetButton[aria-pressed="true"] {
+/* A row checked while Multiple Rows is on, Multiple Rows itself, and a food's It's OK: a ✓ too, so it isn't told by color
+   alone */
+.sortRows .budgetButton[aria-pressed="true"], .panelButtons .budgetButton[aria-pressed="true"], .foodNeed .budgetButton[aria-pressed="true"] {
   border-color: rgb(var(--GLOW_RGB));
   box-shadow: inset 0 0 0 1px rgb(var(--GLOW_RGB));
 }
 
-.sortRows .budgetButton[aria-pressed="true"]::before, .panelButtons .budgetButton[aria-pressed="true"]::before {
+.sortRows .budgetButton[aria-pressed="true"]::before, .panelButtons .budgetButton[aria-pressed="true"]::before, .foodNeed .budgetButton[aria-pressed="true"]::before {
   content: "✓ ";
 }
 
@@ -8827,6 +8828,44 @@ button.foodRemove {
   border: 1px solid var(--PANEL_BORDER);
   border-radius: 50%;
   box-shadow: none;
+}
+
+/* Under a meal's food the Pantry doesn't have enough of: what it has, in red, until another food's in its place or it's
+   marked OK */
+.foodNeed {
+  grid-column: 1 / -1;
+  margin: 0 0 0.5em;
+}
+
+.foodNeed, .foodNeedButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.foodNeed[hidden] {
+  display: none;
+}
+
+.foodNeedWords {
+  flex: 1 1 13em;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.88em;
+  line-height: 1.3;
+  color: var(--TEXT_DIM);
+  overflow-wrap: anywhere;
+}
+
+.foodRow.isShort .foodNeedWords {
+  color: var(--SHORT_TEXT);
+}
+
+.foodNeed .budgetButton {
+  min-height: 28px;
+  padding: 0.35em 0.8em;
+  font-size: 0.9em;
 }
 
 @media (max-width: 420px) {

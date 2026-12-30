@@ -7415,6 +7415,11 @@ function kitchenRepeat(repeat) {
   return Number.isInteger(count) && count >= 1 && count <= LIMITS.frequencyCount && ["days", "weeks", "months"].includes(repeat.unit) ? { count, unit: repeat.unit } : null;
 }
 
+// The foods a meal's marked OK without (its It's OK buttons: Kitchen.js okayOf), checked: their names, each once
+function kitchenOkay(list) {
+  return Array.isArray(list) ? [...new Set(list.map(name => kitchenText(name, MAX_FOOD_NAME)).filter(Boolean))].slice(0, MAX_RECIPE_FOODS) : [];
+}
+
 // A meal's Amount worth keeping: a number more than 0 (and not 1, which is none) up to LIMITS.mealAmount
 function mealAmountKept(amount) {
   return typeof amount === "number" && Number.isFinite(amount) && amount > 0 && amount !== 1 && amount <= LIMITS.mealAmount;
@@ -7501,9 +7506,15 @@ function normalizeApiKitchen(stored) {
             if (typeof kept.recipe === "string" && recipeIds.has(kept.recipe)) own[day].recipe = kept.recipe;
             else Object.assign(own[day], { title: kitchenText(kept.title, MAX_TITLE) || "Meal", foods: normalizeKitchenFoods(kept.foods), notes: typeof kept.notes === "string" ? kept.notes.slice(0, MAX_KITCHEN_NOTES) : "" });
             if (mealAmountKept(kept.amount)) own[day].amount = kept.amount;
+            const okay = kitchenOkay(kept.okay);
+            if (okay.length > 0) own[day].okay = okay;
           }
         }
         if (Object.keys(own).length > 0) meal.own = own;
+        // (The days with foods marked OK by themselves, which are like its others otherwise: an empty list is none of them)
+        const okayDays = Object.entries(item.okayDays && typeof item.okayDays === "object" ? item.okayDays : {})
+          .filter(([day, list]) => kitchenDay(day) && Array.isArray(list)).slice(0, MAX_MEAL_SKIPS).map(([day, list]) => [day, kitchenOkay(list)]);
+        if (okayDays.length > 0) meal.okayDays = Object.fromEntries(okayDays);
       }
       // (One that follows a recipe that's gone keeps going by itself, as a meal of its own)
       if (typeof item.recipe === "string" && recipeIds.has(item.recipe)) {
@@ -7516,6 +7527,8 @@ function normalizeApiKitchen(stored) {
       if (Number.isSafeInteger(item.waiting) && item.waiting > 0) meal.waiting = item.waiting;
       // (Its Amount: how many times its foods it makes, kept only when it isn't 1)
       if (mealAmountKept(item.amount)) meal.amount = item.amount;
+      const okay = kitchenOkay(item.okay);
+      if (okay.length > 0) meal.okay = okay;
       return meal;
     }).filter(Boolean).slice(0, MAX_MEALS);
   }

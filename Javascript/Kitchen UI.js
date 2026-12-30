@@ -92,8 +92,9 @@ window.KitchenUI = (() => {
   }
 
   // A recipe's or a meal's foods: a row for each (amount, unit, name, and × to take it off), and + Food. value(): the rows
-  // as typed, [[name, amount, unit]]; set(rows) puts others in.
-  function foodRowsField({ rows = [], label = "Foods", hint = "Each one's amount, its unit (like lbs, g, or cups), and the food. A row without a food is left out." } = {}) {
+  // as typed, [[name, amount, unit]]; set(rows) puts others in. lines(): each row's element, in order. onChange(): runs after
+  // a row is added, taken off, or put in (typing in one is the form's own input event).
+  function foodRowsField({ rows = [], label = "Foods", onChange = () => {}, hint = "Each one's amount, its unit (like lbs, g, or cups), and the food. A row without a food is left out." } = {}) {
     foodNames();
     const list = el("div", "foodRows");
     const line = (food = ["", null, ""]) => {
@@ -108,6 +109,7 @@ window.KitchenUI = (() => {
         const next = row.nextElementSibling || row.previousElementSibling;
         row.remove();
         (next ? next.querySelector(".foodAmount") : add).focus();
+        onChange();
       });
       row.append(amount, unit, name, remove);
       return row;
@@ -118,6 +120,7 @@ window.KitchenUI = (() => {
       const row = line();
       list.append(row);
       row.querySelector(".foodAmount").focus();
+      onChange();
     });
     rows.forEach(food => list.append(line(food)));
     const box = el("div", "foodRowsBox");
@@ -125,7 +128,11 @@ window.KitchenUI = (() => {
     return {
       el: BudgetUI.field(label, box, { optional: true, hint }),
       value: () => [...list.children].map(row => [row.querySelector(".foodName").value, row.querySelector(".foodAmount").value, row.querySelector(".foodUnit").value]),
-      set: (foods) => list.replaceChildren(...foods.map(line))
+      set(foods) {
+        list.replaceChildren(...foods.map(line));
+        onChange();
+      },
+      lines: () => [...list.children]
     };
   }
 
@@ -356,6 +363,136 @@ window.KitchenUI = (() => {
   // #region A MEAL'S WINDOW
   // =====================================================================
 
+  // What the Pantry has for a food it doesn't have enough of (a need: Kitchen.mealNeeds), in words. A later one of its days
+  // says which.
+  function needWords({ state, day, first, left, usedUp }) {
+    const words = state === "short" ? `The Pantry only has ${left} for it.`
+      : state === "check" ? `The Pantry has ${left}, in another unit, so it can't tell if there's enough.`
+        : usedUp ? "Earlier meals use up what the Pantry has." : "Not in the Pantry.";
+    return first ? words : `From ${showWeekdayDate(createSafeMidnight(day, true))} on: ${words}`;
+  }
+
+  // Under each of a meal's foods the Pantry doesn't have enough of on its day: what it has, Substitute (another of the
+  // Pantry's foods in its place, for this meal), and It's OK, which works like a reminder's bell: tapped, the day doesn't glow
+  // red for that food, and tapped again, it does. Kept when the meal is saved. foods: the meal's foodRowsField. fields() and
+  // options: the meal as its window has it now (Kitchen.saveMeal's). okay: the names marked already. draw() goes over the
+  // foods again, soon() does once typing pauses, okay() is the names marked now, and clear() marks none (another recipe).
+  function foodNeeds(foods, { fields, options, okay = [] }) {
+    const marked = new Set(okay.map(Kitchen.foodKey));
+    const notes = new WeakMap(); // Each row's note: { box, words, swap, fine, back, was (the food a substitute is in place of) }
+    const partsOf = (row) => ({ name: row.querySelector(".foodName"), amount: row.querySelector(".foodAmount"), unit: row.querySelector(".foodUnit") });
+    const nameOf = (row) => partsOf(row).name.value.trim();
+    let timer = 0;
+
+    function noteOf(row) {
+      if (notes.has(row)) return notes.get(row);
+      const button = (label, onClick) => {
+        const made = el("button", "budgetButton", label);
+        made.type = "button";
+        made.addEventListener("click", onClick);
+        return made;
+      };
+      const words = el("p", "foodNeedWords");
+      words.id = `foodNeed${Math.random().toString(36).slice(2, 9)}`;
+      const note = { box: el("div", "foodNeed"), words, was: null };
+      note.swap = button("Substitute", () => substitute(row));
+      note.fine = button("It's OK", () => {
+        const key = Kitchen.foodKey(nameOf(row));
+        if (!marked.delete(key)) marked.add(key);
+        draw();
+      });
+      note.back = button("Put It Back", () => {
+        marked.delete(Kitchen.foodKey(nameOf(row)));
+        fill(row, note.was);
+        note.was = null;
+        draw();
+        (note.swap.hidden ? note.fine.hidden ? partsOf(row).name : note.fine : note.swap).focus();
+      });
+      const buttons = el("div", "foodNeedButtons");
+      buttons.append(note.swap, note.fine, note.back);
+      note.box.append(words, buttons);
+      row.append(note.box);
+      // (Another name typed over a substitute is a food of its own)
+      partsOf(row).name.addEventListener("input", () => { note.was = null; });
+      notes.set(row, note);
+      return note;
+    }
+
+    function fill(row, [name, amount, unit]) {
+      const parts = partsOf(row);
+      parts.name.value = name;
+      parts.amount.value = amount;
+      parts.unit.value = unit;
+    }
+
+    // The Pantry's other foods, the likeliest first. One there's enough of goes right in, and so does one kept in another
+    // unit, marked OK: the person can tell if a jar is enough, and the Pantry can't.
+    function substitute(row) {
+      const name = nameOf(row);
+      BudgetUI.openPicker({
+        origin: noteOf(row).swap,
+        title: "Pantry Foods",
+        empty: "There's nothing else in the Pantry.",
+        items: Kitchen.standIns(fields(), options, foods.lines().indexOf(row)).map((food) => {
+          const there = food.there ? `${food.there} in the Pantry` : "In the Pantry";
+          return { food, title: food.name, isShort: food.state === "short", detail: `${there}${food.state === "short" ? ", not enough" : food.state === "check" ? ", in another unit" : ""}` };
+        }),
+        onPick: ({ food }) => {
+          const note = noteOf(row);
+          const parts = partsOf(row);
+          note.was = note.was || [name, parts.amount.value, parts.unit.value];
+          parts.name.value = food.name;
+          if (food.state === "check") marked.add(Kitchen.foodKey(food.name));
+          draw();
+          note.back.focus();
+        }
+      });
+    }
+
+    function draw() {
+      clearTimeout(timer);
+      timer = 0;
+      const { glowDays, listMeals } = Kitchen.settings();
+      const needs = glowDays || listMeals ? Kitchen.mealNeeds(fields(), options) : [];
+      const others = Kitchen.data().pantry.some(row => row[0] !== "-");
+      foods.lines().forEach((row, at) => {
+        const need = needs[at] || null;
+        if (!need && !notes.has(row)) return;
+        const note = noteOf(row);
+        const name = nameOf(row);
+        const fine = !!need && marked.has(Kitchen.foodKey(name));
+        note.words.textContent = [note.was ? `In place of ${note.was[0]}.` : "", need ? needWords(need) : "", fine ? "That's OK for this meal." : ""].filter(Boolean).join(" ");
+        note.box.hidden = !need && !note.was;
+        note.swap.hidden = !need || !others;
+        note.fine.hidden = !need;
+        note.back.hidden = !note.was;
+        note.fine.setAttribute("aria-pressed", String(fine));
+        note.swap.setAttribute("aria-label", `Substitute: ${name}`);
+        note.fine.setAttribute("aria-label", `It's OK: ${name}`);
+        note.back.setAttribute("aria-label", `Put It Back: ${note.was ? note.was[0] : ""}`);
+        row.classList.toggle("isShort", !!need && !fine);
+        if (note.box.hidden) partsOf(row).name.removeAttribute("aria-describedby");
+        else partsOf(row).name.setAttribute("aria-describedby", note.words.id);
+      });
+    }
+
+    return {
+      draw,
+      soon() {
+        clearTimeout(timer);
+        timer = setTimeout(draw, 350);
+      },
+      // (A note never comes or goes between a press and its tap, which would move the button from under it)
+      hold() {
+        if (!timer) return;
+        clearTimeout(timer);
+        timer = setTimeout(draw, 800);
+      },
+      okay: () => foods.lines().map(nameOf).filter(name => name && marked.has(Kitchen.foodKey(name))),
+      clear: () => marked.clear()
+    };
+  }
+
   // How often a meal repeats, and its last day: the Repeat switch, Every [number] [Days / Weeks / Months], and End repeat.
   // read(): { repeat, until } or { error }
   function repeatFields(meal, on = false) {
@@ -437,7 +574,9 @@ window.KitchenUI = (() => {
         const start = meal ? (day || meal.start) : formatToYMD(date);
         const titleField = BudgetUI.textField({ label: "Title", value: view ? view.title : recipe ? recipe.title : title, placeholder: "Like Breakfast or Chili", maxLength: MAX_TITLE });
         const dayField = BudgetUI.dateField({ label: "Day", date: createSafeMidnight(start, true) });
-        const more = meal || draft ? null : BudgetUI.moreDaysField({ first: () => dayField.value() || date });
+        let needs = null; // (Under its foods, once the rest of the form is there: foodNeeds)
+        const lookAgain = () => { if (needs) needs.draw(); };
+        const more = meal || draft ? null : BudgetUI.moreDaysField({ first: () => dayField.value() || date, onChange: lookAgain });
         if (more) for (const one of days) more.days.set(one.getTime(), one);
         if (more) more.changed();
         const startAmount = draft && typeof draft.amount === "number" ? draft.amount : view ? view.amount : 1;
@@ -454,7 +593,7 @@ window.KitchenUI = (() => {
         const amountProblem = `Its Amount is how many times its foods it makes: a number more than 0, up to ${LIMITS.mealAmount}.`;
         const repeatParts = repeatFields(meal, repeat);
         if (toRecurring) for (const part of repeatParts.els) part.hidden = true;
-        const foods = foodRowsField({ rows: draft ? draft.foods : view ? view.foods : recipe ? recipe.foods : [] });
+        const foods = foodRowsField({ rows: draft ? draft.foods : view ? view.foods : recipe ? recipe.foods : [], onChange: lookAgain });
         const notes = BudgetUI.noteField({ note: draft ? draft.notes : view ? view.notes : recipe ? recipe.notes : "", maxLength: MAX_KITCHEN_NOTES });
 
         // Recipes: a window of them over this one, with a search box as its first line (BudgetUI.openPicker, the same as New
@@ -478,6 +617,7 @@ window.KitchenUI = (() => {
             }),
             onPick: ({ recipe: picked }) => {
               followed = picked.id;
+              if (needs) needs.clear();
               titleField.input.value = picked.title;
               foods.set(picked.foods);
               notes.set(picked.notes);
@@ -495,10 +635,28 @@ window.KitchenUI = (() => {
         const recurringNote = own(el("p", "panelHint", repeating && day ? `It repeats (${Kitchen.repeatWords(meal.repeat).toLowerCase()}). A change here is for ${showDate(createSafeMidnight(day, true))} only. To change every time, tap Go To Recurring.` : ""));
         recurringNote.hidden = !(toRecurring && meal);
 
+        // The meal as the form has it now, and which one it is (Kitchen.saveMeal's fields and options)
+        const options = { id: meal ? meal.id : null, day, scope: oneDay ? "one" : "all", ownDay };
+        const typed = () => {
+          const { repeat: every = null, until = null } = repeatParts.read();
+          const picked = dayField.value();
+          return {
+            title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: picked ? formatToYMD(picked) : "",
+            repeat: every, until, amount: readAmount(), days: more ? more.value().map(formatToYMD) : [], ...(needs ? { okay: needs.okay() } : {})
+          };
+        };
+        // (Not on the Quick Calendar page, which doesn't see the Pantry)
+        if (!store) {
+          needs = foodNeeds(foods, { fields: typed, options, okay: draft ? draft.okay || [] : meal ? Kitchen.okayOf(dayMeal, day) : [] });
+          needs.draw();
+          for (const kind of ["input", "change"]) form.addEventListener(kind, needs.soon);
+          form.addEventListener("pointerdown", needs.hold);
+        }
+
         const kindPicker = kinds && window.Fractals ? [window.Fractals.kindSwitch("meal", (picked) => {
-          const typed = { date: dayField.value() || date, title: titleField.value(), days: more ? more.value() : [] };
-          if (picked === "budget") BudgetUI.openNewEntry(origin, { date: typed.date, kind: "budget", days: typed.days });
-          if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: typed.date, title: typed.title, days: typed.days });
+          const kept = { date: dayField.value() || date, title: titleField.value(), days: more ? more.value() : [] };
+          if (picked === "budget") BudgetUI.openNewEntry(origin, { date: kept.date, kind: "budget", days: kept.days });
+          if (picked === "calendar") window.Fractals.openNewEvent(origin, { date: kept.date, title: kept.title, days: kept.days });
         })] : [];
         const buttons = [{ label: meal ? "Save" : "Add Meal", kind: "primary", type: "submit" }];
         if (toRecurring && meal) buttons.push({ label: "Go To Recurring", onClick: () => { panel.close(); BudgetUI.goToRecurring({ kind: "meal", id: meal.id }); } });
@@ -506,10 +664,10 @@ window.KitchenUI = (() => {
           if (!titleField.value()) return panel.setError("Give the meal a title.");
           const picked = dayField.value();
           if (!picked) return panel.setError(picked === undefined ? "That day isn't a date. Type one, or pick one." : "Pick the day it's on.");
-          const amount = readAmount();
+          const { title: named, foods: rows, notes: says, recipe: from, start: first, amount, okay } = typed();
           if (Number.isNaN(amount)) return panel.setError(amountProblem);
           panel.close();
-          BudgetUI.goToRecurring({ kind: "meal", draft: { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), amount } });
+          BudgetUI.goToRecurring({ kind: "meal", draft: { title: named, foods: rows, notes: says, recipe: from, start: first, amount, okay } });
         } });
         // (Just this day: Negate, since it still repeats, and Restore for one that was moved, or changed on its own day)
         const wasMoved = !!(oneDay && dayMeal !== meal && ownDay !== day);
@@ -526,11 +684,8 @@ window.KitchenUI = (() => {
           if (!picked) return panel.setError(picked === undefined ? "That day isn't a date. Type one, or pick one." : "Pick the day it's on.");
           const repeatRead = repeatParts.read();
           if (repeatRead.error) return panel.setError(repeatRead.error);
-          const amount = readAmount();
-          if (Number.isNaN(amount)) return panel.setError(amountProblem);
-          const fields = { title: titleField.value(), foods: foods.value(), notes: notes.value(), recipe: followed, start: formatToYMD(picked), repeat: repeatRead.repeat, until: repeatRead.until, amount };
-          const options = { id: meal ? meal.id : null, day, scope: oneDay ? "one" : "all", ownDay };
-          const moreDays = more ? more.value().map(formatToYMD) : [];
+          const { days: moreDays, ...fields } = typed();
+          if (Number.isNaN(fields.amount)) return panel.setError(amountProblem);
           if (moreDays.length > 0 && fields.repeat) return panel.setError("A repeating meal can't go on more start days. Turn Repeat off, or take the days off.");
           panel.setBusy(true);
           let result;

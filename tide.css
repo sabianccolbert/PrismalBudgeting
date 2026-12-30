@@ -1205,6 +1205,10 @@ button.recipeOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: va
 .budgetButton.recipeAdd { min-width: 40px; margin: 0; padding: 0; font-size: 20px; }
 button.foodRemove { width: 34px; height: 34px; border: 0; border-radius: calc(10px * var(--round)); background: none; color: var(--text); font-size: 18px; }
 button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); }
+.foodNeedWords { color: var(--soft); font-size: 14px; }
+.foodRow.isShort .foodNeedWords { color: var(--low); }
+.foodNeed .budgetButton { min-height: 36px; padding: 5px 13px; font-size: 14px; }
+.foodNeed .budgetButton[aria-pressed="true"] { border-color: var(--waterEdge); background: var(--picked); box-shadow: none; color: var(--bright); }
 .dataTable.pantryTable tr:is(.isShopping, .isShort, .isExpiring) td:nth-child(n) { background: none; }
 .dataTable.pantryTable tr:is(.isShopping, .isShort) td:first-child:nth-child(n) { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--low); }
 .dataTable.pantryTable tr.isExpiring td:first-child:nth-child(n) { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--meal); }

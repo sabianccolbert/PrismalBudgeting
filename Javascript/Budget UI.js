@@ -3228,8 +3228,8 @@ const BudgetUI = (() => {
   // Done (or Escape). Each day tapped then is added (and tapped again, taken off) instead of zooming in, and the added
   // days are outlined on the calendar (markTapAdded, which the calendar calls as it's drawn). first(): the form's own day
   // (a Date, or null), which is never added twice. value(): the added days (Dates, in order), not the first. null where
-  // there's no calendar to tap.
-  function moreDaysField({ first }) {
+  // there's no calendar to tap. onChange(): runs after a day is added or taken off.
+  function moreDaysField({ first, onChange = null }) {
     if (!hasCalendar()) return null;
     const days = new Map();
     const list = element("ul", "moreDaysList");
@@ -3257,6 +3257,7 @@ const BudgetUI = (() => {
       }));
       list.hidden = sorted.length === 0;
       if (tapAdd && tapAdd.field === api) tapAdd.count.textContent = `${sorted.length} ${sorted.length === 1 ? "day" : "days"} added`;
+      if (onChange) onChange();
     };
     const api = {
       el: fieldEl,
