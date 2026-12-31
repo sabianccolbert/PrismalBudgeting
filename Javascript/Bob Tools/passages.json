@@ -1363,6 +1363,7 @@
     {"page":"recipes","kind":"part","id":"settings","name":"Kitchen Settings","text":["Goes to the Kitchen's switches in Settings, like whether meals use up the Pantry.","kitchen settings, turn off low food, meals use the pantry"]},
     {"page":"recipes","kind":"part","id":"help","name":"Kitchen Help","text":["Everything in the Kitchen, explained.","help, question mark"]},
     {"page":"recipes","kind":"how","id":"stock-pantry","name":"Keep track of the food you have","text":["add food to the pantry, keep track of my food, set when a food runs low, add an expiration date"]},
+    {"page":"recipes","kind":"how","id":"label-food","name":"Tell two of the same food apart","text":["label a food, two brands of the same food, name the brand of a food, the number after a food, the same food with two expiration dates"]},
     {"page":"recipes","kind":"how","id":"add-recipe","name":"Add a recipe","text":["add a recipe, save a recipe, put in a recipe"]},
     {"page":"recipes","kind":"how","id":"plan-recipe","name":"Put a recipe on your calendar","text":["plan a meal from a recipe, make a recipe on friday, add a recipe to my calendar"]},
     {"page":"lists","kind":"page","name":"Lists","text":["Shopping, and anything else to get or do, in groups.","lists, shopping list, grocery list, to do list"]},

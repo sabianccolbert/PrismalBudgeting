@@ -638,6 +638,9 @@ export const SITE = freeze([
       { id: "stock-pantry", name: "Keep track of the food you have", names: ["add food to the pantry", "keep track of my food", "set when a food runs low", "add an expiration date"], read: "how-add-meal", steps: [
         { part: "pantry", says: "Tap Pantry to open it." }, { part: "add-food", says: "Tap + Food, and type its name. Low At puts it on the Shopping list once it runs low." },
       ] },
+      { id: "label-food", name: "Tell two of the same food apart", names: ["label a food", "two brands of the same food", "name the brand of a food", "the number after a food", "the same food with two expiration dates"], read: "several-of-a-food", steps: [
+        { part: "pantry", says: "Tap Pantry to open it, then tap the food. Its Label is a word of your own, like the brand or the size. Then tap Save." },
+      ] },
       { id: "add-recipe", name: "Add a recipe", names: ["add a recipe", "save a recipe", "put in a recipe"], read: "the-kitchen-tab", steps: [
         { part: "recipes", says: "Tap Recipes to open it." }, { part: "new-recipe", says: "Tap New Recipe, then fill in its title, its foods, and any notes." },
       ] },
