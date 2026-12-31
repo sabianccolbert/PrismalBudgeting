@@ -1353,13 +1353,14 @@ main.policyText h4 { margin: 20px 0 6px; color: var(--bright); font-size: 17px; 
   .guide :is(th, td) { padding-inline: 5px; }
   .guide td code { overflow-wrap: anywhere; }
 }
-/* The pages' table, four columns: on a phone, what a page is for goes under the rest, across the screen */
+/* The pages' table: on a phone, what a page is for goes under the rest, across the screen. (By its class: a :has() with an
+   nth-child in it had the browser look every page's styles over again at each change) */
 @media (max-width: 560px) {
-  .guide table:has(th:nth-child(4):last-child), .guide table:has(th:nth-child(4):last-child) :is(thead, tbody) { display: block; }
-  .guide table:has(th:nth-child(4):last-child) tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .guide table:has(th:nth-child(4):last-child) :is(th, td) { padding-block: 2px; border: 0; }
-  .guide table:has(th:nth-child(4):last-child) td:first-child { color: var(--bright); font-weight: 700; }
-  .guide table:has(th:nth-child(4):last-child) :is(th, td):nth-child(4) { grid-column: 1 / -1; }
+  .guide .pagesTable, .guide .pagesTable :is(thead, tbody) { display: block; }
+  .guide .pagesTable tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .guide .pagesTable :is(th, td) { padding-block: 2px; border: 0; }
+  .guide .pagesTable td:first-child { color: var(--bright); font-weight: 700; }
+  .guide .pagesTable :is(th, td):nth-child(4) { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
   #transitionContainer > header.pageBar:has(.stacked) { flex-wrap: wrap; }
