@@ -20,6 +20,7 @@ window.Scan = (() => {
   const LOOK_EVERY_MS = 70;     // The least time from one picture to the next
   const LOOK_LIMIT_MS = 5000;   // A picture that takes longer than this is given up on
   const START_LIMIT_MS = 20000; // The camera (once it's allowed) and the reader have this long to start
+  const TELL_LIMIT_MS = 1500;   // and to do what it's told, before it's on anyway
   const STRIPES_TWICE = 2;      // Stripes have to read the same this many times (square codes check themselves)
   const AWAY_MS = 1200;         // A code counts again once it's been out of sight this long,
   const AWAY_LOOKS = 5;         // and in this many pictures, more than there are ways to look, so one missed never counts twice
@@ -207,6 +208,7 @@ window.Scan = (() => {
     let lens = "";          // The one that's on (its label)
     let closer = CLOSER[0], cut = 1; // How much larger things are shown, and how much of that is cut from the picture here
     const hold = steady(box, () => frame());
+    let told = {};          // What the camera was told to do (tell)
     let way = 0;            // Which way the next picture is looked at (picture)
     let seen = new Map();   // Each code in sight: { reads, told (onCode heard of it), day, away (ms), missed (pictures) }
 
@@ -228,6 +230,8 @@ window.Scan = (() => {
       reader = null;
       wake?.release().catch(() => {});
       wake = null;
+      told = {};
+      if (tools.contains(document.activeElement)) box.focus({ preventScroll: true });
       light.hidden = swapLens.hidden = zoom.hidden = true;
       hint.textContent = "";
       box.classList.remove("isOn");
@@ -242,6 +246,18 @@ window.Scan = (() => {
     }
 
     const ask = (which) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...which, ...SHARP } });
+
+    // The camera told to focus by itself, zoom, or light up: all of it every time, since one forgets what it isn't told again
+    async function tell(more) {
+      const [track] = stream.getVideoTracks(), before = told;
+      told = { ...told, ...more };
+      try {
+        await track.applyConstraints({ advanced: [told] });
+      } catch (error) {
+        told = before;
+        throw error;
+      }
+    }
 
     // The cameras on the back (they have names only once the camera's allowed). A name is in the device's own language, so
     // what a camera says of itself goes first.
@@ -282,8 +298,10 @@ window.Scan = (() => {
       lenses = await backLenses();
       // (A phone has one on at a time, so each is let go of before the next)
       const change = async (to) => {
+        const its = { deviceId: { exact: to.id } };
         now().stop();
-        got = await ask({ deviceId: { exact: to.id } }).catch(() => ask(back));
+        // (Some take a moment to let go)
+        got = await ask(its).catch(() => new Promise(resolve => setTimeout(resolve, 400)).then(() => ask(its))).catch(() => ask(back));
       };
       const picked = lenses.find(one => one.label === kept().label), first = picked || likeliest();
       if (mine === turn && first && first.label !== now().label) await change(first);
@@ -304,6 +322,7 @@ window.Scan = (() => {
       if (!next) return;
       keep({ label: next.label });
       await start();
+      if (document.activeElement === box) swapLens.focus({ preventScroll: true });
     }
 
     // Things shown this much larger: by the camera itself when its picture isn't a very large one (it has more to give), and
@@ -321,7 +340,7 @@ window.Scan = (() => {
         const least = Math.max(1, can.zoom.min || 1);
         const itself = large ? least : Math.min(can.zoom.max, least * closer);
         try {
-          await track.applyConstraints({ advanced: [{ zoom: itself }] });
+          await tell({ zoom: itself });
           cut = Math.max(1, closer / (itself / least));
         } catch {}
       }
@@ -339,9 +358,10 @@ window.Scan = (() => {
     }
     if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (hold.turned()) frame(); }).observe(box);
 
-    // No picture, and why (one of WHY's)
+    // No picture, and why (one of WHY's). (With no camera to hold up to anything, the window's a window like any other)
     function off(why) {
       letGo();
+      if (why !== "idle" && why !== "stopped") hold.stop();
       say(WHY[why], why === "missing" || why === "old" || why === "blocked" ? "" : why === "idle" ? "Go On" : "Try Again");
     }
 
@@ -377,7 +397,7 @@ window.Scan = (() => {
       video.srcObject = stream;
       video.play().catch(() => {});
       const can = track.getCapabilities ? track.getCapabilities() : {};
-      if (can.focusMode && can.focusMode.includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+      if (can.focusMode && can.focusMode.includes("continuous")) tell({ focusMode: "continuous" }).catch(() => {});
       light.hidden = !can.torch;
       light.setAttribute("aria-pressed", "false");
       if (navigator.wakeLock) navigator.wakeLock.request("screen").then((lock) => { if (mine === turn) wake = lock; else lock.release(); }).catch(() => {});
@@ -393,7 +413,8 @@ window.Scan = (() => {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
       if (mine !== turn) return;
-      await setCloser(CLOSER.includes(kept().closer) ? kept().closer : CLOSER[0]);
+      // (One that never answers what it's told still shows its picture)
+      await Promise.race([setCloser(CLOSER.includes(kept().closer) ? kept().closer : CLOSER[0]), new Promise(resolve => setTimeout(resolve, TELL_LIMIT_MS))]);
       if (mine !== turn) return;
       zoom.hidden = false;
       swapLens.hidden = lenses.length < 2;
@@ -412,9 +433,8 @@ window.Scan = (() => {
     }
 
     function setLight(on) {
-      const [track] = stream ? stream.getVideoTracks() : [];
-      if (!track) return;
-      track.applyConstraints({ advanced: [{ torch: on }] }).then(() => light.setAttribute("aria-pressed", String(on))).catch(() => { light.hidden = true; });
+      if (!stream) return;
+      tell({ torch: on }).then(() => light.setAttribute("aria-pressed", String(on))).catch(() => { light.hidden = true; });
     }
 
     // What to look at next, or null when there's no picture yet: { shot, even, size }. The first way is the part that shows in
@@ -507,6 +527,7 @@ window.Scan = (() => {
         } else if (sure || one.reads >= STRIPES_TWICE) {
           one.told = true;
           one.day = read.day;
+          way = 0; // (A square code beside it, which may have its day, is read best as it is)
           onCode(read);
         }
       }

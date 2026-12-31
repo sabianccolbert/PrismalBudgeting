@@ -121,7 +121,7 @@
     "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
     "/Javascript/Recipes Page.js": "8cd2400e0a",
-    "/Javascript/Scan.js": "1267dc84e0",
+    "/Javascript/Scan.js": "bc945bc286",
     "/Javascript/Scan/Worker.js": "5488567367",
     "/Javascript/Session.js": "fb092c8a58",
     "/Javascript/Settings Page.js": "eb8abc1c0b",
