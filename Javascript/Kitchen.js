@@ -1488,12 +1488,13 @@ window.Kitchen = (() => {
       if (!byId.has(one.meal.id)) byId.set(one.meal.id, []);
       byId.get(one.meal.id).push(one);
     }
-    // (Each with the one it was: a repeating meal's by the day it landed, and one that repeats now, or stopped, by its id)
+    // (Each with the one it was: a repeating meal's by the day it landed, one that repeats now, or stopped, by its id, and a
+    // day of its own that stayed where it is as the rest of them moved, by its day)
     const was = new Map();
     const back = [];
     for (const old of before.meals) {
       const its = (byId.get(old.meal.id) || []).filter(one => !was.has(one));
-      const one = its.find(one => one.lands === old.lands) || its.find(one => !one.lands || !old.lands);
+      const one = its.find(one => one.lands === old.lands) || its.find(one => !one.lands || !old.lands) || its.find(one => one.day === old.day && one.foods === old.foods);
       if (one) was.set(one, old);
       if (one && (one.foods === old.foods || (recipes && one.day < now))) one.stays = true;
       else if (old.took) back.push(...old.took);
