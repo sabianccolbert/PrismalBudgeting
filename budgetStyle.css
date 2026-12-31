@@ -938,6 +938,18 @@ html:not(.noJs) #transitionContainer:has(#dataStatus:not([hidden]) .loading) :is
   border-radius: 50%;
 }
 
+/* (The one beside a card's or a window's title opens its help. Drawn smaller than a finger needs, it has room around it that
+   taps it too: 26px in all) */
+.topicHelpButton {
+  position: relative;
+}
+
+.topicHelpButton::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, (100% - 26px) / 2);
+}
+
 .fieldHelpButton:hover:where(.hasMouse *),
 .fieldHelpButton:focus-visible,
 .fieldHelpButton[aria-expanded="true"] {
