@@ -623,6 +623,7 @@ function guestDayCell(day, near, step) {
     for (let c = 0; c < 7; c++) row.insertCell().appendChild(Object.assign(document.createElement('div'), { className: 'cell-content' }));
     guests.addEventListener('click', zoomedLineTap);
     wireElasticTable(guests);
+    document.getElementById('transitionContainer')?.classList.add('hasGuestDays'); // (classic.css)
   }
   const table = pageDayTable();
   if (table && !(near && near.closest('table') === guests)) {
