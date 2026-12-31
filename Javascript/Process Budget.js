@@ -66,6 +66,7 @@ const MAX_ENTRY_TITLE = LIMITS.entryTitle; // A title (100), the account it come
 
 // Load/Save Safety
 let workspaceLoaded = false;      // saveChanges refuses to run until real data has loaded
+const NEVER_LOADS = ["quick", "quickcal", "quicklists"].includes(window.PAGE); // The home screen icons' pages that have no budget
 let unsavableTables = new Set();  // Tables whose stored content failed to parse (never overwritten)
 
 // Edit Trackers
@@ -2126,7 +2127,20 @@ function runBudgetAction(logType, change, undo = null) {
 let changesRunning = 0;
 const changesSavedWaits = new Set();
 function changesInFlight() {
-  return changesRunning > 0 || savingNow;
+  return changesRunning > 0 || changesWaiting > 0 || savingNow;
+}
+// Changes that wait to be asked for (Scan.js: the scans made while the save before them is on its way). Each counts as any
+// other until the function changeWaits gives back is called: leaving waits for it, and the browser asks before it's lost.
+let changesWaiting = 0;
+function changeWaits() {
+  let waits = true;
+  changesWaiting++;
+  return () => {
+    if (!waits) return;
+    waits = false;
+    changesWaiting--;
+    changesEnded();
+  };
 }
 // Whether any of that is a change someone made here. What the page does by itself isn't: the day's update as it opens
 // (savingLoad), and what a connected calendar or spreadsheet has now (quietChanges). A page left meanwhile waits for
@@ -2134,7 +2148,7 @@ function changesInFlight() {
 let savingLoad = false;
 let quietChanges = 0;
 function ownChangesInFlight() {
-  return changesRunning > quietChanges || (savingNow && !savingLoad && quietChanges === 0);
+  return changesRunning > quietChanges || changesWaiting > 0 || (savingNow && !savingLoad && quietChanges === 0);
 }
 // A change or a save ended: once none is left, the waits for them (whenChangesSaved) are told
 function changesEnded() {
@@ -10098,7 +10112,7 @@ async function budgetApi(endpoint, payload, save = false) {
 let signingOut = false;
 function signedOutElsewhere(refused) {
   // (A Snapshot icon's page has no session of its own: whatever login this browser holds is left alone)
-  if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || SNAPSHOT_KEY) return;
+  if (signingOut || NEVER_LOADS || SNAPSHOT_KEY) return;
   if (window.ENDED_SIGN_IN && (refused === window.ENDED_SIGN_IN || (!refused && pageIsLeaving()))) return;
   if (endingSignIn) {
     refusedMeanwhile = refused;
@@ -12220,6 +12234,14 @@ function hasUnsavedChanges() {
   return Object.entries(BUDGET_TABLES).some(([table, { edited }]) => table !== "logs" && edited());
 }
 
+// Whether the page would lose something if it were left or opened again now: a change the server doesn't have, or one that
+// waits (changeWaits), which a page without a budget can have too. Never once it's decided to leave (workspaceLoaded is
+// false then).
+function hasChangesToLose() {
+  if (!workspaceLoaded) return NEVER_LOADS && changesWaiting > 0;
+  return changesWaiting > 0 || hasUnsavedChanges();
+}
+
 // A change the server couldn't get is sent again when the connection comes back, and every 30 seconds
 // until then (in line with other changes, never at the same time)
 function retryUnsavedChanges() {
@@ -12343,14 +12365,14 @@ async function newerSiteVersion() {
 async function liveCheck() {
   if (liveChecking || document.visibilityState !== "visible" || !workspaceLoaded || dataRevision === null || reloadingBudget) return;
   if (deviceDayChanged()) {
-    if (savingNow || hasUnsavedChanges()) return; // (The next change reloads for the new day)
+    if (savingNow || hasChangesToLose()) return; // (The next change reloads for the new day)
     reloadingBudget = true;
     workspaceLoaded = false;
     window.location.reload();
     return;
   }
   if (SNAPSHOT_KEY && navigator.onLine === false && snapshotFreshness === "fresh") setSnapshotFreshness("offline");
-  if (savingNow || hasUnsavedChanges() || liveUpdateWaits() || navigator.onLine === false) return;
+  if (savingNow || hasChangesToLose() || liveUpdateWaits() || navigator.onLine === false) return;
   liveChecking = true;
   try {
     if (SNAPSHOT_KEY) {
@@ -12359,7 +12381,7 @@ async function liveCheck() {
     }
     if (Date.now() - versionCheckedAt > VERSION_CHECK_MS) {
       versionCheckedAt = Date.now();
-      if (await newerSiteVersion() && !savingNow && !hasUnsavedChanges() && !liveUpdateWaits()) {
+      if (await newerSiteVersion() && !savingNow && !hasChangesToLose() && !liveUpdateWaits()) {
         reloadingBudget = true;
         workspaceLoaded = false;
         window.location.reload();
@@ -12375,7 +12397,7 @@ async function liveCheck() {
       if (window.Budgets) window.Budgets.sharedNow(result.data.shared);
     }
     // (Its owner turned Can Edit off or on for this account: the page opens again the way it is for them now)
-    if (budgetInfo && typeof result.data.canEdit === "boolean" && result.data.canEdit === budgetViewOnly() && !savingNow && !hasUnsavedChanges() && !liveUpdateWaits()) {
+    if (budgetInfo && typeof result.data.canEdit === "boolean" && result.data.canEdit === budgetViewOnly() && !savingNow && !hasChangesToLose() && !liveUpdateWaits()) {
       return reloadForNewerBudget(result.data.canEdit ? "canEdit" : "viewOnly");
     }
     // (A save from this page while the answer was on its way moved the revision on itself: that's not a change from
@@ -12523,7 +12545,7 @@ if (window.PAGE !== "quick") {
   });
   // Leaving with changes the server doesn't have yet asks first (the browser shows its own message)
   window.addEventListener("beforeunload", (event) => {
-    if (!workspaceLoaded || !hasUnsavedChanges()) return;
+    if (!hasChangesToLose()) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -12540,5 +12562,5 @@ if (window.PAGE !== "quick") {
 //   window.workspaceReady.then(loaded => { if (loaded) render(); });
 // The Quick Budget, Quick Calendar, and Quick Lists pages only borrow the helpers here: they have no login, so they never
 // load a budget.
-window.workspaceReady = window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" ? Promise.resolve(false) : loadWorkspace();
+window.workspaceReady = NEVER_LOADS ? Promise.resolve(false) : loadWorkspace();
 window.workspaceReady.then(loaded => { if (loaded && !reloadingBudget) showRememberedBudgetNotice(); });

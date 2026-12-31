@@ -1083,20 +1083,40 @@ window.Kitchen = (() => {
     return codes;
   }
 
-  // A new barcode, kept with the food it's said to be (one in the list by that name or another of its names, or a new one).
-  // Gives back what it is, like foodByCode. One of its other names is its label, when it has none ("chicken thighs").
-  function keepCode(name, [code, amount, unit, label]) {
+  // The food in the list a new barcode is said to be, by its name or another of its names (undefined: a new food), and what
+  // the barcode's label is. One of its other names is its label, when it has none ("chicken thighs").
+  function foodForCode(name, label) {
     const key = nameKey(foodName(name));
     if (!key) throw new BudgetInputError("Give the food a name, like Eggs or Flour.");
-    const its = () => kitchenData.foods.find(row => nameKey(row[0]) === key || (row[2] || []).some(alias => nameKey(alias) === key));
+    const row = kitchenData.foods.find(row => nameKey(row[0]) === key || (row[2] || []).some(alias => nameKey(alias) === key));
+    if (!row && kitchenData.foods.length >= MAX_FOOD_ROWS) throw new BudgetInputError(`Your list can have up to ${MAX_FOOD_ROWS} foods. Delete some first.`);
+    return { row, called: kitchenText(label, MAX_FOOD_LABEL) || (!row || nameKey(row[0]) === key ? "" : kitchenText(name, MAX_FOOD_LABEL)) };
+  }
+
+  // A new barcode, kept with the food it's said to be. Gives back what it is, like foodByCode.
+  function keepCode(name, [code, amount, unit, label]) {
+    const { called } = foodForCode(name, label);
     learnFoods([[name, amount, unit]]);
-    const row = its();
-    if (!row) throw new BudgetInputError(`Your list can have up to ${MAX_FOOD_ROWS} foods. Delete some first.`);
-    const called = kitchenText(label, MAX_FOOD_LABEL) || (nameKey(row[0]) === key ? "" : kitchenText(name, MAX_FOOD_LABEL));
+    const { row } = foodForCode(name, label);
     const codes = checkedCodes([...(row[3] || []), [code, amount, unit, called]], row);
     row[3] = codes;
     const [, inOne, itsUnit, itsLabel] = codes.find(own => own[0] === code);
     return { name: row[0], amount: inOne || 1, unit: itsUnit, label: itsLabel };
+  }
+
+  // What a food scanned in with a new barcode (scanned's now and code) will be called: { name, label }, or { problem }: why it
+  // can't be, in words. Asked before the question about it closes, so what's wrong is said there.
+  function scannedAs(food, code) {
+    try {
+      const { row, called } = foodForCode(food.name, food.label);
+      checkedCodes([...((row && row[3]) || []), code], row);
+      const its = { name: row ? row[0] : foodName(food.name), label: called };
+      if (!scannedRow({ ...food, ...its })) roomInPantry();
+      return its;
+    } catch (error) {
+      if (error instanceof BudgetInputError) return { problem: error.message };
+      throw error;
+    }
   }
 
   // The Pantry's row for a scanned food ({ name, unit, label, expires (MM/DD/YYYY, or "") }), or undefined. One without a
@@ -1104,16 +1124,25 @@ window.Kitchen = (() => {
   const scannedRow = (food) => kitchenData.pantry.find(row => isFood(row) && nameKey(row[0]) === nameKey(food.name) && row[3] === food.expires
     && unitOf(row[2]).group === unitOf(food.unit).group && (food.label ? sameLabel(row[5] || "", food.label) : !row[5] || isNumberLabel(row[5])));
 
+  // Refuses a food the Pantry has no room for
+  function roomInPantry() {
+    if (kitchenData.pantry.filter(row => String(row[0]).trim() !== "-").length >= MAX_PANTRY_ROWS) throw new BudgetInputError(`The Pantry can hold up to ${MAX_PANTRY_ROWS} foods. Delete some first.`);
+  }
+
+  // Two amounts of a scanned food, apart, in a Pantry row's unit: from one in all to another. (Each scan is worked out from all
+  // of it that's in so far, food.had, so what's rounded off never adds up: all of it back out leaves what was there before)
+  const between = (food, from, to, unit) => inUnit(to, food.unit, unit) - inUnit(from, food.unit, unit);
+
   // Put a scanned food in the Pantry: more of what's there, or a row of its own beside its others (one of made, then: the
   // rows these scans made). Gives back its row. One the Pantry keeps without an amount stays that way: it never runs out.
   function putIn(food, made) {
     const rows = kitchenData.pantry;
     const there = scannedRow(food);
     if (there) {
-      if (there[1] !== null) there[1] = kitchenAmount(there[1] + inUnit(food.amount, food.unit, there[2]));
+      if (there[1] !== null) there[1] = kitchenAmount(there[1] + between(food, food.had, food.had + food.amount, there[2]));
       return there;
     }
-    if (rows.filter(row => String(row[0]).trim() !== "-").length >= MAX_PANTRY_ROWS) throw new BudgetInputError(`The Pantry can hold up to ${MAX_PANTRY_ROWS} foods. Delete some first.`);
+    roomInPantry();
     // (More of one that has no label but its number is the same one, with another day)
     const alike = rows.filter(row => isFood(row) && nameKey(row[0]) === nameKey(food.name));
     const plain = food.label ? null : alike.find(row => !row[5] || isNumberLabel(row[5]));
@@ -1132,7 +1161,7 @@ window.Kitchen = (() => {
   function takeBack(food, made) {
     const row = scannedRow(food);
     if (!row || row[1] === null) return;
-    row[1] = Math.max(0, Math.round((row[1] - inUnit(food.amount, food.unit, row[2])) * 1000) / 1000);
+    row[1] = Math.max(0, Math.round((row[1] - between(food, Math.max(0, food.had - food.amount), food.had, row[2])) * 1000) / 1000);
     const its = row[1] === 0 ? made.findIndex(one => scannedRow(one) === row) : -1;
     if (its === -1) return;
     made.splice(its, 1);
@@ -1141,7 +1170,8 @@ window.Kitchen = (() => {
 
   // Scans, as one change. steps: each { now (put in the Pantry), was (taken back out: both are a move, to another day or
   // amount), code (a new barcode to keep with now's food first: [code, amount (in one), unit, label]) }. now and was are
-  // { name, amount (all of it), unit, label, expires (a Date, MM/DD/YYYY, or null) }, and now's name can be one of the food's
+  // { name, amount (all of it), unit, label, expires (a Date, MM/DD/YYYY, or null), had (how much of it these scans had in the
+  // Pantry before this step; left out: none for now, and just the amount for was) }, and now's name can be one of the food's
   // others when there's a code. made: a list the caller keeps for all its scans, of the rows they made in the Pantry. It
   // resolves with scans, for each step: { food (now, as the Pantry has it), together (all the Pantry has of it there, in
   // words) }. Someone else saving first doesn't stop it: it's made again on the newest budget.
@@ -1154,7 +1184,7 @@ window.Kitchen = (() => {
     return runBudgetAction("🥫 Pantry", () => {
       madeBefore ??= [...made];
       const rowsMade = [...madeBefore];
-      const whole = (food) => ({ ...food, name: foodName(food.name), amount: foodAmount(food.amount) || 1, unit: kitchenText(food.unit, MAX_FOOD_UNIT), label: kitchenText(food.label, MAX_FOOD_LABEL).replace(/^#(?=\d+$)/, ""), expires: kitchenExpires(food.expires) });
+      const whole = (food, before = 0) => ({ ...food, had: food.had ?? before, name: foodName(food.name), amount: foodAmount(food.amount) || 1, unit: kitchenText(food.unit, MAX_FOOD_UNIT), label: kitchenText(food.label, MAX_FOOD_LABEL).replace(/^#(?=\d+$)/, ""), expires: kitchenExpires(food.expires) });
       const foods = steps.map(({ now, code }) => {
         if (!now) return null;
         const food = whole(now);
@@ -1164,7 +1194,7 @@ window.Kitchen = (() => {
       });
       // (All in before any out, so a row that only changes its amount never goes and comes back)
       const rows = foods.map(food => food && putIn(food, rowsMade));
-      for (const step of steps) if (step.was) takeBack(whole(step.was), rowsMade);
+      for (const step of steps) if (step.was) takeBack(whole(step.was, step.was.amount), rowsMade);
       fits();
       made.splice(0, made.length, ...rowsMade);
       const said = steps.map((step, i) => foods[i] || whole(step.was));
@@ -1982,6 +2012,7 @@ window.Kitchen = (() => {
     saveFood,
     foodByCode,
     scanned,
+    scannedAs,
     saveMeal,
     deleteMeal,
     restoreMealDay,

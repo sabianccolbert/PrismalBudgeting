@@ -612,7 +612,8 @@ window.Scan = (() => {
     let view = null;
     const made = [];    // The Pantry rows these scans made (Kitchen.js scanned)
     // The list's lines: { code, name, label, unit, wants: { count, each (how much is in one), expires (MM/DD/YYYY, or "") }, has
-    // (the same, as the Pantry was last told), alone (never joined by another), and its parts on the page }
+    // (the same, as the Pantry was last told), alone (never joined by another), isNew (its barcode was just answered, and
+    // isn't kept yet), and its parts on the page }
     const lines = [];
     BudgetUI.openPanel({
       origin,
@@ -649,6 +650,9 @@ window.Scan = (() => {
             if (asking.hidden) {
               typed.box.value = keys;
               typed.use();
+            } else {
+              asking.say("Add this one first, or tap Skip. Then scan the next one again.");
+              window.Sounds?.play("shatter");
             }
             keys = "";
           } else if (event.key.length === 1) {
@@ -656,43 +660,57 @@ window.Scan = (() => {
           }
         });
 
-        const failed = (result) => {
-          panel.setError(result.message || "That didn't work. Please try again.");
+        // What couldn't go in: refused: [[its line, why]]. (Said over the page when this window's gone)
+        function failed(refused) {
+          const names = refused.slice(0, 3).map(([line]) => wordsOf(line)).join(", "), more = refused.length - 3;
+          const words = `${names}${more > 0 ? `, and ${more} more` : ""} couldn't be saved. ${refused[0][1] || "Please try again."}`;
+          if (panel.panel.isConnected && !panel.panel.classList.contains("isClosing")) panel.setError(words);
+          else BudgetUI.showToast(words, true);
           window.Sounds?.play("shatter");
-        };
+        }
 
         // =================================================================
         // Into the Pantry: the lines that want something else than it has, all as one change. The first scan goes at once.
         // While it's being saved, and for a moment after, the next ones wait and go together, so a slow connection never
-        // falls behind quick hands.
+        // falls behind quick hands. The page knows they're waiting (changeWaits), so one left meanwhile saves them first.
         // =================================================================
         let turn = Promise.resolve();
-        const inTurn = (task) => (turn = turn.then(task, task));
-        let timer = 0, lastAt = -TOGETHER_MS;
+        const inTurn = (task) => (turn = turn.then(task, task).finally(changeWaits()));
+        let timer = 0, lastAt = -TOGETHER_MS, asked = null;
         function keep() {
-          timer ||= setTimeout(keepNow, Math.max(SHOWN_FIRST_MS, lastAt + TOGETHER_MS - performance.now()));
+          if (timer) return;
+          asked = changeWaits();
+          timer = setTimeout(keepNow, Math.max(SHOWN_FIRST_MS, lastAt + TOGETHER_MS - performance.now()));
         }
         function keepNow() {
           clearTimeout(timer);
           timer = 0;
           inTurn(() => {
             // (Only here, with nothing on its way: a line taken back to none while its scan is saved still has that to undo)
-            for (const line of lines.filter(({ wants, has }) => wants.count === 0 && has.count === 0)) lines.splice(lines.indexOf(line), 1);
+            for (const line of lines.filter(({ wants, has, isNew }) => !isNew && wants.count === 0 && has.count === 0)) lines.splice(lines.indexOf(line), 1);
             return putAway(lines.filter(isDue));
           });
+          asked?.();
+          asked = null;
         }
         const same = (a, b) => a.each === b.each && a.expires === b.expires;
-        const isDue = ({ wants, has }) => wants.count !== has.count || (wants.count > 0 && !same(wants, has));
+        const isDue = ({ wants, has, isNew }) => !isNew && (wants.count !== has.count || (wants.count > 0 && !same(wants, has)));
 
         // What a line's change is: some more of it, some less, or all of it as something else
         function stepOf({ name, label, unit, wants, has }) {
-          const food = (part, count) => (count > 0 ? { name, label, unit, expires: part.expires, amount: part.each * count } : null);
-          if (same(wants, has)) return { now: food(wants, wants.count - has.count), was: food(has, has.count - wants.count) };
-          return { now: food(wants, wants.count), was: food(has, has.count) };
+          const food = (part, count, had) => (count > 0 ? { name, label, unit, expires: part.expires, amount: part.each * count, had: part.each * had } : null);
+          if (same(wants, has)) return { now: food(wants, wants.count - has.count, has.count), was: food(has, has.count - wants.count, has.count) };
+          return { now: food(wants, wants.count, 0), was: food(has, has.count, has.count) };
         }
 
         async function putAway(due) {
-          if (due.length === 0) return;
+          const refused = await tryAll(due);
+          if (refused.length > 0) failed(refused);
+        }
+
+        // (Gives back the lines that couldn't be, each with why)
+        async function tryAll(due) {
+          if (due.length === 0) return [];
           lastAt = performance.now();
           const sent = due.map(line => ({ ...line.wants }));
           const result = await Kitchen.scanned(due.map(stepOf), made);
@@ -703,16 +721,18 @@ window.Scan = (() => {
               if (food) Object.assign(line, { name: food.name, label: food.label, together });
               show(line);
             });
-            return BudgetUI.warnIfUnsaved(result);
+            BudgetUI.warnIfUnsaved(result);
+            return [];
           }
           // (One that can't be made stops them all, so each is tried by itself)
           if (due.length > 1) {
-            for (const line of due) await putAway([line]);
-            return;
+            const refused = [];
+            for (const line of due) refused.push(...await tryAll([line]));
+            return refused;
           }
           due[0].wants = { ...due[0].has };
           show(due[0]);
-          failed(result);
+          return [[due[0], result.message]];
         }
 
         // (Closed, or the page is hidden: nothing waits for its moment)
@@ -732,7 +752,7 @@ window.Scan = (() => {
           window.updateActivity?.(); // (Scanning is being here: the idle sign-out waits)
           view.taken();
           navigator.vibrate?.(40);
-          const known = Kitchen.foodByCode(read.code);
+          const known = foodOf(read);
           if (!known) return ask(read);
           window.Sounds?.play("ding", { detune: false });
           const line = add(read, known);
@@ -740,6 +760,10 @@ window.Scan = (() => {
           // (What the store weighed has another amount each time, and its code doesn't say how much)
           if (line.alone) line.more(true);
         }
+
+        // The food a code is, as Kitchen.foodByCode gives it (one just answered is known before it's in the Pantry), or null
+        const answered = new Map();
+        const foodOf = ({ code }) => Kitchen.foodByCode(code) || answered.get(code) || null;
 
         // One more of the line that's there for the same thing, or a new line. It goes to the top.
         function add(read, { name, label, unit, amount }) {
@@ -775,7 +799,7 @@ window.Scan = (() => {
         // The square code beside the stripes that were just counted has the day it expires: that one's is known now
         function dayFor(read) {
           const line = lines.find(one => one.code === read.code && one.wants.count > 0 && !one.wants.expires);
-          const known = Kitchen.foodByCode(read.code);
+          const known = foodOf(read);
           if (!line || !known) return;
           count(line, -1);
           add({ ...read, amount: line.wants.each, unit: line.unit, weighed: false }, known);
@@ -879,6 +903,7 @@ window.Scan = (() => {
             wrong.hidden = !words;
           };
           sayWrong("");
+          asking.say = sayWrong;
 
           // The foods that match what's typed (or, with nothing typed, the newest without a barcode), to tap
           const namesOf = (row) => [row[0], ...(row[2] || [])];
@@ -913,9 +938,8 @@ window.Scan = (() => {
             view.rest(false);
             (window.matchMedia("(pointer: fine)").matches ? typed.box : panel.panel).focus({ preventScroll: true });
           };
-          let saving = false;
+          // Add: it's in the list at once, like a code that was known, and goes in the Pantry in its turn
           asking.save = async () => {
-            if (saving) return;
             const called = name.value.trim(), each = kitchenAmount(amount.value.trim() || 1), day = expires.value();
             if (!called || !Barcodes.typed(called).error) {
               name.focus();
@@ -924,23 +948,33 @@ window.Scan = (() => {
             }
             if (!each) return sayWrong("Amount is a number more than 0, like 2 or 0.5.");
             if (day === undefined) return sayWrong("Expires isn't a date. Clear it, or pick a day.");
-            sayWrong("");
-            saving = true;
             const wants = { count: 1, each, expires: dayText(day) };
             const food = { name: called, amount: each, unit: unit.value.trim(), label: label.value(), expires: wants.expires };
             // (What the store weighs is another amount next time, so its code only keeps the unit)
             const code = [read.code, read.weighed ? null : each, food.unit, food.label];
-            const result = await inTurn(() => Kitchen.scanned([{ now: food, code }], made));
-            saving = false;
-            if (!panel.panel.isConnected) return;
-            if (!result.ok) return sayWrong(result.message || "That didn't work. Please try again.");
-            const [{ food: its, together }] = result.scans;
+            const { problem, name: its, label: itsLabel } = Kitchen.scannedAs(food, code);
+            if (problem) return sayWrong(problem);
             window.Sounds?.play("ding", { detune: false });
-            const line = draw({ code: read.code, name: its.name, label: its.label, unit: its.unit, alone: read.weighed && !read.amount, wants, has: { ...wants }, together });
+            const line = draw({ code: read.code, name: its, label: itsLabel, unit: food.unit, alone: read.weighed && !read.amount, wants, has: { ...wants, count: 0 }, isNew: true, together: "" });
             show(line);
             heard.textContent = `${wordsOf(line)} is in the Pantry, and its barcode is kept.`;
+            answered.set(read.code, { name: its, label: itsLabel, unit: food.unit, amount: read.weighed ? 1 : each });
             finish();
-            BudgetUI.warnIfUnsaved(result);
+            await inTurn(async () => {
+              const result = await Kitchen.scanned([{ now: food, code }], made);
+              answered.delete(read.code);
+              line.isNew = false;
+              if (result.ok) {
+                const [{ food: now, together }] = result.scans;
+                Object.assign(line, { name: now.name, label: now.label, unit: now.unit, together, has: { ...wants, count: 1 } });
+                BudgetUI.warnIfUnsaved(result);
+              } else {
+                line.wants = { ...line.wants, count: 0 };
+                failed([[line, result.message]]);
+              }
+              show(line);
+              if (isDue(line)) keep();
+            });
           };
           const much = el("div", "scanMuch");
           much.append(BudgetUI.field("Amount", own(amount)), BudgetUI.field("Unit", own(unit), { optional: true }),

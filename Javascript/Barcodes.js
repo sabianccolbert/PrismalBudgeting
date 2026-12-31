@@ -32,10 +32,11 @@ window.Barcodes = (() => {
     return `${system}${body}${check}`;
   }
 
-  // A number of 8, 12, 13, or 14 digits as its 14, or "" when it isn't one or doesn't add up
-  function fourteen(digits) {
+  // A number of 8, 12, 13, or 14 digits as its 14, or "" when it isn't one or doesn't add up. (8 digits can add up both as a
+  // short UPC and as a short EAN. kind: the camera's reader knows which it was)
+  function fourteen(digits, kind = "") {
     if (!/^(\d{8}|\d{12,14})$/.test(digits) || !/[1-9]/.test(digits)) return "";
-    if (digits.length === 8) {
+    if (digits.length === 8 && kind !== "EAN8") {
       const long = longUpc(digits);
       if (long && addsUp(long)) return long.padStart(14, "0");
     }
@@ -141,7 +142,7 @@ window.Barcodes = (() => {
   function read(text, kind = "") {
     const words = String(text ?? "").trim();
     if (/^(DataMatrix|QRCode)$/.test(kind) || words.startsWith("(")) return words.startsWith("(") ? fromParts(partsOf(words)) : fromLink(words);
-    const code = fourteen(words);
+    const code = fourteen(words, kind);
     return code ? { code: itemOf(code), day: null, amount: null, unit: "", weighed: inStore(code) } : null;
   }
 

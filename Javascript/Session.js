@@ -80,7 +80,7 @@ function useNewerSignIn(refused) {
     openAsOtherAccount();
     return true;
   }
-  if (openingAgain || (typeof workspaceLoaded !== 'undefined' && workspaceLoaded && hasUnsavedChanges())) return true;
+  if (openingAgain || (typeof hasChangesToLose === 'function' && hasChangesToLose())) return true;
   openingAgain = true;
   if (typeof workspaceLoaded !== 'undefined') workspaceLoaded = false;
   window.location.reload();

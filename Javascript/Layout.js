@@ -1323,7 +1323,7 @@ function clipToScreen(CONTAINER, SCROLL) {
 
 // Changes the server doesn't have yet (Process Budget.js): the browser asks about them before the page is left
 function hasChangesToSave() {
-  return typeof hasUnsavedChanges === "function" && typeof workspaceLoaded !== "undefined" && workspaceLoaded && hasUnsavedChanges();
+  return typeof hasChangesToLose === "function" && hasChangesToLose();
 }
 
 /* GROUP: Saving before leaving */
