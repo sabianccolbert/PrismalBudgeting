@@ -2,9 +2,11 @@
 // was left, on this device):
 //   - Pantry: each food's name, amount, unit, and expiration (marked once it's a week away, and counted in the card's
 //     heading, open or closed), with a Low At box at its left (at or below it, the food is low: red, and on the Lists
-//     page's Shopping list); Edit adds sections, moves foods, and deletes, like Recurring Entries'
+//     page's Shopping list); Scan puts groceries in by their barcodes (Scan.js); Edit adds sections, moves foods, and
+//     deletes, like Recurring Entries'
 //   - Recipes: a list with a search box as its first line (tap one to open it, its + to put it on the calendar as a meal)
-//   - Your Foods: each food used, with the unit used last and its other names; Edit moves and deletes, with Select All
+//   - Your Foods: each food used, with the unit used last, its other names, and its barcodes; Edit moves and deletes, with
+//     Select All
 // The tables and their Edit mode are Budget Pages.js's (buildRowTable), which draws this page like the menu data pages
 // (PAGE_RENDERERS.recipes). Undo and Redo are Home's (Budget UI.js: the same steps). The windows are Kitchen UI.js's, and
 // the changes Kitchen.js's. With Settings' switches on, the Pantry's foods the calendar's meals run short of glow red,
@@ -81,6 +83,7 @@
     bar.replaceChildren();
     if (editing !== name) {
       bar.append(toolbarButton(addLabel, "primary", (event) => add(event.currentTarget)));
+      if (name === "pantry") bar.append(toolbarButton("Scan", "", (event) => Scan.open(event.currentTarget)));
       if (name !== "recipes") bar.append(toolbarButton("Edit", "", () => startEditing(name)));
       return;
     }
@@ -140,7 +143,7 @@
     const view = document.getElementById("pantryView");
     const rows = indexedRows(kitchenData.pantry, 0);
     if (rows.length === 0 && editing !== "pantry") {
-      view.replaceChildren(emptyMessage("Nothing in the Pantry yet. Tap + Food to add what you have."));
+      view.replaceChildren(emptyMessage("Nothing in the Pantry yet. Tap + Food to add what you have, or Scan to add groceries by their barcodes."));
       return;
     }
     // (With Settings' switch on: the foods the meals on the calendar's five weeks run short of)
@@ -361,7 +364,8 @@
     foodsShown = key === null ? null : { key, el: shown };
   }
 
-  // A food in the list (index null: a new one): its name, the unit it's used with, and other names that count as it
+  // A food in the list (index null: a new one): its name, the unit it's used with, other names that count as it, and its
+  // barcodes
   function openFood(origin, index) {
     const row = index === null ? null : kitchenData.foods[index];
     BudgetUI.openPanel({
@@ -375,19 +379,22 @@
         const unit = BudgetUI.textField({ label: "Unit", value: row ? row[1] : "", placeholder: "Like lbs or g", optional: true, maxLength: MAX_FOOD_UNIT, hint: "Filled in for it wherever it's added. Using it with another unit makes that one its unit." });
         const aliases = BudgetUI.textField({ label: "Other Names", value: row ? (row[2] || []).join(", ") : "", placeholder: "Like chicken breast, chicken thighs", optional: true, maxLength: (MAX_FOOD_NAME + 2) * MAX_FOOD_ALIASES, hint: "Separated by commas. In the Pantry, a recipe, or a meal, each counts as this food." });
         for (const field of [name, unit, aliases]) noTranslate(field.input);
+        const codes = Scan.codesField(row, { unit: unit.value });
+        panel.onClose = codes.stop;
         const buttons = [{ label: row ? "Save" : "Add Food", kind: "primary", type: "submit" }];
         if (row) {
           buttons.push({ label: "Delete", kind: "danger", onClick: () => {
-            if (!window.confirm(`Take ${row[0]} out of your foods? Your recipes, meals, and Pantry keep it.`)) return;
+            if (!window.confirm(`Take ${row[0]} out of your foods? Your recipes, meals, and Pantry keep it.${row[3] ? " Its barcodes go with it." : ""}`)) return;
             BudgetUI.submit(panel, () => deleteBudgetRows("foods", [index]));
           } });
         }
         buttons.push({ label: "Cancel", onClick: () => panel.close() });
-        form.append(name.el, unit.el, aliases.el, BudgetUI.buttonRow(buttons));
+        form.append(name.el, unit.el, aliases.el, codes.el, BudgetUI.buttonRow(buttons));
         form.addEventListener("submit", (event) => {
           event.preventDefault();
+          if (codes.waits()) return;
           if (!name.value()) return panel.setError("Give the food a name.");
-          BudgetUI.submit(panel, () => Kitchen.saveFood({ name: name.value(), unit: unit.value(), aliases: aliases.value().split(",") }, index));
+          BudgetUI.submit(panel, () => Kitchen.saveFood({ name: name.value(), unit: unit.value(), aliases: aliases.value().split(","), codes: codes.value() }, index));
         });
       }
     });

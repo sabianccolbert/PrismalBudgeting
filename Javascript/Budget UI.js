@@ -163,6 +163,7 @@ const BudgetUI = (() => {
     if (tapAdd && tapAdd.panel === api.panel) endTapAdd();
 
     const panel = api.panel;
+    api.onClose?.(); // (What the window has to let go of, like Scan.js's camera)
     api.resizes?.disconnect();
     panel.classList.add("isClosing");
     panel.inert = true; // A closing panel can't be clicked, typed in, or picked into

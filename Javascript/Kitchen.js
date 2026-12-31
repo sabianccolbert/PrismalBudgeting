@@ -9,6 +9,8 @@
 //     device's switch is on (Settings' Kitchen Settings card)
 //   - Several of a food: the Pantry can have a name more than once (brands, sizes, expiration days), each with a label;
 //     they're one food to everything else here (labelRows, lowFoods, take)
+//   - Barcodes: each food in the list can have several, each with how much is in one (foodByCode), and a scan puts its food in
+//     the Pantry (scanned). Scan.js has the camera and its windows, and Barcodes.js reads the numbers.
 //   - Expirations: a food near its day, or past it, glows orange in the Pantry, its day glows on Home, and it goes on the
 //     Shopping list, each with a switch there too (dayNeeds, expiringToBuy)
 //   - A meal's day: with Use Meals From The Pantry on (this device), its foods come out of the Pantry (useMeals)
@@ -66,7 +68,8 @@ window.Kitchen = (() => {
 
   // What's worked out once per change (and again for another kitchen: the budget's once it's in, or one an Undo put back):
   // the foods' names (name, other names -> the food's key), each name's food (foodKey), the Pantry as amounts (stock), the
-  // Pantry's walk, the days its foods expire (expires), its rows' labels (labels), and the foods that are low (low)
+  // Pantry's walk, the days its foods expire (expires), its rows' labels (labels), the foods that are low (low), and each
+  // barcode's food (codes)
   function index() {
     const source = data();
     if (kept.version === version && kept.source === source && kept.usedThrough === source.usedThrough) return kept;
@@ -82,7 +85,7 @@ window.Kitchen = (() => {
         if (key && !keys.has(key)) keys.set(key, nameKey(row[0]));
       }
     }
-    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null, expires: null, labels: null, low: null };
+    kept = { version, source, usedThrough: source.usedThrough, keys, foodKeys: new Map(), stock: null, walk: null, expires: null, labels: null, low: null, codes: null };
     return kept;
   }
 
@@ -1009,8 +1012,9 @@ window.Kitchen = (() => {
 
   /* ---------- Your foods ---------- */
 
-  // A new food in the list (index null) or a changed one: fields { name, unit, aliases ([other names]) }. A name (or
-  // other name) another food in the list has already is refused.
+  // A new food in the list (index null) or a changed one: fields { name, unit, aliases ([other names]), codes (its barcodes,
+  // [[code, amount, unit, label]]; left out, it keeps the ones it has) }. A name (or other name) or a barcode another food in
+  // the list has already is refused.
   function saveFood(fields, index = null) {
     const name = kitchenText(fields.name, MAX_FOOD_NAME);
     return run("🧺 Foods", `${index === null ? "added" : "changed"} ${name} in your foods`, () => {
@@ -1032,14 +1036,139 @@ window.Kitchen = (() => {
         const other = list.find((item, at) => at !== index && (nameKey(item[0]) === key || (item[2] || []).some(alias => nameKey(alias) === key)));
         if (other) throw new BudgetInputError(`${other[0]} in your list has that name already. Change that one instead, or give this one another name.`);
       }
+      const codes = fields.codes ? checkedCodes(fields.codes, list[index]) : (index !== null && list[index][3]) || [];
+      if (codes.length > 0) row.push(codes);
       if (index === null) list.push(row);
       else list[index] = row;
       fits();
       formEntryRow[3] = `${index === null ? "Added" : "Changed"}: ${row[0]}`;
       formEntryRow[4] = row[1] ? `Unit: ${row[1]}` : "";
-      formEntryRow[5] = row[2].length > 0 ? `Other Names: ${row[2].join(", ")}` : "";
+      formEntryRow[5] = [row[2].length > 0 ? `Other Names: ${row[2].join(", ")}` : "", codes.length > 0 ? `Barcodes: ${codes.length}` : ""].filter(Boolean).join(". ");
       return {};
     });
+  }
+
+  /* ---------- Barcodes ---------- */
+
+  // The food a barcode is (Barcodes.js's 14 digits), or null: { name, amount (how much is in one: 1 when it wasn't said),
+  // unit, label }
+  function foodByCode(code) {
+    const known = index();
+    if (!known.codes) {
+      known.codes = new Map();
+      for (const row of data().foods) {
+        for (const [own, amount, unit, label] of row[3] || []) if (!known.codes.has(own)) known.codes.set(own, { name: row[0], amount: amount || 1, unit, label });
+      }
+    }
+    return known.codes.has(code) ? { ...known.codes.get(code) } : null;
+  }
+
+  // A food's barcodes as given ([[code, amount, unit, label]]), checked (food: its row now, or undefined for a new one). One
+  // that's another food's is refused, and says whose it is.
+  function checkedCodes(list, food) {
+    const codes = [];
+    for (const [code, amount, unit, label] of list) {
+      if (!FOOD_CODE.test(code)) throw new BudgetInputError("That isn't a barcode's number.");
+      if (codes.some(own => own[0] === code)) continue;
+      const other = kitchenData.foods.find(row => row !== food && (row[3] || []).some(own => own[0] === code));
+      if (other) throw new BudgetInputError(`${window.Barcodes ? Barcodes.show(code) : code} is a barcode of ${other[0]} already. Take it off ${other[0]} first.`);
+      codes.push([code, foodAmount(amount), kitchenText(unit, MAX_FOOD_UNIT), kitchenText(label, MAX_FOOD_LABEL).replace(/^#(?=\d+$)/, "")]);
+    }
+    if (codes.length > MAX_FOOD_CODES) throw new BudgetInputError(`A food can have up to ${MAX_FOOD_CODES} barcodes.`);
+    return codes;
+  }
+
+  // A new barcode, kept with the food it's said to be (one in the list by that name or another of its names, or a new one).
+  // Gives back what it is, like foodByCode. One of its other names is its label, when it has none ("chicken thighs").
+  function keepCode(name, [code, amount, unit, label]) {
+    const key = nameKey(foodName(name));
+    if (!key) throw new BudgetInputError("Give the food a name, like Eggs or Flour.");
+    const its = () => kitchenData.foods.find(row => nameKey(row[0]) === key || (row[2] || []).some(alias => nameKey(alias) === key));
+    learnFoods([[name, amount, unit]]);
+    const row = its();
+    if (!row) throw new BudgetInputError(`Your list can have up to ${MAX_FOOD_ROWS} foods. Delete some first.`);
+    const called = kitchenText(label, MAX_FOOD_LABEL) || (nameKey(row[0]) === key ? "" : kitchenText(name, MAX_FOOD_LABEL));
+    const codes = checkedCodes([...(row[3] || []), [code, amount, unit, called]], row);
+    row[3] = codes;
+    const [, inOne, itsUnit, itsLabel] = codes.find(own => own[0] === code);
+    return { name: row[0], amount: inOne || 1, unit: itsUnit, label: itsLabel };
+  }
+
+  // The Pantry's row for a scanned food ({ name, unit, label, expires (MM/DD/YYYY, or "") }), or undefined. One without a
+  // label is one that has none there, or only a number (the Pantry's own: labelRows).
+  const scannedRow = (food) => kitchenData.pantry.find(row => isFood(row) && nameKey(row[0]) === nameKey(food.name) && row[3] === food.expires
+    && unitOf(row[2]).group === unitOf(food.unit).group && (food.label ? sameLabel(row[5] || "", food.label) : !row[5] || isNumberLabel(row[5])));
+
+  // Put a scanned food in the Pantry: more of what's there, or a row of its own beside its others (one of made, then: the
+  // rows these scans made). Gives back its row. One the Pantry keeps without an amount stays that way: it never runs out.
+  function putIn(food, made) {
+    const rows = kitchenData.pantry;
+    const there = scannedRow(food);
+    if (there) {
+      if (there[1] !== null) there[1] = kitchenAmount(there[1] + inUnit(food.amount, food.unit, there[2]));
+      return there;
+    }
+    if (rows.filter(row => String(row[0]).trim() !== "-").length >= MAX_PANTRY_ROWS) throw new BudgetInputError(`The Pantry can hold up to ${MAX_PANTRY_ROWS} foods. Delete some first.`);
+    // (More of one that has no label but its number is the same one, with another day)
+    const alike = rows.filter(row => isFood(row) && nameKey(row[0]) === nameKey(food.name));
+    const plain = food.label ? null : alike.find(row => !row[5] || isNumberLabel(row[5]));
+    if (plain && !plain[5]) plain[5] = labelRows(rows).get(plain) || "1";
+    const label = food.label || (plain ? plain[5] : "");
+    const row = [food.name, food.amount, food.unit, food.expires, null, ...(label ? [label] : [])];
+    rows.splice(alike.length > 0 ? rows.lastIndexOf(alike.at(-1)) + 1 : rows.length, 0, row);
+    for (const [each, own] of labelRows(rows, row)) if (nameKey(each[0]) === nameKey(row[0])) each[5] = own;
+    shareLowAt(row, true);
+    made.push({ name: row[0], unit: row[2], label: row[5] || "", expires: row[3] });
+    return row;
+  }
+
+  // Take a scanned food back out, never below 0 (a meal may have used some since). A row the scans made goes once nothing's
+  // left in it, whichever scan was its last.
+  function takeBack(food, made) {
+    const row = scannedRow(food);
+    if (!row || row[1] === null) return;
+    row[1] = Math.max(0, Math.round((row[1] - inUnit(food.amount, food.unit, row[2])) * 1000) / 1000);
+    const its = row[1] === 0 ? made.findIndex(one => scannedRow(one) === row) : -1;
+    if (its === -1) return;
+    made.splice(its, 1);
+    kitchenData.pantry.splice(kitchenData.pantry.indexOf(row), 1);
+  }
+
+  // Scans, as one change. steps: each { now (put in the Pantry), was (taken back out: both are a move, to another day or
+  // amount), code (a new barcode to keep with now's food first: [code, amount (in one), unit, label]) }. now and was are
+  // { name, amount (all of it), unit, label, expires (a Date, MM/DD/YYYY, or null) }, and now's name can be one of the food's
+  // others when there's a code. made: a list the caller keeps for all its scans, of the rows they made in the Pantry. It
+  // resolves with scans, for each step: { food (now, as the Pantry has it), together (all the Pantry has of it there, in
+  // words) }. Someone else saving first doesn't stop it: it's made again on the newest budget.
+  function scanned(steps, made = []) {
+    const kind = steps.every(step => !step.was) ? "in" : steps.every(step => !step.now) ? "out" : "moved";
+    const several = steps.length > 1;
+    const what = several ? `${steps.length} foods` : kitchenText((steps[0].now || steps[0].was).name, MAX_FOOD_NAME);
+    const label = kind === "in" ? `scanned ${what} into the Pantry` : kind === "out" ? `took ${what} back out of the Pantry` : several ? `changed ${what} that were scanned` : `changed the ${what} that was scanned`;
+    let madeBefore = null;
+    return runBudgetAction("🥫 Pantry", () => {
+      madeBefore ??= [...made];
+      const rowsMade = [...madeBefore];
+      const whole = (food) => ({ ...food, name: foodName(food.name), amount: foodAmount(food.amount) || 1, unit: kitchenText(food.unit, MAX_FOOD_UNIT), label: kitchenText(food.label, MAX_FOOD_LABEL).replace(/^#(?=\d+$)/, ""), expires: kitchenExpires(food.expires) });
+      const foods = steps.map(({ now, code }) => {
+        if (!now) return null;
+        const food = whole(now);
+        if (!code) return food;
+        const { name, label: called } = keepCode(food.name, code);
+        return { ...food, name, label: called };
+      });
+      // (All in before any out, so a row that only changes its amount never goes and comes back)
+      const rows = foods.map(food => food && putIn(food, rowsMade));
+      for (const step of steps) if (step.was) takeBack(whole(step.was), rowsMade);
+      fits();
+      made.splice(0, made.length, ...rowsMade);
+      const said = steps.map((step, i) => foods[i] || whole(step.was));
+      const called = (food) => `${food.name}${food.label ? ` (${isNumberLabel(food.label) ? "#" : ""}${food.label})` : ""}`;
+      formEntryRow[3] = `${kind === "in" ? "Scanned" : kind === "out" ? "Took Back Out" : "Changed"}: ${said.slice(0, 12).map(called).join(", ")}${said.length > 12 ? `, and ${said.length - 12} more` : ""}`;
+      formEntryRow[4] = several ? `Foods: ${said.length}` : `Amount: ${amountWords(said[0].amount, said[0].unit)}`;
+      formEntryRow[5] = !several && said[0].expires ? `Expires: ${showStoredDate(said[0].expires)}` : "";
+      return { scans: rows.map((row, i) => (row ? { food: { name: row[0], amount: foods[i].amount, unit: foods[i].unit, label: row[5] || "", expires: row[3] }, together: amountWords(row[1], row[2]) } : {})) };
+    }, { label, dates: [], again: true });
   }
 
   /* ---------- Meals ---------- */
@@ -1672,6 +1801,8 @@ window.Kitchen = (() => {
     expiringFoods,
     expiringToBuy,
     saveFood,
+    foodByCode,
+    scanned,
     saveMeal,
     deleteMeal,
     restoreMealDay,

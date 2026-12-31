@@ -7012,6 +7012,7 @@ function backupPlans(backup) {
       plan(part, name, noun, counted(mine), counted(theirs[part]), count(null).clashes, (choice) => {
         kitchenData[part] = JSON.parse(JSON.stringify(count(choice).items));
         if (part === "meals" && choice !== "current") kitchenData.color = theirs.color;
+        if (part === "foods") codesOnce(kitchenData.foods);
         settle();
       });
     }
@@ -7252,7 +7253,9 @@ function saveHolidays(fields) {
 //            has one, its label (what tells it from another with its name, Kitchen.js SEVERAL OF A FOOD)]; a section is
 //            ["-", title, null, "", ""] (ROW_TABLES.pantry). A food saved before Low At, checked as on the shopping list
 //            ("1"), reads as low at its amount then, so it stays on the list.
-//   foods:   rows of [name, unit (the last one used with it), other names ([...])] (ROW_TABLES.foods)
+//   foods:   rows of [name, unit (the last one used with it), other names ([...]), and, only when it has any, its barcodes
+//            ([[code (Barcodes.js's 14 digits), amount (how much is in one, or null), unit, label (a Pantry label)]]: each
+//            code is one food's)] (ROW_TABLES.foods)
 //   recipes: [{ id, title, foods: [[name, amount, unit]], notes }]
 //   meals:   [{ id, start, repeat ({ count, unit }), until, skip ([...]), then either recipe (the recipe's id: it shows the
 //            recipe as it is now) or its own title, foods, and notes, waiting (the Quick Calendar entry it came from), and
@@ -7276,6 +7279,8 @@ const MAX_FOOD_NAME = LIMITS.foodName;
 const MAX_FOOD_UNIT = LIMITS.foodUnit;
 const MAX_FOOD_LABEL = LIMITS.foodLabel;
 const MAX_FOOD_ALIASES = LIMITS.foodAliases;
+const MAX_FOOD_CODES = LIMITS.foodCodes;
+const FOOD_CODE = /^(?!0{14})\d{14}$/;
 const MAX_KITCHEN_NOTES = LIMITS.kitchenNotes;
 const MAX_FOOD_AMOUNT = LIMITS.foodAmount;
 const MAX_MEAL_SKIPS = LIMITS.mealSkips;
@@ -7437,6 +7442,28 @@ function kitchenTook(list) {
     .slice(0, MAX_PANTRY_ROWS);
 }
 
+// A food's barcodes, checked: [[code, amount, unit, label]], each code once
+function kitchenCodes(list) {
+  if (!Array.isArray(list)) return [];
+  const codes = new Map();
+  for (const own of list) {
+    if (!Array.isArray(own) || !FOOD_CODE.test(String(own[0])) || codes.has(String(own[0]))) continue;
+    codes.set(String(own[0]), [String(own[0]), kitchenAmount(own[1]), kitchenText(own[2], MAX_FOOD_UNIT), kitchenText(own[3], MAX_FOOD_LABEL)]);
+  }
+  return [...codes.values()].slice(0, MAX_FOOD_CODES);
+}
+
+// Each barcode is one food's: the first in the list that has it keeps it (two sides of a backup can each have it on another
+// food). A food left with none has no fourth part, like one that never had any: Undo compares rows whole.
+function codesOnce(foods) {
+  const taken = new Set();
+  for (const row of foods) {
+    if (!row[3]) continue;
+    row[3] = row[3].filter(([code]) => !taken.has(code) && taken.add(code));
+    if (row[3].length === 0) row.length = 3;
+  }
+}
+
 // A meal's Amount worth keeping: a number more than 0 (and not 1, which is none) up to LIMITS.mealAmount
 function mealAmountKept(amount) {
   return typeof amount === "number" && Number.isFinite(amount) && amount > 0 && amount !== 1 && amount <= LIMITS.mealAmount;
@@ -7475,8 +7502,10 @@ function normalizeApiKitchen(stored) {
       if (!key || seen.has(key)) return null;
       seen.add(key);
       const aliases = (Array.isArray(row[2]) ? row[2] : []).map(alias => kitchenText(alias, MAX_FOOD_NAME)).filter(alias => cleanString(alias) && cleanString(alias) !== key);
-      return [name, kitchenText(row[1], MAX_FOOD_UNIT), [...new Map(aliases.map(alias => [cleanString(alias), alias])).values()].slice(0, MAX_FOOD_ALIASES)];
+      const codes = kitchenCodes(row[3]);
+      return [name, kitchenText(row[1], MAX_FOOD_UNIT), [...new Map(aliases.map(alias => [cleanString(alias), alias])).values()].slice(0, MAX_FOOD_ALIASES), ...(codes.length > 0 ? [codes] : [])];
     }).filter(Boolean).slice(0, MAX_FOOD_ROWS);
+    codesOnce(kitchen.foods);
   }
 
   const ids = new Set();

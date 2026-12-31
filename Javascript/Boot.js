@@ -27,6 +27,7 @@
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Ask Bob.js": "0a16452772",
+    "/Javascript/Barcodes.js": "af27da2fa4",
     "/Javascript/Bob Page.js": "b485d6bf18",
     "/Javascript/Bob Tools/About Bob/Crisis.js": "62f8510a2d",
     "/Javascript/Bob Tools/About Bob/Hello and thanks.js": "a2d9e57aa0",
@@ -86,7 +87,7 @@
     "/Javascript/Bob/Worker.js": "fc1caf87b1",
     "/Javascript/Budget Pages.js": "b61e28d997",
     "/Javascript/Budget Search.js": "5b196ced60",
-    "/Javascript/Budget UI.js": "3936366db4",
+    "/Javascript/Budget UI.js": "bac37e53d9",
     "/Javascript/Budgets.js": "af85f81eca",
     "/Javascript/Calendar Look.js": "1f7db1e6d8",
     "/Javascript/Calendar Page.js": "77a793493f",
@@ -104,9 +105,9 @@
     "/Javascript/Icons.js": "e0f0f5c704",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "557551ac3e",
-    "/Javascript/Kitchen.js": "2df59abd9b",
+    "/Javascript/Kitchen.js": "0f68fea562",
     "/Javascript/Layout.js": "1875e397c7",
-    "/Javascript/Limits.js": "6ca32eaeab",
+    "/Javascript/Limits.js": "f69da12cc5",
     "/Javascript/Line Graph.js": "cb6d07efc0",
     "/Javascript/Lists.js": "1ba080af42",
     "/Javascript/Login.js": "80867d9737",
@@ -114,12 +115,14 @@
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "c1b8009ea3",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "7ed6770393",
+    "/Javascript/Process Budget.js": "984a057c4d",
     "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
     "/Javascript/Quick Lists.js": "c6765d9b76",
-    "/Javascript/Recipes Page.js": "3235e3fbf1",
+    "/Javascript/Recipes Page.js": "90e25dcc54",
+    "/Javascript/Scan.js": "c033e9ef79",
+    "/Javascript/Scan/Worker.js": "aff2b31c73",
     "/Javascript/Session.js": "fb092c8a58",
     "/Javascript/Settings Page.js": "d2a48873aa",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
@@ -175,14 +178,16 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "436507ceb6",
+    "/budgetStyle.css": "59f1f49249",
     "/classic.css": "c930f06d1b",
     "/stylesheet.css": "a1fec524b3",
     "/themes.css": "74b5299476",
     "/vendor/ask-bob/model.onnx.gz": "04d5be276a",
     "/vendor/ask-bob/ort-wasm-simd-threaded.wasm.gz": "c3c9024ba5",
     "/vendor/ask-bob/ort.wasm.bundle.min.js": "51bd716817",
-    "/vendor/ask-bob/words.txt.gz": "98c11209ab"
+    "/vendor/ask-bob/words.txt.gz": "98c11209ab",
+    "/vendor/zxing/zxing-reader.min.js": "456a27a109",
+    "/vendor/zxing/zxing-reader.wasm": "98354cd653"
   };
   // </stamp:files>
 
@@ -1340,6 +1345,8 @@
       if (page === "home" || page === "spreadsheets" || page === "settings" || page === "quickcal" || page === "snapshot" || page === "recurring" || page === "recipes") scripts.push("/Javascript/Fractals.js");
       // The kitchen's windows (a recipe, a meal, New Entry's Meal): where recipes and meals are added and changed
       if (page === "home" || page === "recipes" || page === "recurring" || page === "quickcal") scripts.push("/Javascript/Kitchen UI.js");
+      // Groceries scanned into the Pantry by their barcodes (the reader itself is only downloaded once the camera opens)
+      if (page === "recipes") scripts.push("/Javascript/Barcodes.js", "/Javascript/Scan.js");
       // Home screen icons' looks: the window for the picture when Home, Snapshot, or the Lists page makes one, and
       // Customize on each icon's own page (its theme)
       if (page === "home" || page === "quick" || page === "quickcal" || page === "quicklists" || page === "snapshot" || page === "lists") scripts.push("/Javascript/Quick Icon.js");
