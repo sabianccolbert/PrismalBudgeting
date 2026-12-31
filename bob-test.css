@@ -39,5 +39,9 @@ th, td { padding: 8px 6px; border-bottom: 1px solid #3a3b66; font-weight: 400; t
 thead th, tbody td { color: #ffffff; }
 tbody td { font-variant-numeric: tabular-nums; }
 tfoot td { border: 0; color: #b4b6d0; font-size: 13px; overflow-wrap: anywhere; }
+/* A small phone zoomed in: the three columns fit by breaking a long word */
+@media (max-width: 280px) {
+  th, td { padding: 8px 3px; font-size: 13px; overflow-wrap: anywhere; }
+}
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 .small { font-size: 14px; }
