@@ -2150,8 +2150,8 @@ function whenChangesSaved(maxMs) {
 }
 
 // The changes made here since the server last had everything, oldest first: { logType, change, undo, undoable (it has a
-// step in Undo), tries, mark (its Change Logs row's, logMark) }, and the revision they were made on. null once something
-// else isn't saved either, like a change that can't be made again (makeChangesAgain).
+// step in Undo), tries, mark (its Change Logs row's, logMark), record (that row's record's id, or "") }, and the revision
+// they were made on. null once something else isn't saved either, like a change that can't be made again (makeChangesAgain).
 let unsavedChanges = [];
 let unsavedSince = null;
 const CHANGE_TRIES = 3; // How many times one change is made in all, when others keep saving first
@@ -2231,7 +2231,7 @@ async function processBudgetAction(logType, change, options = null, requestedAt 
   // (The window that asked for it closes now, without waiting for the server to have it: BudgetUI.submit)
   if (asker) BudgetUI.changeMade(asker, !!notFound || result.ok === false);
   finishChangeLog(record); // (Saved with the rest, just below)
-  const item = changedTables.size > 0 ? { logType, change, undo: options, undoable, tries, mark: logMark(logsData[1]) } : null;
+  const item = changedTables.size > 0 ? { logType, change, undo: options, undoable, tries, mark: logMark(logsData[1]), record: logRecord(logsData[1])?.id || "" } : null;
   if (item && unsavedChanges) unsavedChanges = options?.again ? [...unsavedChanges, item] : null;
   let saved = await saveChanges(true);
   if (budgetConflict) {
@@ -2252,18 +2252,24 @@ async function processBudgetAction(logType, change, options = null, requestedAt 
 // itself; any other that couldn't be made says so here.
 async function makeChangesAgain(mine = null) {
   const items = unsavedChanges;
-  const rowsLike = (mark) => logsData.slice(1).filter(row => logMark(row) === mark).length;
+  // (Two devices of one account can make the same change in the same minute, like scanning the same food: the id of what
+  // each row's change did tells them apart. A row that doesn't keep that anymore goes by the rest of it.)
+  const rowsLike = ({ mark, record }) => logsData.slice(1).filter((row) => {
+    if (logMark(row) !== mark) return false;
+    const its = logRecord(row)?.id;
+    return !its || !record || its === record;
+  }).length;
   // (Refused whole, that is: parts of a save that went in, a table at a time, would be there twice)
   // (None at all: what waited was only the day's update, worked out as the page opened, and the newest budget has it)
   const none = !!items && !items.length;
   const whole = none || (!!items && dataRevision === unsavedSince && !unsavableTables.has("logs") && items.every(item => item.tries < CHANGE_TRIES));
-  const here = whole ? items.map(item => rowsLike(item.mark)) : [];
+  const here = whole ? items.map(rowsLike) : [];
   if (!whole || !(await takeNewestBudget())) {
     if (none) reloadForNewerBudget(null);
     else reloadForNewerBudget();
     return null;
   }
-  const left = items.filter((item, i) => rowsLike(item.mark) < here[i]);
+  const left = items.filter((item, i) => rowsLike(item) < here[i]);
   left.filter(item => item.undoable).forEach(() => dropHistoryStep("undo"));
   notifyBudgetChanged();
   const redone = new Map();
@@ -7007,7 +7013,8 @@ function backupPlans(backup) {
     for (const [part, name, noun, keyOf] of lists) {
       const mine = kitchenData[part];
       if (theirs[part].length === 0) continue;
-      const count = (choice) => mergeKeyed(numbered(mine, keyOf), numbered(theirs[part], keyOf), choice);
+      // (A recipe or a meal read back from a save has its parts in another order)
+      const count = (choice) => mergeKeyed(numbered(mine, keyOf), numbered(theirs[part], keyOf), choice, (a, b) => sortedKeysJson(a) === sortedKeysJson(b));
       const counted = (list) => (part === "pantry" ? list.filter(row => String(row[0]).trim() !== "-") : list).length;
       plan(part, name, noun, counted(mine), counted(theirs[part]), count(null).clashes, (choice) => {
         kitchenData[part] = JSON.parse(JSON.stringify(count(choice).items));

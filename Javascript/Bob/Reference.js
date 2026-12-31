@@ -627,6 +627,7 @@ export const SITE = freeze([
     parts: [
       { id: "pantry", name: "The Pantry", names: ["pantry", "food i have", "whats in the pantry", "low at", "expiration"], says: "The food you have on hand. Tap one to change how much there is, when it runs low, or the day it expires.", at: "#pantryCard:has(#pantryToggle[aria-expanded=\"true\"])", open: ["#pantryToggle"] },
       { id: "add-food", name: "+ Food", names: ["add a food", "add food", "new pantry item", "add to the pantry"], says: "Adds a food to the Pantry. Only its name has to be filled in.", at: ["#pantryToolbar button", "+ Food"], open: ["#pantryToggle"] },
+      { id: "scan", name: "Scan", names: ["scan", "scan button", "barcode scanner", "barcodes", "camera"], says: "Adds groceries to the Pantry by their barcodes, one after another, with your camera.", at: ["#pantryToolbar button", "Scan"], open: ["#pantryToggle"] },
       { id: "recipes", name: "Recipes", names: ["recipes", "a recipe", "my recipes"], says: "Your recipes. Tap one to open it, or the + at its right to put it on your calendar as a meal.", at: "#recipesCard:has(#recipesToggle[aria-expanded=\"true\"])", open: ["#recipesToggle"] },
       { id: "new-recipe", name: "New Recipe", names: ["new recipe", "add a recipe"], says: "Adds a recipe: its title, its foods, and its notes.", at: ["#recipesToolbar button", "New Recipe"], open: ["#recipesToggle"] },
       { id: "find-recipe", name: "Search recipes", names: ["search recipes", "find a recipe"], says: "Finds your recipes by title.", at: "input.recipeSearchBox", open: ["#recipesToggle"] },
@@ -638,6 +639,12 @@ export const SITE = freeze([
       { id: "stock-pantry", name: "Keep track of the food you have", names: ["add food to the pantry", "keep track of my food", "set when a food runs low", "add an expiration date"], read: "how-add-meal", steps: [
         { part: "pantry", says: "Tap Pantry to open it." }, { part: "add-food", says: "Tap + Food, and type its name. Low At puts it on the Shopping list once it runs low." },
       ] },
+      { id: "scan-groceries", name: "Scan groceries into the Pantry", names: ["scan my groceries", "scan a barcode", "use the barcode scanner", "add food with the camera", "add groceries by barcode", "scan food into the pantry"], read: "barcodes", steps: [
+        { part: "pantry", says: "Tap Pantry to open it." }, { part: "scan", says: "Tap Scan, and hold each barcode in front of the camera, one after another. A new one asks which food it is, once." },
+      ] },
+      { id: "food-barcodes", name: "Give a food its barcodes", names: ["add a barcode to a food", "change a food's barcode", "two barcodes for one food", "the wrong food comes up for a barcode", "take a barcode off a food"], read: "barcodes", steps: [
+        { part: "foods", says: "Tap Your Foods to open it, then tap the food. Its barcodes are there, each with how much is in one: type a number, or tap Scan It. Then tap Save." },
+      ] },
       { id: "label-food", name: "Tell two of the same food apart", names: ["label a food", "two brands of the same food", "name the brand of a food", "the number after a food", "the same food with two expiration dates"], read: "several-of-a-food", steps: [
         { part: "pantry", says: "Tap Pantry to open it, then tap the food. Its Label is a word of your own, like the brand or the size. Then tap Save." },
       ] },
@@ -648,7 +655,7 @@ export const SITE = freeze([
         { part: "recipes", says: "Tap the + at the recipe's right, and pick its day." },
       ] },
     ],
-    tour: ["pantry", "add-food", "recipes", "new-recipe", "foods", "settings", "help"],
+    tour: ["pantry", "add-food", "scan", "recipes", "new-recipe", "foods", "settings", "help"],
   },
   {
     guide: "Using Lists", page: "lists", name: "Lists", names: ["lists", "shopping list", "grocery list", "to do list"], read: "lists",

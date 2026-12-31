@@ -21,6 +21,7 @@ window.Scan = (() => {
   const AWAY_LOOKS = 4;         // and in this many pictures, so a slow phone never counts one twice
   const IDLE_MS = 120000;       // With no code this long, the camera rests
   const TOGETHER_MS = 1500;     // Scans go in the Pantry at most this often: the ones in between go in together
+  const SHOWN_FIRST_MS = 40;    // and never before the list has shown them (a full Kitchen takes a moment to change)
   const SQUARE = /^(DataMatrix|QRCode|DataBar)/; // The kinds of code that check themselves
 
   const el = (tag, className = "", text = "") => BudgetUI.element(tag, className, text);
@@ -359,6 +360,8 @@ window.Scan = (() => {
 
   // The window that scans. Everything it takes is saved as it goes, so closing it is all there is to finishing.
   function open(origin) {
+    // (Someone who can only look at the budget isn't asked for their camera)
+    if (budgetViewOnly()) return BudgetUI.showToast(VIEW_ONLY_WORDS, true);
     let view = null;
     const made = [];    // The Pantry rows these scans made (Kitchen.js scanned)
     // The list's lines: { code, name, label, unit, wants: { count, each (how much is in one), expires (MM/DD/YYYY, or "") }, has
@@ -420,12 +423,16 @@ window.Scan = (() => {
         const inTurn = (task) => (turn = turn.then(task, task));
         let timer = 0, lastAt = -TOGETHER_MS;
         function keep() {
-          timer ||= setTimeout(keepNow, Math.max(0, lastAt + TOGETHER_MS - performance.now()));
+          timer ||= setTimeout(keepNow, Math.max(SHOWN_FIRST_MS, lastAt + TOGETHER_MS - performance.now()));
         }
         function keepNow() {
           clearTimeout(timer);
           timer = 0;
-          inTurn(() => putAway(lines.filter(isDue)));
+          inTurn(() => {
+            // (Only here, with nothing on its way: a line taken back to none while its scan is saved still has that to undo)
+            for (const line of lines.filter(({ wants, has }) => wants.count === 0 && has.count === 0)) lines.splice(lines.indexOf(line), 1);
+            return putAway(lines.filter(isDue));
+          });
         }
         const same = (a, b) => a.each === b.each && a.expires === b.expires;
         const isDue = ({ wants, has }) => wants.count !== has.count || (wants.count > 0 && !same(wants, has));
@@ -575,16 +582,14 @@ window.Scan = (() => {
           return line;
         }
 
-        // A line as it is now. One with none left goes, once the Pantry has none of it either.
+        // A line as it is now. One with none left isn't shown.
         function show(line) {
-          const { wants, has, unit, together } = line;
+          const { wants, unit, together } = line;
           if (wants.count === 0) {
             if (line.el.contains(document.activeElement)) panel.panel.focus({ preventScroll: true });
             line.more(false);
             line.el.remove();
-            if (has.count === 0 && lines.includes(line)) lines.splice(lines.indexOf(line), 1);
           } else {
-            if (!lines.includes(line)) lines.push(line);
             if (!line.el.isConnected) list.prepend(line.el);
             const name = wordsOf(line);
             line.title.textContent = name;
