@@ -328,9 +328,10 @@ window.Scan = (() => {
   const dayText = (day) => (day ? formatToMMDDYYYY(day) : "");
 
   // A box to type a number in, for when there's no camera (and for a scanner that types it, then Enter). onCode hears what
-  // Barcodes.typed gives, and gives back words when it can't take one; what's wrong shows under it.
-  function numberBox(label, onCode) {
-    const field = BudgetUI.textField({ label, placeholder: "The number under the stripes", maxLength: 200 });
+  // Barcodes.typed gives, and gives back words when it can't take one; what's wrong shows under it. hint: the words in the
+  // empty box.
+  function numberBox(label, onCode, hint = "The number under the stripes") {
+    const field = BudgetUI.textField({ label, placeholder: hint, maxLength: 200 });
     const box = own(field.input);
     box.inputMode = "numeric";
     const wrong = el("p", "panelHint scanWrong");
@@ -765,7 +766,7 @@ window.Scan = (() => {
       showCamera(false);
     };
     const view = camera({ onCode: scannedOne });
-    const typed = numberBox("New barcode", add);
+    const typed = numberBox("New barcode", add, "Its number");
     const look = button("Scan It", "", () => showCamera(view.el.hidden));
     typed.box.parentElement.append(look);
     view.el.hidden = true;
