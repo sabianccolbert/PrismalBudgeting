@@ -119,7 +119,7 @@
     "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
-    "/Javascript/Quick Lists.js": "c6765d9b76",
+    "/Javascript/Quick Lists.js": "63eb06ed1d",
     "/Javascript/Recipes Page.js": "8cd2400e0a",
     "/Javascript/Scan.js": "b5d3aea1e9",
     "/Javascript/Scan/Worker.js": "d814b4b955",
