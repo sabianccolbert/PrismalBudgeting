@@ -23,7 +23,8 @@ window.Scan = (() => {
   const TELL_LIMIT_MS = 1500;   // and to do what it's told, before it's on anyway
   const STRIPES_TWICE = 2;      // Stripes have to read the same this many times (square codes check themselves)
   const AWAY_MS = 1200;         // A code counts again once it's been out of sight this long,
-  const AWAY_LOOKS = 5;         // and in this many pictures, more than there are ways to look, so one missed never counts twice
+  const AWAY_LOOKS = 7;         // and in this many pictures: there can be six ways to look (picture), and what only one of them
+                                // reads doesn't count again while it's held still
   const HINT_MS = 8000;         // With no code this long, the picture says what to try
   const IDLE_MS = 120000;       // With no code this long, the camera rests
   const TOGETHER_MS = 1500;     // Scans go in the Pantry at most this often: the ones in between go in together
@@ -200,11 +201,10 @@ window.Scan = (() => {
     const canvas = document.createElement("canvas");
     let turn = 0;           // Which start this is: what an earlier one was waiting for is dropped
     let stream = null, reader = null, wake = null;
-    let wanted = false;     // Started, and not stopped (a page that's hidden lets go of the camera until it's back)
     let resting = false;
-    let asleep = false;     // Let go of because the page is hidden
+    let asleep = false;     // Let go of because the page is hidden, until it's back
     let lastRead = 0, flash = 0;
-    let lenses = [];        // The cameras on the back, once it's allowed: [{ id, label, focuses }]
+    let lenses = [];        // The cameras on the back, once it's allowed: [{ id, label }]
     let lens = "";          // The one that's on (its label)
     let closer = CLOSER[0], cut = 1; // How much larger things are shown, and how much of that is cut from the picture here
     const hold = steady(box, () => frame());
@@ -291,17 +291,27 @@ window.Scan = (() => {
     // The camera to scan with, on: the one picked before, the likeliest, or the first that can focus. MINE: this start.
     async function openBest(mine) {
       const back = { facingMode: { ideal: "environment" } }, known = lenses.find(one => one.label === kept().label);
-      if (known) return ask({ deviceId: { exact: known.id } });
+      // (Just let go of, some take a moment before the next can be on)
+      const only = async ({ id }) => {
+        const its = { deviceId: { exact: id } };
+        try {
+          return await ask(its);
+        } catch (error) {
+          if (whyNot(error) === "refused") throw error;
+          await new Promise(resolve => setTimeout(resolve, 400));
+          if (mine !== turn) throw error;
+        }
+        return ask(its).catch(() => ask(back));
+      };
+      if (known) return only(known);
       let got = await ask(back);
       const now = () => got.getVideoTracks()[0];
       if (mine !== turn) return got;
       lenses = await backLenses();
       // (A phone has one on at a time, so each is let go of before the next)
       const change = async (to) => {
-        const its = { deviceId: { exact: to.id } };
         now().stop();
-        // (Some take a moment to let go)
-        got = await ask(its).catch(() => new Promise(resolve => setTimeout(resolve, 400)).then(() => ask(its))).catch(() => ask(back));
+        got = await only(to);
       };
       const picked = lenses.find(one => one.label === kept().label), first = picked || likeliest();
       if (mine === turn && first && first.label !== now().label) await change(first);
@@ -368,7 +378,6 @@ window.Scan = (() => {
     async function start() {
       letGo();
       const mine = turn;
-      wanted = true;
       asleep = false;
       seen = new Map();
       document.addEventListener("visibilitychange", shown);
@@ -424,7 +433,7 @@ window.Scan = (() => {
     }
 
     function stop() {
-      wanted = asleep = false;
+      asleep = false;
       document.removeEventListener("visibilitychange", shown);
       clearTimeout(flash);
       letGo();

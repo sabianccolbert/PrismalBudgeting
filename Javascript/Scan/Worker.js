@@ -123,6 +123,8 @@ const SHORT = [
   [/^(\d{5})0000([5-9])$/, ([, start, end]) => start + end]
 ];
 const LAST = ["BBBAAA", "BBABAA", "BBAABA", "BBAAAB", "BABBAA", "BAABBA", "BAAABB", "BABABA", "BABAAB", "BAABAB"];
+// (Out of focus, these look alike, their stripes only wider: a run of 7s and 8s can be read as 1s and 2s, all together)
+const TWIN = { 1: 7, 7: 1, 2: 8, 8: 2 };
 const EACH = 4;   // Places looked at in each stripe's width,
 const EDGE = 5;   // and this many stripes past each end
 const NEAR = [-4, -3, -2, -1, 0, 1, 2, 3, 4];       // How far from its spot a digit may be, in places (a can bends the stripes, a bag wrinkles them)
@@ -140,20 +142,30 @@ function waysOf(number, kind) {
   return SHORT.map(([shape, digits]) => [shape.exec(all.slice(2, 12)), digits]).filter(([its]) => its).map(([its, digits]) => ({ left: digits(its), right: "", sets }));
 }
 
-// A way's stripes, light (0) and dark (1), and its digits: { at (its first stripe), bits, others (every other digit that
-// could be there: left of the middle, drawn either way) }
+// A way's stripes, light (0) and dark (1), and its digits: { at (its first stripe), bits, others (what else could be there,
+// each with the three stripes before and after it) }. Those are every other digit (left of the middle, drawn either way),
+// and its twin beside its neighbors' twins
 function stripesOf({ left, right, sets }) {
   const spots = [];
-  let bits = "101";
+  let bits = "101", twins = "101";
   const add = (digit, set) => {
     const its = SETS[set][digit], all = set === "C" ? SETS.C : [...SETS.A, ...SETS.B];
-    spots.push({ at: bits.length, bits: its, others: all.filter(one => one !== its) });
+    spots.push({ at: bits.length, bits: its, twin: digit in TWIN && SETS[set][TWIN[digit]], others: all.filter(one => one !== its) });
     bits += its;
+    twins += SETS[set][TWIN[digit] || digit];
   };
+  const both = (more) => { bits += more; twins += more; };
   [...left].forEach((digit, at) => add(digit, sets[at]));
-  bits += right ? "01010" : "010101";
+  both(right ? "01010" : "010101");
   [...right].forEach(digit => add(digit, "C"));
-  return { bits: right ? `${bits}101` : bits, spots };
+  if (right) both("101");
+  for (const spot of spots) {
+    const before = (from) => from.slice(spot.at - 3, spot.at), after = (from) => from.slice(spot.at + 7, spot.at + 10);
+    spot.bits = before(bits) + spot.bits + after(bits);
+    spot.others = spot.others.map(one => before(bits) + one + after(bits));
+    if (spot.twin) for (const [one, next] of [[bits, twins], [twins, bits], [twins, twins]]) spot.others.push(before(one) + spot.twin + after(next));
+  }
+  return { bits, spots };
 }
 
 // Stripes as a lens out of focus shows them, at EACH places a stripe: every point becomes a disc
@@ -207,14 +219,14 @@ function agrees(picture, { text, format, position }) {
 function shows(picture, position, { bits, spots }) {
   const half = bits.length / 2, line = darkness(picture, position, bits.length);
   const drawings = new Map();
-  // A digit's stripes in a spot, with a stripe and a half of what was read on each side of it
-  function drawing(at, digit, blur) {
-    const key = `${at} ${digit} ${blur}`;
-    if (!drawings.has(key)) drawings.set(key, blurred(bits.slice(at - 3, at) + digit + bits.slice(at + 7, at + 10), blur).slice(1.5 * EACH, -1.5 * EACH));
+  // (A digit is drawn with a stripe and a half of what's on each side of it)
+  function drawing(digit, blur) {
+    const key = `${digit} ${blur}`;
+    if (!drawings.has(key)) drawings.set(key, blurred(digit, blur).slice(1.5 * EACH, -1.5 * EACH));
     return drawings.get(key);
   }
   function miss(spot, digit, blur, bend) {
-    const drawn = drawing(spot.at, digit, blur), off = bend * (1 - ((spot.at + 3.5 - half) / half) ** 2);
+    const drawn = drawing(digit, blur), off = bend * (1 - ((spot.at + 3.5 - half) / half) ** 2);
     const start = Math.round((EDGE + spot.at - 1.5 + off) * EACH);
     return Math.min(...NEAR.map(by => unlike(line, start + by, drawn)));
   }
@@ -224,7 +236,7 @@ function shows(picture, position, { bits, spots }) {
   const bend = least(BENDS, one => all(1.4, one)), blur = least(BLURS, one => all(one, bend));
   return spots.every((spot) => {
     const its = miss(spot, spot.bits, blur, bend);
-    return spot.others.every(digit => miss(spot, digit, blur, bend) > its);
+    return spot.others.every(digit => digit === spot.bits || miss(spot, digit, blur, bend) > its);
   });
 }
 
