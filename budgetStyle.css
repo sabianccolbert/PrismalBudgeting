@@ -406,7 +406,8 @@ html:not(.noJs) #transitionContainer:has(#dataStatus:not([hidden]) .loading) :is
 /* Where the dates break onto two lines (so a row is two lines tall anyway), a long title uses its second line before
    it's cut short */
 @media (max-width: 699px) {
-  .recurringTable .clipText:not(.isOpen) {
+  .recurringTable .clipText:not(.isOpen),
+  .pantryTable .clipText:not(.isOpen) {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -8412,11 +8413,13 @@ button.kitchenToggle:focus-visible {
   outline-offset: -2px;
 }
 
+/* (On a narrow phone, a long count takes two lines, never the title) */
 .kitchenCardTitle {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
 }
 
 .kitchenCount {
+  text-align: right;
   font-size: 0.8em;
   font-weight: normal;
   color: var(--TEXT_DIM);
@@ -8492,7 +8495,7 @@ button.kitchenToggle:focus-visible {
 /* What tells a food from another with its name (a brand, a size, or a number): small, so it isn't read as part of the name */
 .foodLabel {
   margin-left: 0.25em;
-  font-size: 0.75em;
+  font-size: max(0.75em, 9px);
   font-weight: normal;
   color: var(--TEXT_DIM);
 }
@@ -8595,6 +8598,35 @@ button.kitchenToggle:focus-visible {
 .pantryTable .unitCell,
 .foodsTable .unitCell {
   white-space: nowrap;
+}
+
+/* On a phone, a long unit takes a second line, and the food's name keeps room for a few letters however long the rest is */
+@media (max-width: 699px) {
+  .pantryTable .unitCell,
+  .foodsTable .unitCell {
+    max-width: 5.5em;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .pantryTable td.titleCell,
+  .foodsTable td.titleCell {
+    min-width: 5em;
+  }
+}
+
+@media (max-width: 359px) {
+  .pantryTable .shopCell {
+    width: 2.6em;
+  }
+
+  .dataTable.pantryTable input.lowAtBox {
+    width: 2.3em;
+  }
+
+  .pantryTable td.titleCell {
+    min-width: 4.3em;
+  }
 }
 
 .dataTable.pantryTable tr:is(.isShopping, .isShort) td {
