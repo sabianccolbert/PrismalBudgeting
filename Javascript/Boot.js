@@ -175,7 +175,7 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "f696622e86",
+    "/budgetStyle.css": "436507ceb6",
     "/classic.css": "c930f06d1b",
     "/stylesheet.css": "a1fec524b3",
     "/themes.css": "74b5299476",

@@ -1345,6 +1345,22 @@ main.policyText h4 { margin: 20px 0 6px; color: var(--bright); font-size: 17px; 
 .guide pre code { border: 0; background: none; }
 .guide :is(th, td) { padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
 .guide th { color: var(--soft); font-size: 13px; }
+/* (A column is as wide as its longest word, so none breaks in its middle. On a phone only the addresses do, so the whole
+   table is on the screen.) */
+.guide :is(th, td) { overflow-wrap: break-word; }
+@media (max-width: 760px) {
+  .guide table { font-size: 13px; }
+  .guide :is(th, td) { padding-inline: 5px; }
+  .guide td code { overflow-wrap: anywhere; }
+}
+/* The pages' table, four columns: on a phone, what a page is for goes under the rest, across the screen */
+@media (max-width: 560px) {
+  .guide table:has(th:nth-child(4):last-child), .guide table:has(th:nth-child(4):last-child) :is(thead, tbody) { display: block; }
+  .guide table:has(th:nth-child(4):last-child) tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .guide table:has(th:nth-child(4):last-child) :is(th, td) { padding-block: 2px; border: 0; }
+  .guide table:has(th:nth-child(4):last-child) td:first-child { color: var(--bright); font-weight: 700; }
+  .guide table:has(th:nth-child(4):last-child) :is(th, td):nth-child(4) { grid-column: 1 / -1; }
+}
 @media (max-width: 560px) {
   #transitionContainer > header.pageBar:has(.stacked) { flex-wrap: wrap; }
   header.pageBar:has(.stacked) .brand { flex: 1 1 230px; }

@@ -477,7 +477,7 @@ html:not(.noJs) #transitionContainer:has(#dataStatus:not([hidden]) .loading) :is
   max-width: 9em;
   font-size: 0.85em;
   opacity: 0.85;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* (A long name breaks, but the column is as wide as a word like Windows) */
 }
 
 .dataTable .aliasBox.detailsBox {
