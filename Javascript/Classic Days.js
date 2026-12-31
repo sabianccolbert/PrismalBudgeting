@@ -628,9 +628,8 @@ function guestDayCell(day, near, step) {
   if (table && !(near && near.closest('table') === guests)) {
     const card = table.closest('.budgetCard') || table.parentElement;
     if (guests.parentElement !== card) card.appendChild(guests);
-    const days = [...table.querySelectorAll('td')].filter(td => dayTime(td) !== null);
-    const edge = days.reduce((best, td) => (!best || (step > 0 ? dayTime(td) > dayTime(best) : dayTime(td) < dayTime(best)) ? td : best), null);
-    if (edge) placeGuestRow(guests, edge.closest('tr'), table);
+    guests.step = step;
+    placeGuestRow(guests);
   }
   const td = guests.rows[0].cells[day.date.getDay()];
   fillGuestDay(td, day);
@@ -646,8 +645,17 @@ function drawDay(td, date, text) {
   if (window.Fractals) window.Fractals.renderDay(td, date);
 }
 
-// The guest row laid over one of a table's rows, its days right over that row's
-function placeGuestRow(guests, row, table) {
+// The guest row laid over the row of the page's table that its days end in (guests.step: 1 the row they end in, -1 the one
+// they start in), its days right over that row's. It stays on the page, unseen, once its day closes, so it's laid again
+// when the screen changes size, and its width goes by its card's: a phone turned upright never has a row on it as wide as
+// the phone was on its side, which would zoom the page out to fit it.
+function placeGuestRow(guests) {
+  const table = pageDayTable();
+  if (!table || !guests.offsetParent) return; // (Nothing to measure while the calendar isn't showing)
+  const days = [...table.querySelectorAll('td')].filter(td => dayTime(td) !== null);
+  const edge = days.reduce((best, td) => (!best || (guests.step > 0 ? dayTime(td) > dayTime(best) : dayTime(td) < dayTime(best)) ? td : best), null);
+  if (!edge) return;
+  const row = edge.closest('tr');
   guests.style.left = '0px';
   guests.style.top = '0px';
   const origin = guests.getBoundingClientRect();
@@ -656,7 +664,7 @@ function placeGuestRow(guests, row, table) {
   const spacing = parseFloat(getComputedStyle(guests).borderSpacing) || 0;
   guests.style.left = `${across.left - origin.left}px`;
   guests.style.top = `${to.top - spacing - origin.top}px`;
-  guests.style.width = `${across.width}px`;
+  guests.style.width = `calc(100% - ${guests.offsetParent.clientWidth - across.width}px)`;
   guests.style.height = `${to.height + 2 * spacing}px`;
 }
 
@@ -934,9 +942,11 @@ const refitZoomedDay = () => {
 // pinch-zooming the page moves and zooms it with the page instead; so does a height change alone, which a phone's
 // browser makes as its toolbar slides away while the page scrolls.)
 window.addEventListener('resize', () => {
-  if (!activeEditCell) return;
   const width = document.documentElement.clientWidth || window.innerWidth;
-  if (zoomAnchor && Math.abs(zoomAnchor.layoutWidth - width) < 1) return;
+  const sameWidth = !!activeEditCell && !!zoomAnchor && Math.abs(zoomAnchor.layoutWidth - width) < 1;
+  const guests = sameWidth ? null : document.querySelector('table.guestDays');
+  if (guests) placeGuestRow(guests);
+  if (!activeEditCell || sameWidth) return;
   zoomAnchor = null;
   refitZoomedDay();
 });
