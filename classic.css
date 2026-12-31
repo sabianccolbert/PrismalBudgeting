@@ -3497,6 +3497,15 @@ html:is([data-theme], .customTheme) .budgetButton.homeQuick .buttonIcon {
   filter: var(--PRIMARY_ICON, brightness(0) invert(1)) !important;
 }
 
+/* Over the camera's picture, the buttons aren't see-through: what's behind them can be any color */
+.scanNote .budgetButton {
+  background: var(--GLOW_FILL), var(--RECOMMENDED_FILL), var(--HOVER_GRADIENT);
+}
+
+.scanTools .budgetButton {
+  background: linear-gradient(var(--GLASS_BUTTON), var(--GLASS_BUTTON)), var(--HOVER_GRADIENT);
+}
+
 /* Search's results after today: tinted with the theme's glow */
 html:is([data-theme], .customTheme) .searchTable tr.searchComing td {
   background: rgba(var(--GLOW_RGB), 0.18);
