@@ -6993,6 +6993,7 @@ function backupPlans(backup) {
       const gone = new Map([...recipePool].filter(([id]) => !kept.has(id)));
       kitchenData.meals = kitchenData.meals.map(meal => mealOnItsOwn(meal, gone));
       if (theirs.usedThrough > kitchenData.usedThrough) kitchenData.usedThrough = theirs.usedThrough;
+      if (theirs.askedThrough > kitchenData.askedThrough) kitchenData.askedThrough = theirs.askedThrough;
     };
     // (A list can have a thing twice, like a food in the Pantry: each one's key counts which of its kind it is, so two
     // alike stay two, and pair up with the other side's two)
@@ -7258,7 +7259,8 @@ function saveHolidays(fields) {
 //            recipe as it is now) or its own title, foods, and notes, waiting (the Quick Calendar entry it came from), and
 //            took (what it took from the Pantry once its day came: Kitchen.js foodsFollow) }]: the Meals fractal's
 //            entries, with days as YYYY-MM-DD like the calendar's (Fractals.js)
-//   color:   the Meals fractal's color; usedThrough: the last day (YYYY-MM-DD) whose meals came out of the Pantry
+//   color:   the Meals fractal's color; usedThrough: the last day (YYYY-MM-DD) whose meals came out of the Pantry;
+//            askedThrough: the last one Home asked about, and was told, what its meals used
 //   lists:   the Lists page's (Lists.js): { groups: [{ id, name, lists: [{ id, name, items: [{ id, title, day (YYYY-MM-DD:
 //            when it's for, or ""), reminder (days before its day, or null), repeat ({ count, unit }: it comes back on the
 //            list that often, its day moving on when it's checked and removed; or null), checked (true once it's checked
@@ -7291,7 +7293,7 @@ const LIST_REPEAT_UNITS = ["days", "weeks", "months"];
 
 // No kitchen yet
 function emptyKitchen() {
-  return { version: KITCHEN_VERSION, pantry: [], foods: [], recipes: [], meals: [], color: MEALS_COLOR, usedThrough: "", lists: emptyLists() };
+  return { version: KITCHEN_VERSION, pantry: [], foods: [], recipes: [], meals: [], color: MEALS_COLOR, usedThrough: "", askedThrough: "", lists: emptyLists() };
 }
 
 // The Lists page with nothing on it: the Shopping group, with its Shopping list
@@ -7558,6 +7560,7 @@ function normalizeApiKitchen(stored) {
   const color = String(stored.color ?? "").toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(color)) kitchen.color = color;
   kitchen.usedThrough = kitchenDay(stored.usedThrough);
+  kitchen.askedThrough = kitchenDay(stored.askedThrough);
   kitchen.lists = normalizeLists(stored.lists);
   return kitchen;
 }
@@ -10106,26 +10109,29 @@ function takeKitchenBack(changes, lists, work) {
   const before = new Map((kitchenData?.recipes || []).map(recipe => [recipe.id, recipe]));
   const parts = new Set(lists.map(change => change.table));
   const counted = kitchenData && window.Kitchen && !parts.has("pantry") && (parts.has("meals") || parts.has("recipes")) ? window.Kitchen.countMeals() : null;
+  // (A change that left the Pantry as it was only had foods go from one meal to another. With its meals just as it left
+  // them, they go back to the ones that had them)
+  const traded = !!counted && !changes.some(change => change.table === "pantry" || change.table === "recipes") && !rowsDiffer(lists.find(change => change.table === "meals"), true);
   work();
   if (!kitchenData) return true;
   const kept = new Set(kitchenData.recipes.map(recipe => recipe.id));
   const gone = new Map([...before].filter(([id]) => !kept.has(id)));
   if (gone.size > 0) kitchenData.meals = kitchenData.meals.map(meal => mealOnItsOwn(meal, gone));
-  if (counted) window.Kitchen.foodsFollow(counted, { recipes: !parts.has("meals"), undone: true, moved: lists.length < changes.length });
+  if (counted) window.Kitchen.foodsFollow(counted, { recipes: !parts.has("meals"), undone: true, moved: lists.length < changes.length, traded });
   const follows = (meal) => [meal, ...Object.values(meal.own || {})].map(item => item.recipe).filter(Boolean);
   return kitchenData.meals.every(meal => follows(meal).every(id => kept.has(id)));
 }
 const RECIPE_GONE = "the recipe a meal of it follows was deleted since";
 
-// Which of a change's lists go back: all of them, or once the Pantry changed since, all but the Pantry when it only followed
-// the change's meals (or a recipe of theirs). Their foods follow them back by what each meal has now, the way In Bank
-// follows an entry. A change that only took meals' foods out has nothing else to go by, so its Pantry has to be as it was.
+// Which of a change's lists go back: all of them, or once the Pantry changed since (or what one of the change's meals took),
+// all but the Pantry when it only followed the change's meals (or a recipe of theirs). Their foods follow them back by what
+// each meal has now, the way In Bank follows an entry. A change that only took meals' foods out has nothing else to go by,
+// so its Pantry has to be as it was.
 function kitchenListsBack(changes) {
   const pantry = changes.find(change => change.table === "pantry");
-  if (!pantry || !window.Kitchen || !rowsChangeStale(pantry)) return changes;
   const meals = changes.find(change => change.table === "meals");
-  const keys = (rows) => JSON.stringify(rows.map(({ row }) => RECORD_ROWS.meals.key(row)).sort());
-  const follows = meals && (keys(meals.removed) !== keys(meals.added) || changes.some(change => change.table === "recipes"));
+  if (!pantry || !window.Kitchen || (!rowsChangeStale(pantry) && !(meals && tookSince(meals)))) return changes;
+  const follows = meals && (!isWhatMealsTook(meals) || changes.some(change => change.table === "recipes"));
   return follows ? changes.filter(change => change !== pantry) : changes;
 }
 
@@ -12000,9 +12006,40 @@ function invertRowsChange(change) {
   return { table: change.table, removed: change.added, added: change.removed, order: change.order ? { before: change.order.after, after: change.order.before } : null };
 }
 
-// Has its list changed since (so putting back what was there before would erase something)?
+// What a meal took from the Pantry, by the day (a repeating one's), or "" (one that happens once)
+const tookDays = (meal) => (!meal || !meal.took ? {} : meal.repeat ? meal.took : { "": meal.took });
+
+// Is a change to what meals took from the Pantry: its rows the same meals before and after, or one of them the same but for
+// what it took (a repeating meal's passed days can become meals of their own in the same change)?
+function isWhatMealsTook(change) {
+  if (change.table !== "meals") return false;
+  const { key } = RECORD_ROWS.meals;
+  const keys = (rows) => JSON.stringify(rows.map(({ row }) => key(row)).sort());
+  if (!change.order && keys(change.removed) === keys(change.added)) return true;
+  const were = new Map(change.removed.map(({ row }) => [key(row), tookDays(row)]));
+  return change.added.some(({ row }) => Object.entries(tookDays(row)).some(([day, took]) => {
+    const old = (were.get(key(row)) || {})[day];
+    return !!old && JSON.stringify(old) !== JSON.stringify(took);
+  }));
+}
+
+// Has what one of a change's meals took from the Pantry changed since, like by saying what it used? (One too old to keep what
+// it took hasn't.)
+function tookSince(change) {
+  const byId = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
+  return change.added.some(({ row }) => Object.entries(tookDays(byId.get(row.id))).some(([day, took]) => JSON.stringify(took) !== JSON.stringify(tookDays(row)[day])));
+}
+
+// Has its list changed since (so putting back what was there before would erase something)? A change to what meals took goes
+// by that too: what one of them took since would be lost, and the Pantry left wrong.
 function rowsChangeStale(change) {
-  const spec = RECORD_ROWS[change.table];
+  return rowsDiffer(change, isWhatMealsTook(change));
+}
+
+// Are the rows a change left not all there anymore (whole: to the last thing, with what the meals took)?
+function rowsDiffer(change, whole) {
+  const list = RECORD_ROWS[change.table];
+  const spec = whole ? { ...list, key: list.whole } : list;
   const keys = spec.get().slice(spec.headerRows).map(spec.key);
   if (change.order && JSON.stringify(keys) !== JSON.stringify(change.order.after)) return true;
   const counts = new Map();

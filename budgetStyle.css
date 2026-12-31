@@ -8517,6 +8517,102 @@ button.kitchenToggle:focus-visible {
   flex-basis: 100%;
 }
 
+/* What Was Used?: each meal, its foods under it as rows to pick from (a switch with the food's name, how much was used, and
+   how much there was), with a line between one food and the next */
+.usedMeal {
+  padding: 0 0 0.9em;
+  border-bottom: 1px solid var(--PANEL_LINE);
+}
+
+.recipePick.usedMeal > .checkboxField span {
+  font-weight: bold;
+}
+
+.usedMeal.isOut > .checkboxField span {
+  opacity: 0.75;
+}
+
+.usedFoods {
+  margin: 0.6em 0 0;
+}
+
+.usedFoods[hidden] {
+  display: none;
+}
+
+.usedFood {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  padding: 0.5em 0;
+}
+
+.usedFood + .usedFood {
+  border-top: 1px dashed var(--PANEL_LINE);
+}
+
+.usedRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5em 6em;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.budgetPanel .usedRow .checkboxField {
+  margin: 0;
+}
+
+.usedRow.isOut .checkboxField span:not(.foodLabel, .usedExpires) {
+  color: var(--TEXT_DIM);
+}
+
+.usedExpires {
+  display: block;
+  font-size: max(0.75em, 11px);
+  font-weight: normal;
+  color: var(--TEXT_DIM);
+}
+
+.budgetPanel .usedRow input[type="text"] {
+  padding: 0.45em 0.55em;
+}
+
+.usedRow.isOut input[type="text"] {
+  opacity: 0.75;
+}
+
+.usedOf {
+  font-size: 0.88em;
+  text-align: left;
+  color: var(--TEXT_DIM);
+  overflow-wrap: anywhere;
+}
+
+/* Over the Pantry: the button for it, with why */
+.kitchenUsedNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em 0.8em;
+  margin: 0 0 0.7em;
+}
+
+.kitchenUsedNote .panelHint {
+  margin: 0;
+}
+
+.kitchenUsedNote .budgetButton {
+  margin: 0;
+}
+
+@media (max-width: 420px) {
+  .usedRow {
+    grid-template-columns: minmax(0, 1fr) 3.8em 4em;
+    gap: 0.35em;
+  }
+}
+
 /* How soon a food expires, under its day, and the note of them over the Pantry */
 .expiresSoon {
   display: block;
