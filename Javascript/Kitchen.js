@@ -777,7 +777,9 @@ window.Kitchen = (() => {
   // Each runs like any change to the budget (logged, saved, and drawn again), and can be undone with Home's Undo and the
   // Kitchen tab's (the same steps). Each resolves to { ok, message, ... }.
 
-  const run = (logType, label, work) => runBudgetAction(logType, work, { label, dates: [] });
+  // (again: one that gives the same on a newer copy of the budget, so it's made again there when another device saved
+  // first: Process Budget.js makeChangesAgain)
+  const run = (logType, label, work, again = false) => runBudgetAction(logType, work, { label, dates: [], again });
 
   // Everything in the kitchen has to fit in one part of the budget
   const tooBig = () => new TextEncoder().encode(JSON.stringify(kitchenData)).length > MAX_TABLE_BYTES;
@@ -1763,7 +1765,7 @@ window.Kitchen = (() => {
       formEntryRow[4] = `Days: ${which.map(ymd => showDay(createSafeMidnight(ymd, true))).join(", ")}`;
       formEntryRow[5] = pantry || "Just what came out of the Pantry";
       return { moved };
-    });
+    }, true);
   }
 
   // Once the budget's in (and on the day it changes), the meals that are due come out of the Pantry
