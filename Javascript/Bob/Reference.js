@@ -640,7 +640,10 @@ export const SITE = freeze([
         { part: "pantry", says: "Tap Pantry to open it." }, { part: "add-food", says: "Tap + Food, and type its name. Low At puts it on the Shopping list once it runs low." },
       ] },
       { id: "scan-groceries", name: "Scan groceries into the Pantry", names: ["scan my groceries", "scan a barcode", "use the barcode scanner", "add food with the camera", "add groceries by barcode", "scan food into the pantry"], read: "barcodes", steps: [
-        { part: "pantry", says: "Tap Pantry to open it." }, { part: "scan", says: "Tap Scan, and hold each barcode in front of the camera, one after another. A new one asks which food it is, once." },
+        { part: "pantry", says: "Tap Pantry to open it." }, { part: "scan", says: "Tap Scan, and hold each barcode 8 to 10 inches from the camera, one after another. A new one asks which food it is, once." },
+      ] },
+      { id: "scan-blurry", name: "When a barcode won't scan", names: ["the camera is blurry", "a barcode won't scan", "the scanner isn't reading", "scanning doesn't work", "change the scanner's camera"], read: "barcodes", steps: [
+        { part: "pantry", says: "Tap Pantry to open it." }, { part: "scan", says: "Tap Scan, and hold the barcode 8 to 10 inches away, until its stripes look sharp. Still blurry? Tap Next Camera, or change 3×. You can also type the number under the stripes." },
       ] },
       { id: "food-barcodes", name: "Give a food its barcodes", names: ["add a barcode to a food", "change a food's barcode", "two barcodes for one food", "the wrong food comes up for a barcode", "take a barcode off a food"], read: "barcodes", steps: [
         { part: "foods", says: "Tap Your Foods to open it, then tap the food. Its barcodes are there, each with how much is in one: type a number, or tap Scan It. Then tap Save." },

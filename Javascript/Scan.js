@@ -13,12 +13,17 @@ window.Scan = (() => {
   const WORKER = "/Javascript/Scan/Worker.js";
   const FILES = { reader: "/vendor/zxing/zxing-reader.min.js", engine: "/vendor/zxing/zxing-reader.wasm" };
   const LONGEST_SIDE = 1280;    // A picture is read at most this many pixels wide or tall
+  const SHARP = { width: { ideal: 3840 }, height: { ideal: 2160 } }; // Sharp enough for small stripes held well back
+  const CLOSER = [3, 1, 2];     // How much larger than life the picture can show things: most phones can't focus nearer than
+                                // about 8 inches, and this much larger, a barcode fills the picture from there
+  const LENS_KEY = "prismal_scan_lens"; // The camera and how much closer, as last picked on this device: { label, closer }
   const LOOK_EVERY_MS = 70;     // The least time from one picture to the next
   const LOOK_LIMIT_MS = 5000;   // A picture that takes longer than this is given up on
   const START_LIMIT_MS = 20000; // The camera (once it's allowed) and the reader have this long to start
   const STRIPES_TWICE = 2;      // Stripes have to read the same this many times (square codes check themselves)
   const AWAY_MS = 1200;         // A code counts again once it's been out of sight this long,
-  const AWAY_LOOKS = 4;         // and in this many pictures, so a slow phone never counts one twice
+  const AWAY_LOOKS = 5;         // and in this many pictures, more than there are ways to look, so one missed never counts twice
+  const HINT_MS = 8000;         // With no code this long, the picture says what to try
   const IDLE_MS = 120000;       // With no code this long, the camera rests
   const TOGETHER_MS = 1500;     // Scans go in the Pantry at most this often: the ones in between go in together
   const SHOWN_FIRST_MS = 40;    // and never before the list has shown them (a full Kitchen takes a moment to change)
@@ -64,9 +69,9 @@ window.Scan = (() => {
     worker.postMessage({ files: { reader: window.assetUrl(FILES.reader), engine: window.assetUrl(FILES.engine) } });
     return {
       ready,
-      look: ({ data, width, height }) => new Promise((done) => {
+      look: ({ data, width, height }, even) => new Promise((done) => {
         waiting = { id: ++last, done, timer: setTimeout(() => answer([]), LOOK_LIMIT_MS) };
-        worker.postMessage({ id: last, width, height, pixels: data.buffer }, [data.buffer]);
+        worker.postMessage({ id: last, width, height, pixels: data.buffer, even }, [data.buffer]);
       }),
       stop() {
         worker.terminate();
@@ -88,6 +93,79 @@ window.Scan = (() => {
   };
   const whyNot = (error) => ({ NotAllowedError: "refused", SecurityError: "refused", NotFoundError: "missing", OverconstrainedError: "missing", NotReadableError: "busy", AbortError: "busy" }[error && error.name] || "stopped");
 
+  // While the camera's on, its window stays the way it was opened when the phone is turned. A phone that can keep the page from
+  // turning is asked to (Android, from the Home Screen). On any other, the browser turns the page, so the window is turned
+  // back: it covers the screen, and scrolls by itself. The phone's keyboard turns whatever the page does, so while a box is
+  // typed in, the window goes along with the phone.
+  // start(), stop(), and turned(): how far the window is turned back, in degrees (0, 90, 180, or 270). onTurn: it changed.
+  function steady(box, onTurn) {
+    const TYPED = "textarea, input:not([type=checkbox], [type=radio], [type=button])";
+    const LEFT_MS = 400; // A box was left, maybe for a button: its tap is done before the window moves from under it
+    let panel = null, opened = 0, turned = 0, locked = false, later = 0;
+    // (Safari had only the first of these until iOS 16.4)
+    const angle = () => (typeof window.orientation === "number" ? window.orientation : screen.orientation ? screen.orientation.angle : 0);
+
+    function place() {
+      if (!panel) return;
+      const typing = panel.contains(document.activeElement) && document.activeElement.matches(TYPED);
+      const zoomed = window.visualViewport && window.visualViewport.scale > 1.01;
+      const next = typing || zoomed || panel.classList.contains("isUnder") ? 0 : (((angle() - opened) % 360) + 360) % 360;
+      const down = turned ? panel.scrollTop : Math.max(0, -panel.getBoundingClientRect().top);
+      const was = turned;
+      turned = next;
+      panel.classList.toggle("isHeld", turned !== 0);
+      if (turned) {
+        panel.dataset.held = turned;
+        if (!was) panel.scrollTop = down;
+      } else if (was) {
+        delete panel.dataset.held;
+        // (As far down it as it was)
+        if (typing) document.activeElement.scrollIntoView({ block: "center" });
+        else if (down) window.scrollBy(0, panel.getBoundingClientRect().top + down);
+      }
+      if (turned !== was) onTurn();
+    }
+    const soon = () => {
+      clearTimeout(later);
+      later = setTimeout(place, LEFT_MS);
+    };
+    const entered = ({ target }) => (target.matches(TYPED) ? place() : soon());
+
+    return {
+      turned: () => turned,
+      start() {
+        if (panel) return;
+        panel = box.closest(".budgetPanel.floating");
+        if (!panel) return;
+        opened = angle();
+        // (Most browsers say no, by a promise or right away)
+        try {
+          screen.orientation.lock(screen.orientation.type).then(() => {
+            locked = true;
+            if (!panel) screen.orientation.unlock();
+          }, () => {});
+        } catch {}
+        window.addEventListener("orientationchange", place);
+        window.addEventListener("resize", place);
+        document.addEventListener("focusin", entered);
+        document.addEventListener("focusout", soon);
+      },
+      stop() {
+        if (!panel) return;
+        window.removeEventListener("orientationchange", place);
+        window.removeEventListener("resize", place);
+        document.removeEventListener("focusin", entered);
+        document.removeEventListener("focusout", soon);
+        clearTimeout(later);
+        if (locked) screen.orientation.unlock();
+        locked = false;
+        opened = angle();
+        place();
+        panel = null;
+      }
+    };
+  }
+
   // The camera's picture, with the codes it reads told to onCode (what Barcodes.read gives), each once while it's in sight.
   // One read again with a day it didn't have (a package with stripes and a square code) is told to onDay. el: its box;
   // start() (the first time, from a tap), stop(), and rest(on): it keeps its picture, but reads nothing while it's on.
@@ -108,8 +186,15 @@ window.Scan = (() => {
     note.append(words, again);
     const light = button("Light", "scanLight", () => setLight(light.getAttribute("aria-pressed") !== "true"));
     light.setAttribute("aria-pressed", "false");
-    light.hidden = true;
-    box.append(video, aim, note, light);
+    // (A phone's back has several lenses, and which one can focus this near is only known by trying)
+    const swapLens = button("Next Camera", "scanLens", () => nextLens());
+    const zoom = button("", "scanZoom", () => setCloser(CLOSER[(CLOSER.indexOf(closer) + 1) % CLOSER.length], true));
+    const tools = el("div", "scanTools");
+    tools.append(swapLens, zoom, light);
+    light.hidden = swapLens.hidden = zoom.hidden = true;
+    const hint = el("p", "scanHint");
+    hint.setAttribute("role", "status");
+    box.append(video, aim, hint, note, tools);
 
     const canvas = document.createElement("canvas");
     let turn = 0;           // Which start this is: what an earlier one was waiting for is dropped
@@ -118,6 +203,11 @@ window.Scan = (() => {
     let resting = false;
     let asleep = false;     // Let go of because the page is hidden
     let lastRead = 0, flash = 0;
+    let lenses = [];        // The cameras on the back, once it's allowed: [{ id, label, focuses }]
+    let lens = "";          // The one that's on (its label)
+    let closer = CLOSER[0], cut = 1; // How much larger things are shown, and how much of that is cut from the picture here
+    const hold = steady(box, () => frame());
+    let way = 0;            // Which way the next picture is looked at (picture)
     let seen = new Map();   // Each code in sight: { reads, told (onCode heard of it), day, away (ms), missed (pictures) }
 
     function say(text, retry = "") {
@@ -138,9 +228,116 @@ window.Scan = (() => {
       reader = null;
       wake?.release().catch(() => {});
       wake = null;
-      light.hidden = true;
+      light.hidden = swapLens.hidden = zoom.hidden = true;
+      hint.textContent = "";
       box.classList.remove("isOn");
     }
+
+    // ---------- Which camera, and how close ----------
+    function kept() {
+      try { return JSON.parse(localStorage.getItem(LENS_KEY) || "null") || {}; } catch { return {}; }
+    }
+    function keep(more) {
+      try { localStorage.setItem(LENS_KEY, JSON.stringify({ ...kept(), ...more })); } catch {}
+    }
+
+    const ask = (which) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...which, ...SHARP } });
+
+    // The cameras on the back (they have names only once the camera's allowed). A name is in the device's own language, so
+    // what a camera says of itself goes first.
+    async function backLenses() {
+      let all = [];
+      try { all = await navigator.mediaDevices.enumerateDevices(); } catch {}
+      return all.filter(one => one.kind === "videoinput" && one.deviceId).map((one) => {
+        let can = {};
+        try { can = one.getCapabilities ? one.getCapabilities() : {}; } catch {}
+        const faces = can.facingMode || [];
+        const back = faces.length ? faces.includes("environment") : !/front|user|selfie|face ?time/i.test(one.label);
+        return { id: one.deviceId, label: one.label, back };
+      }).filter(one => one.back);
+    }
+
+    // The one most likely to focus this near, by its name, or null when their names don't say. An iPhone's are the ones that
+    // change lens by themselves as something comes near. Android numbers its cameras, and 0 is the main one; the browser may
+    // give another first, like a wide one that can't focus at all.
+    function likeliest() {
+      const itself = lenses.find(one => /triple/i.test(one.label)) || lenses.find(one => /dual wide/i.test(one.label));
+      const number = (one) => Number((/(\d+), facing back/i.exec(one.label) || [])[1]);
+      return itself || lenses.filter(one => number(one) >= 0).sort((a, b) => number(a) - number(b))[0] || null;
+    }
+
+    // Whether the camera that's on can focus by itself, or doesn't say
+    function focuses(track) {
+      const { focusMode } = track.getCapabilities ? track.getCapabilities() : {};
+      return !focusMode || focusMode.includes("continuous");
+    }
+
+    // The camera to scan with, on: the one picked before, the likeliest, or the first that can focus. MINE: this start.
+    async function openBest(mine) {
+      const back = { facingMode: { ideal: "environment" } }, known = lenses.find(one => one.label === kept().label);
+      if (known) return ask({ deviceId: { exact: known.id } });
+      let got = await ask(back);
+      const now = () => got.getVideoTracks()[0];
+      if (mine !== turn) return got;
+      lenses = await backLenses();
+      // (A phone has one on at a time, so each is let go of before the next)
+      const change = async (to) => {
+        now().stop();
+        got = await ask({ deviceId: { exact: to.id } }).catch(() => ask(back));
+      };
+      const picked = lenses.find(one => one.label === kept().label), first = picked || likeliest();
+      if (mine === turn && first && first.label !== now().label) await change(first);
+      if (picked) return got;
+      const tried = new Set([now().label]);
+      while (mine === turn && !focuses(now())) {
+        const next = lenses.find(one => !tried.has(one.label));
+        if (!next) break;
+        tried.add(next.label);
+        await change(next);
+      }
+      return got;
+    }
+
+    async function nextLens() {
+      const at = lenses.findIndex(one => one.label === lens);
+      const next = lenses[(at + 1) % lenses.length];
+      if (!next) return;
+      keep({ label: next.label });
+      await start();
+    }
+
+    // Things shown this much larger: by the camera itself when its picture isn't a very large one (it has more to give), and
+    // otherwise by cutting out the middle
+    async function setCloser(times, picked = false) {
+      closer = times;
+      if (picked) keep({ closer });
+      zoom.textContent = `${closer}×`;
+      zoom.setAttribute("aria-label", `Closer: ${closer} times`);
+      const [track] = stream ? stream.getVideoTracks() : [];
+      const can = track && track.getCapabilities ? track.getCapabilities() : {};
+      cut = closer;
+      if (can.zoom && can.zoom.max > 1) {
+        const large = Math.max(video.videoWidth, video.videoHeight) >= 3000;
+        const least = Math.max(1, can.zoom.min || 1);
+        const itself = large ? least : Math.min(can.zoom.max, least * closer);
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: itself }] });
+          cut = Math.max(1, closer / (itself / least));
+        } catch {}
+      }
+      frame();
+    }
+
+    // The picture in its box: that much larger, and upright when the window is turned back (the browser turns the camera's
+    // picture with the page)
+    function frame() {
+      const turned = hold.turned(), side = turned % 180 !== 0;
+      box.classList.toggle("isSideways", side);
+      video.style.width = side ? `${box.clientHeight}px` : "";
+      video.style.height = side ? `${box.clientWidth}px` : "";
+      video.style.transform = [side && "translate(-50%, -50%)", turned && `rotate(${turned}deg)`, cut > 1 && `scale(${cut})`].filter(Boolean).join(" ");
+    }
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (hold.turned()) frame(); }).observe(box);
 
     // No picture, and why (one of WHY's)
     function off(why) {
@@ -155,6 +352,7 @@ window.Scan = (() => {
       asleep = false;
       seen = new Map();
       document.addEventListener("visibilitychange", shown);
+      hold.start();
       say("Starting the camera...");
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return off("old");
       if (typeof Worker !== "function" || typeof WebAssembly !== "object") return off("old");
@@ -166,8 +364,7 @@ window.Scan = (() => {
       const readerReady = reader.ready;
       let got;
       try {
-        // (The one on the back of a phone, sharp enough for small stripes)
-        got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        got = await openBest(mine);
       } catch (error) {
         if (mine === turn) off(whyNot(error));
         return;
@@ -176,6 +373,7 @@ window.Scan = (() => {
       if (mine !== turn) return got.getTracks().forEach(track => track.stop());
       stream = got;
       const [track] = stream.getVideoTracks();
+      lens = track.label;
       video.srcObject = stream;
       video.play().catch(() => {});
       const can = track.getCapabilities ? track.getCapabilities() : {};
@@ -195,6 +393,10 @@ window.Scan = (() => {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
       if (mine !== turn) return;
+      await setCloser(CLOSER.includes(kept().closer) ? kept().closer : CLOSER[0]);
+      if (mine !== turn) return;
+      zoom.hidden = false;
+      swapLens.hidden = lenses.length < 2;
       box.classList.add("isOn");
       say("");
       watch(mine);
@@ -205,6 +407,7 @@ window.Scan = (() => {
       document.removeEventListener("visibilitychange", shown);
       clearTimeout(flash);
       letGo();
+      hold.stop();
       say("");
     }
 
@@ -214,19 +417,26 @@ window.Scan = (() => {
       track.applyConstraints({ advanced: [{ torch: on }] }).then(() => light.setAttribute("aria-pressed", String(on))).catch(() => { light.hidden = true; });
     }
 
-    // The part of the picture that shows in the box (it's cut to fit), or null when there's none yet
+    // What to look at next, or null when there's no picture yet: { shot, even, size }. The first way is the part that shows in
+    // the box (the picture's cut to fit). While nothing's found, the next ones are its middle, when the camera has it sharper
+    // than that part can be read (a package held far off), or more than what shows (one held near), and then each again
+    // with its light made even. size: how many times wider than the part that shows it is.
     function picture() {
       const { videoWidth: wide, videoHeight: tall } = video;
-      const { clientWidth, clientHeight } = box;
-      if (!wide || !tall || !clientWidth || !clientHeight) return null;
-      const scale = Math.max(clientWidth / wide, clientHeight / tall);
-      const part = { width: Math.min(wide, clientWidth / scale), height: Math.min(tall, clientHeight / scale) };
+      const side = hold.turned() % 180 !== 0, across = side ? box.clientHeight : box.clientWidth, down = side ? box.clientWidth : box.clientHeight;
+      if (!wide || !tall || !across || !down) return null;
+      const scale = Math.max(across / wide, down / tall);
+      const shown = { width: Math.min(wide, across / scale) / cut, height: Math.min(tall, down / scale) / cut };
+      const sharper = Math.max(shown.width, shown.height) / LONGEST_SIDE;
+      const sizes = [1, ...(sharper > 1.3 ? [1 / sharper] : []), ...(cut > 1 ? [cut] : [])];
+      const size = sizes[way % sizes.length], even = Math.floor(way / sizes.length) % 2 === 1;
+      const part = { width: shown.width * size, height: shown.height * size };
       const less = Math.min(1, LONGEST_SIDE / Math.max(part.width, part.height));
       canvas.width = Math.max(1, Math.round(part.width * less));
       canvas.height = Math.max(1, Math.round(part.height * less));
       const pen = canvas.getContext("2d", { willReadFrequently: true });
       pen.drawImage(video, (wide - part.width) / 2, (tall - part.height) / 2, part.width, part.height, 0, 0, canvas.width, canvas.height);
-      return pen.getImageData(0, 0, canvas.width, canvas.height);
+      return { shot: pen.getImageData(0, 0, canvas.width, canvas.height), even, size };
     }
 
     // Read one picture after another, until the camera's let go of
@@ -237,16 +447,22 @@ window.Scan = (() => {
         // (Taken by something else, like a call. Not every browser says so by itself)
         if (stream.getVideoTracks()[0].readyState === "ended") return off("stopped");
         const from = performance.now();
-        const shot = resting ? null : picture();
-        if (shot) {
-          const { width, height } = shot;
-          const codes = await reader.look(shot);
+        const next = resting ? null : picture();
+        if (next) {
+          const { width, height } = next.shot;
+          const found = await reader.look(next.shot, next.even);
           if (mine !== turn) return;
+          // (What doesn't show isn't being scanned, even when it was looked at)
+          const reach = Math.max(1, next.size);
+          const codes = found.filter(({ at }) => Math.abs(at[0] / width - 0.5) * reach <= 0.5 && Math.abs(at[1] / height - 0.5) * reach <= 0.5);
+          if (codes.length === 0) way++;
           if (!resting) hear(codes, width, height, Math.min(250, performance.now() - before));
         }
         before = performance.now();
         if (resting) lastRead = before;
         else if (before - lastRead > IDLE_MS) return off("idle");
+        const tip = before - lastRead < HINT_MS ? "" : `Not reading? Hold it 8 to 10 inches away, until its stripes look sharp.${swapLens.hidden ? "" : " Or tap Next Camera."}`;
+        if (hint.textContent !== tip) hint.textContent = tip;
         await new Promise(resolve => setTimeout(resolve, Math.max(10, LOOK_EVERY_MS - (before - from))));
       }
     }
@@ -383,7 +599,7 @@ window.Scan = (() => {
         heard.setAttribute("role", "status");
         const heading = el("h3", "scanListHead", "Scanned");
         const list = own(el("ul", "scanList"));
-        const empty = el("p", "panelHint", "Hold a barcode in front of the camera. Each one goes in the Pantry as it dings, and a new one is asked about once.");
+        const empty = el("p", "panelHint", "Hold a barcode 8 to 10 inches from the camera. Each one goes in the Pantry as it dings, and a new one is asked about once.");
         form.append(view.el, typed.el, asking, heading, empty, list, heard, BudgetUI.buttonRow([{ label: "Done", kind: "primary", onClick: () => panel.close() }]));
         // (Enter in any of its boxes: the question's, while there is one, or the number typed)
         form.addEventListener("submit", (event) => {

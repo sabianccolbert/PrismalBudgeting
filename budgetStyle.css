@@ -8545,7 +8545,7 @@ button.kitchenToggle:focus-visible {
 .scanAsk[hidden],
 .scanMore[hidden],
 .scanPicks[hidden],
-.scanLight[hidden] {
+.scanTools [hidden] {
   display: none;
 }
 
@@ -8559,6 +8559,14 @@ button.kitchenToggle:focus-visible {
 
 .scanView.isOn .scanVideo {
   visibility: visible;
+}
+
+/* (The window turned back while the phone is on its side: Scan.js gives the picture its size, across the box's height) */
+.scanView.isSideways .scanVideo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
 }
 
 .scanAim {
@@ -8603,10 +8611,101 @@ button.kitchenToggle:focus-visible {
   line-height: 1.4;
 }
 
-.budgetButton.scanLight {
+/* What to try, along the picture's top, once nothing has been read for a while */
+.scanHint {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 0.5em 0.8em;
+  background: rgb(0 0 0 / 72%);
+  color: #fff;
+  font-size: 0.9em;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.scanHint:empty {
+  display: none;
+}
+
+/* Next Camera at the left, how much closer it is and Light at the right */
+.scanTools {
   position: absolute;
   right: 0.6em;
   bottom: 0.6em;
+  left: 0.6em;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5em;
+  pointer-events: none;
+}
+
+.scanTools .budgetButton {
+  pointer-events: auto;
+}
+
+.scanTools .scanLens {
+  margin-right: auto;
+}
+
+.scanTools .scanZoom {
+  min-width: 3.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A window whose camera is on, turned back to how it was opened when the phone is turned (Scan.js steady): it covers the
+   screen, and scrolls by itself. data-held is how far it's turned back. On its side, it's as wide as the screen is tall,
+   and the screen's cut-out and rounded corners are on other sides of it */
+.budgetPanel.large.floating.isHeld {
+  --DOWN: 100vh;
+  position: fixed;
+  top: 0;
+  right: auto;
+  left: 0;
+  width: var(--DOWN);
+  height: 100vw;
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  transform-origin: 0 0;
+}
+
+/* (What's showing of the screen, as a phone's toolbars come and go) */
+@supports (height: 100dvh) {
+  .budgetPanel.large.floating.isHeld {
+    --DOWN: 100dvh;
+  }
+}
+
+.budgetPanel.isHeld[data-held="90"] {
+  padding: env(safe-area-inset-left, 0px) env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px);
+  transform: translateY(var(--DOWN)) rotate(-90deg);
+}
+
+.budgetPanel.isHeld[data-held="270"] {
+  padding: env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) env(safe-area-inset-top, 0px);
+  transform: translateX(100vw) rotate(90deg);
+}
+
+.budgetPanel.large.floating.isHeld[data-held="180"] {
+  width: 100vw;
+  height: var(--DOWN);
+  padding: env(safe-area-inset-bottom, 0px) 0 env(safe-area-inset-top, 0px);
+  transform: translate(100vw, var(--DOWN)) rotate(180deg);
+}
+
+/* (The picture's height goes by the window's) */
+.budgetPanel.isHeld:not([data-held="180"]) .scanView {
+  height: min(46vw, 22em);
+}
+
+.budgetPanel.isHeld .isAsking .scanView {
+  height: 5em;
 }
 
 /* While a new barcode is asked about, the picture is only a strip, so the question has the room */
@@ -8615,7 +8714,7 @@ button.kitchenToggle:focus-visible {
   opacity: 0.55;
 }
 
-.isAsking :is(.scanAim, .scanLight),
+.isAsking :is(.scanAim, .scanTools, .scanHint),
 .isAsking > .panelButtons {
   display: none;
 }
