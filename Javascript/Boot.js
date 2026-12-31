@@ -74,7 +74,7 @@
     "/Javascript/Bob/Budget.js": "82cc49763e",
     "/Javascript/Bob/Cook.js": "5662264554",
     "/Javascript/Bob/Details.js": "8cfb2bd953",
-    "/Javascript/Bob/Listen.js": "fbd22caf84",
+    "/Javascript/Bob/Listen.js": "25e3673368",
     "/Javascript/Bob/Matcher.js": "7f2359e7a6",
     "/Javascript/Bob/Pages.js": "63794ddad9",
     "/Javascript/Bob/Reader.js": "a79d2b1a4d",

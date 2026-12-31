@@ -62,8 +62,8 @@ const TAIL_SET_OFF = /[,.!?]+\s*(?:bob|ok|okay|k|you know|i guess|i think|sorry|
 // ---- A correction partway ----
 
 const MARKS = [
-  // (Always one)
-  /[\s,.-]+(?:(?:oh |uh |um |er |wow |oops |no |sorry |wait |well |actually |or )*(?:no wait|wait no|no no+|no sorry|sorry no|i me?ant(?: to say)?|i mean(?: to say)?|scratch (?:that|this)|disregard (?:that|this)|forget (?:that|this)(?! one)|never ?mind(?: that)?|nvm|or rather|or better yet|or instead|or wait|or no|correction|make (?:that|it)|not that|no not that|actually no|oh wait|oops)(?:[\s,.-]+(?:no|sorry|wait|just|i mean|i meant|i me?ant to say|rather|actually|instead|make that|make it|it was|its|it's|(?:i )?(?:just )?wanted to (?:say|ask)))*)[\s,.-]+/gi,
+  // (Always one. "Not that one" and "not that long ago" take nothing back)
+  /[\s,.-]+(?:(?:oh |uh |um |er |wow |oops |no |sorry |wait |well |actually |or )*(?:no wait|wait no|no no+|no sorry|sorry no|i me?ant(?: to say)?|i mean(?: to say)?|scratch (?:that|this)|disregard (?:that|this)|forget (?:that|this)(?! one)|never ?mind(?: that)?|nvm|or rather|or better yet|or instead|or wait|or no|correction|make (?:that|it)|(?:no )?not that(?! (?:ones?|its?|it's|i|i'm|im|we|they|much|many|long|often|far|big|small|bad|good|great|high|low|soon|early|late|hard|expensive)\b)|actually no|oh wait|oops)(?:[\s,.-]+(?:no|sorry|wait|just|i mean|i meant|i me?ant to say|rather|actually|instead|make that|make it|it was|its|it's|(?:i )?(?:just )?wanted to (?:say|ask)))*)[\s,.-]+/gi,
   // (One when what follows asks something, says the same small word again, is another of the same kind of detail, or stands
   // in for the word before it)
   /[\s,.-]+(?:(?:oh |uh |um |er |or )*(?:no|nope|wait|sorry|actually|instead|rather)(?:[\s,.-]+(?:just|rather|instead|sorry|actually|uh|um|er))*)[\s,.-]+/gi,
