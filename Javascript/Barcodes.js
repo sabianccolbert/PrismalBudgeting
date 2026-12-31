@@ -110,7 +110,7 @@ window.Barcodes = (() => {
     if (!code) return null;
     const read = { code: itemOf(code), day: dayOf(parts.get("17")) || dayOf(parts.get("15")), amount: null, unit: "", weighed: inStore(code) };
     for (const [name, value] of parts) {
-      const unit = name.length === 4 && AMOUNTS[name.slice(0, 3)];
+      const unit = /^\d{4}$/.test(name) && /^\d{6}$/.test(value) && AMOUNTS[name.slice(0, 3)]; // (A web address can say anything)
       const amount = unit ? Math.round((Number(value) / 10 ** Number(name[3])) * 1000) / 1000 : 0;
       if (!(amount > 0)) continue;
       Object.assign(read, { amount, unit: unit[0], weighed: true });

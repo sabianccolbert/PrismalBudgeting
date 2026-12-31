@@ -27,7 +27,7 @@
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Ask Bob.js": "0a16452772",
-    "/Javascript/Barcodes.js": "af27da2fa4",
+    "/Javascript/Barcodes.js": "e1ee216f25",
     "/Javascript/Bob Page.js": "b485d6bf18",
     "/Javascript/Bob Tools/About Bob/Crisis.js": "62f8510a2d",
     "/Javascript/Bob Tools/About Bob/Hello and thanks.js": "a2d9e57aa0",
