@@ -1496,12 +1496,12 @@ window.Kitchen = (() => {
   // After a change to the meals, their foods follow them (before: countMeals, from just before it): what each one that's
   // gone, or needs other foods now, took goes back in the Pantry, and what the new and changed ones need comes out, with
   // this device's switch on (a changed one's always, when it had come out). One that stayed keeps what it took, and one
-  // that never came out on its day (the switch was off, or an Undo put its foods back) stays that way on it. recipes: the change
-  // was to a recipe, so only today's meals follow it, not the days that passed. undone: it was an Undo (or a Redo) without
-  // the Pantry, so a meal it put back that used none of it up is as it was, and so is every one when the change moved
-  // nothing (moved: it did, but the Pantry has changed since; traded: it didn't, and its meals are just as it left them, so
-  // each one it put back has its record as it was). Returns { pantry (what moved, in words, for Change Logs), moved ("out",
-  // "back", "both", or "") }.
+  // that never came out on its day (the switch was off, or an Undo put its foods back) stays that way on that day. recipes:
+  // the change was to a recipe, so only today's meals follow it, not the days that passed. undone: it was an Undo (or a
+  // Redo) without the Pantry, so a meal it put back that used none of it up is as it was, and so is every one when the
+  // change moved nothing (moved: it did, but the Pantry has changed since; traded: it didn't, and its meals are just as it
+  // left them, so each one it put back has its record as it was). Returns { pantry (what moved, in words, for Change Logs),
+  // moved ("out", "back", "both", or "") }.
   function foodsFollow(before, { recipes = false, undone = false, moved = false, traded = false } = {}) {
     const set = settings();
     const now = formatToYMD(today);
@@ -1644,12 +1644,13 @@ window.Kitchen = (() => {
   const likeOf = (meal) => JSON.stringify([mealTitle(meal), mealFoods(meal)]);
 
   // The meals to ask about, through yesterday and no further back than the days the Pantry counts (COUNTED_DAYS): the ones
-  // not answered for yet, or with all, every one of them. { through (the last day: yesterday), meals: [{ id, day, lands
-  // (landsOf: two days of a repeating one can be moved to the same day), like (its title and foods, as text), title, made (false: answered for, and it used nothing), foods: [{ name, need ([amount, unit]
-  // for all of it, or null), rows (what expires first is first): [{ row ([name, amount, unit, expires, label]: which of the
+  // not answered for yet, or with all, every one of them. Left out: a meal whose foods never came out, and one with nothing
+  // to change. { through (the last day: yesterday), meals: [{ id, day, lands (landsOf: two days of a repeating one can be
+  // moved to the same day), like (its title and foods, as text), title, made (false: answered for, and it used nothing),
+  // foods, none (the names of its foods the Pantry has none of) }] }. foods: [{ name, need ([amount, unit] for all of it, or
+  // null), rows (what expires first is first) }], and rows: [{ row ([name, amount, unit, expires, label]: which of the
   // Pantry's it is, and how much of it came out), label (as it's shown), used (did any?), there (how much it had before any
-  // of these meals) }] }], none (the names of its foods the Pantry has none of) }] }. Left out: a meal whose foods never
-  // came out, and one with nothing to change.
+  // of these meals) }].
   function usedMeals({ all = false } = {}) {
     const through = Repeats.plusDays(formatToYMD(today), -1);
     let from = Repeats.plusDays(through, 1 - COUNTED_DAYS);
@@ -1708,11 +1709,11 @@ window.Kitchen = (() => {
     settingsRead = null;
   }
 
-  // Keep what meals used. answers: [{ id, day, lands, like, made (false: it wasn't, so it used nothing), used ([[name, amount, unit,
-  // expires, label]]: how much of which of the Pantry's rows) }]; through: usedMeals'. Only the difference moves: what a meal
-  // took and didn't use goes back, and what it used and hadn't taken comes out, never below 0. Run again on a newer copy of
-  // the budget, it gives the same: a repeating meal's passed day is a meal of its own there, with an id of its own, so one
-  // that isn't found by its id is found by its day and what it's like.
+  // Keep what meals used. answers: [{ id, day, lands, like, made (false: it wasn't, so it used nothing), used ([[name,
+  // amount, unit, expires, label]]: how much of which of the Pantry's rows) }]; through: usedMeals'. Only the difference
+  // moves: what a meal took and didn't use goes back, and what it used and hadn't taken comes out, never below 0. Run again
+  // on a newer copy of the budget, it gives the same: a repeating meal's passed day is a meal of its own there, with an id of
+  // its own, so one that isn't found by its id is found by its day and what it's like.
   function settleUsed(answers, through) {
     return run("🍽️ What Meals Used", "What meals used", () => {
       const knew = new Set(kitchenData.meals.map(meal => meal.id));
