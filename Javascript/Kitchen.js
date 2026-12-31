@@ -23,7 +23,7 @@ window.Kitchen = (() => {
 
   const MEALS_ID = "meals";          // The Meals fractal's id on the calendar (Fractals.js)
   const SETTINGS_KEY = "prismal_kitchen"; // This device's Kitchen settings (kept through a sign-out: Layout.js DEVICE_SETTINGS)
-  const SETTING_NAMES = ["glowDays", "glowRecipes", "glowPantry", "glowExpiring", "useMeals", "listLow", "listMeals", "listExpiring"];
+  const SETTING_NAMES = ["glowDays", "glowRecipes", "glowPantry", "glowExpiring", "useMeals", "askUsed", "listLow", "listMeals", "listExpiring"];
   const EXPIRES_SOON_DAYS = 7;       // The Pantry marks a food this many days before it expires
   const EXPIRES_AHEAD_DAYS = 3;      // Its reminder comes this many days before, and again on the day
   const WALK_AHEAD_DAYS = 120;       // The fewest days the Pantry is walked ahead (more when a later day is asked about)
@@ -417,7 +417,8 @@ window.Kitchen = (() => {
 
   // Take a food ([name, amount, unit]) from what's left, in order (what's there is used even when it isn't enough): true
   // when there was enough. One without an amount only has to be there. Amounts in another kind of unit (grams against
-  // cups) don't count; the Pantry's without an amount never runs out, so it covers any, in any unit.
+  // cups) don't count; the Pantry's without an amount never runs out, so it covers any, in any unit. A recipe's amount is
+  // rounded to a thousandth of its unit (8 tsp is 2.667 tbsp), so less than half of one short is enough.
   function take(stock, food) {
     const lots = stock.lots(foodKey(food[0]));
     if (!food[1]) return lots.some(lot => lot.amount === null || lot.amount > NONE_LEFT);
@@ -430,7 +431,7 @@ window.Kitchen = (() => {
       const used = Math.min(lot.amount, left);
       lot.amount -= used;
       left -= used;
-      if (left <= need * 1e-9) return true;
+      if (left <= need * 1e-9 + unit.factor / 2000) return true;
     }
     return false;
   }
@@ -699,10 +700,11 @@ window.Kitchen = (() => {
   // short on glow red, while Meals shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab),
   // glowPantry (the Pantry's foods the calendar's meals run short of glow), glowExpiring (the Pantry's foods near their
   // expiration day, or past it, glow, and so do Home's days they expire on), useMeals (a meal's foods come out of the
-  // Pantry on its day, or as it's added to today, from useSince: the day it was turned on, or first read on), and the
-  // Lists page's Shopping list taking in what's low in the Pantry (listLow), what the meals are short of (listMeals), and
-  // what's about to expire (listExpiring). Its two reminders are the account's (Settings Page.js), like the Reminders
-  // card's, and stay off to start.
+  // Pantry on its day, or as it's added to today, from useSince: the day it was turned on, or first read on), askUsed (the
+  // day after, Home asks what they used: WHAT MEALS USED; asked is the last day it did, by budget), and the Lists page's
+  // Shopping list taking in what's low in the Pantry (listLow), what the meals are short of (listMeals), and what's about to
+  // expire (listExpiring). Its two reminders are the account's (Settings Page.js), like the Reminders card's, and stay off
+  // to start.
 
   let settingsRead = null;
 
@@ -713,6 +715,7 @@ window.Kitchen = (() => {
     const read = {};
     for (const name of SETTING_NAMES) read[name] = stored && typeof stored[name] === "boolean" ? stored[name] : true;
     read.useSince = read.useMeals ? (stored && kitchenDay(stored.useSince)) || "" : "";
+    read.asked = stored && stored.asked && typeof stored.asked === "object" ? stored.asked : {};
     // (On without a first day yet, as it is to start: from today, kept so it doesn't move each day)
     if (read.useMeals && !read.useSince) {
       read.useSince = formatToYMD(today instanceof Date ? today : new Date());
@@ -1575,15 +1578,21 @@ window.Kitchen = (() => {
     return took;
   }
 
-  // Put what a meal took back in the Pantry, on the rows it came from: the same food, day, label, and unit, or else the
-  // nearest to it of the same food and day. One that isn't there anymore is a food there again (when the Pantry has room).
+  // The Pantry's row that what a meal took came from: the same food, day, label, and unit, or else the nearest to it of the
+  // same food and day (undefined when there's none)
+  function rowOf(rows, name, unit, expires, label) {
+    const alike = rows.filter(row => isFood(row) && foodKey(row[0]) === foodKey(name) && row[3] === expires && unitOf(row[2]).group === unitOf(unit).group);
+    const labeled = alike.filter(row => nameKey(row[0]) === nameKey(name) && sameLabel(row[5] || "", label));
+    return labeled.find(row => row[2] === unit) || labeled[0] || alike.find(row => row[2] === unit) || alike[0];
+  }
+
+  // Put what a meal took back in the Pantry, on the rows it came from (rowOf). One that isn't there anymore is a food there
+  // again (when the Pantry has room).
   function putBack(took) {
     const rows = kitchenData.pantry;
     for (const [name, amount, unit, expires, label] of took) {
       if (!amount) continue;
-      const alike = rows.filter(row => isFood(row) && foodKey(row[0]) === foodKey(name) && row[3] === expires && unitOf(row[2]).group === unitOf(unit).group);
-      const labeled = alike.filter(row => nameKey(row[0]) === nameKey(name) && sameLabel(row[5] || "", label));
-      const its = labeled.find(row => row[2] === unit) || labeled[0] || alike.find(row => row[2] === unit) || alike[0];
+      const its = rowOf(rows, name, unit, expires, label);
       if (its) {
         if (its[1] !== null) its[1] = kitchenAmount(its[1] + inUnit(amount, unit, its[2]));
         continue;
@@ -1609,12 +1618,13 @@ window.Kitchen = (() => {
   // After a change to the meals, their foods follow them (before: countMeals, from just before it): what each one that's
   // gone, or needs other foods now, took goes back in the Pantry, and what the new and changed ones need comes out, with
   // this device's switch on (a changed one's always, when it had come out). One that stayed keeps what it took, and one
-  // that never came out on its day (the switch was off, or an Undo put its foods back) stays that way. recipes: the change
+  // that never came out on its day (the switch was off, or an Undo put its foods back) stays that way on it. recipes: the change
   // was to a recipe, so only today's meals follow it, not the days that passed. undone: it was an Undo (or a Redo) without
   // the Pantry, so a meal it put back that used none of it up is as it was, and so is every one when the change moved
-  // nothing (moved: it did, but the Pantry has changed since). Returns { pantry (what moved, in words, for Change Logs),
-  // moved ("out", "back", "both", or "") }.
-  function foodsFollow(before, { recipes = false, undone = false, moved = false } = {}) {
+  // nothing (moved: it did, but the Pantry has changed since; traded: it didn't, and its meals are just as it left them, so
+  // each one it put back has its record as it was). Returns { pantry (what moved, in words, for Change Logs), moved ("out",
+  // "back", "both", or "") }.
+  function foodsFollow(before, { recipes = false, undone = false, moved = false, traded = false } = {}) {
     const set = settings();
     const now = formatToYMD(today);
     const { meals } = countMeals();
@@ -1631,11 +1641,15 @@ window.Kitchen = (() => {
       const its = (byId.get(old.meal.id) || []).filter(one => !was.has(one));
       const one = its.find(one => one.lands === old.lands) || its.find(one => !one.lands || !old.lands) || its.find(one => one.day === old.day && one.foods === old.foods);
       if (one) was.set(one, old);
-      if (one && (one.foods === old.foods || (recipes && one.day < now))) one.stays = true;
+      // (One that used nothing, like one that wasn't made, needs its foods on the day it's moved to, and an Undo of that puts
+      // them back)
+      const nothing = undone ? one && one.took : old.took;
+      const again = !!one && !!old.took && !!nothing && one.day !== old.day && usedUp(nothing) === "" && (!undone || usedUp(old.took) !== "");
+      if (one && !again && (one.foods === old.foods || (recipes && one.day < now))) one.stays = true;
       else if (old.took) back.push(...old.took);
     }
     // (What the meals that go took is just what the ones put back had: they trade it, and the Pantry stays)
-    const trade = undone && !moved && usedUp(back) === usedUp(meals.flatMap(one => (!one.stays && one.took) || []));
+    const trade = traded || undone && !moved && usedUp(back) === usedUp(meals.flatMap(one => (!one.stays && one.took) || []));
     if (trade) back.length = 0;
     putBack(back);
     const stock = stockToUse(stockOf(kitchenData.pantry));
@@ -1643,9 +1657,11 @@ window.Kitchen = (() => {
     for (const one of meals) {
       const old = was.get(one);
       if (undone && !one.stays && one.took && (trade || usedUp(one.took) === "")) continue;
-      one.took = one.stays ? old.took : null;
+      // (Put back by an Undo with a record of its own that used just as much of the same, it keeps that one)
+      const same = undone && one.stays && one.took && old.took && usedUp(one.took) === usedUp(old.took);
+      if (!same && !(traded && one.stays)) one.took = one.stays ? old.took : null;
       if (one.stays) continue;
-      const neverDid = old && !old.took && old.foods !== "[]" && old.day <= kitchenData.usedThrough;
+      const neverDid = old && !old.took && old.foods !== "[]" && old.day === one.day && old.day <= kitchenData.usedThrough;
       if (!(old && old.took) && (neverDid || !set.useMeals || one.day < set.useSince)) continue;
       one.took = takeOut(stock, mealFoods(one.meal));
       out.push(...one.took);
@@ -1670,14 +1686,15 @@ window.Kitchen = (() => {
     return [...used].map(([row, amount]) => `${row}|${amount}`).sort().join("\n");
   }
 
-  // What came out of the Pantry and went back in, less what did both: foodsFollow's { pantry, moved }
-  function movedWords(out, back) {
+  // What came out of the Pantry and went back in, less what did both: foodsFollow's { pantry, moved } (apart: each of a
+  // food's rows by itself, named with its label)
+  function movedWords(out, back, apart = false) {
     const kinds = new Map();
     for (const [rows, sign] of [[out, 1], [back, -1]]) {
-      for (const [name, amount, unit] of rows) {
+      for (const [name, amount, unit, expires, label] of rows) {
         if (!amount) continue;
-        const key = `${foodKey(name)}|${unitOf(unit).group}`;
-        if (!kinds.has(key)) kinds.set(key, { name, unit, amount: 0 });
+        const key = `${foodKey(name)}|${unitOf(unit).group}${apart ? `|${expires}|${label}` : ""}`;
+        if (!kinds.has(key)) kinds.set(key, { name: apart && label ? `${name} ${isNumberLabel(label) ? "#" : ""}${label}` : name, unit, amount: 0 });
         const kind = kinds.get(key);
         kind.amount += sign * inUnit(amount, unit, kind.unit);
       }
@@ -1735,6 +1752,149 @@ window.Kitchen = (() => {
     return using;
   }
 
+  /* ---------- What meals used ---------- */
+  // The day after a meal, Home asks which foods it used (Kitchen UI.js openUsed), with this device's switch on (askUsed).
+  // What came out of the Pantry for it is picked, and the Pantry's others of the same food (another label, or another
+  // expiration day) can be picked instead. The answer changes what the meal took (took), and the Pantry by the difference.
+  // The budget keeps the last day answered for (askedThrough), so it's asked once, on one device.
+
+  const likeOf = (meal) => JSON.stringify([mealTitle(meal), mealFoods(meal)]);
+
+  // The meals to ask about, through yesterday and no further back than the days the Pantry counts (COUNTED_DAYS): the ones
+  // not answered for yet, or with all, every one of them. { through (the last day: yesterday), meals: [{ id, day, like (its
+  // title and foods, as text), title, made (false: answered for, and it used nothing), foods: [{ name, need ([amount, unit]
+  // for all of it, or null), rows (what expires first is first): [{ row ([name, amount, unit, expires, label]: which of the
+  // Pantry's it is, and how much of it came out), label (as it's shown), used (did any?), there (how much it had before any
+  // of these meals) }] }], none (the names of its foods the Pantry has none of) }] }. Left out: a meal whose foods never
+  // came out, and one with nothing to change.
+  function usedMeals({ all = false } = {}) {
+    const through = Repeats.plusDays(formatToYMD(today), -1);
+    let from = Repeats.plusDays(through, 1 - COUNTED_DAYS);
+    const asked = data().askedThrough;
+    if (!all && asked && asked >= from) from = Repeats.plusDays(asked, 1);
+    if (given || from > through) return { through, meals: [] };
+    const pantry = data().pantry;
+    const those = mealsBetween(from, through).map(({ meal, day }) => ({ meal, day, took: tookOn(meal, day) })).filter(({ took }) => took);
+    // (What each of the Pantry's rows had before them: what it has now, and what they took from it)
+    const had = new Map();
+    const its = ([name, , unit, expires, label]) => rowOf(pantry, name, unit, expires, label);
+    for (const { took } of those) for (const row of took) if (row[1] && its(row)) had.set(its(row), (had.get(its(row)) || 0) + inUnit(row[1], row[2], its(row)[2]));
+    const round = (amount) => Math.round(amount * 1000) / 1000;
+    const until = ({ row }) => (row[3] ? formatToYMD(createSafeMidnight(row[3], true)) : "9999");
+    const meals = those.map(({ meal, day, took }) => {
+      const foods = new Map();
+      const food = (name) => {
+        if (!foods.has(foodKey(name))) foods.set(foodKey(name), { name, needs: [], rows: [] });
+        return foods.get(foodKey(name));
+      };
+      for (const [name, amount, unit] of mealFoods(meal)) food(name).needs.push([amount, unit]);
+      for (const row of took) if (row[1]) food(row[0]);
+      const none = [];
+      for (const [key, { name, needs, rows }] of foods) {
+        const from = took.filter(row => row[1] && foodKey(row[0]) === key);
+        for (const one of pantry) {
+          if (!isFood(one) || foodKey(one[0]) !== key || one[1] === null) continue;
+          const used = round(from.filter(row => its(row) === one).reduce((sum, row) => sum + inUnit(row[1], row[2], one[2]), 0));
+          const there = round(one[1] + (had.get(one) || 0));
+          if (there > 0) rows.push({ row: [one[0], used || null, one[2], one[3], one[5] || ""], label: labelOf(one), used: used > 0, there });
+        }
+        // (One that's gone from the Pantry since is still what it used)
+        for (const row of from) if (!its(row)) rows.push({ row: [...row], label: isNumberLabel(row[4] || "") ? "" : row[4] || "", used: true, there: row[1] });
+        if (rows.length === 0 && !pantry.some(one => isFood(one) && foodKey(one[0]) === key)) none.push(name);
+        const group = needs.length > 0 && needs[0][0] ? unitOf(needs[0][1]).group : null;
+        const known = group !== null && needs.every(([amount, unit]) => amount && unitOf(unit).group === group);
+        const need = known ? [round(needs.reduce((sum, [amount, unit]) => sum + inUnit(amount, unit, needs[0][1]), 0)), needs[0][1]] : null;
+        rows.sort((a, b) => (until(a) < until(b) ? -1 : until(a) > until(b) ? 1 : 0));
+        foods.set(key, { name, need, rows });
+      }
+      return { id: meal.id, day, like: likeOf(meal), title: mealTitle(meal), made: day > asked || took.some(row => row[1]), foods: [...foods.values()].filter(({ rows }) => rows.length > 0), none };
+    });
+    return { through, meals: meals.filter(({ foods }) => foods.length > 0) };
+  }
+
+  // Does Home ask now? Only with both switches on, once a day on a device (answered or not), and never someone who can only
+  // look at the budget.
+  const canAsk = () => settings().useMeals && settings().askUsed && !given && !budgetViewOnly();
+  const asksNow = () => canAsk() && settings().asked[budgetInfo?.id] !== formatToYMD(today) && usedMeals().meals.length > 0;
+
+  // Home asked, on this device: not again until another day
+  function askedToday() {
+    const now = formatToYMD(today);
+    const asked = Object.fromEntries(Object.entries(settings().asked).filter(([, day]) => day === now));
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings(), asked: { ...asked, [budgetInfo?.id]: now } })); } catch {}
+    settingsRead = null;
+  }
+
+  // Keep what meals used. answers: [{ id, day, like, made (false: it wasn't, so it used nothing), used ([[name, amount, unit,
+  // expires, label]]: how much of which of the Pantry's rows) }]; through: usedMeals'. Only the difference moves: what a meal
+  // took and didn't use goes back, and what it used and hadn't taken comes out, never below 0. Run again on a newer copy of
+  // the budget, it gives the same: a repeating meal's passed day is a meal of its own there, with an id of its own, so one
+  // that isn't found by its id is found by its day and what it's like.
+  function settleUsed(answers, through) {
+    return run("🍽️ What Meals Used", "What meals used", () => {
+      settleMeals();
+      const days = answers.map(answer => answer.day).sort();
+      const those = answers.length > 0 ? mealsBetween(days[0], days[days.length - 1], kitchenData.meals) : [];
+      const same = (row) => JSON.stringify([nameKey(row[0]), row[2], row[3], cleanString(row[4] || "")]);
+      const kept = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
+      const found = new Map(answers.map(({ id, day }, at) => [at, those.find(item => item.meal.id === id && item.day === day)]));
+      const back = [];
+      const changes = [];
+      for (const [at, { day, like, made, used }] of answers.entries()) {
+        if (!found.get(at)) found.set(at, those.find(item => item.day === day && likeOf(item.meal) === like && ![...found.values()].includes(item)));
+        const one = found.get(at);
+        const took = one && tookOn(one.meal, day);
+        if (!took) continue; // (Deleted, moved, or changed, since)
+        const now = new Map();
+        for (const [name, typed, unit, expires, label] of made ? used : []) {
+          const row = [kitchenText(name, MAX_FOOD_NAME), foodAmount(typed), unit, expires, label];
+          if (!row[1]) continue;
+          if (now.has(same(row))) now.get(same(row))[1] = kitchenAmount(now.get(same(row))[1] + row[1]);
+          else now.set(same(row), row);
+        }
+        const next = [];
+        for (const row of took) {
+          if (!row[1]) {
+            if (made) next.push(row);
+            continue;
+          }
+          const still = now.get(same(row));
+          const stays = still ? Math.min(still[1], row[1]) : 0;
+          if (stays > 0) next.push([row[0], stays, ...row.slice(2)]);
+          if (still) still[1] = Math.round((still[1] - stays) * 1000) / 1000;
+          const left = Math.round((row[1] - stays) * 1000) / 1000;
+          if (left > 0) back.push([row[0], left, ...row.slice(2)]);
+        }
+        changes.push({ one, next, more: [...now.values()].filter(row => row[1] > 0) });
+      }
+      putBack(back);
+      const out = [];
+      for (const { one, next, more } of changes) {
+        for (const row of more) {
+          const its = rowOf(kitchenData.pantry, row[0], row[2], row[3], row[4]);
+          if (!its || !its[1]) continue;
+          const wanted = inUnit(row[1], row[2], its[2]);
+          const used = Math.min(wanted, its[1]);
+          its[1] = Math.round((its[1] - used) * 1000) / 1000;
+          const taken = [its[0], used, its[2], its[3], its[5] || ""];
+          out.push(taken);
+          const there = next.find(old => old[1] && same(old) === same(taken));
+          if (there) there[1] = kitchenAmount(there[1] + used);
+          else next.push(taken);
+        }
+        keepTook(kept.get(one.meal.id), one.meal.repeat ? one.meal.ownDay || one.day : "", next);
+      }
+      if (through > kitchenData.askedThrough && through < formatToYMD(today)) kitchenData.askedThrough = through;
+      fits();
+      const { pantry, moved } = movedWords(out, back, true);
+      const which = [...new Set(changes.map(({ one }) => one.day))];
+      formEntryRow[3] = `Meals: ${changes.length}`;
+      formEntryRow[4] = `Days: ${which.map(ymd => showDay(createSafeMidnight(ymd, true))).join(", ")}`;
+      formEntryRow[5] = pantry || "Just what came out of the Pantry";
+      return { moved };
+    });
+  }
+
   // Once the budget's in (and on the day it changes), the meals that are due come out of the Pantry
   if (window.workspaceReady) window.workspaceReady.then((loaded) => { if (loaded) useMeals(); });
 
@@ -1762,6 +1922,7 @@ window.Kitchen = (() => {
     nameKey,
     foodKey,
     unitOf,
+    inUnit,
     showAmount,
     amountWords,
     foodRows,
@@ -1809,6 +1970,11 @@ window.Kitchen = (() => {
     moveMealDay,
     repeatWords,
     saveColor,
-    useMeals
+    useMeals,
+    usedMeals,
+    canAsk,
+    asksNow,
+    askedToday,
+    settleUsed
   };
 })();

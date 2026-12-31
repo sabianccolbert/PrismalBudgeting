@@ -3,7 +3,7 @@
 //   - Pantry: each food's name, amount, unit, and expiration (marked once it's a week away, and counted in the card's
 //     heading, open or closed), with a Low At box at its left (at or below it, the food is low: red, and on the Lists
 //     page's Shopping list); Scan puts groceries in by their barcodes (Scan.js); Edit adds sections, moves foods, and
-//     deletes, like Recurring Entries'
+//     deletes, like Recurring Entries'. What Was Used? over it says what the meals that passed used
 //   - Recipes: a list with a search box as its first line (tap one to open it, its + to put it on the calendar as a meal)
 //   - Your Foods: each food used, with the unit used last, its other names, and its barcodes; Edit moves and deletes, with
 //     Select All
@@ -143,7 +143,7 @@
     const view = document.getElementById("pantryView");
     const rows = indexedRows(kitchenData.pantry, 0);
     if (rows.length === 0 && editing !== "pantry") {
-      view.replaceChildren(emptyMessage("Nothing in the Pantry yet. Tap + Food to add what you have, or Scan to add groceries by their barcodes."));
+      view.replaceChildren(...usedNote(), emptyMessage("Nothing in the Pantry yet. Tap + Food to add what you have, or Scan to add groceries by their barcodes."));
       return;
     }
     // (With Settings' switch on: the foods the meals on the calendar's five weeks run short of)
@@ -176,7 +176,7 @@
       onEntryClick: (index, origin) => openPantryFood(origin, index)
     });
     table.addEventListener("click", () => showSelection("pantry"));
-    const parts = [...expiresNote(), wrapScroll(table)];
+    const parts = [...expiresNote(), ...usedNote(), wrapScroll(table)];
     // The calendar's meals need some foods the Pantry doesn't have at all
     if (glow) {
       const have = new Set(kitchenData.pantry.filter(row => !isSeparatorRow(row)).map(row => Kitchen.foodKey(row[0])));
@@ -204,6 +204,19 @@
     if (soon.length > 0) lines.push(`Expiring soon: ${names(soon, food => `${food.name} (${Kitchen.expiresWords(food.days)})`)}`);
     if (expired.length > 0) lines.push(`Past the expiration day: ${names(expired, food => food.name)}`);
     return lines.map(line => noTranslate(el("p", "panelHint kitchenExpiresNote", line)));
+  }
+
+  // Over the Pantry too, with meals using it: What Was Used?, for the meals Home hasn't been told about yet, or else the last
+  // week's, to change what they used
+  function usedNote() {
+    if (budgetViewOnly() || editing === "pantry" || !Kitchen.settings().useMeals) return [];
+    const waiting = Kitchen.settings().askUsed ? Kitchen.usedMeals().meals.length : 0;
+    if (!waiting && Kitchen.usedMeals({ all: true }).meals.length === 0) return [];
+    const row = el("div", "kitchenUsedNote");
+    const button = toolbarButton("What Was Used?", "", () => window.KitchenUI.openUsed(button, { all: !waiting }));
+    button.id = "whatWasUsedButton";
+    row.append(el("p", "panelHint", waiting ? `${waiting === 1 ? "A meal that passed hasn't" : `${waiting} meals that passed haven't`} been checked yet.` : "Did a meal use something else?"), button);
+    return [row];
   }
 
   // A food's Low At box at its left: a number, and once its amount is at or below it, the food is low (red, and on the Lists

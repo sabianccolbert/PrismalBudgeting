@@ -359,6 +359,14 @@ const RECIPE_SWITCHES = [
       ["Once: ", "the budget keeps the last day it reached, so another device with this on never takes the same meals out again."],
       ["Taking it back: ", "Undo puts back the meal and the Pantry's amounts together. Change Logs lists each day's meals, with an Undo of its own."]
     ] },
+  { key: "askUsed", label: "Ask what meals used", detail: "The day after a meal, Home asks which foods it used. What came out of the Pantry is picked already, and you can pick another of the same food, change an amount, or say it wasn't made.",
+    help: [
+      ["When: ", "the first time Home opens the day after a meal, once a day on each device with this on, until it's answered on one of them. Use meals from the Pantry has to be on too."],
+      ["Others to pick: ", "the Pantry's other foods with the same name (another brand, size, or expiration day). One you pick takes the place of what came out by itself, and that goes back."],
+      ["Not made: ", "turn the meal off, and all of its foods go back in the Pantry."],
+      ["Later: ", "it's asked again the next day, for up to a week. The Kitchen tab's Pantry has the same window, under What Was Used?"],
+      ["Changed your mind? ", "Undo takes an answer back, and What Was Used? opens the last week's meals again."]
+    ] },
   { key: "listLow", label: "Shopping list: low foods", detail: "On the Lists page: the Pantry's foods at or below their Low At go on the Shopping list by themselves, in red",
     help: [
       ["Low At: ", "the box at a food's left in the Pantry. Once its amount is at or below it, the food is low. Several of a food, like two brands of milk, share one and count together."],

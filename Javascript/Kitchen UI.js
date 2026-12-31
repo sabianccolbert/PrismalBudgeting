@@ -1,8 +1,9 @@
 // Kitchen UI: the kitchen's windows and fields (Kitchen.js has the data and the changes): a recipe's window, a meal's (New
 // Entry's Meal, a Meals entry tapped on the calendar, and a recipe's + on the Kitchen tab), the rows of foods a recipe or a
 // meal has (amount, unit, and name: the name offers the foods list's names, and a known one fills in the unit it was used
-// with last), the list of recipes with a search box as its first line, Ask Bob's plan of meals to look over, and a recipe to
-// share with him. Home, the Kitchen tab, Recurring, Ask Bob, and the Quick Calendar page use it.
+// with last), the list of recipes with a search box as its first line, Ask Bob's plan of meals to look over, a recipe to
+// share with him, and What Was Used?, asked the day after a meal. Home, the Kitchen tab, Recurring, Ask Bob, and the Quick
+// Calendar page use it.
 
 window.KitchenUI = (() => {
   "use strict";
@@ -922,6 +923,180 @@ window.KitchenUI = (() => {
 
   //#endregion
 
+  // =====================================================================
+  // #region WHAT WAS USED? (Kitchen.js, WHAT MEALS USED)
+  // =====================================================================
+
+  // One food of a meal's, as rows to pick from: the Pantry's rows of it (food.rows, usedMeals'), each with its switch, its
+  // amount, and how much of it there was. What came out by itself is picked to start. One picked instead takes its place:
+  // the ones that came out by themselves keep only what's still needed, so nothing is counted twice. What a person picked or
+  // typed is never changed for them. { el, start() (none picked: the first one is), used() (the rows picked: settleUsed's),
+  // wrong() (the first one picked without an amount: { box, message }, or null) }
+  function usedFood({ name, need, rows: given }) {
+    const group = own(el("div", "usedFood"));
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", name);
+    const rows = given.map(({ row, label, used, there }) => {
+      const pick = BudgetUI.checkboxField({ label: row[0], checked: used });
+      const words = pick.el.querySelector("span");
+      if (label) words.append(" ", el("span", "foodLabel", label));
+      if (row[3]) words.append(el("span", "usedExpires", `expires ${showDate(createSafeMidnight(row[3]))}`));
+      const box = amountBox(row[1], `How much ${label ? `${row[0]} (${label})` : row[0]} was used`);
+      const of = el("span", "usedOf", `of ${Kitchen.amountWords(there, row[2])}`);
+      of.id = `usedOf${Math.random().toString(36).slice(2, 9)}`;
+      box.setAttribute("aria-describedby", of.id);
+      box.dataset.skipFocus = "1"; // (The window can open by itself: a stray key mustn't change an amount)
+      const line = el("div", "usedRow");
+      line.append(pick.el, box, of);
+      group.append(line);
+      // (start: what came out of it by itself; by: a person turned it "on" or "off"; typed: they typed its amount)
+      return { row, label, there, unit: row[2], input: pick.input, box, line, start: used ? row[1] : 0, amount: row[1], by: "", typed: false };
+    });
+    const isOn = (one) => one.input.checked;
+    const number = (box) => Number(box.value.trim().replace(",", "."));
+    // (Does its amount count with what the meal needs, and how much of that is it? A hundredth of it is only rounding)
+    const little = need ? need[0] * 0.01 : 0;
+    const counts = (one) => !!need && Kitchen.unitOf(one.unit).group === Kitchen.unitOf(need[1]).group;
+    const covers = (some) => some.filter(counts).reduce((all, one) => all + Kitchen.inUnit((one.typed ? number(one.box) : one.amount) || 0, one.unit, need[1]), 0);
+    const others = (but) => rows.filter(one => one !== but && isOn(one));
+    const theirs = (but) => others(but).filter(one => one.by || one.typed);
+    const show = (one, amount) => {
+      one.amount = amount;
+      one.box.value = amount ? Kitchen.showAmount(amount) : "";
+    };
+    // What one is filled in with as it's picked: what the ones picked don't cover yet, or else what a person's own picks
+    // don't, up to what there was (null when the meal doesn't say how much, or its unit isn't like the row's)
+    function filled(one) {
+      if (!counts(one)) return null;
+      const wanted = [need[0] - covers(others(one)), need[0] - covers(theirs(one))].find(amount => amount > little) || need[0];
+      return Math.min(Kitchen.inUnit(wanted, need[1], one.unit), one.there) || null;
+    }
+    // After a change, the rows a person left alone
+    function settle() {
+      const picked = theirs(null);
+      // (Picked in a unit that doesn't count with the meal's, one is all of it)
+      let left = picked.length === 0 || !need ? Infinity : picked.every(counts) ? need[0] - covers(picked) : 0;
+      for (const one of rows) {
+        if (!one.start || one.by || one.typed || (need && !counts(one))) continue;
+        const its = need ? Kitchen.inUnit(one.start, one.unit, need[1]) : 0;
+        const keeps = its <= left ? one.start : left > little ? Kitchen.inUnit(left, need[1], one.unit) : 0;
+        left -= its;
+        one.input.checked = keeps > 0;
+        show(one, keeps || one.start);
+      }
+      for (const one of rows) if (!one.start && !one.typed && !isOn(one)) show(one, filled(one));
+      for (const one of rows) one.line.classList.toggle("isOut", !isOn(one));
+    }
+    for (const one of rows) {
+      one.input.addEventListener("change", () => {
+        if (isOn(one) && !one.start && !one.typed) show(one, filled(one));
+        // (What came out by itself, turned off and on again, is as it was. Another one turned off is as if never picked)
+        one.by = one.start ? (isOn(one) ? (one.by === "off" ? "" : "on") : "off") : isOn(one) ? "on" : "";
+        settle();
+        if (isOn(one) && !one.box.value) one.box.focus();
+      });
+      one.box.addEventListener("input", () => {
+        one.typed = true;
+        if (one.box.value.trim()) one.input.checked = true;
+        settle();
+      });
+    }
+    settle();
+    return {
+      el: group,
+      start() {
+        const first = rows[0];
+        if (others(null).length > 0 || !filled(first)) return;
+        show(first, filled(first));
+        first.input.checked = true;
+        first.by = "on";
+        settle();
+      },
+      used: () => others(null).map(({ row, box, typed, amount }) => [row[0], typed ? box.value.trim() : amount, row[2], row[3], row[4]]),
+      wrong() {
+        const blank = others(null).find(one => !one.box.value.trim());
+        if (blank) return { box: blank.box, message: `Type how much ${blank.label ? `${blank.row[0]} (${blank.label})` : blank.row[0]} was used, or turn it off.` };
+        const bad = others(null).find(one => one.typed && !(number(one.box) >= 0));
+        return bad ? { box: bad.box, message: "An amount is a number from 0 up, like 2 or 0.5." } : null;
+      }
+    };
+  }
+
+  // What the meals that passed used: each with its switch (off: it wasn't made), and its foods as rows to pick from. Remove
+  // takes what's picked out of the Pantry, and puts back the rest of what came out by itself; Later leaves it all for the
+  // next day Home opens (or the Kitchen tab's button). all: the last week's, answered for already, to look at again.
+  function openUsed(origin, { all = false } = {}) {
+    const { meals, through } = Kitchen.usedMeals({ all });
+    if (meals.length === 0) return toast("There are no meals to ask about.", true);
+    return BudgetUI.openPanel({
+      origin,
+      size: "large",
+      title: "What Was Used?",
+      help: "used",
+      build(form, panel) {
+        panel.panel.classList.add("kitchenPanel", "usedPanel");
+        const list = el("ul", "recipePicks");
+        const lines = meals.map((meal) => {
+          const made = BudgetUI.checkboxField({ label: meal.title, checked: meal.made });
+          const item = own(el("li", "recipePick usedMeal"));
+          const about = el("p", "panelHint");
+          about.id = `usedMeal${Math.random().toString(36).slice(2, 9)}`;
+          made.input.setAttribute("aria-describedby", about.id);
+          const box = el("div", "usedFoods");
+          const foods = meal.foods.map(usedFood);
+          box.append(...foods.map(food => food.el));
+          if (meal.none.length > 0) box.append(el("p", "panelHint", `Not in the Pantry: ${meal.none.join(", ")}.`));
+          const draw = () => {
+            box.hidden = !made.value();
+            item.classList.toggle("isOut", !made.value());
+            about.textContent = `${showWeekdayDate(createSafeMidnight(meal.day, true))}${made.value() ? "" : ": not made, so its foods go back"}`;
+          };
+          made.input.addEventListener("change", () => {
+            // (One said not to be made, made after all: it used what it needs)
+            if (made.value() && !meal.made && foods.every(food => food.used().length === 0)) for (const food of foods) food.start();
+            draw();
+          });
+          draw();
+          item.append(made.el, about, box);
+          list.append(item);
+          return { meal, made, foods };
+        });
+        form.append(
+          el("p", "panelText", "What came out of the Pantry for each meal is picked. Pick another of the same food if you used that instead, change an amount, or turn off a meal you didn't make."),
+          list,
+          BudgetUI.buttonRow([{ label: "Remove", kind: "primary", type: "submit" }, { label: "Later", onClick: () => panel.close() }])
+        );
+        form.addEventListener("input", () => panel.setError(""));
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const wrong = lines.filter(({ made }) => made.value()).flatMap(({ foods }) => foods.map(food => food.wrong())).find(Boolean);
+          if (wrong) {
+            panel.setError(wrong.message);
+            return wrong.box.focus();
+          }
+          const answers = lines.map(({ meal, made, foods }) => ({ id: meal.id, day: meal.day, like: meal.like, made: made.value(), used: foods.flatMap(food => food.used()) }));
+          BudgetUI.submit(panel, () => Kitchen.settleUsed(answers, through)).then((result) => { if (result.ok) toast("The Pantry is up to date."); });
+        });
+      }
+    });
+  }
+
+  let touched = false; // The page was tapped or typed in
+  for (const kind of ["pointerdown", "keydown"]) window.addEventListener(kind, () => { touched = true; }, { once: true, capture: true, passive: true });
+
+  // Home asks by itself, once a day on a device, as it opens the day after a meal (Kitchen.asksNow), once the meals that are
+  // due have come out of the Pantry. Never over another window, and never once the page was touched: then it asks the next
+  // time Home opens.
+  async function askUsed() {
+    if (!Kitchen.canAsk()) return;
+    await Kitchen.useMeals();
+    if (touched || document.querySelector(".budgetPanel") || !Kitchen.asksNow()) return;
+    Kitchen.askedToday();
+    openUsed(null);
+  }
+
+  //#endregion
+
   return {
     useStore,
     foodNames,
@@ -935,6 +1110,8 @@ window.KitchenUI = (() => {
     openRecipes,
     openPlan,
     openShare,
+    openUsed,
+    askUsed,
     openMeal,
     openNewMeal,
     addRecipeAsMeal

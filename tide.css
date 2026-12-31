@@ -1199,6 +1199,7 @@ main .menuLink:hover:where(.hasMouse *) { background: var(--raised); color: var(
 .kitchenBody { margin-top: 0; }
 .recipeItem.isShort { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--low); }
 .recipeItem.isShort .recipeDetail, .kitchenShortNote { color: var(--low); }
+.kitchenUsedNote { justify-content: flex-start; margin: 0 0 12px; }
 button.recipeOpen { padding: 5px 8px; border-radius: calc(12px * var(--round)); }
 button.recipeOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: var(--raised); }
 .recipeItem.hasColor { background: linear-gradient(90deg, var(--cardTint), transparent 60%); box-shadow: inset 3px 0 0 var(--cardColor); }
