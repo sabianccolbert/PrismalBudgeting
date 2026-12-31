@@ -237,8 +237,14 @@ window.Kitchen = (() => {
     return String(Math.round(amount * 1000) / 1000);
   }
 
-  // A food's amount and unit as words ("2 lbs", "3"), or "" for neither
-  const amountWords = (amount, unit) => [showAmount(amount), unit || ""].filter(Boolean).join(" ");
+  // A food's amount and unit as words ("2 lbs", "3"), or "" for neither. One of a unit that's a word is said without its s
+  // ("1 can", from a Pantry that counts cans).
+  const WORD_UNITS = new Set(["bags", "bars", "bottles", "boxes", "bunches", "cans", "cartons", "cloves", "containers", "cups", "dozens", "gallons", "grams", "heads", "items", "jars", "jugs", "liters", "loaves", "ounces", "packages", "packets", "packs", "pieces", "pints", "pounds", "quarts", "rolls", "slices", "sticks", "tablespoons", "teaspoons", "tubs"]);
+  function amountWords(amount, unit) {
+    const shown = showAmount(amount);
+    const name = shown === "1" && WORD_UNITS.has(String(unit).toLowerCase()) ? singular(unit) : unit;
+    return [shown, name || ""].filter(Boolean).join(" ");
+  }
 
   //#endregion
 

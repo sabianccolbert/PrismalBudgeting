@@ -209,8 +209,9 @@ export function cookbook({ RECIPES, FOODS, KINDS, TAGS, MEALS, ALLERGENS, about 
       for (const [one] of dishes.matchAll(ONE_NAMED)) but(wordsOf(one).map(single).filter(word => !FILLER.has(word)), one);
       return more && !FILLER.has(more[2]) ? opener.trimEnd() : " , ";
     });
-    // ("Make out of eggs" is with them, and "i have 3 eggs" isn't asking for 3 recipes)
-    text = text.replace(/\b(make|made|making|cook|something|anything|din+ers?|lunch|breakfasts?|meals?) out of\b/g, "$1 with");
+    // ("Make out of eggs", or "make for 4 people out of eggs", is with them, but "make when im out of eggs" isn't, and "i
+    // have 3 eggs" isn't asking for 3 recipes)
+    text = text.replace(/\b(make|made|making|cook(?:ed|ing)?|something|anything|din+ers?|lunch(?:es)?|breakfasts?|meals?|snacks?|desserts?) ((?:(?!(?:i|we|im|were|am|are|is|was|be|being|its|ran|runs?|running|got|get|all|fresh|clean|totally|completely|almost|nearly|when|while|if|since|because|and|but|though|with|without|no|not)\b)\w+ ){0,5})out of\b/g, "$1 $2with");
     text = text.replace(new RegExp(`(\\b(?:have|got|bought|theres|there are|only|just|and)|,) (?:${NUMBER}) (?=([a-z]+(?: [a-z]+){0,3}))`, "g"), (all, before, after) => {
       const words = after.split(" "), size = [3, 2, 1].find(many => many <= words.length && byName.has(plain(words.slice(0, many).join(" ")))), next = size ? words[size] || "" : null;
       return next === null || /^(recipes?|ideas?|dish(es)?|meals?|options?|things?|dinners?|lunch(es)?|breakfasts?|snacks?|desserts?|sides?|suppers?)$/.test(next) ? all : `${before} `;
