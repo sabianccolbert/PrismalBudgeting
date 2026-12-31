@@ -72,7 +72,7 @@
     "/Javascript/Bob Tools/points.bin": "851bd25e46",
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "82cc49763e",
-    "/Javascript/Bob/Cook.js": "e20cce8fc6",
+    "/Javascript/Bob/Cook.js": "b193e46eaa",
     "/Javascript/Bob/Details.js": "8cfb2bd953",
     "/Javascript/Bob/Listen.js": "fbd22caf84",
     "/Javascript/Bob/Matcher.js": "7f2359e7a6",
