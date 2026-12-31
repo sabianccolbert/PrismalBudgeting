@@ -481,7 +481,7 @@ window.Scan = (() => {
         before = performance.now();
         if (resting) lastRead = before;
         else if (before - lastRead > IDLE_MS) return off("idle");
-        const tip = before - lastRead < HINT_MS ? "" : `Not reading? Hold it 8 to 10 inches away, until its stripes look sharp.${swapLens.hidden ? "" : " Or tap Next Camera."}`;
+        const tip = before - lastRead < HINT_MS ? "" : `Not reading? Hold it 8 to 10 inches away, ${swapLens.hidden ? "until its stripes look sharp" : "or tap Next Camera"}.`;
         if (hint.textContent !== tip) hint.textContent = tip;
         await new Promise(resolve => setTimeout(resolve, Math.max(10, LOOK_EVERY_MS - (before - from))));
       }
