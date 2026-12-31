@@ -1074,7 +1074,7 @@ window.KitchenUI = (() => {
             panel.setError(wrong.message);
             return wrong.box.focus();
           }
-          const answers = lines.map(({ meal, made, foods }) => ({ id: meal.id, day: meal.day, like: meal.like, made: made.value(), used: foods.flatMap(food => food.used()) }));
+          const answers = lines.map(({ meal, made, foods }) => ({ id: meal.id, day: meal.day, lands: meal.lands, like: meal.like, made: made.value(), used: foods.flatMap(food => food.used()) }));
           BudgetUI.submit(panel, () => Kitchen.settleUsed(answers, through)).then((result) => { if (result.ok) toast("The Pantry is up to date."); });
         });
       }

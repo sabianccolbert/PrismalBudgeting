@@ -1484,8 +1484,13 @@ window.Kitchen = (() => {
   function countMeals() {
     const now = formatToYMD(today);
     const meals = mealsBetween(Repeats.plusDays(now, -COUNTED_DAYS), now, kitchenData.meals).map(({ meal, day }) => (
-      { meal, day, lands: meal.repeat ? meal.ownDay || day : "", foods: JSON.stringify(mealFoods(meal)), took: tookOn(meal, day) }));
+      { meal, day, lands: landsOf(meal, day), foods: JSON.stringify(mealFoods(meal)), took: tookOn(meal, day) }));
     return { meals, due: dueMeals().length > 0 };
+  }
+
+  // The day a repeating meal's day would have landed, or "" for a meal that happens once
+  function landsOf(meal, day) {
+    return meal.repeat ? meal.ownDay || day : "";
   }
 
   // After a change to the meals, their foods follow them (before: countMeals, from just before it): what each one that's
@@ -1614,7 +1619,7 @@ window.Kitchen = (() => {
       const kept = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
       for (const { meal, day } of due) {
         const took = takeOut(stock, mealFoods(meal));
-        if (day >= counted) keepTook(kept.get(meal.id), meal.repeat ? meal.ownDay || day : "", took);
+        if (day >= counted) keepTook(kept.get(meal.id), landsOf(meal, day), took);
       }
       // (A kitchen too full to keep what each took still has its foods come out)
       if (tooBig()) for (const meal of kitchenData.meals) delete meal.took;
@@ -1636,8 +1641,8 @@ window.Kitchen = (() => {
   const likeOf = (meal) => JSON.stringify([mealTitle(meal), mealFoods(meal)]);
 
   // The meals to ask about, through yesterday and no further back than the days the Pantry counts (COUNTED_DAYS): the ones
-  // not answered for yet, or with all, every one of them. { through (the last day: yesterday), meals: [{ id, day, like (its
-  // title and foods, as text), title, made (false: answered for, and it used nothing), foods: [{ name, need ([amount, unit]
+  // not answered for yet, or with all, every one of them. { through (the last day: yesterday), meals: [{ id, day, lands
+  // (landsOf: two days of a repeating one can be moved to the same day), like (its title and foods, as text), title, made (false: answered for, and it used nothing), foods: [{ name, need ([amount, unit]
   // for all of it, or null), rows (what expires first is first): [{ row ([name, amount, unit, expires, label]: which of the
   // Pantry's it is, and how much of it came out), label (as it's shown), used (did any?), there (how much it had before any
   // of these meals) }] }], none (the names of its foods the Pantry has none of) }] }. Left out: a meal whose foods never
@@ -1682,7 +1687,7 @@ window.Kitchen = (() => {
         rows.sort((a, b) => (until(a) < until(b) ? -1 : until(a) > until(b) ? 1 : 0));
         foods.set(key, { name, need, rows });
       }
-      return { id: meal.id, day, like: likeOf(meal), title: mealTitle(meal), made: day > asked || took.some(row => row[1]), foods: [...foods.values()].filter(({ rows }) => rows.length > 0), none };
+      return { id: meal.id, day, lands: landsOf(meal, day), like: likeOf(meal), title: mealTitle(meal), made: day > asked || took.some(row => row[1]), foods: [...foods.values()].filter(({ rows }) => rows.length > 0), none };
     });
     return { through, meals: meals.filter(({ foods }) => foods.length > 0) };
   }
@@ -1700,7 +1705,7 @@ window.Kitchen = (() => {
     settingsRead = null;
   }
 
-  // Keep what meals used. answers: [{ id, day, like, made (false: it wasn't, so it used nothing), used ([[name, amount, unit,
+  // Keep what meals used. answers: [{ id, day, lands, like, made (false: it wasn't, so it used nothing), used ([[name, amount, unit,
   // expires, label]]: how much of which of the Pantry's rows) }]; through: usedMeals'. Only the difference moves: what a meal
   // took and didn't use goes back, and what it used and hadn't taken comes out, never below 0. Run again on a newer copy of
   // the budget, it gives the same: a repeating meal's passed day is a meal of its own there, with an id of its own, so one
@@ -1713,7 +1718,7 @@ window.Kitchen = (() => {
       const those = answers.length > 0 ? mealsBetween(days[0], days[days.length - 1], kitchenData.meals) : [];
       const same = (row) => JSON.stringify([nameKey(row[0]), row[2], row[3], cleanString(row[4] || "")]);
       const kept = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
-      const found = new Map(answers.map(({ id, day }, at) => [at, those.find(item => item.meal.id === id && item.day === day)]));
+      const found = new Map(answers.map(({ id, day, lands }, at) => [at, those.find(({ meal, day: on }) => meal.id === id && on === day && landsOf(meal, on) === lands)]));
       const back = [];
       const changes = [];
       for (const [at, { day, like, made, used }] of answers.entries()) {
@@ -1762,7 +1767,7 @@ window.Kitchen = (() => {
           if (there) there[1] = kitchenAmount(there[1] + used);
           else next.push(taken);
         }
-        keepTook(kept.get(one.meal.id), one.meal.repeat ? one.meal.ownDay || one.day : "", next);
+        keepTook(kept.get(one.meal.id), landsOf(one.meal, one.day), next);
       }
       if (through > kitchenData.askedThrough && through < formatToYMD(today)) kitchenData.askedThrough = through;
       fits();
