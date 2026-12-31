@@ -381,6 +381,7 @@ async function useLoadedBudget(data, requestedAt) {
   const storedAccounts = readLoadedTables(data);
   openedBudget(data.budget);
   workspaceLoaded = true;
+  window.FROM_ICON_PAGE = false; // (The sign-in took: Boot.js)
   // Accounts that were just set up (like Savings in a new budget) are saved right away, so the
   // Quick Budget page can list them too
   if (!unsavableTables.has("accounts") && JSON.stringify(accountsData) !== JSON.stringify(storedAccounts)) accountsEdited = true;
@@ -9929,6 +9930,15 @@ const SAVE_WAIT_MS = 30000;
 // so the page signs out (see signedOutElsewhere); a budget that's gone opens the account's own (see budgetIsGone); and a
 // save refused because this account can only look at the budget now loads the page again (reloadForNewerBudget).
 const KEEPALIVE_BYTES = 60000; // (Bytes: browsers keep at most 64 KB of these going at once)
+// What ends this sign-in itself, asked for in Settings. The server's answer comes a moment after it's done, so another
+// request refused by then (refusedMeanwhile, its token) waits for that answer: done, it isn't news (Layout.js
+// ENDED_SIGN_IN), and otherwise the page signs out over it. This browser's other windows share the sign-in, and one of
+// them refused by then waits too (ENDING_KEY, when it was asked, kept a second past the answer): clearing the sign-in
+// would sign this window out with it, a new password's new one on its way.
+const ENDS_SIGN_IN = /^\/api\/account\/(password|sign-out-everywhere|delete)$/;
+const ENDING_KEY = "prismal_ending_sign_in";
+let endingSignIn = false;
+let refusedMeanwhile = null;
 // A request still on its way when the page is left is cut off by the browser: no failure anyone needs to hear about. The
 // page is leaving while a link's slide out runs (Layout.js IS_TRANSITION_ACTIVE), and has left once it's been hidden or
 // asked to unload since the request began (pageLeaves counts those).
@@ -9940,6 +9950,11 @@ async function budgetApi(endpoint, payload, save = false) {
   const token = localStorage.getItem('prismal_jwt');
   if (!token) return { ok: false, status: 401, data: null };
   const leavesBefore = pageLeaves;
+  const ends = ENDS_SIGN_IN.test(endpoint);
+  if (ends) {
+    endingSignIn = true;
+    try { localStorage.setItem(ENDING_KEY, String(Date.now())); } catch (e) {}
+  }
   const body = payload === undefined ? undefined : JSON.stringify(payload);
   const stop = save && body !== undefined && typeof AbortController === "function" ? new AbortController() : null;
   const timer = stop ? setTimeout(() => stop.abort(), SAVE_WAIT_MS + Math.round(body.length / 10)) : null;
@@ -9961,6 +9976,7 @@ async function budgetApi(endpoint, payload, save = false) {
     try { data = await res.json(); } catch (e) {}
     // (An account near one of the API's limits, like its test notifications: see Limits.fromApi)
     if (data && data.limitNote) Limits.fromApi(data.limitNote);
+    if (ends && res.ok) window.ENDED_SIGN_IN = token;
     if (res.status === 401) signedOutElsewhere(token);
     // (Can Edit was turned off since this page loaded: what it couldn't save never will be)
     if (save && res.status === 403 && data && data.viewOnly) reloadForNewerBudget("refused");
@@ -9975,24 +9991,44 @@ async function budgetApi(endpoint, payload, save = false) {
     return { ok: false, status: 0, data: null };
   } finally {
     if (timer) clearTimeout(timer);
+    if (ends) {
+      endingSignIn = false;
+      if (window.ENDED_SIGN_IN === token) setTimeout(() => localStorage.removeItem(ENDING_KEY), 1000);
+      else localStorage.removeItem(ENDING_KEY);
+      const refused = refusedMeanwhile;
+      refusedMeanwhile = null;
+      if (refused) signedOutElsewhere(refused);
+    }
   }
 }
 
 // The session ended on the server (Sign Out Everywhere, a new password on another device, or it ran
 // out), so this page signs out too instead of trying to save again and again. Nothing more is saved
 // (the server would refuse it), and the login page says why. It slides right, like any sign-out.
-// refused: the sign-in (token) the server refused. When this browser has a newer one by now, that one stays.
+// refused: the sign-in (token) the server refused. When this browser has a newer one by now, that one stays. One this page
+// ended itself isn't news (Layout.js ENDED_SIGN_IN, and ENDS_SIGN_IN above), nor is a request made with none as it leaves.
 let signingOut = false;
 function signedOutElsewhere(refused) {
   // (A Snapshot icon's page has no session of its own: whatever login this browser holds is left alone)
   if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || SNAPSHOT_KEY) return;
+  if (window.ENDED_SIGN_IN && (refused === window.ENDED_SIGN_IN || (!refused && pageIsLeaving()))) return;
+  if (endingSignIn) {
+    refusedMeanwhile = refused;
+    return;
+  }
+  if (Date.now() - Number(localStorage.getItem(ENDING_KEY) || 0) < SAVE_WAIT_MS) {
+    setTimeout(() => signedOutElsewhere(refused), 500);
+    return;
+  }
   if (typeof useNewerSignIn === "function" && useNewerSignIn(refused)) return;
   signingOut = true;
   workspaceLoaded = false;
   if (typeof clearSignedInData === "function") clearSignedInData();
   else ["prismal_jwt", "prismal_username", "prismal_last_activity"].forEach(key => { try { localStorage.removeItem(key); } catch (e) {} });
   try { sessionStorage.setItem("prismal_signed_out", "expired"); } catch (e) {}
-  // (In a home screen icon's app, back to the icon's page: Layout.js signedOutToIconPage)
+  // (In a home screen icon's app, back to the icon's page: Layout.js signedOutToIconPage. Refused as the page opened from
+  // there, it's on the way to signing in, so to the login page: Boot.js FROM_ICON_PAGE)
+  if (window.FROM_ICON_PAGE) writeSession(ICON_SIGN_IN_KEY, "1");
   if (typeof window.signedOutToIconPage === "function" && window.signedOutToIconPage()) return;
   if (typeof window.transitionTo === "function") window.transitionTo("/login.html", true, "right");
   else window.location.replace("/login.html");
@@ -11044,6 +11080,14 @@ const OPENED_DAY = CLASSIC_STYLE ? "a zoomed day" : "an open day"; // What a day
 // Less motion, please? (The device asks, or Settings' Reduced Motion switch for animations is on: Boot.js; a page
 // without Boot.js asks the device)
 const reducedMotion = () => (window.lessMotion ? window.lessMotion() : window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+// Whether the page is as far as it goes to its left, and to its right. Zoomed in with two fingers, it can move sideways, and
+// a finger moving that way moves the page first, not the day (or an entry's window). A page that isn't is always there.
+function pageAtEdges() {
+  const view = window.visualViewport;
+  if (!view || view.scale <= 1.01) return { left: true, right: true };
+  return { left: view.offsetLeft <= 1, right: view.offsetLeft + view.width >= document.documentElement.clientWidth - 1 };
+}
 
 // 1. A DAY'S CELL
 

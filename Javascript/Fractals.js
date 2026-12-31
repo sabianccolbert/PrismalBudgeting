@@ -3374,7 +3374,7 @@ window.Fractals = (() => {
 
   // An entry's window gets ‹ and › beside its × (in its corner, so they follow down it too), and a sideways swipe on it
   // does the same: onStep(-1) for the entry before, onStep(1) for the next. Typing in a box, or sliding inside something
-  // that scrolls sideways, isn't a swipe.
+  // that scrolls sideways (or across a page zoomed in with two fingers), isn't a swipe.
   function addSteps(panelApi, onStep) {
     const corner = panelApi.panel.querySelector(".panelCorner");
     if (!corner || corner.querySelector(".panelStep")) return;
@@ -3388,15 +3388,16 @@ window.Fractals = (() => {
     }
     let from = null;
     panelApi.panel.addEventListener("touchstart", (event) => {
-      from = event.touches.length === 1 && !event.target.closest("input, textarea, select, .dayTimesScroll, .pickerList") ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+      from = event.touches.length === 1 && !event.target.closest("input, textarea, select, .dayTimesScroll, .pickerList") ? { x: event.touches[0].clientX, y: event.touches[0].clientY, page: pageAtEdges() } : null;
     }, { passive: true });
     panelApi.panel.addEventListener("touchend", (event) => {
       const touch = event.changedTouches[0];
       if (!from || !touch) return;
       const dx = touch.clientX - from.x;
       const dy = touch.clientY - from.y;
+      const atEdge = dx < 0 ? from.page.right : from.page.left;
       from = null;
-      if (Math.abs(dx) >= 60 && Math.abs(dx) >= Math.abs(dy) * 1.5) onStep(dx < 0 ? 1 : -1);
+      if (atEdge && Math.abs(dx) >= 60 && Math.abs(dx) >= Math.abs(dy) * 1.5) onStep(dx < 0 ? 1 : -1);
     });
   }
 

@@ -95,8 +95,7 @@ function wireElasticTable(table) {
     finishDaySwipe(e);
   });
   table.addEventListener('touchcancel', (e) => {
-    if (daySwipe?.dragging) settleDraggedDay(daySwipe);
-    daySwipe = null;
+    dropDaySwipe();
     finishDayPinch(e, true);
     endTransform(e);
   });
@@ -123,11 +122,10 @@ function endTransform(e) {
   targetEl = null;
 }
 
-// One finger down on the zoomed day: where, and whether its entries are already scrolled all the way to either side
-// (until they are, a sideways swipe scrolls them instead of moving to another day)
+// One finger down on the zoomed day: where, and whether its entries (and a page zoomed in with two fingers) are already
+// all the way to either side (until they are, a sideways swipe moves them instead of going to another day)
 function noteDaySwipe(e) {
-  if (daySwipe?.dragging) settleDraggedDay(daySwipe);
-  daySwipe = null;
+  dropDaySwipe();
   const cell = e.touches.length === 1 ? e.target.closest('td') : null;
   if (!cell || cell !== activeEditCell || cell.classList.contains('isZoomClosing')) return;
   const content = cell.querySelector('.cell-content');
@@ -136,7 +134,22 @@ function noteDaySwipe(e) {
   // when more blocks sit side by side than fit: a finger on them scrolls those first.)
   const scroller = e.target.closest('.dayTimesScroll') || (content && getComputedStyle(content).overflowX !== 'hidden' ? content : null);
   const most = scroller ? scroller.scrollWidth - scroller.clientWidth : 0;
-  daySwipe = { cell, x: touch.clientX, y: touch.clientY, atLeft: !scroller || scroller.scrollLeft <= 1, atRight: !scroller || scroller.scrollLeft >= most - 1, dragging: false, base: '', offset: 0 };
+  const page = pageAtEdges();
+  handOnTouch(e.target);
+  daySwipe = { cell, x: touch.clientX, y: touch.clientY, atLeft: page.left && (!scroller || scroller.scrollLeft <= 1), atRight: page.right && (!scroller || scroller.scrollLeft >= most - 1), dragging: false, base: '', offset: 0 };
+}
+
+// A line the page draws again under a finger takes the rest of its touch with it (its events go to the line, which isn't on
+// the page anymore), so the swipe hears of them from the line itself
+function handOnTouch(line) {
+  const stop = new AbortController();
+  const handOn = (follow, last) => (e) => {
+    if (!line.isConnected) follow(e);
+    if (last) stop.abort();
+  };
+  line.addEventListener('touchmove', handOn(followDaySwipe), { passive: false, signal: stop.signal });
+  line.addEventListener('touchend', handOn(finishDaySwipe, true), { signal: stop.signal });
+  line.addEventListener('touchcancel', handOn(dropDaySwipe, true), { signal: stop.signal });
 }
 
 // The finger moving on a phone's zoomed day: once it has gone DAY_DRAG_START_PX, mostly sideways (and the day's lines
@@ -145,12 +158,16 @@ function noteDaySwipe(e) {
 function followDaySwipe(e) {
   const swipe = daySwipe;
   if (!swipe || e.touches.length !== 1) return false;
+  if (swipe.cell !== activeEditCell) {
+    daySwipe = null; // (Its day closed, or another is zoomed)
+    return false;
+  }
   const dx = e.touches[0].clientX - swipe.x;
   const dy = e.touches[0].clientY - swipe.y;
   if (!swipe.dragging) {
     // Sideways so far: the move stays the day's (it isn't a scroll)
     if (Math.hypot(dx, dy) < DAY_DRAG_START_PX) {
-      if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
+      if (Math.abs(dx) > Math.abs(dy) && (dx < 0 ? swipe.atRight : swipe.atLeft) && e.cancelable) e.preventDefault();
       return true;
     }
     const sideways = Math.abs(dx) >= Math.abs(dy) * 1.5 && (dx < 0 ? swipe.atRight : swipe.atLeft);
@@ -158,8 +175,12 @@ function followDaySwipe(e) {
       daySwipe = null; // A scroll, not a swipe
       return false;
     }
-    // (A computer's doubled day, and less motion: no following, the slide just happens when the finger lifts)
-    if (swipe.cell !== activeEditCell || !swipe.cell.classList.contains('is-fullZoom') || reducedMotion()) return false;
+    // (A computer's doubled day, and less motion: no following, the slide just happens when the finger lifts. The move is still
+    // the day's: a browser left to scroll with it ends the touch)
+    if (!swipe.cell.classList.contains('is-fullZoom') || reducedMotion()) {
+      if (e.cancelable) e.preventDefault();
+      return true;
+    }
     swipe.dragging = true;
     swipe.base = swipe.cell.style.transform;
   }
@@ -170,15 +191,22 @@ function followDaySwipe(e) {
   return true;
 }
 
-// A day that followed the finger, but isn't sliding over, goes back to its place
+// A day that followed the finger, but isn't sliding over, goes back to its place (one that closed is in the weeks already)
 function settleDraggedDay(swipe) {
   const cell = swipe.cell;
+  if (cell !== activeEditCell) return;
   cell.style.transform = swipe.base;
-  if (cell !== activeEditCell || !cell.animate || !swipe.offset) return;
+  if (!cell.animate || !swipe.offset) return;
   cell.animate(
     [{ transform: `translateX(${swipe.offset}px) ${swipe.base}` }, { transform: swipe.base }],
     { duration: DAY_SETTLE_MS, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }
   );
+}
+
+// The finger's touch ended without a swipe
+function dropDaySwipe() {
+  if (daySwipe?.dragging) settleDraggedDay(daySwipe);
+  daySwipe = null;
 }
 
 // The finger lifted: a swipe left goes to the next day, and a swipe right to the day before. One that only went a
@@ -186,7 +214,7 @@ function settleDraggedDay(swipe) {
 function finishDaySwipe(e) {
   const swipe = daySwipe;
   daySwipe = null;
-  if (!swipe || e.touches.length > 0 || !e.changedTouches[0]) return;
+  if (!swipe || swipe.cell !== activeEditCell || e.touches.length > 0 || !e.changedTouches[0]) return;
   const dx = e.changedTouches[0].clientX - swipe.x;
   const dy = e.changedTouches[0].clientY - swipe.y;
   const step = dx < 0 ? 1 : -1;
@@ -195,7 +223,7 @@ function finishDaySwipe(e) {
     if (slides) slideToDay(step);
     return;
   }
-  if (slides && swipe.cell === activeEditCell && nextZoomableDay(swipe.cell, step, true)) slideToDay(step, swipe.offset);
+  if (slides && nextZoomableDay(swipe.cell, step, true)) slideToDay(step, swipe.offset);
   else settleDraggedDay(swipe);
 }
 
@@ -507,6 +535,7 @@ function closeZoomedDay(immediate = false) {
   window.editingCell = false;
   activeEditCell = null;
   zoomAnchor = null;
+  daySwipe = null; // (A finger still on it is done with it)
   if (zoomBackdrop) zoomBackdrop.classList.remove('shown');
   document.documentElement.classList.remove('dayZoomed');
   if (!cell) return;
@@ -594,14 +623,14 @@ function guestDayCell(day, near, step) {
     for (let c = 0; c < 7; c++) row.insertCell().appendChild(Object.assign(document.createElement('div'), { className: 'cell-content' }));
     guests.addEventListener('click', zoomedLineTap);
     wireElasticTable(guests);
+    document.getElementById('transitionContainer')?.classList.add('hasGuestDays'); // (classic.css)
   }
   const table = pageDayTable();
   if (table && !(near && near.closest('table') === guests)) {
     const card = table.closest('.budgetCard') || table.parentElement;
     if (guests.parentElement !== card) card.appendChild(guests);
-    const days = [...table.querySelectorAll('td')].filter(td => dayTime(td) !== null);
-    const edge = days.reduce((best, td) => (!best || (step > 0 ? dayTime(td) > dayTime(best) : dayTime(td) < dayTime(best)) ? td : best), null);
-    if (edge) placeGuestRow(guests, edge.closest('tr'), table);
+    guests.step = step;
+    placeGuestRow(guests);
   }
   const td = guests.rows[0].cells[day.date.getDay()];
   fillGuestDay(td, day);
@@ -617,8 +646,17 @@ function drawDay(td, date, text) {
   if (window.Fractals) window.Fractals.renderDay(td, date);
 }
 
-// The guest row laid over one of a table's rows, its days right over that row's
-function placeGuestRow(guests, row, table) {
+// The guest row laid over the row of the page's table that its days end in (guests.step: 1 the row they end in, -1 the one
+// they start in), its days right over that row's. It stays on the page, unseen, once its day closes, so it's laid again
+// when the screen changes size, and its width goes by its card's: a phone turned upright never has a row on it as wide as
+// the phone was on its side, which would zoom the page out to fit it.
+function placeGuestRow(guests) {
+  const table = pageDayTable();
+  if (!table || !guests.offsetParent) return; // (Nothing to measure while the calendar isn't showing)
+  const days = [...table.querySelectorAll('td')].filter(td => dayTime(td) !== null);
+  const edge = days.reduce((best, td) => (!best || (guests.step > 0 ? dayTime(td) > dayTime(best) : dayTime(td) < dayTime(best)) ? td : best), null);
+  if (!edge) return;
+  const row = edge.closest('tr');
   guests.style.left = '0px';
   guests.style.top = '0px';
   const origin = guests.getBoundingClientRect();
@@ -627,7 +665,7 @@ function placeGuestRow(guests, row, table) {
   const spacing = parseFloat(getComputedStyle(guests).borderSpacing) || 0;
   guests.style.left = `${across.left - origin.left}px`;
   guests.style.top = `${to.top - spacing - origin.top}px`;
-  guests.style.width = `${across.width}px`;
+  guests.style.width = `calc(100% - ${guests.offsetParent.clientWidth - across.width}px)`;
   guests.style.height = `${to.height + 2 * spacing}px`;
 }
 
@@ -676,6 +714,7 @@ function slideToDay(step, dragged = 0) {
   const from = activeEditCell;
   const to = nextZoomableDay(from, step);
   if (!to) return;
+  daySwipe = null;
   window.Sounds?.play("soft");
   // The focus goes along from the day left, so the new day is read out, and the Tab key goes on to its entries (Enter on
   // the day left would zoom it back in)
@@ -904,9 +943,11 @@ const refitZoomedDay = () => {
 // pinch-zooming the page moves and zooms it with the page instead; so does a height change alone, which a phone's
 // browser makes as its toolbar slides away while the page scrolls.)
 window.addEventListener('resize', () => {
-  if (!activeEditCell) return;
   const width = document.documentElement.clientWidth || window.innerWidth;
-  if (zoomAnchor && Math.abs(zoomAnchor.layoutWidth - width) < 1) return;
+  const sameWidth = !!activeEditCell && !!zoomAnchor && Math.abs(zoomAnchor.layoutWidth - width) < 1;
+  const guests = sameWidth ? null : document.querySelector('table.guestDays');
+  if (guests) placeGuestRow(guests);
+  if (!activeEditCell || sameWidth) return;
   zoomAnchor = null;
   refitZoomedDay();
 });

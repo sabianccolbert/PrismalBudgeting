@@ -877,6 +877,9 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 .openDay[hidden] { display: none; }
 .openDay.isOpening { animation: unfold 0.24s ease-out; } /* (Open Day.js pageGlide moves it) */
 @keyframes unfold { from { opacity: 0; } }
+/* (The day a finger swiped away, on its way off the side as the next one comes in: Open Day.js slideToDay) */
+.openDay .isLeaving { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.openDay:has(.isLeaving) { overflow: clip; }
 .guestDays, .guestDays :is(tr, td) { display: block; min-height: 0; border: 0; user-select: auto; -webkit-user-select: auto; }
 .guestDays tbody tr { min-height: 0; border: 0; }
 .openHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }

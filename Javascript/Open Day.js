@@ -166,6 +166,7 @@ function openDayOf(date, animate = true) {
   window.editingCell = true;
   activeEditCell = cell;
   openedDay = { cell, time: day.date.getTime() };
+  dropDaySwipe();
   cell.classList.add('is-editing');
   fillGuestDay(cell, day);
   box.hidden = false;
@@ -267,6 +268,7 @@ function closeZoomedDay(immediate = false) {
   window.editingCell = false;
   activeEditCell = null;
   openedDay = null;
+  dropDaySwipe();
   if (!cell) return;
   const box = cell.closest('.openDay');
   const table = pageDayTable();
@@ -293,7 +295,8 @@ function nextOpenDay(date, step) {
 }
 
 // The open day moves to the next day (step 1) or the day before it (-1), sliding across; the page stays where it is, since
-// the open day is always in the same place. dragged: how far a finger had already moved it sideways.
+// the open day is always in the same place. dragged: how far a finger had already moved it sideways. The day it swiped away
+// goes on off its side as the new one comes in beside it; a button or a key just slides the new one in a little.
 const DAY_SLIDE_MS = 240;
 function slideToDay(step, dragged = 0) {
   if (!activeEditCell || !openedDay) return;
@@ -302,16 +305,35 @@ function slideToDay(step, dragged = 0) {
   window.Sounds?.play('soft');
   const content = activeEditCell.querySelector('.cell-content');
   const hadFocus = content.contains(document.activeElement);
+  const slides = !reducedMotion() && !!content.animate;
+  const leaving = slides && dragged ? content.cloneNode(true) : null;
   openDayOf(next.date, false);
   // (The button tapped keeps the focus; from anywhere else on the day it goes to the new day's name, so that's read out)
   if (hadFocus && !content.contains(document.activeElement)) content.querySelector('.openDate').focus({ preventScroll: true });
-  if (reducedMotion() || !content.animate) return;
-  content.animate([{ transform: `translateX(${step * 70 + dragged * 0.3}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: DAY_SLIDE_MS, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' });
+  if (!slides) return;
+  const how = { duration: DAY_SLIDE_MS, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' };
+  if (!leaving) return content.animate([{ transform: `translateX(${step * 70}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], how);
+  const { box } = openDayParts;
+  const across = step * box.clientWidth;
+  box.querySelectorAll('.isLeaving').forEach(day => day.remove());
+  leaving.classList.add('isLeaving');
+  leaving.inert = true;
+  leaving.setAttribute('aria-hidden', 'true');
+  leaving.style.transform = '';
+  leaving.querySelectorAll('[id]').forEach(part => part.removeAttribute('id'));
+  content.after(leaving);
+  leaving.animate([{ transform: `translateX(${dragged}px)` }, { transform: `translateX(${-across}px)` }], { ...how, fill: 'forwards' }).finished.catch(() => {}).then(() => leaving.remove());
+  content.animate([{ transform: `translateX(${across + dragged}px)` }, { transform: 'none' }], how);
 }
 
-// After a change, the open day shows its day as it is now
+// After a change, the open day shows its day as it is now. Not under a finger, though: drawn again, what the finger is on would
+// be gone, and the rest of its swipe with it. It's drawn once the finger lifts (wireDaySwipe).
 function refreshGuestDay() {
   if (!activeEditCell || !openedDay) return;
+  if (daySwipe?.on.isConnected) {
+    daySwipe.redraw = true;
+    return;
+  }
   const day = budgetDayAt(new Date(openedDay.time));
   if (day) fillGuestDay(activeEditCell, day);
   else closeZoomedDay(true);
@@ -405,29 +427,54 @@ document.addEventListener('keydown', (e) => {
 });
 
 // A finger moving sideways across the open day: the day moves with it, and letting go goes to the next day or the day
-// before. A finger on something that scrolls sideways (many calendar entries side by side) scrolls that first.
+// before. A finger on something that scrolls sideways (many calendar entries side by side) scrolls that first, and so does a
+// page zoomed in with two fingers.
 const DAY_SWIPE_PX = 50;
 const DAY_DRAG_START_PX = 12;
 const DAY_DRAG_STRETCH = 0.3; // How much of a drag a day with none after it (or before it) gives
-let daySwipe = null; // { content, x, y, atLeft, atRight, dragging, offset } for the finger on the open day
+let daySwipe = null; // { on (what the finger is on), content, x, y, atLeft, atRight, dragging, offset, redraw (refreshGuestDay) } for the finger on the open day
+// The day under a finger closed, or another opened: the swipe is over, and what's open next is in its place
+function dropDaySwipe() {
+  if (daySwipe) daySwipe.content.style.transform = '';
+  daySwipe = null;
+}
+
 function wireDaySwipe(box) {
-  box.addEventListener('touchstart', (e) => {
+  const settle = (swipe) => {
+    swipe.content.style.transform = '';
+    if (swipe.offset && !reducedMotion()) swipe.content.animate?.([{ transform: `translateX(${swipe.offset}px)` }, { transform: 'none' }], { duration: DAY_SLIDE_MS, easing: 'ease-out' });
+  };
+  // The finger is done with the day. A change that came in meanwhile is drawn a moment later, so a tap still lands
+  const letGo = () => {
+    const swipe = daySwipe;
     daySwipe = null;
+    if (swipe?.redraw) setTimeout(refreshGuestDay, 100);
+    return swipe;
+  };
+  box.addEventListener('touchstart', (e) => {
+    const last = letGo();
+    if (last?.dragging) settle(last); // (A second finger came down)
     if (e.touches.length !== 1 || !activeEditCell) return;
     const scroller = e.target.closest('.dayTimesScroll');
     const most = scroller ? scroller.scrollWidth - scroller.clientWidth : 0;
     const touch = e.touches[0];
-    daySwipe = { content: activeEditCell.querySelector('.cell-content'), x: touch.clientX, y: touch.clientY, atLeft: !scroller || scroller.scrollLeft <= 1, atRight: !scroller || scroller.scrollLeft >= most - 1, dragging: false, offset: 0 };
+    const page = pageAtEdges();
+    daySwipe = { on: e.target, content: activeEditCell.querySelector('.cell-content'), x: touch.clientX, y: touch.clientY, atLeft: page.left && (!scroller || scroller.scrollLeft <= 1), atRight: page.right && (!scroller || scroller.scrollLeft >= most - 1), dragging: false, offset: 0, redraw: false };
   }, { passive: true });
   box.addEventListener('touchmove', (e) => {
     const swipe = daySwipe;
-    if (!swipe || e.touches.length !== 1) return;
+    if (!swipe || !openedDay || e.touches.length !== 1) return;
     const dx = e.touches[0].clientX - swipe.x;
     const dy = e.touches[0].clientY - swipe.y;
     if (!swipe.dragging) {
-      if (Math.hypot(dx, dy) < DAY_DRAG_START_PX) return;
-      if (Math.abs(dx) < Math.abs(dy) * 1.5 || !(dx < 0 ? swipe.atRight : swipe.atLeft)) {
-        daySwipe = null; // (A scroll, not a swipe)
+      const free = dx < 0 ? swipe.atRight : swipe.atLeft;
+      if (Math.hypot(dx, dy) < DAY_DRAG_START_PX) {
+        // Sideways so far: the move stays the day's (the page doesn't take it for a scroll)
+        if (free && Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
+        return;
+      }
+      if (Math.abs(dx) < Math.abs(dy) * 1.5 || !free) {
+        letGo(); // (A scroll, not a swipe)
         return;
       }
       swipe.dragging = true;
@@ -437,13 +484,8 @@ function wireDaySwipe(box) {
     swipe.offset = nextOpenDay(new Date(openedDay.time), dx < 0 ? 1 : -1) ? moved : moved * DAY_DRAG_STRETCH;
     if (!reducedMotion()) swipe.content.style.transform = `translateX(${swipe.offset}px)`;
   }, { passive: false });
-  const settle = (swipe) => {
-    swipe.content.style.transform = '';
-    if (swipe.offset && !reducedMotion()) swipe.content.animate?.([{ transform: `translateX(${swipe.offset}px)` }, { transform: 'none' }], { duration: DAY_SLIDE_MS, easing: 'ease-out' });
-  };
   box.addEventListener('touchend', () => {
-    const swipe = daySwipe;
-    daySwipe = null;
+    const swipe = letGo();
     if (!swipe || !swipe.dragging || !openedDay) return;
     const step = swipe.offset < 0 ? 1 : -1;
     if (Math.abs(swipe.offset) < DAY_SWIPE_PX - DAY_DRAG_START_PX || !nextOpenDay(new Date(openedDay.time), step)) return settle(swipe);
@@ -451,8 +493,8 @@ function wireDaySwipe(box) {
     slideToDay(step, swipe.offset);
   });
   box.addEventListener('touchcancel', () => {
-    if (daySwipe?.dragging) settle(daySwipe);
-    daySwipe = null;
+    const swipe = letGo();
+    if (swipe?.dragging) settle(swipe);
   });
 }
 

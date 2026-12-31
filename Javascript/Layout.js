@@ -1520,10 +1520,13 @@ function clearTabData() {
 }
 
 // Signing out ends the session on the server too, so its token stops working everywhere, even a copy.
-// keepalive lets the request finish while the page moves on.
+// keepalive lets the request finish while the page moves on. ENDED_SIGN_IN: the token of a sign-in this page ended itself,
+// here or in Settings (Process Budget.js ENDS_SIGN_IN), so a request still on its way with it, refused, isn't news
+// (signedOutElsewhere).
 function endServerSession() {
   const TOKEN = readStored("prismal_jwt");
   if (!TOKEN || !window.API_BASE_URL) return;
+  window.ENDED_SIGN_IN = TOKEN;
   try {
     fetch(`${window.API_BASE_URL}/api/logout`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` }, keepalive: true }).catch(() => {});
   } catch {}

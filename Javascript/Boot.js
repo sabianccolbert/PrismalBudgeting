@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.30.2026.A";
+  const SITE_VERSION = "12.30.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -26,7 +26,7 @@
   const FILE_VERSIONS = {
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
-    "/Javascript/Ask Bob.js": "ed64ffbd87",
+    "/Javascript/Ask Bob.js": "31521fc250",
     "/Javascript/Bob Page.js": "b485d6bf18",
     "/Javascript/Bob Tools/About Bob/Crisis.js": "62f8510a2d",
     "/Javascript/Bob Tools/About Bob/Hello and thanks.js": "a2d9e57aa0",
@@ -67,8 +67,8 @@
     "/Javascript/Bob Tools/Taxes/My estimate.js": "d254f571c7",
     "/Javascript/Bob Tools/index.json": "2114f7a71f",
     "/Javascript/Bob Tools/layer.bin": "277ecbe712",
-    "/Javascript/Bob Tools/passages.bin": "4262d46c67",
-    "/Javascript/Bob Tools/passages.json": "3a223e0a09",
+    "/Javascript/Bob Tools/passages.bin": "d88453a375",
+    "/Javascript/Bob Tools/passages.json": "5850d8a93e",
     "/Javascript/Bob Tools/points.bin": "c022361f6e",
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "cd9a5a7be0",
@@ -78,7 +78,7 @@
     "/Javascript/Bob/Pages.js": "f9840c5644",
     "/Javascript/Bob/Reader.js": "a79d2b1a4d",
     "/Javascript/Bob/Ready.js": "1be3d5f4e1",
-    "/Javascript/Bob/Reference.js": "cbe1ff2b52",
+    "/Javascript/Bob/Reference.js": "89101b1f53",
     "/Javascript/Bob/Show.js": "b1604af3e6",
     "/Javascript/Bob/Steps.js": "ab5b17fd79",
     "/Javascript/Bob/Worker.js": "fc1caf87b1",
@@ -90,29 +90,29 @@
     "/Javascript/Calendar Page.js": "7adcb4f3e8",
     "/Javascript/Calendars Page.js": "aa43e3070e",
     "/Javascript/Calendars.js": "ffdf76bd23",
-    "/Javascript/Classic Days.js": "8eb19c51c4",
+    "/Javascript/Classic Days.js": "64286491cf",
     "/Javascript/Classic Page.js": "4a33b874a3",
     "/Javascript/Dates.js": "81ebc43540",
     "/Javascript/Debug.js": "8ebdd719db",
     "/Javascript/Dock.js": "54494429b4",
-    "/Javascript/Fractals.js": "6813c028b0",
+    "/Javascript/Fractals.js": "c7851f6b34",
     "/Javascript/Frame.js": "ed7c28130e",
-    "/Javascript/Help.js": "4f06f81d6c",
+    "/Javascript/Help.js": "1518edbdd9",
     "/Javascript/Holidays.js": "4ddf43464b",
     "/Javascript/Icons.js": "e0f0f5c704",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "351b172689",
     "/Javascript/Kitchen.js": "dadc07b23c",
-    "/Javascript/Layout.js": "0f57153e54",
-    "/Javascript/Limits.js": "817cb35a10",
+    "/Javascript/Layout.js": "d258859360",
+    "/Javascript/Limits.js": "b281e58b6e",
     "/Javascript/Line Graph.js": "cb6d07efc0",
     "/Javascript/Lists.js": "9255afd982",
     "/Javascript/Login.js": "80867d9737",
     "/Javascript/Moves.js": "dc27cbb6ed",
     "/Javascript/Notifications.js": "0cad206366",
-    "/Javascript/Open Day.js": "847f350120",
+    "/Javascript/Open Day.js": "c1b8009ea3",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "68d77e5737",
+    "/Javascript/Process Budget.js": "8c3b2a81b7",
     "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
@@ -174,7 +174,7 @@
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
     "/budgetStyle.css": "715df8b09b",
-    "/classic.css": "3e0d5355f6",
+    "/classic.css": "c53db133db",
     "/stylesheet.css": "a1fec524b3",
     "/themes.css": "74b5299476",
     "/vendor/ask-bob/model.onnx.gz": "04d5be276a",
@@ -550,9 +550,14 @@
     window.location.replace(place);
     return;
   }
-  // (Opened signed in, it isn't on the way to signing in: from here, a sign-in that ends goes back to the icon's page)
+  // (Opened signed in, it isn't on the way to signing in: from here, a sign-in that ends goes back to the icon's page. Only
+  // the server knows of one ended on another device, so until a budget comes in the page keeps that it came from there:
+  // Process Budget.js signedOutElsewhere)
   if (isLoggedIn && !signInOver) {
-    try { sessionStorage.removeItem(ICON_SIGN_IN_KEY); } catch (e) {}
+    try {
+      window.FROM_ICON_PAGE = !!sessionStorage.getItem(ICON_SIGN_IN_KEY);
+      sessionStorage.removeItem(ICON_SIGN_IN_KEY);
+    } catch (e) {}
   }
   if (isLoggedIn && PAGE === "login" && !isEmailLink && !signInOver) {
     window.location.replace("/index.html");
