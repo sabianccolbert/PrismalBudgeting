@@ -1518,7 +1518,9 @@ window.Kitchen = (() => {
       // them back)
       const nothing = undone ? one && one.took : old.took;
       const again = !!one && !!old.took && !!nothing && one.day !== old.day && usedUp(nothing) === "" && (!undone || usedUp(old.took) !== "");
-      if (one && !again && (one.foods === old.foods || (recipes && one.day < now))) one.stays = true;
+      // (So does one from before the switch was turned on, moved to a day since)
+      const fresh = !undone && !!one && !old.took && one.day !== old.day && old.day < set.useSince;
+      if (one && !again && !fresh && (one.foods === old.foods || (recipes && one.day < now))) one.stays = true;
       else if (old.took) back.push(...old.took);
     }
     // (What the meals that go took is just what the ones put back had: they trade it, and the Pantry stays)
