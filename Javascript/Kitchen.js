@@ -1544,6 +1544,9 @@ window.Kitchen = (() => {
       const neverDid = old && !old.took && old.foods !== "[]" && old.day === one.day && old.day <= kitchenData.usedThrough;
       if (!(old && old.took) && (neverDid || !set.useMeals || one.day < set.useSince)) continue;
       one.took = takeOut(stock, mealFoods(one.meal));
+      // (What it found there before the change, using none of it up, it still found: notTaken)
+      const still = (name) => mealFoods(one.meal).some(food => foodKey(food[0]) === foodKey(name)) && !one.took.some(row => foodKey(row[0]) === foodKey(name));
+      if (old && old.took && !undone) one.took.push(...old.took.filter(row => !row[1] && still(row[0])));
       out.push(...one.took);
     }
     const kept = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
