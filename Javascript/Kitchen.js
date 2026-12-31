@@ -1629,6 +1629,8 @@ window.Kitchen = (() => {
   // expiration day) can be picked instead. The answer changes what the meal took (took), and the Pantry by the difference.
   // The budget keeps the last day answered for (askedThrough), so it's asked once, on one device.
 
+  const likeOf = (meal) => JSON.stringify([mealTitle(meal), mealFoods(meal)]);
+
   // The meals to ask about, through yesterday and no further back than the days the Pantry counts (COUNTED_DAYS): the ones
   // not answered for yet, or with all, every one of them. { through (the last day: yesterday), meals: [{ id, day, like (its
   // title and foods, as text), title, made (false: answered for, and it used nothing), foods: [{ name, need ([amount, unit]
@@ -1636,7 +1638,6 @@ window.Kitchen = (() => {
   // Pantry's it is, and how much of it came out), label (as it's shown), used (did any?), there (how much it had before any
   // of these meals) }] }], none (the names of its foods the Pantry has none of) }] }. Left out: a meal whose foods never
   // came out, and one with nothing to change.
-  const likeOf = (meal) => JSON.stringify([mealTitle(meal), mealFoods(meal)]);
   function usedMeals({ all = false } = {}) {
     const through = Repeats.plusDays(formatToYMD(today), -1);
     let from = Repeats.plusDays(through, 1 - COUNTED_DAYS);
@@ -1683,9 +1684,11 @@ window.Kitchen = (() => {
   }
 
   // Does Home ask now? Only with both switches on, once a day on a device (answered or not), and never someone who can only
-  // look at the budget. askedToday() is that it did.
+  // look at the budget.
   const canAsk = () => settings().useMeals && settings().askUsed && !given && !budgetViewOnly();
   const asksNow = () => canAsk() && settings().asked[budgetInfo?.id] !== formatToYMD(today) && usedMeals().meals.length > 0;
+
+  // Home asked, on this device: not again until another day
   function askedToday() {
     const now = formatToYMD(today);
     const asked = Object.fromEntries(Object.entries(settings().asked).filter(([, day]) => day === now));

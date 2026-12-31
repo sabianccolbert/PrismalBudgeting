@@ -1081,11 +1081,12 @@ window.KitchenUI = (() => {
     });
   }
 
-  // Home asks by itself, once a day on a device, as it opens the day after a meal (Kitchen.asksNow), once the meals that are
-  // due have come out of the Pantry. Never over another window, and never once the page was tapped or typed in: then it asks
-  // the next time Home opens.
-  let touched = false;
+  let touched = false; // The page was tapped or typed in
   for (const kind of ["pointerdown", "keydown"]) window.addEventListener(kind, () => { touched = true; }, { once: true, capture: true, passive: true });
+
+  // Home asks by itself, once a day on a device, as it opens the day after a meal (Kitchen.asksNow), once the meals that are
+  // due have come out of the Pantry. Never over another window, and never once the page was touched: then it asks the next
+  // time Home opens.
   async function askUsed() {
     if (!Kitchen.canAsk()) return;
     await Kitchen.useMeals();
