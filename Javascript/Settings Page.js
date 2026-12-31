@@ -266,14 +266,14 @@ const REMINDER_KINDS = [
   { key: "uncommon", label: "✔️ Uncommon recurring payments", detail: "An uncommon recurring payment (every 3 months or less often) in the calendar's five weeks" },
   { key: "cost", label: "❗️ Days with a cost", detail: "A day you have a cost" },
   { key: "meals", label: "🍽️ Days the Pantry is short", detail: "A day whose meals the Pantry doesn't have enough for (Kitchen)" },
-  { key: "expired", label: "🥫 Foods that expire", detail: "A day a food in the Pantry expires (Kitchen)" }
+  { key: "expired", label: "🥫 Foods that expire", detail: "3 days before a food in the Pantry expires, and on the day (Kitchen)" }
 ];
 // The kitchen's two, which Settings' Kitchen Settings card shows too (the same switches: either one changes both)
 const KITCHEN_KINDS = ["meals", "expired"];
 // The Kitchen Settings card's ? for each of its reminders
 const KITCHEN_REMINDER_HELP = {
-  meals: [["When: ", "on a day whose meals the Pantry won't have enough for, worked out the same way as the days that glow orange."], ["Whose: ", "your account's, the same switch as the Reminders card's, so it comes on every device you get reminders on."]],
-  expired: [["When: ", "on the day a food in the Pantry expires (its expiration day, in the Pantry)."], ["Only this: ", "expiration days are only for this reminder. Nothing else goes by them."]]
+  meals: [["When: ", "on a day whose meals the Pantry won't have enough for, worked out the same way as the days with a red corner."], ["Whose: ", "your account's, the same switch as the Reminders card's, so it comes on every device you get reminders on."]],
+  expired: [["When: ", "3 days before a food in the Pantry expires, and again on the day (its expiration day, in the Pantry). A food that's used up is left out."], ["Without it: ", "the Kitchen tab's Pantry still shows what expires within a week, and what's past its day."]]
 };
 function renderReminderCard() {
   showReminderChoices();
@@ -328,37 +328,59 @@ async function setReminderKind(key, on) {
 // Settings' Kitchen Settings card: this device's own switches (Kitchen.js settings, each on to start), and the account's two
 // kitchen reminders (the Reminders card's own switches for them, shown here too, once they're in)
 const RECIPE_SWITCHES = [
-  { key: "glowDays", label: "Glow days the Pantry is short", detail: "On Home, while the calendar shows Meals: a day whose meals the Pantry doesn't have enough for glows orange (red at its top and orange at its bottom when it's below $0 too)",
+  { key: "glowDays", label: "Glow days the Pantry is short", detail: "On Home, while the calendar shows Meals: a day whose meals the Pantry doesn't have enough for glows red from its top left corner",
     help: [
-      ["How it's worked out: ", "the meals from today on use the Pantry up in order, the soonest first, each food from the Pantry's foods from the top down. A day whose meals it doesn't have enough for glows, so once a food runs out, only the later days that need it do."],
+      ["How it's worked out: ", "the meals from today on use the Pantry up in order, the soonest first, and with several of a food, what expires first goes first. A day whose meals it doesn't have enough for glows, so once a food runs out, only the later days that need it do."],
       ["Names: ", "capitals, a plural (\"eggs\" and \"egg\"), and a food's other names in Your Foods count as the same food."],
       ["Units: ", "weights count together (g, kg, oz, lbs), and so do volumes (tsp, tbsp, cups, ml, liters, quarts, gallons) and counts (blank, each, a dozen). Any other unit only counts with the same unit."],
-      ["Without an amount: ", "a meal's food only has to be in the Pantry, and a Pantry food never runs out."]
+      ["Without an amount: ", "a meal's food only has to be in the Pantry, and a Pantry food never runs out."],
+      ["It's OK: ", "a food marked OK in its meal's window is one that meal can go without, so it doesn't make the day glow."]
     ] },
-  { key: "glowRecipes", label: "Glow recipes the Pantry can't make", detail: "On the Kitchen tab: a recipe the Pantry doesn't have enough for now glows orange",
+  { key: "glowRecipes", label: "Glow recipes the Pantry can't make", detail: "On the Kitchen tab: a recipe the Pantry doesn't have enough for now glows red",
     help: [["Now: ", "a recipe glows when the Pantry, as it is now, doesn't have enough for all of its foods together. Its window says which ones."]] },
-  { key: "glowPantry", label: "Glow foods the meals run short of", detail: "In the Pantry: a food the meals on your calendar's five weeks need more of glows orange",
+  { key: "glowPantry", label: "Glow foods the meals run short of", detail: "In the Pantry: a food the meals on your calendar's five weeks need more of glows red",
     help: [
       ["Which foods: ", "the ones the meals from today through the end of your calendar's five weeks need more of than the Pantry will have when they come."],
-      ["Low too: ", "a food at or below its Low At is red, so one that's both is red on its left and orange on its right."],
+      ["Low too: ", "a food at or below its Low At is red with this on or off."],
       ["Not in the Pantry at all: ", "a note under the Pantry names the foods the meals need that it doesn't have."]
     ] },
-  { key: "useMeals", label: "Use meals from the Pantry", detail: "On a meal's day, its foods come out of the Pantry, never below 0 (each meal once, from today's on). Change Logs can undo it.",
+  { key: "glowExpiring", label: "Glow foods that expire soon", detail: "In the Pantry: a food that expires within a week, or already has, glows orange. On Home, while the calendar shows Meals: the day it expires glows orange from its top left corner.",
     help: [
-      ["When: ", "the first time Prismal Planning opens on or after a meal's day, on a device with this on (starting with the day it's turned on)."],
-      ["How much: ", "each of the meal's foods, from the Pantry's foods from the top down, never below 0. A Pantry food without an amount stays as it is."],
+      ["Which foods: ", "the Pantry's foods with an expiration day. One that's used up (an amount of 0) doesn't count."],
+      ["On Home: ", "only today and later days glow. Open one to see which foods expire on it."],
+      ["Red comes first: ", "a food or a day that's also short of what the meals need is red."],
+      ["Off: ", "the Pantry still says how soon each food expires, under its day."]
+    ] },
+  { key: "useMeals", label: "Use meals from the Pantry", detail: "A meal's foods come out of the Pantry on its day, or right away when it's added to today. Deleting it, or moving it to a day ahead, puts them back.",
+    help: [
+      ["When: ", "the first time Prismal Planning opens on or after a meal's day, on a device with this on (starting with the day it's turned on). For a meal added to today or the last week, right away."],
+      ["Put back: ", "deleting a meal, or moving it to a day ahead, puts back what it took. Changing its foods puts the old ones back and takes the new ones."],
+      ["How much: ", "each of the meal's foods, never below 0. With several of a food, what expires first is used first. A Pantry food without an amount stays as it is."],
       ["Once: ", "the budget keeps the last day it reached, so another device with this on never takes the same meals out again."],
-      ["Taking it back: ", "Change Logs lists it, and its Undo puts the amounts back."]
+      ["Taking it back: ", "Undo puts back the meal and the Pantry's amounts together. Change Logs lists each day's meals, with an Undo of its own."]
+    ] },
+  { key: "askUsed", label: "Ask what meals used", detail: "The day after a meal, Home asks which foods it used. What came out of the Pantry is picked already, and you can pick another of the same food, change an amount, or say it wasn't made.",
+    help: [
+      ["When: ", "the first time Home opens the day after a meal, once a day on each device with this on, until it's answered on one of them. Use meals from the Pantry has to be on too."],
+      ["Others to pick: ", "the Pantry's other foods with the same name (another brand, size, or expiration day). One you pick takes the place of what came out by itself, and that goes back."],
+      ["Not made: ", "turn the meal off, and all of its foods go back in the Pantry."],
+      ["Later: ", "it's asked again the next day, for up to a week. The Kitchen tab's Pantry has the same window, under What Was Used?"],
+      ["Changed your mind? ", "Undo takes an answer back, and What Was Used? opens the last week's meals again."]
     ] },
   { key: "listLow", label: "Shopping list: low foods", detail: "On the Lists page: the Pantry's foods at or below their Low At go on the Shopping list by themselves, in red",
     help: [
-      ["Low At: ", "the box at a food's left in the Pantry. Once its amount is at or below it, the food is low."],
+      ["Low At: ", "the box at a food's left in the Pantry. Once its amount is at or below it, the food is low. Several of a food, like two brands of milk, share one and count together."],
       ["Off the list: ", "it comes off by itself once the Pantry has more than that again."]
     ] },
-  { key: "listMeals", label: "Shopping list: foods the meals need", detail: "On the Lists page: the foods the meals on your calendar's five weeks need more of go on the Shopping list by themselves, in orange",
+  { key: "listMeals", label: "Shopping list: foods the meals need", detail: "On the Lists page: the foods the meals on your calendar's five weeks need more of go on the Shopping list by themselves, in red",
     help: [
       ["Which foods: ", "the same ones \"Glow foods the meals run short of\" finds, and the ones the Pantry doesn't have at all, with how much more the meals need when that's known."],
       ["Off the list: ", "it comes off by itself once the Pantry has enough."]
+    ] },
+  { key: "listExpiring", label: "Shopping list: foods that expire soon", detail: "On the Lists page: the Pantry's foods that expire within a week, or already have, go on the Shopping list by themselves, in orange",
+    help: [
+      ["More that lasts longer: ", "a food stays off the list while the Pantry also has some that expires later, or that has no expiration day."],
+      ["Off the list: ", "it comes off by itself once its day is changed, it's used up (an amount of 0), or it's deleted from the Pantry."]
     ] }
 ];
 

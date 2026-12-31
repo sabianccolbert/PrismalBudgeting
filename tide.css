@@ -52,8 +52,8 @@
   --yellow: #ffe14a;       /* Placeholders */
   --bar: #ffd12e;          /* A day with a reminder: the bar behind its date, and the words on it */
   --onBar: #2b1d00;
-  --redGlow: rgba(212, 20, 64, 0.82);     /* A day below $0, */
-  --orangeGlow: rgba(255, 132, 20, 0.52); /* one the Pantry is short for, */
+  --redGlow: rgba(212, 20, 64, 0.82);     /* A day below $0, or one the Pantry is short for, */
+  --orangeGlow: rgba(255, 132, 20, 0.52); /* one when a food in it expires, */
   --yellowGlow: rgba(255, 214, 40, 0.58); /* and one with a placeholder */
   --blue: #a9d0ff;
   --pink: #ffa6dc;
@@ -225,7 +225,8 @@ img.sprite[data-mark] { margin: 0 0.06em; vertical-align: -0.12em; object-positi
 :is([data-mark="cost"], [data-mark="costs"], [data-mark="transferOut"], [data-mark="transfersOut"], [data-mark="hiddenDown"]) { --ink: var(--down); }
 :is([data-mark="gain"], [data-mark="gains"], [data-mark="transferIn"], [data-mark="transfersIn"], [data-mark="hiddenUp"]) { --ink: var(--up); }
 :is([data-mark="asset"], [data-mark="putin"], [data-mark="tookout"], [data-mark="bank"], [data-mark="repeat"], [data-mark="sheet"]) { --ink: var(--waterEdge); }
-:is([data-mark="meal"], [data-mark="short"]) { --ink: var(--meal); }
+[data-mark="meal"] { --ink: var(--meal); }
+[data-mark="short"] { --ink: var(--low); }
 :is([data-mark="bell"], [data-mark="seen"]) { --ink: var(--yellow); }
 
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -766,14 +767,15 @@ ul.changesList { margin: 0; padding: 0; list-style: none; }
 .elastic-table:not(.guestDays) td:hover:where(.hasMouse *) { background-color: color-mix(in srgb, var(--waterEdge) 16%, transparent); }
 .elastic-table .cell-content:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 
-/* What a day needs looked at: red from the bottom for ending below $0, an orange corner for a meal the Pantry is short
-   for, and a yellow one for a placeholder. Today is in the theme's own color. */
+/* What a day needs looked at: red from the bottom for ending below $0; at the top left, a red corner for a meal the Pantry
+   is short for, or an orange one for a food in it that expires; and a yellow one at the top right for a placeholder. Today is in the theme's own color. */
 .elastic-table td, .listDay, .dayGlass, .dayKey { --reach: 92px; background-image: var(--fromLeft, none), var(--fromRight, none), var(--fromBottom, none); }
 :is(.elastic-table td, .listDay, .dayGlass).isToday { background-color: color-mix(in srgb, var(--act) var(--tint, 18%), transparent); }
 .elastic-table:not(.guestDays) td:is(.isPicked, .isTapAdded) { background-color: var(--picked); box-shadow: inset 0 0 0 2px var(--waterEdge); }
 :root.lightCards :is(.elastic-table td, .listDay, .dayGlass).isToday.isNegative { --tint: 5%; } /* (Fainter under a light theme's red, so the words at the day's bottom still read) */
 .isNegative:is(td, .listDay, .dayGlass, .dayKey) { --fromBottom: linear-gradient(to top, var(--redGlow), transparent 88%); }
-.isMealShort:is(td, .listDay, .dayGlass, .dayKey) { --fromLeft: radial-gradient(circle at 0 0, var(--orangeGlow), transparent var(--reach)); }
+.isMealShort:is(td, .listDay, .dayGlass, .dayKey) { --fromLeft: radial-gradient(circle at 0 0, var(--redGlow), transparent var(--reach)); }
+.isExpiring:is(td, .listDay, .dayGlass, .dayKey) { --fromLeft: radial-gradient(circle at 0 0, var(--orangeGlow), transparent var(--reach)); }
 .isUnsure:is(td, .listDay, .dayGlass, .dayKey) { --fromRight: radial-gradient(circle at 100% 0, var(--yellowGlow), transparent var(--reach)); }
 .elastic-table.guestDays td, .elastic-table.guestDays td.isToday { background: none; }
 /* (On a dark theme's red, words and marks are lighter. A light theme's red is pale, and its own dark words read on it.) */
@@ -847,7 +849,8 @@ td.isReminded.isToday .dayTop .dayNumber { color: var(--onAct); }
 .lineEvent.isGone { opacity: 0.7; text-decoration: line-through; }
 .eventGone { font-style: italic; }
 .lineEvent.lineMeal { padding: 0; border: 0; border-radius: 0; background: none; color: var(--meal); }
-.lineEvent.lineMeal > .mark { --ink: var(--meal); display: inline-block; margin-right: 0.35em; vertical-align: -0.12em; }
+.lineEvent.lineMeal > .mark:not([data-mark="short"]) { --ink: var(--meal); }
+.lineEvent.lineMeal > .mark { display: inline-block; margin-right: 0.35em; vertical-align: -0.12em; }
 .fractalEvent.isWaiting { outline: 1px dashed var(--eventColor); outline-offset: -1px; }
 /* Which way an entry goes, from its own color (a word's emoji by itself goes both ways) */
 .negative > .lineSprite [data-mark="regular"] { --shape: var(--mark-cost); --ink: var(--down); }
@@ -972,7 +975,7 @@ body.datePicking .calendarCard { outline: 2px dashed var(--waterEdge); outline-o
 .calendarList[hidden] { display: none; }
 .listDay { padding: 6px 4px 10px; border-bottom: 1px solid var(--line); }
 .listDay.isNegative { --fromBottom: linear-gradient(to top, color-mix(in srgb, var(--redGlow) 72%, transparent), transparent 88%); }
-.listDay:is(.isNegative, .isMealShort, .isUnsure, .isToday) { padding-inline: 10px; border-radius: calc(14px * var(--round)); }
+.listDay:is(.isNegative, .isMealShort, .isExpiring, .isUnsure, .isToday) { padding-inline: 10px; border-radius: calc(14px * var(--round)); }
 .listDay.isTapAdded { box-shadow: inset 0 0 0 2px var(--waterEdge); }
 .listDayHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .listDayName { margin: 0; padding: 2px 6px; border-radius: calc(10px * var(--round)); font-size: 16px; font-weight: 700; }
@@ -1194,17 +1197,22 @@ main .menuLink:hover:where(.hasMouse *) { background: var(--raised); color: var(
 
 /* The Kitchen: the Pantry beside Recipes on a wide screen, and Your Foods under them */
 .kitchenBody { margin-top: 0; }
-.recipeItem.isShort { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--meal); }
-.recipeItem.isShort .recipeDetail, .kitchenShortNote { color: var(--meal); }
+.recipeItem.isShort { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--low); }
+.recipeItem.isShort .recipeDetail, .kitchenShortNote { color: var(--low); }
+.kitchenUsedNote { justify-content: flex-start; margin: 0 0 12px; }
 button.recipeOpen { padding: 5px 8px; border-radius: calc(12px * var(--round)); }
 button.recipeOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: var(--raised); }
 .recipeItem.hasColor { background: linear-gradient(90deg, var(--cardTint), transparent 60%); box-shadow: inset 3px 0 0 var(--cardColor); }
 .budgetButton.recipeAdd { min-width: 40px; margin: 0; padding: 0; font-size: 20px; }
 button.foodRemove { width: 34px; height: 34px; border: 0; border-radius: calc(10px * var(--round)); background: none; color: var(--text); font-size: 18px; }
 button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); }
-.dataTable.pantryTable tr:is(.isShopping, .isShort, .isShopping.isShort) td:nth-child(n) { background: none; }
-.dataTable.pantryTable tr:is(.isShopping, .isShopping.isShort) td:first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--low); }
-.dataTable.pantryTable tr.isShort:not(.isShopping) td:first-child:nth-child(n) { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--meal); }
+.foodNeedWords { color: var(--soft); font-size: 14px; }
+.foodRow.isShort .foodNeedWords { color: var(--low); }
+.foodNeed .budgetButton { min-height: 36px; padding: 5px 13px; font-size: 14px; }
+.foodNeed .budgetButton[aria-pressed="true"] { border-color: var(--waterEdge); background: var(--picked); box-shadow: none; color: var(--bright); }
+.dataTable.pantryTable tr:is(.isShopping, .isShort, .isExpiring) td:nth-child(n) { background: none; }
+.dataTable.pantryTable tr:is(.isShopping, .isShort) td:first-child:nth-child(n) { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--low); }
+.dataTable.pantryTable tr.isExpiring td:first-child:nth-child(n) { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 45%, transparent), transparent); box-shadow: inset 3px 0 0 var(--meal); }
 
 /* Lists: as many across as fit */
 .listsTop .listsToolbar { margin: 0; }
@@ -1221,8 +1229,8 @@ button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: v
 .listItemAbout { color: var(--soft); font-size: 13px; }
 .listCheck { width: 22px; height: 22px; accent-color: var(--act); }
 .kitchenMark { color: var(--soft); font-size: 12px; letter-spacing: 0; text-transform: none; }
-.listItem.kitchenItem.isLow { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--low); }
-.listItem.kitchenItem.isShort { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--meal); }
+.listItem.kitchenItem:is(.isLow, .isShort) { background: linear-gradient(90deg, color-mix(in srgb, var(--redGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--low); }
+.listItem.kitchenItem.isExpiring { background: linear-gradient(90deg, color-mix(in srgb, var(--orangeGlow) 40%, transparent), transparent 40%); box-shadow: inset 3px 0 0 var(--meal); }
 .listItem.kitchenItem .listItemAbout { color: var(--text); }
 .kitchenSettingsLink { justify-content: flex-start; margin: 16px 0 0; }
 #shoppingSettings { width: auto; margin: 16px 0 0; font-size: 14px; }
@@ -1338,6 +1346,23 @@ main.policyText h4 { margin: 20px 0 6px; color: var(--bright); font-size: 17px; 
 .guide pre code { border: 0; background: none; }
 .guide :is(th, td) { padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
 .guide th { color: var(--soft); font-size: 13px; }
+/* (A column is as wide as its longest word, so none breaks in its middle. On a phone only the addresses do, so the whole
+   table is on the screen.) */
+.guide :is(th, td) { overflow-wrap: break-word; }
+@media (max-width: 760px) {
+  .guide table { font-size: 13px; }
+  .guide :is(th, td) { padding-inline: 5px; }
+  .guide td code { overflow-wrap: anywhere; }
+}
+/* The pages' table: on a phone, what a page is for goes under the rest, across the screen. (By its class: a :has() with an
+   nth-child in it had the browser look every page's styles over again at each change) */
+@media (max-width: 560px) {
+  .guide .pagesTable, .guide .pagesTable :is(thead, tbody) { display: block; }
+  .guide .pagesTable tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .guide .pagesTable :is(th, td) { padding-block: 2px; border: 0; }
+  .guide .pagesTable td:first-child { color: var(--bright); font-weight: 700; }
+  .guide .pagesTable :is(th, td):nth-child(4) { grid-column: 1 / -1; }
+}
 @media (max-width: 560px) {
   #transitionContainer > header.pageBar:has(.stacked) { flex-wrap: wrap; }
   header.pageBar:has(.stacked) .brand { flex: 1 1 230px; }

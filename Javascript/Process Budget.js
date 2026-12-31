@@ -2105,7 +2105,12 @@ function runBudgetAction(logType, change, undo = null) {
   // (A window's Save that asked for it: the window closes once it's made, BudgetUI.changeMade)
   const asker = typeof BudgetUI !== "undefined" && BudgetUI.windowAsking ? BudgetUI.windowAsking() : null;
   changesRunning++;
-  const run = budgetQueue.then(() => processBudgetAction(logType, change, undo, requestedAt, asker));
+  const askedOn = budgetsTaken;
+  const run = budgetQueue.then(() => {
+    // (Another device's budget came in while this waited behind another change: it's made only if it still can be)
+    if (askedOn !== budgetsTaken && typeof undo?.again === "function" && !undo.again()) return { ok: false, message: GONE_MEANWHILE };
+    return processBudgetAction(logType, change, undo, requestedAt, asker);
+  });
   budgetQueue = run.catch(() => {}).finally(() => {
     changesRunning--;
     changesEnded();
@@ -2155,6 +2160,8 @@ function whenChangesSaved(maxMs) {
 let unsavedChanges = [];
 let unsavedSince = null;
 const CHANGE_TRIES = 3; // How many times one change is made in all, when others keep saving first
+let budgetsTaken = 0; // How many times a newer budget took the place of this page's (putInPlace)
+const GONE_MEANWHILE = "Someone else just changed or deleted that, so your change wasn't made.";
 
 // The page shows a change right away (it's saved right after), and its change log row says how long that
 // took: from when it was asked for to when the page had drawn it. tries: which try this is (makeChangesAgain)
@@ -2270,7 +2277,7 @@ async function makeChangesAgain(mine = null) {
   for (const item of left) {
     const fits = typeof item.undo.again !== "function" || item.undo.again();
     let result = fits ? await processBudgetAction(item.logType, item.change, item.undo, performance.now(), null, item.tries + 1) : null;
-    if (!result || (result.ok && result.notFound)) result = { ok: false, message: "Someone else just changed or deleted that, so your change wasn't made." };
+    if (!result || (result.ok && result.notFound)) result = { ok: false, message: GONE_MEANWHILE };
     redone.set(item, result);
     if (!result.ok && item !== mine && typeof BudgetUI !== "undefined") BudgetUI.showToast(result.message, true);
   }
@@ -6968,12 +6975,18 @@ function backupPlans(backup) {
   }
 
   // The kitchen (the Kitchen tab and the Meals fractal), a list at a time: recipes and meals by their ids, the Pantry's
-  // rows by food, unit, and expiration (a section by its title), and the foods by name. A meal of the backup's that follows
+  // rows by food, unit, expiration, and label (a number isn't one here: it only says which of two alike; a section goes by
+  // its title), and the foods by name. A meal of the backup's that follows
   // a recipe the budget won't have keeps the recipe's title, foods, and notes as its own. Which days' meals already came
-  // out of the Pantry stays the budget's (or the backup's, when it's later), so none come out twice.
+  // out of the Pantry stays the budget's (or the backup's, when it's later), so none come out twice, and so does what each
+  // meal took: a meal only the backup has took nothing from this Pantry.
   if (backup.kitchen) {
-    const theirs = backup.kitchen;
-    const pantryKey = (row) => (String(row[0]).trim() === "-" ? `-|${cleanString(row[1])}` : `${cleanString(row[0])}|${cleanString(row[2])}|${row[3]}`);
+    const took = new Map(kitchenData.meals.filter(meal => meal.took).map(meal => [meal.id, meal]));
+    const theirs = {
+      ...backup.kitchen,
+      meals: backup.kitchen.meals.map(({ took: gone, ...meal }) => (took.has(meal.id) && !took.get(meal.id).repeat === !meal.repeat ? { ...meal, took: took.get(meal.id).took } : meal))
+    };
+    const pantryKey = (row) => (String(row[0]).trim() === "-" ? `-|${cleanString(row[1])}` : `${cleanString(row[0])}|${cleanString(row[2])}|${row[3]}${row[5] && !/^\d+$/.test(row[5]) ? `|${cleanString(row[5])}` : ""}`);
     const lists = [
       ["recipes", "Recipes", "recipes", (item) => item.id],
       ["meals", "Meal Entries", "meal entries", (item) => item.id],
@@ -6987,6 +7000,7 @@ function backupPlans(backup) {
       const gone = new Map([...recipePool].filter(([id]) => !kept.has(id)));
       kitchenData.meals = kitchenData.meals.map(meal => mealOnItsOwn(meal, gone));
       if (theirs.usedThrough > kitchenData.usedThrough) kitchenData.usedThrough = theirs.usedThrough;
+      if (theirs.askedThrough > kitchenData.askedThrough) kitchenData.askedThrough = theirs.askedThrough;
     };
     // (A list can have a thing twice, like a food in the Pantry: each one's key counts which of its kind it is, so two
     // alike stay two, and pair up with the other side's two)
@@ -7242,15 +7256,18 @@ function saveHolidays(fields) {
 // The budget's recipes, Pantry, meals, and foods are its kitchen table (saved like the rest of the budget, so everyone it's
 // shared with sees them), worked with by Kitchen.js:
 //   pantry:  rows of [name, amount (a number, or null for none), unit, expires (MM/DD/YYYY or ""), low at (a number: it's
-//            low, red, and on the Lists page's Shopping list once its amount is at or below it; or null)]; a section is
+//            low, red, and on the Lists page's Shopping list once its amount is at or below it; or null), and, only when it
+//            has one, its label (what tells it from another with its name, Kitchen.js SEVERAL OF A FOOD)]; a section is
 //            ["-", title, null, "", ""] (ROW_TABLES.pantry). A food saved before Low At, checked as on the shopping list
 //            ("1"), reads as low at its amount then, so it stays on the list.
 //   foods:   rows of [name, unit (the last one used with it), other names ([...])] (ROW_TABLES.foods)
 //   recipes: [{ id, title, foods: [[name, amount, unit]], notes }]
 //   meals:   [{ id, start, repeat ({ count, unit }), until, skip ([...]), then either recipe (the recipe's id: it shows the
-//            recipe as it is now) or its own title, foods, and notes, and waiting (the Quick Calendar entry it came from) }]:
-//            the Meals fractal's entries, with days as YYYY-MM-DD like the calendar's (Fractals.js)
-//   color:   the Meals fractal's color; usedThrough: the last day (YYYY-MM-DD) whose meals came out of the Pantry
+//            recipe as it is now) or its own title, foods, and notes, waiting (the Quick Calendar entry it came from), and
+//            took (what it took from the Pantry once its day came: Kitchen.js foodsFollow) }]: the Meals fractal's
+//            entries, with days as YYYY-MM-DD like the calendar's (Fractals.js)
+//   color:   the Meals fractal's color; usedThrough: the last day (YYYY-MM-DD) whose meals came out of the Pantry;
+//            askedThrough: the last one Home asked about, and was told, what its meals used
 //   lists:   the Lists page's (Lists.js): { groups: [{ id, name, lists: [{ id, name, items: [{ id, title, day (YYYY-MM-DD:
 //            when it's for, or ""), reminder (days before its day, or null), repeat ({ count, unit }: it comes back on the
 //            list that often, its day moving on when it's checked and removed; or null), checked (true once it's checked
@@ -7266,6 +7283,7 @@ const MAX_FOOD_ROWS = LIMITS.foodRows;
 const MAX_MEALS = LIMITS.meals;
 const MAX_FOOD_NAME = LIMITS.foodName;
 const MAX_FOOD_UNIT = LIMITS.foodUnit;
+const MAX_FOOD_LABEL = LIMITS.foodLabel;
 const MAX_FOOD_ALIASES = LIMITS.foodAliases;
 const MAX_KITCHEN_NOTES = LIMITS.kitchenNotes;
 const MAX_FOOD_AMOUNT = LIMITS.foodAmount;
@@ -7282,7 +7300,7 @@ const LIST_REPEAT_UNITS = ["days", "weeks", "months"];
 
 // No kitchen yet
 function emptyKitchen() {
-  return { version: KITCHEN_VERSION, pantry: [], foods: [], recipes: [], meals: [], color: MEALS_COLOR, usedThrough: "", lists: emptyLists() };
+  return { version: KITCHEN_VERSION, pantry: [], foods: [], recipes: [], meals: [], color: MEALS_COLOR, usedThrough: "", askedThrough: "", lists: emptyLists() };
 }
 
 // The Lists page with nothing on it: the Shopping group, with its Shopping list
@@ -7368,10 +7386,12 @@ function newKitchenId() {
 // Words kept as typed (single spaces, trimmed, at most max characters); anything but words or a number is none
 const kitchenText = (value, max) => (typeof value === "string" || typeof value === "number" ? String(value).replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-// An amount of food: a number from 0 up (to three decimal places), or null for none
+// An amount of food: a number from 0 up (to three decimal places), or null for none. A typed comma is a decimal's ("1,5"),
+// unless it's where thousands go ("1,000").
 function kitchenAmount(value) {
   if (value === null || value === undefined || String(value).trim() === "") return null;
-  const number = typeof value === "number" ? value : Number(String(value).replace(",", "."));
+  const text = String(value).trim();
+  const number = typeof value === "number" ? value : Number(/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", "."));
   if (!Number.isFinite(number) || number < 0) return null;
   return Math.round(Math.min(number, MAX_FOOD_AMOUNT) * 1000) / 1000;
 }
@@ -7411,6 +7431,21 @@ function kitchenRepeat(repeat) {
   return Number.isInteger(count) && count >= 1 && count <= LIMITS.frequencyCount && ["days", "weeks", "months"].includes(repeat.unit) ? { count, unit: repeat.unit } : null;
 }
 
+// The foods a meal's marked OK without (its It's OK buttons: Kitchen.js okayOf), checked: their names, each once
+function kitchenOkay(list) {
+  return Array.isArray(list) ? [...new Set(list.map(name => kitchenText(name, MAX_FOOD_NAME)).filter(Boolean))].slice(0, MAX_RECIPE_FOODS) : [];
+}
+
+// What a meal took from the Pantry (Kitchen.js takeOut), checked: rows of [name, amount (null or 0 for a food that was there
+// with none of it used up), unit, expires, label], or null for a meal whose foods haven't come out
+function kitchenTook(list) {
+  if (!Array.isArray(list)) return null;
+  return list.filter(Array.isArray)
+    .map(row => [kitchenText(row[0], MAX_FOOD_NAME), kitchenAmount(row[1]), kitchenText(row[2], MAX_FOOD_UNIT), kitchenExpires(row[3]), kitchenText(row[4], MAX_FOOD_LABEL)])
+    .filter(row => row[0])
+    .slice(0, MAX_PANTRY_ROWS);
+}
+
 // A meal's Amount worth keeping: a number more than 0 (and not 1, which is none) up to LIMITS.mealAmount
 function mealAmountKept(amount) {
   return typeof amount === "number" && Number.isFinite(amount) && amount > 0 && amount !== 1 && amount <= LIMITS.mealAmount;
@@ -7431,7 +7466,9 @@ function normalizeApiKitchen(stored) {
       if (!name) return null;
       const amount = kitchenAmount(row[1]);
       const lowAt = row[4] === "1" ? (amount ?? 0) : typeof row[4] === "number" ? kitchenAmount(row[4]) : null;
-      return [name, amount, kitchenText(row[2], MAX_FOOD_UNIT), kitchenExpires(row[3]), lowAt !== null && lowAt >= 0 ? lowAt : null];
+      // (A row without a label stays five long, as it was before there were labels: Undo compares rows whole)
+      const label = kitchenText(row[5], MAX_FOOD_LABEL);
+      return [name, amount, kitchenText(row[2], MAX_FOOD_UNIT), kitchenExpires(row[3]), lowAt !== null && lowAt >= 0 ? lowAt : null, ...(label ? [label] : [])];
     }).filter(Boolean);
     // (Up to MAX_PANTRY_ROWS foods, and MAX_PANTRY_SECTIONS sections besides)
     let foods = 0;
@@ -7495,9 +7532,18 @@ function normalizeApiKitchen(stored) {
             if (typeof kept.recipe === "string" && recipeIds.has(kept.recipe)) own[day].recipe = kept.recipe;
             else Object.assign(own[day], { title: kitchenText(kept.title, MAX_TITLE) || "Meal", foods: normalizeKitchenFoods(kept.foods), notes: typeof kept.notes === "string" ? kept.notes.slice(0, MAX_KITCHEN_NOTES) : "" });
             if (mealAmountKept(kept.amount)) own[day].amount = kept.amount;
+            const okay = kitchenOkay(kept.okay);
+            if (okay.length > 0) own[day].okay = okay;
           }
         }
         if (Object.keys(own).length > 0) meal.own = own;
+        // (The days with foods marked OK by themselves, which are like its others otherwise: an empty list is none of them)
+        const okayDays = Object.entries(item.okayDays && typeof item.okayDays === "object" ? item.okayDays : {})
+          .filter(([day, list]) => kitchenDay(day) && Array.isArray(list)).slice(0, MAX_MEAL_SKIPS).map(([day, list]) => [day, kitchenOkay(list)]);
+        if (okayDays.length > 0) meal.okayDays = Object.fromEntries(okayDays);
+        const took = Object.entries(item.took && typeof item.took === "object" && !Array.isArray(item.took) ? item.took : {})
+          .map(([day, rows]) => [kitchenDay(day), kitchenTook(rows)]).filter(([day, rows]) => day && rows).slice(0, MAX_MEAL_SKIPS);
+        if (took.length > 0) meal.took = Object.fromEntries(took);
       }
       // (One that follows a recipe that's gone keeps going by itself, as a meal of its own)
       if (typeof item.recipe === "string" && recipeIds.has(item.recipe)) {
@@ -7510,6 +7556,10 @@ function normalizeApiKitchen(stored) {
       if (Number.isSafeInteger(item.waiting) && item.waiting > 0) meal.waiting = item.waiting;
       // (Its Amount: how many times its foods it makes, kept only when it isn't 1)
       if (mealAmountKept(item.amount)) meal.amount = item.amount;
+      const okay = kitchenOkay(item.okay);
+      if (okay.length > 0) meal.okay = okay;
+      const took = repeat ? null : kitchenTook(item.took);
+      if (took) meal.took = took;
       return meal;
     }).filter(Boolean).slice(0, MAX_MEALS);
   }
@@ -7517,6 +7567,7 @@ function normalizeApiKitchen(stored) {
   const color = String(stored.color ?? "").toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(color)) kitchen.color = color;
   kitchen.usedThrough = kitchenDay(stored.usedThrough);
+  kitchen.askedThrough = kitchenDay(stored.askedThrough);
   kitchen.lists = normalizeLists(stored.lists);
   return kitchen;
 }
@@ -9685,13 +9736,14 @@ function buildReminderPlan() {
     if (days[key].entries.length < MAX_DAY_REMINDERS) days[key].entries.push({ title: entry.title, date: formatToYMD(entry.date), days: entry.days });
   }
 
-  // The kitchen's (Kitchen.js): days the Pantry doesn't have enough for the meals (meals), and how many of its foods
-  // expire on a day (expired)
+  // The kitchen's (Kitchen.js): days the Pantry doesn't have enough for the meals (meals), how many of its foods expire
+  // on a day (expired), and how many do a few days after it (expiring)
   if (window.Kitchen) {
     for (const [key, kitchen] of Object.entries(window.Kitchen.planDays(formatToYMD(today), formatToYMD(lastDay)))) {
       if (!days[key]) days[key] = { negative: false, uncommon: 0, cost: false };
       if (kitchen.meals) days[key].meals = true;
       if (kitchen.expired) days[key].expired = kitchen.expired;
+      if (kitchen.expiring) days[key].expiring = kitchen.expiring;
     }
   }
   return { from: formatToYMD(today), to: formatToYMD(lastDay), days: days };
@@ -10055,20 +10107,40 @@ function mealOnItsOwn(meal, recipes) {
   return { ...kept, own: Object.fromEntries(Object.entries(kept.own).map(([day, item]) => [day, letGo(item)])) };
 }
 
-// Undo and Redo of the kitchen's lists: work puts them back. A recipe that goes leaves the meals that follow it with what
-// it had, as deleting it does (mealOnItsOwn); false when a meal it put back follows a recipe deleted since, whose foods
-// the meal never had itself.
-function takeKitchenBack(work) {
+// Undo and Redo of the kitchen's lists (changes: the change's, and lists: the ones of them going back, kitchenListsBack's):
+// work puts them back. A recipe that goes leaves the meals that follow it with what it had, as deleting it does
+// (mealOnItsOwn); false when a meal it put back follows a recipe deleted since, whose foods the meal never had itself.
+// Meals (or their recipes) put back without the Pantry have their foods follow them, as in any change to them (Kitchen.js
+// foodsFollow).
+function takeKitchenBack(changes, lists, work) {
   const before = new Map((kitchenData?.recipes || []).map(recipe => [recipe.id, recipe]));
+  const parts = new Set(lists.map(change => change.table));
+  const counted = kitchenData && window.Kitchen && !parts.has("pantry") && (parts.has("meals") || parts.has("recipes")) ? window.Kitchen.countMeals() : null;
+  // (A change that left the Pantry as it was only had foods go from one meal to another. With its meals just as it left
+  // them, they go back to the ones that had them)
+  const traded = !!counted && !changes.some(change => change.table === "pantry" || change.table === "recipes") && !rowsDiffer(lists.find(change => change.table === "meals"), true);
   work();
   if (!kitchenData) return true;
   const kept = new Set(kitchenData.recipes.map(recipe => recipe.id));
   const gone = new Map([...before].filter(([id]) => !kept.has(id)));
   if (gone.size > 0) kitchenData.meals = kitchenData.meals.map(meal => mealOnItsOwn(meal, gone));
+  if (counted) window.Kitchen.foodsFollow(counted, { recipes: !parts.has("meals"), undone: true, moved: lists.length < changes.length, traded });
   const follows = (meal) => [meal, ...Object.values(meal.own || {})].map(item => item.recipe).filter(Boolean);
   return kitchenData.meals.every(meal => follows(meal).every(id => kept.has(id)));
 }
 const RECIPE_GONE = "the recipe a meal of it follows was deleted since";
+
+// Which of a change's lists go back: all of them, or once the Pantry changed since (or what one of the change's meals took),
+// all but the Pantry when it only followed the change's meals (or a recipe of theirs). Their foods follow them back by what
+// each meal has now, the way In Bank follows an entry. A change that only took meals' foods out has nothing else to go by,
+// so its Pantry has to be as it was.
+function kitchenListsBack(changes) {
+  const pantry = changes.find(change => change.table === "pantry");
+  const meals = changes.find(change => change.table === "meals");
+  if (!pantry || !window.Kitchen || (!rowsChangeStale(pantry) && !(meals && tookSince(meals)))) return changes;
+  const follows = meals && (!isWhatMealsTook(meals) || changes.some(change => change.table === "recipes"));
+  return follows ? changes.filter(change => change !== pantry) : changes;
+}
 
 // Rebuild a stored table as rows of strings, keeping EVERY row and column that was saved.
 // Accepts a 2D array (normal) or a flat array (chunked into shape.cols per row).
@@ -11101,7 +11173,7 @@ function labelDay(cell, date, cellText) {
   if (!content) return;
   const lines = String(cellText ?? '').split('\n').slice(1).map(text => readLine(text)).filter(line => !line.blank && !line.system);
   const inBank = readInBank(cellText);
-  const looks = [['isReminded', ' An entry on it has a reminder.'], ['isNegative', ' It ends below $0.'], ['isMealShort', " The Pantry doesn't have enough for its meals."], ['isUnsure', ' It has a placeholder.']];
+  const looks = [['isReminded', ' An entry on it has a reminder.'], ['isNegative', ' It ends below $0.'], ['isMealShort', window.Kitchen ? window.Kitchen.dayWords(date) : ''], ['isExpiring', window.Kitchen ? window.Kitchen.dayWords(date) : ''], ['isUnsure', ' It has a placeholder.']];
   content.dataset.label = `${LONG_WEEKDAYS[date.getDay()]} ${showDate(date)}${date.getTime() === today.getTime() ? ', today' : ''}. ${inBank === null ? '' : `In Bank ${formatMoney(inBank)}. `}${lines.length} ${lines.length === 1 ? 'entry' : 'entries'}.${looks.filter(([name]) => cell.classList.contains(name)).map(([, words]) => words).join('')}`;
   updateDayAccess(cell);
 }
@@ -11132,15 +11204,18 @@ function updateDayAccess(cell) {
 }
 
 // What a day needs looked at, and when it is, on its cell (or List Mode's section for it): today, a day before today, red
-// for ending below $0, orange for a meal the Pantry doesn't have enough for, yellow for a placeholder, and the yellow bar
-// of a reminder that hasn't been seen (from today on). text: the day as its budget stores it.
+// for ending below $0, a red corner for a meal the Pantry doesn't have enough for (isMealShort) or an orange one for a food
+// in it that expires (isExpiring; Kitchen.js dayGlows says which), yellow for a placeholder, and the yellow bar of a
+// reminder that hasn't been seen (from today on). text: the day as its budget stores it.
 function markDay(el, date, text) {
   // (A day isn't red while the calendar shows only calendar entries: its In Bank is hidden then)
   const money = !(window.Fractals && window.Fractals.view() === 'calendar');
   el.classList.toggle('isToday', date.getTime() === today.getTime());
   el.classList.toggle('isPast', date < today);
   el.classList.toggle('isNegative', money && dayBelowZero(text, date));
-  el.classList.toggle('isMealShort', !!window.Kitchen && window.Kitchen.dayGlows(date));
+  const kitchen = window.Kitchen ? window.Kitchen.dayGlows(date) : '';
+  el.classList.toggle('isMealShort', kitchen === 'short');
+  el.classList.toggle('isExpiring', kitchen === 'expiring');
   el.classList.toggle('isReminded', money && remindedToday().has(date.getTime()));
   el.classList.toggle('isUnsure', money && String(text ?? '').split('\n').slice(1).some(line => {
     const read = readLine(line);
@@ -11421,7 +11496,8 @@ function stepThroughHistory(direction) {
   const accounts = !step.accounts ? null : direction === "undo" ? step.accounts : invertRowsChange(step.accounts);
   const rowsBack = accounts && !rowsChangeStale(accounts);
   const onlyRows = accounts && step.days.length === 0 && !step.equity && kitchen.length === 0;
-  const staleList = kitchen.find(rowsChangeStale);
+  const lists = kitchenListsBack(kitchen);
+  const staleList = lists.find(rowsChangeStale);
   if (changed || (onlyRows && !rowsBack) || staleList || (step.equity && JSON.stringify(accountsData?.equity ?? null) !== step.equity[from])) {
     const what = changed ? showDay(createSafeMidnight(changed.date)) : staleList ? ROWS_IN_WORDS[staleList.table] : "your Equity accounts";
     throw new StaleHistoryError(`That (${step.label}) can't be ${direction === "undo" ? "undone" : "redone"} anymore, because ${what} changed since.`, direction);
@@ -11432,7 +11508,7 @@ function stepThroughHistory(direction) {
   putStepDays(step.days, to);
   for (const day of step.days) if (day.notes) putStepNotes(day.notes[to]);
   if (step.equity) accountsData.equity = JSON.parse(step.equity[to]);
-  if (!takeKitchenBack(() => kitchen.forEach(applyRowsChange))) {
+  if (!takeKitchenBack(kitchen, lists, () => lists.forEach(applyRowsChange))) {
     throw new StaleHistoryError(`That (${step.label}) can't be ${direction === "undo" ? "undone" : "redone"} anymore, because ${RECIPE_GONE}.`, direction);
   }
   if (rowsBack) applyRowsChange(accounts);
@@ -11670,7 +11746,10 @@ const RECORD_ROWS = {
   // order) is the same row.
   ...Object.fromEntries(["pantry", "foods", "recipes", "meals"].map(part => [part, {
     table: "kitchen", pick: (stored) => stored[part] || [], headerRows: 0, get: () => kitchenData[part], set: (rows) => { kitchenData[part] = rows; },
-    key: (row) => sortedKeysJson(row)
+    key: (row) => sortedKeysJson(row),
+    // (What a meal took from the Pantry comes and goes with its day, so it isn't part of which meal it is; a change to it
+    // is still a change)
+    ...(part === "meals" ? { key: ({ took, ...meal }) => sortedKeysJson(meal), whole: (row) => sortedKeysJson(row) } : {})
   }])),
   // The Lists page's groups, each a row (a change to a list or an item in a group changes its whole row)
   lists: {
@@ -11858,11 +11937,12 @@ function changeRecord(snapshot, changedTables, undid = null, compared = null) {
 // records and Home's Undo steps (the kitchen's lists) both keep changes this way.
 function rowsChange(table, beforeRows, nowRows) {
   const spec = RECORD_ROWS[table];
+  const whole = spec.whole || spec.key;
   const was = beforeRows.slice(spec.headerRows);
   const now = nowRows.slice(spec.headerRows);
   // (Most changes are to one row of a long list, and a row's key is many times the work of its plain text: rows whose text
   // is the same have the same key, so only the ones that differ get theirs)
-  const alike = (i, j) => JSON.stringify(was[i]) === JSON.stringify(now[j]) || spec.key(was[i]) === spec.key(now[j]);
+  const alike = (i, j) => JSON.stringify(was[i]) === JSON.stringify(now[j]) || whole(was[i]) === whole(now[j]);
   // The rows the two have alike at their start and end stay
   let start = 0;
   while (start < was.length && start < now.length && alike(start, start)) start++;
@@ -11873,8 +11953,8 @@ function rowsChange(table, beforeRows, nowRows) {
     wasEnd--;
     nowEnd--;
   }
-  const wasKeys = was.slice(start, wasEnd).map(spec.key);
-  const nowKeys = now.slice(start, nowEnd).map(spec.key);
+  const wasKeys = was.slice(start, wasEnd).map(whole);
+  const nowKeys = now.slice(start, nowEnd).map(whole);
   // (The same rows, as many of each, in another order: kept as the order, of the whole list)
   const counts = new Map();
   wasKeys.forEach(key => counts.set(key, (counts.get(key) || 0) + 1));
@@ -11933,9 +12013,40 @@ function invertRowsChange(change) {
   return { table: change.table, removed: change.added, added: change.removed, order: change.order ? { before: change.order.after, after: change.order.before } : null };
 }
 
-// Has its list changed since (so putting back what was there before would erase something)?
+// What a meal took from the Pantry, by the day (a repeating one's), or "" (one that happens once)
+const tookDays = (meal) => (!meal || !meal.took ? {} : meal.repeat ? meal.took : { "": meal.took });
+
+// Is a change to what meals took from the Pantry: its rows the same meals before and after, or one of them the same but for
+// what it took (a repeating meal's passed days can become meals of their own in the same change)?
+function isWhatMealsTook(change) {
+  if (change.table !== "meals") return false;
+  const { key } = RECORD_ROWS.meals;
+  const keys = (rows) => JSON.stringify(rows.map(({ row }) => key(row)).sort());
+  if (!change.order && keys(change.removed) === keys(change.added)) return true;
+  const were = new Map(change.removed.map(({ row }) => [key(row), tookDays(row)]));
+  return change.added.some(({ row }) => Object.entries(tookDays(row)).some(([day, took]) => {
+    const old = (were.get(key(row)) || {})[day];
+    return !!old && JSON.stringify(old) !== JSON.stringify(took);
+  }));
+}
+
+// Has what one of a change's meals took from the Pantry changed since, like by saying what it used? (One too old to keep what
+// it took hasn't.)
+function tookSince(change) {
+  const byId = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
+  return change.added.some(({ row }) => Object.entries(tookDays(byId.get(row.id))).some(([day, took]) => JSON.stringify(took) !== JSON.stringify(tookDays(row)[day])));
+}
+
+// Has its list changed since (so putting back what was there before would erase something)? A change to what meals took goes
+// by that too: what one of them took since would be lost, and the Pantry left wrong.
 function rowsChangeStale(change) {
-  const spec = RECORD_ROWS[change.table];
+  return rowsDiffer(change, isWhatMealsTook(change));
+}
+
+// Are the rows a change left not all there anymore (whole: to the last thing, with what the meals took)?
+function rowsDiffer(change, whole) {
+  const list = RECORD_ROWS[change.table];
+  const spec = whole ? { ...list, key: list.whole } : list;
   const keys = spec.get().slice(spec.headerRows).map(spec.key);
   if (change.order && JSON.stringify(keys) !== JSON.stringify(change.order.after)) return true;
   const counts = new Map();
@@ -12015,9 +12126,10 @@ function undoLogRow(id) {
     if (!record) throw new BudgetInputError("That change can't be undone anymore.");
     if (record.undone) throw new BudgetInputError("That change was undone already.");
     const what = `${String(row[2]).trim()} (${String(row[0]).trim()})`;
-    const stale = staleRecordPart(record);
+    const lists = kitchenListsBack(record.rows);
+    const stale = staleRecordPart(record, lists);
     if (stale) throw new BudgetInputError(`That change (${what}) can't be undone anymore, because ${stale} changed since.`);
-    if (!takeKitchenBack(() => applyRecord(record))) throw new BudgetInputError(`That change (${what}) can't be undone anymore, because ${RECIPE_GONE}.`);
+    if (!takeKitchenBack(record.rows, lists, () => applyRecord(record, lists))) throw new BudgetInputError(`That change (${what}) can't be undone anymore, because ${RECIPE_GONE}.`);
     record.undone = true;
     row[LOG_UNDO_COLUMN] = JSON.stringify(record);
     const first = record.undid ? logsData.slice(1).find(item => logRecord(item)?.id === record.undid) : null;
@@ -12033,12 +12145,13 @@ function undoLogRow(id) {
   });
 }
 
-// What changed since a record's change, in words (like "10/05", "your Recurring Entries"), or "" when nothing did
-function staleRecordPart(record) {
+// What changed since a record's change, in words (like "10/05", "your Recurring Entries"), or "" when nothing did (rows:
+// the lists of it that go back, kitchenListsBack's)
+function staleRecordPart(record, rows = record.rows) {
   for (const day of record.days) {
     if (dayChangedSince(day, "after")) return showDay(createSafeMidnight(day.date, true));
   }
-  for (const change of record.rows) {
+  for (const change of rows) {
     if (rowsChangeStale(change)) return ROWS_IN_WORDS[change.table];
   }
   const parts = { goals: "your Goals", bob: "Bob's page", snapshot: "your Snapshot page", equity: "your Equity accounts", sheets: "your connected spreadsheets and calendars", calculator: "the calculators", mealsColor: "the Meals fractal's color" };
@@ -12053,9 +12166,9 @@ function staleRecordPart(record) {
 }
 
 // Put back what was there before a record's change
-function applyRecord(record) {
+function applyRecord(record, rows = record.rows) {
   putStepDays(record.days, "before");
-  for (const change of record.rows) applyRowsChange(change);
+  for (const change of rows) applyRowsChange(change);
   for (const value of record.values) RECORD_VALUES[value.part][1](value.before === null ? null : JSON.parse(JSON.stringify(value.before)));
   for (const note of record.notes) putNote(note.part, note.key, note.before);
 }
@@ -12287,6 +12400,7 @@ function putInPlace(data) {
   // This page has what the server has (anything worked out differently here is saved with the next change)
   for (const table of Object.values(BUDGET_TABLES)) table.saved();
   unsavedChanges = [];
+  budgetsTaken++;
   return true;
 }
 
@@ -12335,9 +12449,11 @@ function loadInPlace() {
     if (await budgetIsGone(response)) return null;
     if (!response.ok) return null;
     const data = await response.json();
-    // (Something changed here while it loaded: this page's copy is kept, and the next check loads again, since this load
-    // may have picked this device's quick entries up)
-    if (!workspaceLoaded || hasUnsavedChanges() || liveUpdateWaits()) {
+    // (Something changed here while it loaded, or a change waits for this load to end: this page's copy is kept, and the
+    // next check loads again, since this load may have picked this device's quick entries up. A waiting change was asked
+    // for on this copy: made on the new one, it could put back an entry someone just moved. On its own, its save is
+    // refused, and makeChangesAgain sees to it)
+    if (!workspaceLoaded || hasUnsavedChanges() || changesRunning > 0 || liveUpdateWaits()) {
       liveLoadOwed = true;
       return null;
     }

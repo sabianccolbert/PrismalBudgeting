@@ -182,7 +182,7 @@ html.lessMotion.tabSlide #transitionContainer:not(.ready) > footer {
    takes no room) */
 .cell-content {
   pointer-events: none;
-  background: var(--DAY_FILL);
+  background: var(--fromLeft, none), var(--DAY_FILL);
   box-shadow: inset 0 0 0 1px var(--DAY_EDGE);
   border-radius: var(--DAY_RADIUS);
   padding: 4px;
@@ -263,7 +263,7 @@ html.lessMotion.tabSlide #transitionContainer:not(.ready) > footer {
    day below $0 stays red: see Calendar days below) */
 .elastic-table td.is-editing:not(.is-fullZoom) .cell-content,
 .elastic-table td.is-magnified .cell-content {
-  background: var(--DAY_SOLID);
+  background: var(--fromLeft, none), var(--DAY_SOLID);
 }
 
 /* How much a day is zoomed: 2 on a computer (scaled, so the v inside divides by it to stay the same size on
@@ -317,7 +317,7 @@ html.lessMotion.tabSlide #transitionContainer:not(.ready) > footer {
   height: var(--dayH, 100%);
   /* Like every day, but solid here, so the page behind doesn't show through its entries. Its edge is an inset
      shadow, not a border, so the v stays in the very corner. */
-  background: var(--DAY_SOLID);
+  background: var(--fromLeft, none), var(--DAY_SOLID);
   border-radius: calc(var(--DAY_RADIUS) * var(--zoom, 1));
   box-shadow: inset 0 0 0 1px rgba(var(--GLOW_LIGHT_RGB), 0.4), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
 }
@@ -332,17 +332,17 @@ html.lessMotion.tabSlide #transitionContainer:not(.ready) > footer {
 
 /* Today keeps its glow, and red days stay red, when zoomed */
 .elastic-table td.is-editing.is-fullZoom.isToday .cell-content::before {
-  background: var(--GLOW_FILL), var(--DAY_SOLID);
+  background: var(--fromLeft, none), var(--GLOW_FILL), var(--DAY_SOLID);
   box-shadow: inset 0 0 0 1px var(--GLOW_EDGE), 0 0 14px rgba(var(--GLOW_RGB), 0.65);
 }
 
 .elastic-table td.is-editing.is-fullZoom.isNegative .cell-content::before {
-  background: var(--NEGATIVE_DAY_SOLID);
+  background: var(--fromLeft, none), var(--NEGATIVE_DAY_SOLID);
   box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
 }
 
 .elastic-table td.is-editing.is-fullZoom.isToday.isNegative .cell-content::before {
-  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
+  background: var(--fromLeft, none), var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
   box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 14px rgba(255, 50, 70, 0.6);
 }
 
@@ -575,6 +575,10 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
 }
 
+.elastic-table td.is-editing.cellViewOwnRow:not(.is-fullZoom, :has(.cellView)) .cell-content > .lineDate {
+  margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
+}
+
 .elastic-table td.is-fullZoom .cellView {
   top: calc(var(--dayY, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
   left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET) + var(--DAY_VIEW_WIDTH)) / var(--pinch, 1));
@@ -736,14 +740,14 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   display: inline;
 }
 
-/* A cost in a day below $0, or one glowing orange or yellow: a lighter red, so it stands out on the day's own color (a
+/* A cost in a day below $0, or one glowing red, orange, or yellow: a lighter red, so it stands out on the day's own color (a
    placeholder stays yellow; the light themes keep their own red, dark enough on their pale days) */
-.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.negative:not(.isPlaceholder) {
+.elastic-table td:is(.isNegative, .isMealShort, .isExpiring, .isReminded) .lineEntry.negative:not(.isPlaceholder) {
   color: var(--NEGATIVE_ON_RED);
 }
 
 /* A placeholder there: its yellow, or the theme's brighter one where its own is too dim for the day's color (Dark) */
-.elastic-table td:is(.isNegative, .isMealShort, .isReminded) .lineEntry.isPlaceholder {
+.elastic-table td:is(.isNegative, .isMealShort, .isExpiring, .isReminded) .lineEntry.isPlaceholder {
   color: var(--PLACEHOLDER_ON_RED, var(--PLACEHOLDER_TEXT));
 }
 
@@ -849,31 +853,31 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
    and a day below $0 turns red (today glows red then). Not a phone's zoomed day: its content is as big as the screen
    and draws the day itself (::before, above). */
 .elastic-table td.isToday:not(.is-fullZoom) .cell-content {
-  background: var(--GLOW_FILL), var(--DAY_FILL);
+  background: var(--fromLeft, none), var(--GLOW_FILL), var(--DAY_FILL);
   box-shadow: inset 0 0 0 1px var(--GLOW_EDGE), 0 0 12px rgba(var(--GLOW_RGB), 0.65);
 }
 
 .elastic-table td.isNegative:not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_DAY_FILL);
+  background: var(--fromLeft, none), var(--NEGATIVE_DAY_FILL);
   box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 8px rgba(255, 40, 60, 0.3);
 }
 
 .elastic-table td.isToday.isNegative:not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_FILL);
+  background: var(--fromLeft, none), var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_FILL);
   box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px rgba(255, 50, 70, 0.6);
 }
 
 /* ...and solid while a computer zooms or magnifies them */
 .elastic-table td.isToday:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--GLOW_FILL), var(--DAY_SOLID);
+  background: var(--fromLeft, none), var(--GLOW_FILL), var(--DAY_SOLID);
 }
 
 .elastic-table td.isNegative:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_DAY_SOLID);
+  background: var(--fromLeft, none), var(--NEGATIVE_DAY_SOLID);
 }
 
 .elastic-table td.isToday.isNegative:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
+  background: var(--fromLeft, none), var(--NEGATIVE_GLOW_FILL), var(--NEGATIVE_DAY_SOLID);
 }
 
 /* Entries are tappable once their day is zoomed (sized with the text, so they look the same at any zoom), and so is
@@ -1574,7 +1578,7 @@ button.listDayAdd:focus-visible {
 }
 
 /* The hours have no background of their own: the day shows behind them in whatever color it is (today's glow, red below
-   $0, yellow for reminders, orange when the Pantry runs short). The blocks beside them share the day's width, so none
+   $0, yellow for reminders, its corner when the Pantry runs short). The blocks beside them share the day's width, so none
    ever scrolls under them. */
 .dayHours {
   position: relative;
@@ -1798,52 +1802,30 @@ button.listDayAdd:focus-visible {
   }
 }
 
-/* A day the Pantry doesn't have enough for (Settings' switch on, while Meals shows) glows orange, and one that's also
-   below $0 is red at its top and orange at its bottom; solid while it's zoomed or magnified, like a red day */
-.elastic-table td.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--MEAL_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 8px rgba(255, 150, 40, 0.3);
+/* A day the Pantry doesn't have enough for glows red from its top left corner, and one when a food in it expires orange
+   (Settings' switches on, while Meals shows; Process Budget.js markDay): over the day's own color, whatever that is */
+.elastic-table td.isMealShort,
+.listDay.isMealShort {
+  --fromLeft: radial-gradient(circle at 0 0, var(--SHORT_CORNER), transparent min(64px, 60%));
 }
 
-.elastic-table td.isToday.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--GLOW_FILL), var(--MEAL_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 12px rgba(255, 150, 40, 0.6);
+/* (A day below $0 is red already, so its words need less of it) */
+.elastic-table td.isNegative.isMealShort {
+  --fromLeft: radial-gradient(circle at 0 0, var(--SHORT_CORNER), transparent min(44px, 50%));
 }
 
-.elastic-table td.isNegative.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--RED_ORANGE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 8px rgba(255, 90, 50, 0.35);
+.elastic-table td.isExpiring,
+.listDay.isExpiring {
+  --fromLeft: radial-gradient(circle at 0 0, var(--EXPIRE_CORNER), transparent min(64px, 60%));
 }
 
-.elastic-table td.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--MEAL_DAY_SOLID);
-}
-
-.elastic-table td.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content {
-  background: var(--RED_ORANGE_DAY_SOLID);
-}
-
-.elastic-table td.is-editing.is-fullZoom.isMealShort .cell-content::before {
-  background: var(--MEAL_DAY_SOLID);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
-}
-
-.elastic-table td.is-editing.is-fullZoom.isNegative.isMealShort .cell-content::before {
-  background: var(--RED_ORANGE_DAY_SOLID);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 2px 12px rgba(var(--SHADE_RGB), 0.7);
-}
-
-/* (The dim weekday is too faint on the orange too) */
-.elastic-table td.isMealShort .lineWeekday {
+/* (The dim weekday is too faint on either) */
+.elastic-table td:is(.isMealShort, .isExpiring) .lineWeekday {
   color: var(--TEXT_BRIGHT);
 }
 
-.listDay.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--MEAL_DAY_EDGE);
-}
-
-.listDay.isNegative.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--NEGATIVE_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
+.listDay:is(.isMealShort, .isExpiring) .listDayHead {
+  background: var(--fromLeft), var(--LIST_FILL);
 }
 
 .elastic-table td.isReminded:not(.is-fullZoom) .cell-content {
@@ -1851,13 +1833,13 @@ button.listDayAdd:focus-visible {
   outline-offset: -2px;
 }
 
-.elastic-table td.isReminded:not(.isNegative):not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--REMIND_DAY_FILL);
+.elastic-table td.isReminded:not(.isNegative):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--fromLeft, none), var(--REMIND_DAY_FILL);
   box-shadow: 0 0 12px var(--REMIND_DAY_GLOW);
 }
 
-.elastic-table td.isToday.isReminded:not(.isNegative):not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--REMIND_DAY_FILL);
+.elastic-table td.isToday.isReminded:not(.isNegative):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--fromLeft, none), var(--GLOW_FILL), var(--REMIND_DAY_FILL);
 }
 
 .elastic-table td.is-editing.is-fullZoom.isReminded .cell-content::before {
@@ -1865,52 +1847,24 @@ button.listDayAdd:focus-visible {
   outline-offset: -2px;
 }
 
-.elastic-table td.isReminded:not(.isNegative):not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded:not(.isNegative):not(.isMealShort) .cell-content::before {
-  background: var(--REMIND_DAY_SOLID);
+.elastic-table td.isReminded:not(.isNegative):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded:not(.isNegative) .cell-content::before {
+  background: var(--fromLeft, none), var(--REMIND_DAY_SOLID);
 }
 
-.elastic-table td.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom) .cell-content {
-  background: var(--YELLOW_ORANGE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--MEAL_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
-}
-
-.elastic-table td.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom) .cell-content {
-  background: var(--YELLOW_RED_DAY_FILL);
+.elastic-table td.isReminded.isNegative:not(.is-fullZoom) .cell-content {
+  background: var(--fromLeft, none), var(--YELLOW_RED_DAY_FILL);
   box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
 }
 
-.elastic-table td.isReminded.isNegative.isMealShort:not(.is-fullZoom) .cell-content {
-  background: var(--THREE_DAY_FILL);
-  box-shadow: inset 0 0 0 1px var(--NEGATIVE_DAY_EDGE), 0 0 12px var(--REMIND_DAY_GLOW);
+.elastic-table td.isReminded.isNegative:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
+.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative .cell-content::before {
+  background: var(--fromLeft, none), var(--YELLOW_RED_DAY_SOLID);
 }
 
-.elastic-table td.isReminded.isMealShort:not(.isNegative):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isMealShort:not(.isNegative) .cell-content::before {
-  background: var(--YELLOW_ORANGE_DAY_SOLID);
-}
-
-.elastic-table td.isReminded.isNegative:not(.isMealShort):is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative:not(.isMealShort) .cell-content::before {
-  background: var(--YELLOW_RED_DAY_SOLID);
-}
-
-.elastic-table td.isReminded.isNegative.isMealShort:is(.is-editing, .is-magnified):not(.is-fullZoom) .cell-content,
-.elastic-table td.is-editing.is-fullZoom.isReminded.isNegative.isMealShort .cell-content::before {
-  background: var(--THREE_DAY_SOLID);
-}
-
-/* (Today keeps its glow over any of them) */
-.elastic-table td.isToday.isReminded.isMealShort:not(.isNegative):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--YELLOW_ORANGE_DAY_FILL);
-}
-
-.elastic-table td.isToday.isReminded.isNegative:not(.isMealShort):not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--YELLOW_RED_DAY_FILL);
-}
-
-.elastic-table td.isToday.isReminded.isNegative.isMealShort:not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
-  background: var(--GLOW_FILL), var(--THREE_DAY_FILL);
+/* (Today keeps its glow over it) */
+.elastic-table td.isToday.isReminded.isNegative:not(.is-fullZoom):not(.is-editing):not(.is-magnified) .cell-content {
+  background: var(--fromLeft, none), var(--GLOW_FILL), var(--YELLOW_RED_DAY_FILL);
 }
 
 /* (The dim weekday is too faint on the yellow too) */
@@ -1918,16 +1872,8 @@ button.listDayAdd:focus-visible {
   color: var(--TEXT_BRIGHT);
 }
 
-.listDay.isReminded.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE);
-}
-
 .listDay.isReminded.isNegative .listDayHead {
   box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--NEGATIVE_DAY_EDGE);
-}
-
-.listDay.isReminded.isNegative.isMealShort .listDayHead {
-  box-shadow: inset 3px 0 0 var(--REMIND_DAY_EDGE), inset 6px 0 0 var(--MEAL_DAY_EDGE), inset 9px 0 0 var(--NEGATIVE_DAY_EDGE);
 }
 
 .listDay.isReminded .listDayHead {

@@ -93,29 +93,43 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
 
   // ---- The kitchen and the lists ----
 
-  // { recipes [{ name, foods [{ name, amount (in words) }], can (the Pantry has enough), lacks (the foods it hasn't) }], pantry
-  // [{ name, amount, words ("2 cups"), low, lowAt, expires (a day, or null) }], meals(from, to) [{ title, date, foods }],
-  // short(date) (the foods the meals need more of by then: [{ name, date }]), settings }
+  // { recipes [{ name, notes, foods [{ name, amount (in words) }], can (the Pantry has enough), lacks (the foods it hasn't) }], pantry
+  // [{ name, amount (0 once it's used up, null when it has none), words ("2 cups"), low, lowAt, dates (the days it expires,
+  // soonest first) }], each food once, several of it (brands, sizes, days) together, covers(name, amount, unit) (Kitchen.js's), meals(from, to) [{ title, date, foods }],
+  // short(date) (the foods the meals need more of by then: [{ name, date }]), expiring (the ones to buy again because of
+  // their day: [names]), settings, and to plan with: first (the first day whose meals the Pantry still has to cover) and
+  // after(date) (Kitchen.js stockAfter: what the calendar's meals through that day leave). A recipe's rows are its foods as
+  // they're kept ([[name, amount, unit]]), and its ref is its id }
   const kitchen = () => once("kitchen", () => {
     if (typeof Kitchen === "undefined") return null;
-    const { pantry } = Kitchen.data(), foods = pantry.filter(row => row[0] !== "-" && row[0]);
+    const foods = new Map();
+    for (const row of Kitchen.data().pantry) if (row[0] && row[0] !== "-") foods.set(Kitchen.foodKey(row[0]), [...(foods.get(Kitchen.foodKey(row[0])) || []), row]);
+    // (What's used up has no day that matters, unless all of it is)
+    const together = ([key, rows]) => {
+      const left = rows.filter(row => row[1] !== 0), days = [...new Set((left.length ? left : rows).map(row => row[3]).filter(Boolean))].map(day => createSafeMidnight(day, true));
+      return { name: rows[0][0], key, amount: left.length === 0 ? 0 : left.some(row => row[1] === null) ? null : left[0][1], words: Kitchen.togetherWords(rows), low: Kitchen.isLow(rows[0]), lowAt: rows.find(row => typeof row[4] === "number")?.[4] ?? null, dates: days.sort((a, b) => a - b) };
+    };
     return {
-      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: one.foods.filter(food => !Kitchen.canMake([food])).map(food => food[0]) })),
-      pantry: foods.map(row => ({ name: row[0], key: Kitchen.foodKey(row[0]), amount: row[1], words: row[1] === null ? "" : Kitchen.amountWords(row[1], row[2]), low: Kitchen.isLow(row), lowAt: row[4], expires: row[3] ? createSafeMidnight(row[3], true) : null })),
+      recipes: Kitchen.recipesInOrder().map(one => ({ name: one.title, ref: one.id, notes: one.notes || "", rows: one.foods.map(food => [...food]), foods: one.foods.map(food => ({ name: food[0], amount: Kitchen.amountWords(food[1], food[2]) })), can: one.foods.length > 0 && Kitchen.canMake(one.foods), lacks: Kitchen.lacking(one.foods).map(food => food[0]) })),
+      pantry: [...foods].map(together),
       keyOf: (name) => Kitchen.foodKey(name),
+      covers: (name, amount, unit) => Kitchen.covers(name, amount, unit),
       meals: (from, to) => Kitchen.mealsBetween(isoOf(from), isoOf(to)).map(({ meal, day }) => ({ title: Kitchen.mealTitle(meal), date: dayOf(day), foods: Kitchen.mealFoods(meal).map(food => food[0]) })),
       short: (date) => [...Kitchen.shortFoods(isoOf(date)).values()].map(one => ({ name: one.name, date: dayOf(one.day) })),
-      settings: Kitchen.settings()
+      expiring: Kitchen.expiringToBuy().map(one => one.name),
+      settings: Kitchen.settings(),
+      first: today,
+      after: (date) => Kitchen.stockAfter(isoOf(date))
     };
   });
   // The Lists page's lists: [{ name, group, ref, items [{ title, date (or null), checked, repeats }], kitchen (the Shopping
   // list's, from the Pantry and the meals: [names]) }]. One that repeats waits for its day, as it does there
   const lists = () => once("lists", () => {
-    const own = kitchen(), end = addDays(today, 0), needs = own ? [...(own.settings.listLow ? own.pantry.filter(one => one.low).map(one => one.name) : []), ...(own.settings.listMeals ? own.short(gridEndDate).map(one => one.name) : [])] : [];
+    const own = kitchen(), end = addDays(today, 0), needs = own ? [...(own.settings.listLow ? own.pantry.filter(one => one.low).map(one => one.name) : []), ...(own.settings.listMeals ? own.short(gridEndDate).map(one => one.name) : []), ...(own.settings.listExpiring ? own.expiring : [])] : [];
     return (typeof kitchenData !== "undefined" && kitchenData?.lists?.groups || []).flatMap(group => group.lists.map(one => ({
       name: one.name, group: group.name, ref: JSON.stringify([String(group.id), String(one.id), one.name]),
       items: one.items.map(item => ({ title: item.title, date: item.day ? createSafeMidnight(item.day, true) : null, checked: !!item.checked, repeats: !!item.repeat })).filter(item => !(item.repeats && item.date > end)),
-      kitchen: group.id === LISTS_SHOPPING && one.id === LISTS_SHOPPING ? [...new Map(needs.map(name => [own.keyOf(name), name])).values()] : []
+      kitchen: group.id === LISTS_SHOPPING && one.id === LISTS_SHOPPING ? needs.filter((name, at) => needs.findIndex(other => own.keyOf(other) === own.keyOf(name)) === at) : []
     })));
   });
 

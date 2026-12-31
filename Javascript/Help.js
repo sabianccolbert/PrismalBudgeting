@@ -53,9 +53,22 @@ window.Help = (() => {
         ["Foods:", "what's in it, and how much of each. Only the title has to be filled in."],
         ["Amount:", "how many times its foods it makes, like 3 for three servings."],
         ["Recipes", "fills the meal in from a recipe of yours. Left as the recipe has it, the meal changes when the recipe does."],
-        ["The Pantry", "goes down by the meal's foods on its day (Settings' Kitchen Settings can turn that off)."],
-        ["Not enough?", `A day whose meals the Pantry can't cover ${say("has an orange corner", "glows orange")}, unless Kitchen Settings turns that off.`],
+        ["The Pantry", "goes down by the meal's foods on its day, right away for a meal added to today. Deleting the meal, or moving it to a day ahead, puts them back. Settings' Kitchen Settings can turn that off."],
+        ["Not enough?", "A day whose meals the Pantry can't cover has a red top left corner. An orange one is a day when a Pantry food expires. Kitchen Settings can turn either off."],
+        ["Missing a food?", "Open the meal. Under the food, <strong>Substitute</strong> puts another one from the Pantry in its place, like Chicken Broth for Broth, and <strong>It's OK</strong> goes without it, so the day stops glowing for it."],
         ["Repeating:", "a meal that repeats is made on Recurring Entries (<strong>Add To Recurring</strong> takes what you typed there). On its day, <strong>Negate</strong> leaves that day out, and <strong>Restore</strong> brings it back."]
+      )}`
+    },
+    used: {
+      title: "What Meals Used",
+      body: () => `<p>The day after a meal, Home asks which foods it used, so the Pantry stays right.</p>${list(
+        ["Picked already:", "what came out of the Pantry on the meal's day. With several of a food, that's the one that expires first."],
+        ["Used another one?", "The others of the same food (another brand, size, or expiration day) are under it. Turn one on, and it takes the other's place."],
+        ["Amounts", "are filled in with what the meal needs. Change any of them."],
+        ["Didn't make it?", "Turn the meal off, and its foods go back in the Pantry."],
+        ["Remove", "takes what's picked out of the Pantry, and puts back the rest of what came out. Undo takes that back."],
+        ["Later", "asks again the next day. The Kitchen tab's Pantry has <strong>What Was Used?</strong> too, any time, for the last week's meals."],
+        ["Don't want it?", "Settings' Kitchen Settings turns it off, on each device."]
       )}`
     },
     editing: {

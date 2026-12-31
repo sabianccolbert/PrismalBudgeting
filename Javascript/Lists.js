@@ -2,10 +2,11 @@
 // Items card. Lists are kept with the budget's kitchen (kitchenData.lists, checked by Process Budget.js normalizeLists),
 // so everyone the budget is shared with sees them, and every change is a step for Undo like the kitchen's.
 //   - Groups, each with its lists, each with its items. The Shopping group and its Shopping list are always there.
-//   - The Shopping list also shows, by itself, the Pantry's low foods (at or below their Low At: red) and the foods the
-//     meals on the calendar's five weeks are short of (orange), each switch in Settings' Kitchen Settings card (Kitchen.js
-//     listLow, listMeals). They're worked out from the Kitchen's own figures (Kitchen.isLow, Kitchen.shortFoods), never
-//     kept, so they come off once the Pantry has enough.
+//   - The Shopping list also shows, by itself, the Pantry's low foods (at or below their Low At: red), the foods the meals
+//     on the calendar's five weeks are short of (red), and the ones about to expire, or past their day (orange), each
+//     switch in Settings' Kitchen Settings card (Kitchen.js listLow, listMeals, listExpiring). They're worked out from the
+//     Kitchen's own figures (Kitchen.lowFoods, Kitchen.shortFoods, Kitchen.expiringToBuy), never kept, so they come off once
+//     the Pantry has enough.
 //   - An item has a title, and can have a day, reminders (each some days before its day, sent like an entry's: Process
 //     Budget.js listReminders), and a repeat. Its box checks it off and stays checked (item.checked, kept with the
 //     budget, so everyone it's shared with sees the same checks; tapped again, it's unchecked). Once anything on a list
@@ -283,24 +284,28 @@ window.Lists = (() => {
   }
 
   // What the Shopping list shows from the kitchen, by itself: [{ key, name, kind ("low": at or below its Low At, red;
-  // "short": the meals need more, orange), detail }]. Each is the Pantry's food (one with both is low).
+  // "short": the meals need more, red; "expiring": near its expiration day, or past it, orange), mark (the word at its
+  // left), detail }]. Each food is there once, as the first of those it is.
   function fromKitchen() {
     if (!window.Kitchen) return [];
     const set = Kitchen.settings();
     const found = new Map();
     if (set.listLow) {
-      for (const row of kitchenData.pantry) {
-        if (!Kitchen.isLow(row)) continue;
-        const key = Kitchen.foodKey(row[0]);
-        if (found.has(key)) continue;
-        const amount = `${Kitchen.showAmount(row[1] ?? 0)}${row[2] ? ` ${row[2]}` : ""}`;
-        found.set(key, { key, name: row[0], kind: "low", detail: `${amount} left, low at ${Kitchen.showAmount(row[4])}` });
+      for (const [key, { name, amount, unit, lowAt }] of Kitchen.lowFoods()) {
+        found.set(key, { key, name, kind: "low", mark: "Low", detail: `${Kitchen.showAmount(amount)}${unit ? ` ${unit}` : ""} left, low at ${Kitchen.showAmount(lowAt)}` });
       }
     }
     if (set.listMeals) {
       for (const [key, food] of Kitchen.shortFoods(formatToYMD(gridEndDate))) {
         if (found.has(key)) continue;
-        found.set(key, { key, name: food.name, kind: "short", detail: `The meals need more by ${showDate(createSafeMidnight(food.day, true))}` });
+        found.set(key, { key, name: food.name, kind: "short", mark: "Meals", detail: `The meals need more by ${showDate(createSafeMidnight(food.day, true))}` });
+      }
+    }
+    if (set.listExpiring) {
+      for (const { key, name, days } of Kitchen.expiringToBuy()) {
+        if (found.has(key)) continue;
+        const past = days < 0;
+        found.set(key, { key, name, kind: "expiring", mark: past ? "Expired" : "Expires", detail: past ? `Expired ${showDate(addDays(today, days))}` : `Expires ${Kitchen.expiresWords(days)}` });
       }
     }
     return [...found.values()];
@@ -529,16 +534,16 @@ window.Lists = (() => {
     return li;
   }
 
-  // One the kitchen puts on the Shopping list: red (low) or orange (the meals need more) at its left, like the Pantry's
-  // rows; tapping it goes to the Pantry, where it's changed
+  // One the kitchen puts on the Shopping list: red (low, or the meals need more) or orange (it's about to expire) at its
+  // left, like the Pantry's rows; tapping it goes to the Pantry, where it's changed
   function kitchenRow(food) {
-    const li = el("li", `listItem kitchenItem ${food.kind === "low" ? "isLow" : "isShort"}`);
+    const li = el("li", `listItem kitchenItem ${{ low: "isLow", short: "isShort", expiring: "isExpiring" }[food.kind]}`);
     const link = el("a", "listItemTitle");
     link.href = "/menu/recipes.html#pantryCard";
     // (Its name is the words it shows, then what a screen reader also needs: a name that leaves them out, or says them in
     // another order, doesn't match what's seen)
-    link.append(BudgetUI.noTranslate(el("span", "", food.name)), el("span", "srOnly", ": "), el("span", "listItemAbout", food.detail), el("span", "srOnly", `. ${food.kind === "low" ? "Low in the Pantry" : "The meals need more"}. Opens the Pantry.`));
-    li.append(el("span", "kitchenMark", food.kind === "low" ? "Low" : "Meals"), link);
+    link.append(BudgetUI.noTranslate(el("span", "", food.name)), el("span", "srOnly", ": "), el("span", "listItemAbout", food.detail), el("span", "srOnly", `${{ low: ". Low in the Pantry", short: ". The meals need more" }[food.kind] || ""}. Opens the Pantry.`));
+    li.append(el("span", "kitchenMark", food.mark), link);
     return li;
   }
 

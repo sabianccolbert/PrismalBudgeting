@@ -114,9 +114,14 @@ export function privateDetails(text) {
 // The text with those covered, digit by digit and letter by letter
 export function masked(text) {
   let out = text;
-  for (const { at: [from, to] } of privateDetails(text)) out = out.slice(0, from) + out.slice(from, to).replace(/[\p{L}\p{N}]/gu, "*") + out.slice(to);
+  for (const { at: [from, to] } of privateDetails(text)) out = out.slice(0, from) + starred(out.slice(from, to)) + out.slice(to);
   return out;
 }
+const starred = (text) => text.replace(/[\p{L}\p{N}]/gu, "*");
+
+// And with the ways to reach someone covered too, for a recipe that's shared: its notes can say who it's from
+const EMAIL = /[^\s@<>(),;:]+@[^\s@<>(),;:]+\.[\p{L}]{2,}/gu, PHONE = /(^|[^\d.])(\+\d(?:[ .-]?\(?\d{1,8}\)?){2,6}|(?:1[ .-]?)?(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4})(?!\d)/g;
+export const maskedToShare = (text) => masked(text).replace(EMAIL, starred).replace(PHONE, (one, before, number) => (number.replace(/\D/g, "").length > 7 ? before + starred(number) : one));
 
 // ---- A question as words ----
 

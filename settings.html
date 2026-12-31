@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=a1fec524b3">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=715df8b09b">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=5107ca0d78">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=ddfdd0e4df">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=a230244c52">
     <title>Prismal Planning - Settings</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -147,8 +147,9 @@
                 <div id="recipesReminders" class="reminderKinds" role="group" aria-labelledby="recipesRemindersHeading" hidden></div>
                 <p id="recipesRemindersNote" class="panelHint"></p>
                 <ul class="settingsList settingsNotes">
-                  <li><strong>Orange:</strong> the meals from today on use the Pantry up in order, the soonest first, so once a food runs out, only the later days that need it glow. The Kitchen tab's Help says how foods and units count.</li>
-                  <li><strong>Expiration days</strong> are only for their reminder: nothing else goes by them.</li>
+                  <li><strong>Red is not enough, and orange is expiring soon.</strong> What's both is red.</li>
+                  <li><strong>Not enough:</strong> the meals from today on use the Pantry up in order, the soonest first, so once a food runs out, only the later days that need it glow. The Kitchen tab's Help says how foods and units count.</li>
+                  <li><strong>Expiration days:</strong> the Pantry marks a food from a week before, the Shopping list takes it in then, and the reminder comes 3 days before and on the day. Meals still use a food past its day.</li>
                 </ul>
               </section>
 
@@ -489,6 +490,34 @@
               <h3 id="updatesHeading">Updates</h3>
               <p>You're on version <strong id="updatesVersion" translate="no">--</strong>.</p>
               <div class="updatesList" tabindex="0" role="region" aria-label="Updates, newest first">
+                <section class="updatesRelease" aria-labelledby="update20261231">
+                  <h4 id="update20261231">12.31.2026.A</h4>
+                  <p class="updatesKind">Bigger changes</p>
+                  <ul>
+                    <li>Ask Bob for recipes: as many as you like, by a food, a meal, what you have ("I've got eggs and rice"), or words like quick, cheap, or fancy, all together if you want. He says what your Pantry has for each, and you can add the ones you like to your recipes.</li>
+                    <li>Ask Bob to plan your week, like "plan my dinners for the week". Leave meals out, move their days, or change their recipes, then put them on your calendar all at once.</li>
+                    <li>Share A Recipe gives Bob a recipe for his book. The window shows all of what's sent, it goes only when you tap Send, and it isn't kept with your name.</li>
+                    <li>A meal's window says which foods the Pantry won't have enough of. Substitute puts another food in its place, like chicken broth for broth, and It's OK goes without it, so its day stops glowing.</li>
+                    <li>The Pantry works like In Bank: a meal added to today takes its foods out right away, and deleting it, or moving it to a day ahead, puts them back.</li>
+                    <li>The day after a meal, Home asks which foods it used. What came out of the Pantry is picked already: pick another of the same food instead, change an amount, or say it wasn't made. Kitchen Settings can turn that off.</li>
+                    <li>The Pantry can have several of a food, like two brands of milk, each with a label and an expiration day of its own. Recipes, meals, and the Shopping list count them as one food.</li>
+                    <li>A food that expires within a week glows orange in the Pantry and goes on the Shopping list, and the day it expires glows orange on Home. Its reminder comes 3 days before, and on the day.</li>
+                  </ul>
+                  <p class="updatesKind">Smaller changes</p>
+                  <ul>
+                    <li>What the Pantry doesn't have enough for is red now, instead of orange: a day's top left corner, a recipe, and a food.</li>
+                    <li>With several of a food, meals use what expires first.</li>
+                    <li>An amount typed with a comma, like 1,000, is read as a thousand in the Kitchen.</li>
+                    <li>On a phone, the Pantry keeps room for each food's name beside a long unit.</li>
+                    <li>Holding a card or an entry for longer than a second or so opens its window or menu, and letting go no longer taps what's under it.</li>
+                    <li>With your budget open on two devices, an entry moved on one and changed on the other at the same moment is no longer there twice.</li>
+                    <li>Asked for a month's smallest entry on its first days, Bob says the smallest of what's still to come, not the biggest.</li>
+                    <li>Bob no longer takes "not that one" or "not that long ago" for a change of mind.</li>
+                    <li>In Modern, How It Works' tables keep their words whole, and the one of the site's pages fits a phone.</li>
+                    <li>In Classic, a day opened on Quick Calendar keeps its date clear of its buttons, with its year too.</li>
+                    <li>The Privacy Policy says what Share A Recipe sends and how long it's kept, and the Terms say how a shared recipe can be used. The policy also covers scanning barcodes with your camera, which is coming: its pictures will be read only on your device, and never kept or sent.</li>
+                  </ul>
+                </section>
                 <section class="updatesRelease" aria-labelledby="update20261230B">
                   <h4 id="update20261230B">12.30.2026.B</h4>
                   <p class="updatesKind">Smaller changes</p>

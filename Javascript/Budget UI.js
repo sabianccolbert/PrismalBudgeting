@@ -2447,14 +2447,14 @@ const BudgetUI = (() => {
 
   // Holding a finger (or a pen) down on one of root's elements matching selector, without moving, or right-clicking one
   // (or the keyboard's menu key on it) calls open(element, point) for its quick menu. The tap that ends a long press
-  // doesn't also do what a tap does (unless open returned false: it opened nothing), and a phone's own long press (its
+  // doesn't also do what a tap does, however long it was (unless open returned false: it opened nothing), and a phone's own long press (its
   // contextmenu, after ours) doesn't open it twice. under(target, x, y), when given, finds an element the finger is over
   // that takes no touches itself (a line on a calendar day that isn't zoomed: dayLineUnder). A hold on one is the menu's,
   // never its card's Share (Layout.js takeHold).
   function wireQuickMenus(root, selector, open, under = null) {
     if (!root) return;
     let press = null;
-    let swallowClick = 0;
+    let swallowClick = 0; // (Until when, or Infinity while the finger that opened a menu is still down)
     const cancel = () => {
       if (press) clearTimeout(press.timer);
       press = null;
@@ -2465,6 +2465,7 @@ const BudgetUI = (() => {
       return under ? under(event.target, event.clientX, event.clientY) : null;
     };
     root.addEventListener("pointerdown", (event) => {
+      if (event.isPrimary && swallowClick === Infinity) swallowClick = 0;
       if (event.pointerType === "mouse" || !event.isPrimary) return cancel();
       const target = heldOn(event);
       // (A finger held on a day's mark magnifies the day instead: Calendar Look.js)
@@ -2475,7 +2476,14 @@ const BudgetUI = (() => {
       started.timer = setTimeout(() => {
         press = null;
         if (!target.isConnected || (shownMenu && shownMenu.anchor === target)) return;
-        if (open(target, { x: started.x, y: started.y }) !== false) swallowClick = Date.now() + 900;
+        if (open(target, { x: started.x, y: started.y }) === false) return;
+        swallowClick = Infinity;
+        const letGo = (event) => {
+          if (event.pointerId !== started.id) return;
+          for (const type of ["pointerup", "pointercancel"]) window.removeEventListener(type, letGo, true);
+          if (swallowClick === Infinity) swallowClick = Date.now() + 900;
+        };
+        for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, letGo, true);
       }, LONG_PRESS_MS);
       press = started;
     }, { passive: true });
@@ -2803,7 +2811,7 @@ const BudgetUI = (() => {
 
   // A window over the form it's opened from, to pick one of a list: New Entry's Prisms and Shards, and a meal's Recipes,
   // so all three look the same. A search box is its first line, then a button for each. items: [{ title, detail (a
-  // second line, or none), color (its edge, or none), isPlaceholder (yellow), isShort (orange) }]; onPick(item) runs
+  // second line, or none), color (its edge, or none), isPlaceholder (yellow), isShort (red) }]; onPick(item) runs
   // once one is tapped, after the window closes. empty: what it says with none at all. add: { label, hint, run } for a
   // button that saves one more from the form it was opened from (New Entry's Add Prism and Add Shard): run resolves to
   // { message } (said once the window closes) or { error } (said in the window).
@@ -3228,8 +3236,8 @@ const BudgetUI = (() => {
   // Done (or Escape). Each day tapped then is added (and tapped again, taken off) instead of zooming in, and the added
   // days are outlined on the calendar (markTapAdded, which the calendar calls as it's drawn). first(): the form's own day
   // (a Date, or null), which is never added twice. value(): the added days (Dates, in order), not the first. null where
-  // there's no calendar to tap.
-  function moreDaysField({ first }) {
+  // there's no calendar to tap. onChange(): runs after a day is added or taken off.
+  function moreDaysField({ first, onChange = null }) {
     if (!hasCalendar()) return null;
     const days = new Map();
     const list = element("ul", "moreDaysList");
@@ -3257,6 +3265,7 @@ const BudgetUI = (() => {
       }));
       list.hidden = sorted.length === 0;
       if (tapAdd && tapAdd.field === api) tapAdd.count.textContent = `${sorted.length} ${sorted.length === 1 ? "day" : "days"} added`;
+      if (onChange) onChange();
     };
     const api = {
       el: fieldEl,

@@ -194,6 +194,7 @@ export function pick({ close, whole, about, batch, told = new Set(), plain = new
 // ---- Bob's matcher ----
 
 const SIZE = 384; // The numbers in a meaning
+const NEVER = -99; // The odds, as a logarithm, of what can't be it
 const WIDEST = 0.4; // The points are kept as whole numbers from -127 to 127, which stand for -0.4 to 0.4
 
 // index: Bob Tools/index.json. points: the points file's numbers (Int8Array). layer: the layer file's (Float32Array).
@@ -245,13 +246,18 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   // What a question says and means, before anything is weighed
   const look = (text, meaning) => ({
     near: nearest(meaning), odds: likely(meaning), about: new Map(guides.map((tool, at) => [tool, dot(meaning, many + at)])),
-    batch: batchOf(text, list, isWord), told: tellingOf(text, told), plain: plainlyOf(text, told), form: asksGuide(text)
+    batch: batchOf(text, list, isWord), told: tellingOf(text, told), plain: plainlyOf(text, told), form: asksHow(text)
   });
+  // (A way that says how to do something of its own, like a recipe, is marked "how" in the index. With its telling words
+  // there, "how do I make French toast" isn't about a page)
+  const asksHow = (text) => asksGuide(text) && ![...tellingOf(text, told)].some(way => index.tools[way]?.how);
 
   // The points and the layer together (mix: how much the layer counts). A tool with few examples starts a little ahead, by
   // what having few costs it
   function weigh(seen, mix = settings.mix) {
-    const { near, odds } = seen, from = new Map(names.map(name => [name, near.get(name) + (index.tools[name]?.start || 0)]));
+    // (A way marked "how" has no examples, so without a word of its own there it isn't even a button)
+    const { near } = seen, quiet = (name) => index.tools[name]?.how && !seen.told.has(name) && !seen.batch.has(name), odds = new Map([...seen.odds].map(([name, odd]) => [name, quiet(name) ? NEVER : odd]));
+    const from = new Map(names.map(name => [name, near.get(name) + (index.tools[name]?.start || 0)]));
     // (A tool is as near as the nearest of its ways, and as likely as they are together)
     const together = (mine) => Math.max(...mine.map(name => from.get(name))) + mix * Math.log(mine.reduce((sum, name) => sum + Math.exp(odds.get(name)), 0));
     return {
@@ -265,7 +271,7 @@ export function matcher(index, { points = null, layer = null, isWord = () => fal
   // The keywords alone: the three tools they say most about, each named by the way they say most. (Asking where or how, a
   // guide counts double. Telling words count the most)
   function byKeywords(text) {
-    const batch = batchOf(text, list, isWord), form = asksGuide(text);
+    const batch = batchOf(text, list, isWord), form = asksHow(text);
     if (!form) for (const way of tellingOf(text, told)) batch.set(way, (batch.get(way) || 0) + 10);
     const ranked = [...batch].filter(([tool]) => tool !== CRISIS_TOOL).map(([tool, weight]) => ({ tool, score: weight * (form && isGuide(tool) ? 2 : 1) })).sort((a, b) => b.score - a.score);
     return { does: ranked.length ? "ask" : "decline", tools: apart(ranked, alike, 3), ranked, crisis: batch.has(CRISIS_TOOL) };

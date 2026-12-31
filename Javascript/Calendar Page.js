@@ -22,6 +22,8 @@ window.workspaceReady.then((loaded) => {
   wireCalendarHeader();
   wireGettingStarted();
   showWelcome();
+  // (What did the meals that passed use? Never over what a link, or a step of Bob's, opened the page for)
+  if (!openedByLink() && !readSession("prismal_bob_show")) whenPageIn(() => window.KitchenUI?.askUsed());
   wireQuickWaiting();
   wireCalendarWaiting();
   wireBobWarnings();
@@ -80,7 +82,7 @@ document.addEventListener("reminders:ok", (event) => {
   BudgetUI.refreshReminderSquares();
 });
 
-// Settings' Kitchen Settings switches (on this device, or in another tab) change which days glow orange
+// Settings' Kitchen Settings switches (on this device, or in another tab) change which days glow red or orange
 document.addEventListener("kitchen:settings", () => {
   if (!workspaceLoaded) return;
   renderCalendar();
@@ -219,15 +221,17 @@ function isGettingStarted() {
   return stored === String(budgetInfo.id) || (stored === "1" && budgetInfo.first && budgetInfo.owned);
 }
 
+// Was the page opened by a link to a day, an entry, or an icon's setup? (A window that opens by itself waits, then.)
+const openedByLink = () => location.hash !== "" || /[?&](day|event)=/.test(location.search);
+
 // The window for picking how the site looks on this device, each choice shown as it's picked. A new account's first window has
 // the style and the theme (over the Getting Started card). Any other account gets the style once on each device, with what
 // changed when the site got its second one (LOOK_SEEN_KEY, Boot.js); a link to a day, an entry, or an icon's setup goes
 // first, and it waits for the next time Home opens. Picking the other style opens the page again in it, and the window too.
 function showWelcome() {
-  const linked = location.hash !== "" || /[?&](day|event)=/.test(location.search);
   let waiting = null;
   try {
-    waiting = localStorage.getItem(WELCOME_KEY) || (localStorage.getItem(LOOK_SEEN_KEY) || linked ? null : "look");
+    waiting = localStorage.getItem(WELCOME_KEY) || (localStorage.getItem(LOOK_SEEN_KEY) || openedByLink() ? null : "look");
     if (!waiting) return;
     localStorage.setItem(LOOK_SEEN_KEY, "1");
     localStorage.removeItem(WELCOME_KEY);

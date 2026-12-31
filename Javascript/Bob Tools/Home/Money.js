@@ -353,11 +353,12 @@ export function run(details, { way, asked, read }) {
     if (!some.length) return say(`${upper(days.words)}, nothing ${income ? "came in" : "was spent"}.`);
     // (Nothing yet, early in the month: what's still to come, and the last whole month's)
     if (!now.costs.length && !now.gains.length) {
-      say(`Nothing ${income ? "has come in" : "is spent"}${what ? ` for ${what}` : ""} yet ${shownDays}. The biggest still to come ${days.words} is ${some[0].title}, ${money(Math.abs(some[0].amount))} on ${read.weekday(some[0].date)}.`);
-      const [back] = read.fullMonths(1), before = back && read.totals(inDays(back).filter(mine)), then = back && (!income && before.costs.length ? before.costs : entriesOf(before)).reduce((a, b) => (a && Math.abs(a.amount) >= Math.abs(b.amount) ? a : b), null);
-      if (then) say(`The biggest ${when(back.from, back.to)} was ${then.title}, ${money(Math.abs(then.amount))} on ${read.weekday(then.date)}.`);
-      Object.assign(figures, { biggest: 0, top: 0 });
-      cards.push({ type: "entries", title: "The Biggest", entries: some.slice(0, many) });
+      const most = least ? "smallest" : "biggest", [next] = least ? some.slice(-1) : some, first = (a, b) => (least ? a <= b : a >= b);
+      say(`Nothing ${income ? "has come in" : "is spent"}${what ? ` for ${what}` : ""} yet ${shownDays}. The ${most} still to come ${days.words} is ${next.title}, ${money(Math.abs(next.amount))} on ${read.weekday(next.date)}.`);
+      const [back] = read.fullMonths(1), before = back && read.totals(inDays(back).filter(mine)), then = back && (!income && before.costs.length ? before.costs : entriesOf(before)).reduce((a, b) => (a && first(Math.abs(a.amount), Math.abs(b.amount)) ? a : b), null);
+      if (then) say(`The ${most} ${when(back.from, back.to)} was ${then.title}, ${money(Math.abs(then.amount))} on ${read.weekday(then.date)}.`);
+      Object.assign(figures, { [most]: 0, top: 0 });
+      cards.push({ type: "entries", title: `The ${upper(most)}`, entries: (least ? [...some].reverse() : some).slice(0, many) });
       return;
     }
     // ("The lowest I spent", or the smallest deposit: from the other end, and the biggest after it)

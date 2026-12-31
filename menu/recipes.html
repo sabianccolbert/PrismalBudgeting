@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=a1fec524b3">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=715df8b09b">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=5107ca0d78">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=ddfdd0e4df">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=a230244c52">
     <title>Prismal Planning - Kitchen</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -130,9 +130,9 @@
             <ul>
               <li><strong>+ Food</strong> adds one, and tapping one changes or deletes it. Only the name has to be filled in.</li>
               <li><strong>Low At</strong> (the box at a food's left) helps you buy more in time: once the food is at or below that amount, it turns red and goes on the Lists page's Shopping list.</li>
-              <li><strong>The expiration day</strong> is only for its reminder, in Settings' Kitchen Settings.</li>
-              <li><strong>The same food twice</strong>, like two cartons of milk, counts together.</li>
-              <li><strong>Meals use it up:</strong> on a meal's day, its foods come out of the Pantry. Kitchen Settings can turn that off.</li>
+              <li><strong>The expiration day</strong> shows in the Pantry from a week before (and in its title, even closed), in orange. The food goes on the Shopping list then too, and its day glows on Home. For a reminder 3 days before and on the day, turn on Foods that expire in Settings' Kitchen Settings.</li>
+              <li><strong>Several of a food</strong>, like two brands of milk, each get a number in small text after the name. Label, in a food's window, changes it to a word, like the brand or the size. More of the same one with another expiration day is kept beside it, and with the same day, its amount is added on. Recipes, meals, Low At, and the Shopping list count them all as one food.</li>
+              <li><strong>Meals use it up:</strong> on a meal's day, its foods come out of the Pantry, right away for a meal added to today. Deleting the meal, or moving it to a day ahead, puts them back. The next day, Home asks <button type="button" class="helpLink" data-help="used">what it used</button>. Kitchen Settings can turn either off.</li>
             </ul>
             <p><button type="button" class="helpLink" data-help="counts">How the Pantry counts</button> has the details, and <button type="button" class="helpLink" data-help="tables">Edit</button> moves foods, groups them, and deletes them.</p>
           </details>
@@ -142,7 +142,7 @@
               <li><strong>Tap a recipe</strong> to open it: its title, its foods with how much of each, and its notes. Only the title has to be filled in.</li>
               <li><strong>The + at its right</strong> puts it on your calendar as a meal, once or again and again.</li>
               <li><strong>The search box</strong> finds recipes by title.</li>
-              <li><strong>An orange one</strong> needs something the Pantry doesn't have enough of now. Kitchen Settings can turn that off.</li>
+              <li><strong>A red one</strong> needs something the Pantry doesn't have enough of now. Kitchen Settings can turn that off.</li>
             </ul>
           </details>
           <details class="helpTopic" data-topic="foods">
@@ -159,11 +159,12 @@
               <li><strong>Names:</strong> capitals, plurals ("eggs" and "egg"), and a food's other names don't matter.</li>
               <li><strong>Units:</strong> weights count together (g, kg, oz, lbs), and so do volumes (tsp, tbsp, cups, ml, liters, quarts, gallons) and plain counts (blank, each, or a dozen). Any other unit only counts with itself, like cans with cans.</li>
               <li><strong>No amount:</strong> a meal's food without one only has to be in the Pantry, and a Pantry food without one never runs out.</li>
-              <li><strong>In order:</strong> the soonest meals use the Pantry first. Once something runs out, only the later days that need it come up short.</li>
-              <li><strong>What's short shows in orange:</strong> the day on Home, the recipe, and the Pantry's food. Each has a switch in Kitchen Settings.</li>
+              <li><strong>In order:</strong> the soonest meals use the Pantry first. Once something runs out, only the later days that need it come up short. With several of a food, what expires first is used first.</li>
+              <li><strong>Red is not enough:</strong> the day on Home (its top left corner), the recipe, and the Pantry's food. <strong>Orange is expiring soon:</strong> the food, and the day it expires. What's both is red. Each has a switch in Kitchen Settings.</li>
             </ul>
           </details>
           <details class="helpTopic" data-topic="meal"></details>
+          <details class="helpTopic" data-topic="used"></details>
           <details class="helpTopic" data-topic="tables"></details>
           <details class="helpTopic" data-topic="changes"></details>
           <p class="helpHint">For everything in full, read <a href="/how-it-works.html">How Prismal Planning Works</a>.</p>
