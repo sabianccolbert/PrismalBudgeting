@@ -793,12 +793,25 @@ function dayLinesHeight(content) {
 
 // A computer's zoomed day too narrow for its date beside its view buttons (cellViewButtons: the date line would end in
 // "...", in a window under about 1,250 pixels wide, or a tall one) gives them a row of their own, the round buttons'
-// row, with the date under them (classic.css .cellViewOwnRow)
+// row, with the date under them (classic.css .cellViewOwnRow). A day with only the round buttons (Quick Calendar's) has its
+// day of the week short when all of it would reach them, as beside a date with its year, and its date under them if even
+// that would
 function placeCellView(cell) {
-  cell.classList.remove('cellViewOwnRow');
+  cell.classList.remove('cellViewOwnRow', 'dayDateShort');
   const date = cell.querySelector('.cell-content > .lineDate');
-  if (!date || !cell.querySelector('.cellView')) return;
-  if (date.scrollWidth > date.clientWidth + 1) cell.classList.add('cellViewOwnRow');
+  if (!date) return;
+  if (cell.querySelector('.cellView')) {
+    if (date.scrollWidth > date.clientWidth + 1) cell.classList.add('cellViewOwnRow');
+    return;
+  }
+  const help = cell.querySelector('.cellHelp');
+  const reaches = () => {
+    const words = document.createRange();
+    words.selectNodeContents(date);
+    return !!help && words.getBoundingClientRect().right > help.getBoundingClientRect().left - 2;
+  };
+  if (reaches()) cell.classList.add('dayDateShort');
+  if (reaches()) cell.classList.add('cellViewOwnRow');
 }
 
 // On a computer the day doubles where it is (budgetStyle.css). When it (or its widest line) would run off the right

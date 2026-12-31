@@ -575,6 +575,10 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
 }
 
+.elastic-table td.is-editing.cellViewOwnRow:not(.is-fullZoom, :has(.cellView)) .cell-content > .lineDate {
+  margin-top: calc((var(--DAY_BUTTON_SPOT) + var(--DAY_BUTTON_INSET)) / var(--zoom, 1));
+}
+
 .elastic-table td.is-fullZoom .cellView {
   top: calc(var(--dayY, 0px) + var(--DAY_BUTTON_INSET) / var(--pinch, 1));
   left: calc(var(--dayX, 0px) + var(--dayW, 100%) - (3 * var(--DAY_BUTTON_SPOT) + 4 * var(--DAY_BUTTON_INSET) + var(--DAY_VIEW_WIDTH)) / var(--pinch, 1));
@@ -1802,12 +1806,17 @@ button.listDayAdd:focus-visible {
    (Settings' switches on, while Meals shows; Process Budget.js markDay): over the day's own color, whatever that is */
 .elastic-table td.isMealShort,
 .listDay.isMealShort {
-  --fromLeft: radial-gradient(circle at 0 0, var(--SHORT_CORNER), transparent min(92px, 70%));
+  --fromLeft: radial-gradient(circle at 0 0, var(--SHORT_CORNER), transparent min(64px, 60%));
+}
+
+/* (A day below $0 is red already, so its words need less of it) */
+.elastic-table td.isNegative.isMealShort {
+  --fromLeft: radial-gradient(circle at 0 0, var(--SHORT_CORNER), transparent min(44px, 50%));
 }
 
 .elastic-table td.isExpiring,
 .listDay.isExpiring {
-  --fromLeft: radial-gradient(circle at 0 0, var(--EXPIRE_CORNER), transparent min(92px, 70%));
+  --fromLeft: radial-gradient(circle at 0 0, var(--EXPIRE_CORNER), transparent min(64px, 60%));
 }
 
 /* (The dim weekday is too faint on either) */

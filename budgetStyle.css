@@ -8327,12 +8327,12 @@ button.snapshotChoice:focus-visible {
    can't make, a day short for its meals). Orange: it's about to expire, or has. What's both is red. On a day, they glow
    from its top left corner. Light cards' versions are at the end. */
 :root {
-  --SHORT_CORNER: rgba(255, 50, 75, 0.72);
+  --SHORT_CORNER: rgba(255, 50, 75, 0.66);
   --SHORT_ROW_FILL: rgba(255, 60, 80, 0.22);
   --SHORT_ROW_EDGE: rgba(255, 80, 100, 0.9);
   --SHORT_GLOW: rgba(255, 80, 100, 0.45);
   --SHORT_TEXT: #ff9aa5;
-  --EXPIRE_CORNER: rgba(255, 140, 30, 0.6);
+  --EXPIRE_CORNER: rgba(255, 140, 30, 0.48);
   --EXPIRE_ROW_FILL: rgba(255, 140, 30, 0.22);
   --EXPIRE_ROW_EDGE: rgba(255, 150, 40, 0.9);
 }

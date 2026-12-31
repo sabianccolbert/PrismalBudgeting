@@ -2447,14 +2447,14 @@ const BudgetUI = (() => {
 
   // Holding a finger (or a pen) down on one of root's elements matching selector, without moving, or right-clicking one
   // (or the keyboard's menu key on it) calls open(element, point) for its quick menu. The tap that ends a long press
-  // doesn't also do what a tap does (unless open returned false: it opened nothing), and a phone's own long press (its
+  // doesn't also do what a tap does, however long it was (unless open returned false: it opened nothing), and a phone's own long press (its
   // contextmenu, after ours) doesn't open it twice. under(target, x, y), when given, finds an element the finger is over
   // that takes no touches itself (a line on a calendar day that isn't zoomed: dayLineUnder). A hold on one is the menu's,
   // never its card's Share (Layout.js takeHold).
   function wireQuickMenus(root, selector, open, under = null) {
     if (!root) return;
     let press = null;
-    let swallowClick = 0;
+    let swallowClick = 0; // (Until when, or Infinity while the finger that opened a menu is still down)
     const cancel = () => {
       if (press) clearTimeout(press.timer);
       press = null;
@@ -2465,6 +2465,7 @@ const BudgetUI = (() => {
       return under ? under(event.target, event.clientX, event.clientY) : null;
     };
     root.addEventListener("pointerdown", (event) => {
+      if (event.isPrimary && swallowClick === Infinity) swallowClick = 0;
       if (event.pointerType === "mouse" || !event.isPrimary) return cancel();
       const target = heldOn(event);
       // (A finger held on a day's mark magnifies the day instead: Calendar Look.js)
@@ -2475,7 +2476,14 @@ const BudgetUI = (() => {
       started.timer = setTimeout(() => {
         press = null;
         if (!target.isConnected || (shownMenu && shownMenu.anchor === target)) return;
-        if (open(target, { x: started.x, y: started.y }) !== false) swallowClick = Date.now() + 900;
+        if (open(target, { x: started.x, y: started.y }) === false) return;
+        swallowClick = Infinity;
+        const letGo = (event) => {
+          if (event.pointerId !== started.id) return;
+          for (const type of ["pointerup", "pointercancel"]) window.removeEventListener(type, letGo, true);
+          if (swallowClick === Infinity) swallowClick = Date.now() + 900;
+        };
+        for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, letGo, true);
       }, LONG_PRESS_MS);
       press = started;
     }, { passive: true });

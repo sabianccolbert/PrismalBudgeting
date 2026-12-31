@@ -69,7 +69,7 @@ export const FOODS = freeze({
   cod: { name: "Cod", also: ["cod fillets", "tilapia", "tilapia fillets", "haddock", "pollock"], has: ["fish"], meat: "fish" },
   corn: { name: "Corn", also: ["frozen corn", "canned corn", "sweet corn", "corn kernels", "corn on the cob"], veg: true },
   cornstarch: { name: "Cornstarch", also: ["corn starch"], from: "corn" },
-  corntortilla: { name: "Corn Tortilla", also: ["corn tortillas"], from: "corn", or: ["tortilla"] },
+  corntortilla: { name: "Corn Tortilla", also: ["corn tortillas", "taco shells"], from: "corn", or: ["tortilla"] },
   cucumber: { name: "Cucumber", also: ["cucumbers", "english cucumber"], veg: true },
   cumin: { name: "Cumin", also: ["ground cumin"] },
   currypowder: { name: "Curry Powder", also: ["yellow curry powder"] },

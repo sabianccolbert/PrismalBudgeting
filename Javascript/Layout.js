@@ -2085,10 +2085,13 @@ function openCardShare(CARD, ORIGIN = CARD) {
 }
 
 let CARD_HOLD_CLICK = 0; // (Until when the tap that ends a hold that opened Share is swallowed)
-// A hold's Share opening: the words it selected let go, and the tap that ends the hold is swallowed (CARD_HOLD_CLICK)
-function shareHeldCard(CARD) {
+let CARD_HOLD_FINGER = null; // (The pointer whose hold opened Share, while it's still down)
+// A hold's Share opening: the words it selected let go, and the tap that ends the hold is swallowed (CARD_HOLD_CLICK),
+// however long the finger (FINGER, its pointer's id) stays down first
+function shareHeldCard(CARD, FINGER = null) {
   window.getSelection?.()?.removeAllRanges();
-  CARD_HOLD_CLICK = Date.now() + 900;
+  CARD_HOLD_FINGER = FINGER;
+  CARD_HOLD_CLICK = FINGER === null ? Date.now() + 900 : Infinity;
   openCardShare(CARD);
 }
 document.addEventListener("click", (EVENT) => {
@@ -2126,16 +2129,22 @@ function endCardHold() {
 }
 document.addEventListener("pointerdown", (EVENT) => {
   endCardHold();
+  if (EVENT.isPrimary && CARD_HOLD_FINGER !== null) CARD_HOLD_FINGER = null, CARD_HOLD_CLICK = 0; // (A new touch: the last one is over)
   if (EVENT.pointerType === "mouse" || !EVENT.isPrimary || TAKEN_HOLDS.has(EVENT)) return;
   const CARD = shareableCard(EVENT.target);
   if (!CARD) return;
   CARD.classList.add("isHolding");
-  CARD_HOLD = { id: EVENT.pointerId, x: EVENT.clientX, y: EVENT.clientY, card: CARD, timer: setTimeout(() => { endCardHold(); shareHeldCard(CARD); }, CARD_HOLD_MS) };
+  CARD_HOLD = { id: EVENT.pointerId, x: EVENT.clientX, y: EVENT.clientY, card: CARD, timer: setTimeout(() => { endCardHold(); shareHeldCard(CARD, EVENT.pointerId); }, CARD_HOLD_MS) };
 }, { passive: true });
 document.addEventListener("pointermove", (EVENT) => {
   if (CARD_HOLD && EVENT.pointerId === CARD_HOLD.id && Math.hypot(EVENT.clientX - CARD_HOLD.x, EVENT.clientY - CARD_HOLD.y) > CARD_HOLD_SLOP) endCardHold();
 }, { passive: true });
-for (const TYPE of ["pointerup", "pointercancel"]) document.addEventListener(TYPE, endCardHold, { passive: true });
+for (const TYPE of ["pointerup", "pointercancel"]) {
+  document.addEventListener(TYPE, (EVENT) => {
+    endCardHold();
+    if (EVENT.pointerId === CARD_HOLD_FINGER) CARD_HOLD_FINGER = null, CARD_HOLD_CLICK = Date.now() + 900;
+  }, { passive: true });
+}
 window.addEventListener("scroll", endCardHold, { passive: true });
 
 // The keyboard's menu key (or Shift+F10) anywhere in a card that can be shared, except in a box being typed in
