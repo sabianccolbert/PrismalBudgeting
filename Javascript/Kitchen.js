@@ -1489,7 +1489,7 @@ window.Kitchen = (() => {
   // After a change to the meals, their foods follow them (before: countMeals, from just before it): what each one that's
   // gone, or needs other foods now, took goes back in the Pantry, and what the new and changed ones need comes out, with
   // this device's switch on (a changed one's always, when it had come out). One that stayed keeps what it took, and one
-  // that never came out on its day (the switch was off, or an Undo put its foods back) stays that way. recipes: the change
+  // that never came out on its day (the switch was off, or an Undo put its foods back) stays that way on it. recipes: the change
   // was to a recipe, so only today's meals follow it, not the days that passed. undone: it was an Undo (or a Redo) without
   // the Pantry, so a meal it put back that used none of it up is as it was, and so is every one when the change moved
   // nothing (moved: it did, but the Pantry has changed since; traded: it didn't, and its meals are just as it left them, so
@@ -1532,7 +1532,7 @@ window.Kitchen = (() => {
       const same = undone && one.stays && one.took && old.took && usedUp(one.took) === usedUp(old.took);
       if (!same && !(traded && one.stays)) one.took = one.stays ? old.took : null;
       if (one.stays) continue;
-      const neverDid = old && !old.took && old.foods !== "[]" && old.day <= kitchenData.usedThrough;
+      const neverDid = old && !old.took && old.foods !== "[]" && old.day === one.day && old.day <= kitchenData.usedThrough;
       if (!(old && old.took) && (neverDid || !set.useMeals || one.day < set.useSince)) continue;
       one.took = takeOut(stock, mealFoods(one.meal));
       out.push(...one.took);
