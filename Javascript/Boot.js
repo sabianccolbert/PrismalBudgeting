@@ -124,7 +124,7 @@
     "/Javascript/Scan.js": "b5d3aea1e9",
     "/Javascript/Scan/Worker.js": "d814b4b955",
     "/Javascript/Session.js": "a58b340796",
-    "/Javascript/Settings Page.js": "eb8abc1c0b",
+    "/Javascript/Settings Page.js": "62cc44fa39",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "07d15c5da4",
     "/Javascript/Sounds.js": "8bfdf488a6",
