@@ -2129,9 +2129,9 @@ const changesSavedWaits = new Set();
 function changesInFlight() {
   return changesRunning > 0 || changesWaiting > 0 || savingNow;
 }
-// Changes that wait to be asked for (Scan.js: the scans made while the save before them is on its way). Each counts as any
-// other until the function changeWaits gives back is called: leaving waits for it, and the browser asks before it's lost.
 let changesWaiting = 0;
+// Changes that wait to be asked for (like scans made while the save before them is on its way). Each counts as any
+// other until the function changeWaits gives back is called: leaving waits for it, and the browser asks before it's lost.
 function changeWaits() {
   let waits = true;
   changesWaiting++;
