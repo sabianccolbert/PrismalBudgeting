@@ -29,6 +29,7 @@ async function canRun() {
   }
 }
 
+// Get the reader and its engine, and say when it can be sent pictures (or why it can't)
 async function start(files) {
   if (!(await canRun())) return say("blocked");
   try {
@@ -43,6 +44,7 @@ async function start(files) {
   }
 }
 
+// Say which codes are in a picture. Stripes read as a number they don't look like are left out
 async function look({ id, width, height, pixels, even }) {
   let codes = [];
   try {
@@ -216,6 +218,7 @@ function agrees(picture, { text, format, position }) {
   return ways.length === 0 || ways.some(way => shows(picture, position, stripesOf(way)));
 }
 
+// Whether the picture, along the code, looks more like these stripes than like the same ones with any one digit another
 function shows(picture, position, { bits, spots }) {
   const half = bits.length / 2, line = darkness(picture, position, bits.length);
   const drawings = new Map();

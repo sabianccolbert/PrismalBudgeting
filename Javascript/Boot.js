@@ -122,7 +122,7 @@
     "/Javascript/Quick Lists.js": "c6765d9b76",
     "/Javascript/Recipes Page.js": "8cd2400e0a",
     "/Javascript/Scan.js": "1796177594",
-    "/Javascript/Scan/Worker.js": "c370c9f56b",
+    "/Javascript/Scan/Worker.js": "d814b4b955",
     "/Javascript/Session.js": "fb092c8a58",
     "/Javascript/Settings Page.js": "eb8abc1c0b",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
