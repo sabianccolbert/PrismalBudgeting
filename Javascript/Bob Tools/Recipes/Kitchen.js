@@ -45,6 +45,8 @@ const SKIPS = "\\b(not|no|skip(ping)?|except( for)?|(all|day|night) but|without|
 const ALL_OF_THEM = /\b(my|our|the|all|every) (\w+ )?(dinners?|lunch(es)?|breakfasts?|suppers?|meals?|nights?)\b/, ALTERNATE = /\b(every (other|second)|alternat(e|ing)) (days?|nights?|evenings?)\b/;
 // How hot, or when it's done
 const HOW_HOT = /\b(temp(erature)?s?|degrees|how hot|safe to eat|cooked (through|enough|all the way)|fully cooked|under ?cooked|(know|tell|sure) (when|if|its|that) .*\b(done|cooked|ready))\b/;
+// Whether it asks what's there ("how many eggs have we got", "do we have milk")
+const IN_STOCK = /\bhow (many|much)\b.*\b(have|has|got|left|there|remain\w*)\b|\bdo (i|we) (still |even )?have\b|\b(is|are) there\b|\bany\b.*\bleft\b/;
 // Food to use before it goes bad
 const USES_UP = /\b(expir\w*|spoil\w*|(go|goes|going|gone|turn|turning) bad|use (it|them|things|stuff|food)? ?up)\b/;
 const PLANNED = /^\W*((so|hey|hi|ok|okay|bob)\W+)*(whats?|what's|which|when|do (i|we)|did (i|we)|have (i|we)|is|are|show|see)\b(?!.*\b(should|could|can|would)\b)/;
@@ -75,7 +77,7 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
     dish = (!fuller && !instead && theirs) || (bookDish && recipes.find(one => one.name.toLowerCase() === bookDish.name.toLowerCase())) || null;
 
   // The foods it names: each phrase without what's around it, and the Pantry's food for it, if there is one
-  const left = details.out.map(one => one.toLowerCase()), phrases = [...new Set([...details.names.filter(one => !/^groceries$/i.test(one.name)).map(one => one.name), ...details.words].flatMap(one => one.toLowerCase().replace(/'s\b/g, "").split(/,| and | or /)).map(one => one.replace(AROUND, " ").replace(/\s+/g, " ").trim()).filter(one => one.length > 2 && !left.some(other => other.includes(one) && other !== one && !said.replace(other, "").includes(one))))];
+  const left = details.out.map(one => one.toLowerCase()), phrases = [...new Set([...details.names.filter(one => !/^groceries$/i.test(one.name)).map(one => one.name), ...details.words].flatMap(one => one.toLowerCase().replace(/'s\b/g, "").split(/,| and | or /)).map(one => one.replace(/\bfor (some )?(baking|cooking)\b(?! (soda|powder))/g, " ").replace(AROUND, " ").replace(/\s+/g, " ").trim()).filter(one => one.length > 2 && !left.some(other => other.includes(one) && other !== one && !said.replace(other, "").includes(one))))];
   const every = [...new Map([...pantry.map(one => one.name), ...recipes.flatMap(one => one.foods.map(food => food.name))].map(name => [kitchen.keyOf(name), name])).values()];
   const foodOf = (phrase) => every.find(name => kitchen.keyOf(name) === kitchen.keyOf(phrase) || (isIn(phrase, name) && isIn(name, phrase))) || every.find(name => isIn(phrase, name)) || "";
   // ("Milk eggs bacon" is three foods)
@@ -101,7 +103,8 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
   let first = picked.length === 1 ? picked[0] : picked.includes(usual) && (usual === "make" || !["low", "expires"].some(id => picked.includes(id))) ? usual : picked[0] || usual;
   if (usual === "make" && first === "expires" && request && !BARE({ ...request, foods: [], other: [] })) first = "make";
   if (usual === "make" && first === "meals" && !/\b(planned|plan|menu)\b/.test(said)) first = "make";
-  if (usual === "pantry" && first === "make" && known.length && !/\b(can (i|we) (make|cook|bake)|recipes?|ideas?)\b/.test(said)) first = "pantry";
+  // ("How many eggs have we got, minus the dozen for baking" asks what's there, eggs on the Pantry's list or not)
+  if (usual === "pantry" && first === "make" && (known.length || (asked2.length && !bookDish && IN_STOCK.test(said))) && !/\b(can (i|we) (make|cook|bake)|recipes?|ideas?)\b/.test(said)) first = "pantry";
   // ("Are we low on rice" is about rice, and "what do i need for tacos" about the recipe)
   if (dish && /\b(enough|everything|stuff|ingredients|food) (for|to make) /.test(said)) first = "dish"; else if (picked.includes("buy") || (picked.includes("pantry") && picked.includes("meals") && !known.length)) first = dish ? "dish" : "buy"; else if (["low", "expires", "pantry"].includes(first) && known.length) first = usual === "make" && /\buse\b/.test(said) ? "make" : "food"; else if (first === "pantry" && asked2.length && !dish) first = "food"; else if (first === "low" && absent.length && /\b(low|out) (on|of) /.test(said)) first = "food"; else if (dish && first !== "meals") first = "dish"; else if (first === "make" && usual === "meals") first = "meals";
   if (first !== "dish" && cook && (usual === "how" || (bookDish && ["how", "make"].includes(first)))) first = "how"; else if (first === "how") first = "make";

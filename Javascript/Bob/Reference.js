@@ -651,6 +651,10 @@ export const SITE = freeze([
       { id: "label-food", name: "Tell two of the same food apart", names: ["label a food", "two brands of the same food", "name the brand of a food", "the number after a food", "the same food with two expiration dates"], read: "several-of-a-food", steps: [
         { part: "pantry", says: "Tap Pantry to open it, then tap the food. Its Label is a word of your own, like the brand or the size. Then tap Save." },
       ] },
+      { id: "what-was-used", name: "Say what a meal used", names: ["say what a meal used", "what was used", "a meal used a different food", "we didnt make the meal", "we ate out instead", "put a meal's food back", "the pantry took out the wrong food", "a meal used more or less"], read: "what-was-used", steps: [
+        { part: "pantry", says: "Tap Pantry to open it. What Was Used? is over your food once a meal has used some of it. Home asks by itself too, the day after a meal." },
+        { says: "Tap What Was Used? Pick the food you used instead, change an amount, or turn off a meal you didn't make. Then tap Remove." },
+      ] },
       { id: "add-recipe", name: "Add a recipe", names: ["add a recipe", "save a recipe", "put in a recipe"], read: "the-kitchen-tab", steps: [
         { part: "recipes", says: "Tap Recipes to open it." }, { part: "new-recipe", says: "Tap New Recipe, then fill in its title, its foods, and any notes." },
       ] },
@@ -748,7 +752,7 @@ export const SITE = freeze([
     says: "Reminders, home screen icons, the style and theme, sounds, signing in, and your account.",
     parts: [
       { id: "reminders", name: "Reminders", names: ["reminders", "notifications", "daily update", "low balance warning", "reminder time"], says: "Turns reminders on for this device or your calendar app, and picks what gets one and when.", ...setting("budgetGroup", "reminderCard", "reminderHeading") },
-      { id: "kitchen", name: "Kitchen Settings", names: ["kitchen settings", "low food", "expiring food", "pantry switches"], says: "Whether meals use up the Pantry, what goes on the Shopping list by itself, and what glows red (not enough) or orange (expires soon).", ...setting("budgetGroup", "recipesCard", "recipesSettingsHeading") },
+      { id: "kitchen", name: "Kitchen Settings", names: ["kitchen settings", "low food", "expiring food", "pantry switches", "stop asking what meals used"], says: "Whether meals use up the Pantry, whether Home asks what they used, what goes on the Shopping list by itself, and what glows red (not enough) or orange (expires soon).", ...setting("budgetGroup", "recipesCard", "recipesSettingsHeading") },
       { id: "icons", name: "Home Screen Icons", names: ["home screen icons", "turn off my icons", "full editing", "show balances", "lost phone icon"], says: "What your icons can show and do, and turning them all off.", ...setting("budgetGroup", "iconsCard", "iconsHeading") },
       { id: "outside", name: "Outside Apps", names: ["outside apps", "api key", "key for another app", "revoke a key"], says: "Makes a key that lets another app use your budget, and takes one back.", ...setting("budgetGroup", "outsideCard", "outsideHeading") },
       { id: "theme", name: "Style And Theme", names: ["theme", "dark mode", "colors", "style", "modern", "classic", "old look", "new look", "custom theme"], says: "The style (Modern or Classic) is where everything is. The theme is the colors, and New Custom Theme makes your own.", ...setting("lookGroup", "themeView", "themeHeading") },

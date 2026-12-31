@@ -2105,7 +2105,12 @@ function runBudgetAction(logType, change, undo = null) {
   // (A window's Save that asked for it: the window closes once it's made, BudgetUI.changeMade)
   const asker = typeof BudgetUI !== "undefined" && BudgetUI.windowAsking ? BudgetUI.windowAsking() : null;
   changesRunning++;
-  const run = budgetQueue.then(() => processBudgetAction(logType, change, undo, requestedAt, asker));
+  const askedOn = budgetsTaken;
+  const run = budgetQueue.then(() => {
+    // (Another device's budget came in while this waited behind another change: it's made only if it still can be)
+    if (askedOn !== budgetsTaken && typeof undo?.again === "function" && !undo.again()) return { ok: false, message: GONE_MEANWHILE };
+    return processBudgetAction(logType, change, undo, requestedAt, asker);
+  });
   budgetQueue = run.catch(() => {}).finally(() => {
     changesRunning--;
     changesEnded();
@@ -2155,6 +2160,8 @@ function whenChangesSaved(maxMs) {
 let unsavedChanges = [];
 let unsavedSince = null;
 const CHANGE_TRIES = 3; // How many times one change is made in all, when others keep saving first
+let budgetsTaken = 0; // How many times a newer budget took the place of this page's (putInPlace)
+const GONE_MEANWHILE = "Someone else just changed or deleted that, so your change wasn't made.";
 
 // The page shows a change right away (it's saved right after), and its change log row says how long that
 // took: from when it was asked for to when the page had drawn it. tries: which try this is (makeChangesAgain)
@@ -2276,7 +2283,7 @@ async function makeChangesAgain(mine = null) {
   for (const item of left) {
     const fits = typeof item.undo.again !== "function" || item.undo.again();
     let result = fits ? await processBudgetAction(item.logType, item.change, item.undo, performance.now(), null, item.tries + 1) : null;
-    if (!result || (result.ok && result.notFound)) result = { ok: false, message: "Someone else just changed or deleted that, so your change wasn't made." };
+    if (!result || (result.ok && result.notFound)) result = { ok: false, message: GONE_MEANWHILE };
     redone.set(item, result);
     if (!result.ok && item !== mine && typeof BudgetUI !== "undefined") BudgetUI.showToast(result.message, true);
   }
@@ -12429,6 +12436,7 @@ function putInPlace(data) {
   // This page has what the server has (anything worked out differently here is saved with the next change)
   for (const table of Object.values(BUDGET_TABLES)) table.saved();
   unsavedChanges = [];
+  budgetsTaken++;
   return true;
 }
 
@@ -12477,9 +12485,11 @@ function loadInPlace() {
     if (await budgetIsGone(response)) return null;
     if (!response.ok) return null;
     const data = await response.json();
-    // (Something changed here while it loaded: this page's copy is kept, and the next check loads again, since this load
-    // may have picked this device's quick entries up)
-    if (!workspaceLoaded || hasUnsavedChanges() || liveUpdateWaits()) {
+    // (Something changed here while it loaded, or a change waits for this load to end: this page's copy is kept, and the
+    // next check loads again, since this load may have picked this device's quick entries up. A waiting change was asked
+    // for on this copy: made on the new one, it could put back an entry someone just moved. On its own, its save is
+    // refused, and makeChangesAgain sees to it)
+    if (!workspaceLoaded || hasUnsavedChanges() || changesRunning > 0 || liveUpdateWaits()) {
       liveLoadOwed = true;
       return null;
     }
