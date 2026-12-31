@@ -175,7 +175,6 @@ window.Scan = (() => {
       if (mine !== turn) return got.getTracks().forEach(track => track.stop());
       stream = got;
       const [track] = stream.getVideoTracks();
-      track.addEventListener("ended", () => { if (mine === turn) off("stopped"); });
       video.srcObject = stream;
       video.play().catch(() => {});
       const can = track.getCapabilities ? track.getCapabilities() : {};
@@ -234,6 +233,8 @@ window.Scan = (() => {
       let before = performance.now();
       while (mine === turn) {
         if (!box.isConnected) return stop();
+        // (Taken by something else, like a call. Not every browser says so by itself)
+        if (stream.getVideoTracks()[0].readyState === "ended") return off("stopped");
         const from = performance.now();
         const shot = resting ? null : picture();
         if (shot) {
