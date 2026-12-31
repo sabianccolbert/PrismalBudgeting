@@ -166,6 +166,7 @@ function openDayOf(date, animate = true) {
   window.editingCell = true;
   activeEditCell = cell;
   openedDay = { cell, time: day.date.getTime() };
+  dropDaySwipe();
   cell.classList.add('is-editing');
   fillGuestDay(cell, day);
   box.hidden = false;
@@ -267,6 +268,7 @@ function closeZoomedDay(immediate = false) {
   window.editingCell = false;
   activeEditCell = null;
   openedDay = null;
+  dropDaySwipe();
   if (!cell) return;
   const box = cell.closest('.openDay');
   const table = pageDayTable();
@@ -431,6 +433,12 @@ const DAY_SWIPE_PX = 50;
 const DAY_DRAG_START_PX = 12;
 const DAY_DRAG_STRETCH = 0.3; // How much of a drag a day with none after it (or before it) gives
 let daySwipe = null; // { on (what the finger is on), content, x, y, atLeft, atRight, dragging, offset, redraw (refreshGuestDay) } for the finger on the open day
+// The day under a finger closed, or another opened: the swipe is over, and what's open next is in its place
+function dropDaySwipe() {
+  if (daySwipe) daySwipe.content.style.transform = '';
+  daySwipe = null;
+}
+
 function wireDaySwipe(box) {
   const settle = (swipe) => {
     swipe.content.style.transform = '';

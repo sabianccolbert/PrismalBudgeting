@@ -126,11 +126,12 @@
   }
 
   async function lookForBob() {
-    if (state !== "unknown") return;
-    const here = canRun() ? await downloaded() : false;
-    if (state !== "unknown") return;
-    showState(!canRun() ? "old" : here ? "waiting" : "needed");
-    if (here && (turns.length || document.activeElement === box)) startBob();
+    if (!canRun()) return showState("old");
+    // (Drawn at once for someone new to him, who hasn't answered what's asked with his download: on a slow phone the look
+    // takes long enough for the page to slide in first, and what he still needs would push the box down from under a finger)
+    if (helps() === undefined) showState("needed");
+    const found = (await downloaded()) ? "waiting" : "needed";
+    if (/^(unknown|needed)$/.test(state) && state !== found) showState(found);
   }
 
   // He starts (and downloads what isn't here)
@@ -141,6 +142,7 @@
     showState("starting");
     let made;
     try {
+      if (!(await window.workspaceReady)) return;
       made = await files();
     } catch {
       return failed("the files he needs didn't come");
@@ -228,7 +230,7 @@
   }
 
   async function hear(made, question, before) {
-    await lookForBob();
+    await looked;
     if (state === "waiting") startBob();
     await starting;
     if (worker) {
@@ -1060,8 +1062,12 @@
   optionsButton.addEventListener("click", openOptions);
 
   fit();
+  const looked = lookForBob(); // (Before the budget is in: it doesn't need it)
   window.workspaceReady.then(async (loaded) => {
-    if (!loaded) return;
+    if (!loaded) {
+      await looked;
+      return void (setup.hidden = helpsAsk.hidden = true);
+    }
     takeKept();
     try {
       for (const one of turns) showTurn(one, { quiet: true });
@@ -1074,7 +1080,8 @@
     box.disabled = optionsButton.hidden = false;
     card.classList.add("isReady");
     grow();
-    await lookForBob();
+    await looked;
+    if (state === "waiting" && (turns.length || document.activeElement === box)) startBob();
     fit();
     // (What's here already isn't read out: only what's said from now on)
     talk.setAttribute("aria-live", "polite");
