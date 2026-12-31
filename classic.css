@@ -694,6 +694,12 @@ html.lessMotion .elastic-table td.is-magnified .cell-content {
   pointer-events: auto;
 }
 
+/* The page's container holds that row, so what's past the screen's edges is cut off and the page stays the screen's width.
+   (Its slide holds it too, but Reduced Motion has none) */
+#transitionContainer.hasGuestDays {
+  position: relative;
+}
+
 /* Only a day of the budget's own calendar can have its In Bank set (History's and the days after the calendar's
    can't): a guest day, or a day of Home's calendar once it's moved, says which it is (data-kind) */
 .elastic-table td[data-kind]:not([data-kind="calendar"]) .lineInBank {
