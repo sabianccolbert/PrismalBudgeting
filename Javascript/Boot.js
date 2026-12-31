@@ -104,7 +104,7 @@
     "/Javascript/Icons.js": "e0f0f5c704",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "3bf8363f9d",
-    "/Javascript/Kitchen.js": "d47019d97a",
+    "/Javascript/Kitchen.js": "b1c21c4795",
     "/Javascript/Layout.js": "1875e397c7",
     "/Javascript/Limits.js": "6ca32eaeab",
     "/Javascript/Line Graph.js": "cb6d07efc0",

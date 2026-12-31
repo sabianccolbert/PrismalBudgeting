@@ -1707,6 +1707,7 @@ window.Kitchen = (() => {
   // that isn't found by its id is found by its day and what it's like.
   function settleUsed(answers, through) {
     return run("🍽️ What Meals Used", "What meals used", () => {
+      const knew = new Set(kitchenData.meals.map(meal => meal.id));
       settleMeals();
       const days = answers.map(answer => answer.day).sort();
       const those = answers.length > 0 ? mealsBetween(days[0], days[days.length - 1], kitchenData.meals) : [];
@@ -1716,7 +1717,11 @@ window.Kitchen = (() => {
       const back = [];
       const changes = [];
       for (const [at, { day, like, made, used }] of answers.entries()) {
-        if (!found.get(at)) found.set(at, those.find(item => item.day === day && likeOf(item.meal) === like && ![...found.values()].includes(item)));
+        if (!found.get(at)) {
+          // (With two alike that day, it's the one that only just became a meal of its own)
+          const alike = those.filter(item => item.day === day && likeOf(item.meal) === like && ![...found.values()].includes(item));
+          found.set(at, alike.find(item => !knew.has(item.meal.id)) || alike[0]);
+        }
         const one = found.get(at);
         const took = one && tookOn(one.meal, day);
         if (!took) continue; // (Deleted, moved, or changed, since)
