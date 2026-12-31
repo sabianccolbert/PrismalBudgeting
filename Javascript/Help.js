@@ -53,7 +53,7 @@ window.Help = (() => {
         ["Foods:", "what's in it, and how much of each. Only the title has to be filled in."],
         ["Amount:", "how many times its foods it makes, like 3 for three servings."],
         ["Recipes", "fills the meal in from a recipe of yours. Left as the recipe has it, the meal changes when the recipe does."],
-        ["The Pantry", "goes down by the meal's foods on its day (Settings' Kitchen Settings can turn that off)."],
+        ["The Pantry", "goes down by the meal's foods on its day, right away for a meal added to today. Deleting the meal, or moving it to a day ahead, puts them back. Settings' Kitchen Settings can turn that off."],
         ["Not enough?", "A day whose meals the Pantry can't cover has a red top left corner. An orange one is a day when a Pantry food expires. Kitchen Settings can turn either off."],
         ["Missing a food?", "Open the meal. Under the food, <strong>Substitute</strong> puts another one from the Pantry in its place, like Chicken Broth for Broth, and <strong>It's OK</strong> goes without it, so the day stops glowing for it."],
         ["Repeating:", "a meal that repeats is made on Recurring Entries (<strong>Add To Recurring</strong> takes what you typed there). On its day, <strong>Negate</strong> leaves that day out, and <strong>Restore</strong> brings it back."]

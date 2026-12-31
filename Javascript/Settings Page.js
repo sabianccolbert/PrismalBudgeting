@@ -351,12 +351,13 @@ const RECIPE_SWITCHES = [
       ["Red comes first: ", "a food or a day that's also short of what the meals need is red."],
       ["Off: ", "the Pantry still says how soon each food expires, under its day."]
     ] },
-  { key: "useMeals", label: "Use meals from the Pantry", detail: "On a meal's day, its foods come out of the Pantry, never below 0 (each meal once, from today's on). Change Logs can undo it.",
+  { key: "useMeals", label: "Use meals from the Pantry", detail: "A meal's foods come out of the Pantry on its day, or right away when it's added to today. Deleting it, or moving it to a day ahead, puts them back.",
     help: [
-      ["When: ", "the first time Prismal Planning opens on or after a meal's day, on a device with this on (starting with the day it's turned on)."],
+      ["When: ", "the first time Prismal Planning opens on or after a meal's day, on a device with this on (starting with the day it's turned on). For a meal added to today or the last week, right away."],
+      ["Put back: ", "deleting a meal, or moving it to a day ahead, puts back what it took. Changing its foods puts the old ones back and takes the new ones."],
       ["How much: ", "each of the meal's foods, never below 0. With several of a food, what expires first is used first. A Pantry food without an amount stays as it is."],
       ["Once: ", "the budget keeps the last day it reached, so another device with this on never takes the same meals out again."],
-      ["Taking it back: ", "Change Logs lists it, and its Undo puts the amounts back."]
+      ["Taking it back: ", "Undo puts back the meal and the Pantry's amounts together. Change Logs lists each day's meals, with an Undo of its own."]
     ] },
   { key: "listLow", label: "Shopping list: low foods", detail: "On the Lists page: the Pantry's foods at or below their Low At go on the Shopping list by themselves, in red",
     help: [

@@ -25,6 +25,7 @@ window.Kitchen = (() => {
   const EXPIRES_SOON_DAYS = 7;       // The Pantry marks a food this many days before it expires
   const EXPIRES_AHEAD_DAYS = 3;      // Its reminder comes this many days before, and again on the day
   const WALK_AHEAD_DAYS = 120;       // The fewest days the Pantry is walked ahead (more when a later day is asked about)
+  const COUNTED_DAYS = 7;            // A meal this many days back still puts its foods back in the Pantry, or takes them out
   const KITCHEN_FULL = "Your recipes, Pantry, and meals are full (about 1.9 MB together). Delete some, or make some notes shorter, first.";
 
   // =====================================================================
@@ -133,7 +134,7 @@ window.Kitchen = (() => {
   // day, with ownDay (the day it would have landed)
   function ownMeal(meal, day) {
     const kept = meal.own[day];
-    const shown = { id: meal.id, start: kept.start, repeat: meal.repeat, ownDay: day, ...(meal.waiting ? { waiting: meal.waiting } : {}), ...(typeof kept.amount === "number" ? { amount: kept.amount } : {}), ...(kept.okay ? { okay: kept.okay } : {}) };
+    const shown = { id: meal.id, start: kept.start, repeat: meal.repeat, ownDay: day, ...(meal.waiting ? { waiting: meal.waiting } : {}), ...(typeof kept.amount === "number" ? { amount: kept.amount } : {}), ...(kept.okay ? { okay: kept.okay } : {}), ...(meal.took ? { took: meal.took } : {}) };
     if (kept.recipe && recipeById(kept.recipe)) shown.recipe = kept.recipe;
     else Object.assign(shown, { title: kept.title || "Meal", foods: kept.foods || [], notes: kept.notes || "" });
     return shown;
@@ -143,6 +144,9 @@ window.Kitchen = (() => {
   // meal's), or else the meal's. A food marked OK still comes out of the Pantry as far as there's any, but running short of
   // it isn't a shortage: no red day, no reminder, and nothing on the Shopping list.
   const okayOf = (meal, day) => (meal.okayDays && meal.okayDays[day]) || meal.okay || [];
+
+  // What a meal took from the Pantry on a day (its rows: takeOut), or null when its foods haven't come out
+  const tookOn = (meal, day) => (meal.repeat ? (meal.took || {})[meal.ownDay || day] : meal.took) || null;
 
   // Every meal on the days from one through another (YYYY-MM-DD), in order: [{ meal, day }] (one day's in the meals' order;
   // a repeating meal's day of its own is that day's, ownMeal). meals: the budget's, or as they'd be with a change (mealNeeds)
@@ -372,8 +376,8 @@ window.Kitchen = (() => {
   const NONE_LEFT = 1e-6;
 
   // The Pantry as amounts to use: Map(a food's key -> [{ unit, amount (in its group's smallest unit; null for one without
-  // an amount, which is never used up), row (its index in the Pantry) }], each food's by its expiration day, the soonest
-  // first, then the ones without a day in the Pantry's order)
+  // an amount, which is never used up), said (its unit as it's typed), row (its index in the Pantry) }], each food's by its
+  // expiration day, the soonest first, then the ones without a day in the Pantry's order)
   function stockOf(pantry) {
     const stock = new Map();
     pantry.forEach((row, at) => {
@@ -381,7 +385,7 @@ window.Kitchen = (() => {
       const unit = unitOf(row[2]);
       const key = foodKey(row[0]);
       if (!stock.has(key)) stock.set(key, []);
-      stock.get(key).push({ unit, amount: row[1] === null ? null : row[1] * unit.factor, row: at });
+      stock.get(key).push({ unit, amount: row[1] === null ? null : row[1] * unit.factor, said: row[2], row: at });
     });
     const day = (lot) => (pantry[lot.row][3] ? formatToYMD(createSafeMidnight(pantry[lot.row][3], true)) : "9999");
     for (const lots of stock.values()) if (lots.length > 1 && lots.some(lot => pantry[lot.row][3])) lots.sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : a.row - b.row));
@@ -389,7 +393,7 @@ window.Kitchen = (() => {
   }
 
   // The Pantry as it is now, to use up: a copy of each food's amounts, made as the food is first asked for (base: the
-  // stock to copy; to start, the kitchen's, worked out once per change). lots(key) is a food's; all() every one copied.
+  // stock to copy; to start, the kitchen's, worked out once per change). lots(key) is a food's.
   function stockToUse(base = null) {
     const known = index();
     const from = base || (known.stock = known.stock || stockOf(data().pantry));
@@ -398,8 +402,7 @@ window.Kitchen = (() => {
       lots(key) {
         if (!copied.has(key)) copied.set(key, (from.get(key) || []).map(lot => ({ ...lot })));
         return copied.get(key);
-      },
-      all: () => copied
+      }
     };
   }
 
@@ -439,7 +442,7 @@ window.Kitchen = (() => {
   // gives the ones there isn't enough of: [{ food, state }]) }
   function stockAfter(through) {
     const stock = stockToUse();
-    for (const { meal } of mealsBetween(walkStart(), through)) for (const food of mealFoods(meal)) take(stock, food);
+    for (const { meal, day } of mealsBetween(formatToYMD(today), through)) for (const food of foodsToCome(meal, day)) take(stock, food);
     const left = (name, amount, unit) => covers(name, amount, unit, stock);
     return {
       covers: left,
@@ -447,14 +450,44 @@ window.Kitchen = (() => {
     };
   }
 
-  // The first day whose meals the Pantry still has to cover: today, or tomorrow once today's came out of it
-  function walkStart() {
-    const first = formatToYMD(today);
-    const used = data().usedThrough;
-    return used && used >= first ? Repeats.plusDays(first, 1) : first;
+  // The foods a meal on a day still needs from the Pantry (foods: its mealFoods, when the caller has them): all of them
+  // until they come out of it, and then what there wasn't enough of
+  function foodsToCome(meal, day, foods = mealFoods(meal)) {
+    const took = day > formatToYMD(today) ? null : tookOn(meal, day);
+    return took ? notTaken(foods, took) : foods;
   }
 
-  // The Pantry against the meals from walkStart through a day (at least WALK_AHEAD_DAYS): { start, through, short (a Set
+  // Foods less what a meal took of them (takeOut's rows). What it found in the Pantry without using any up (one it needs
+  // no amount of, or one kept without an amount) isn't needed anymore, even once that's not in the Pantry.
+  function notTaken(foods, took) {
+    const there = new Set(); // The foods' keys it needed no amount of, that were there
+    const any = new Set();   // The ones kept without an amount, which cover any
+    const had = new Map();   // A food's key and its kind of unit -> { amount, slack }
+    for (const [name, amount, unit] of took) {
+      if (!amount) {
+        (amount === null ? there : any).add(foodKey(name));
+        continue;
+      }
+      const { group, factor } = unitOf(unit);
+      const kind = had.get(`${foodKey(name)}|${group}`) || { amount: 0, slack: 0 };
+      kind.amount += amount * factor;
+      kind.slack += factor / 1000; // (Each was rounded to a thousandth of the Pantry's unit)
+      had.set(`${foodKey(name)}|${group}`, kind);
+    }
+    return foods.flatMap((food) => {
+      const key = foodKey(food[0]);
+      if (any.has(key) || (!food[1] && there.has(key))) return [];
+      const { group, factor } = unitOf(food[2]);
+      const kind = food[1] ? had.get(`${key}|${group}`) : null;
+      if (!kind) return [food];
+      const need = food[1] * factor;
+      const used = Math.min(need, kind.amount);
+      kind.amount -= used;
+      return need - used <= kind.slack + need * 1e-9 ? [] : [[food[0], (need - used) / factor, food[2]]];
+    });
+  }
+
+  // The Pantry against the meals from today through a day (at least WALK_AHEAD_DAYS): { start, through, short (a Set
   // of the days without enough), foods (Map: a food's key -> { day: the first day it runs short, name }), meals (Map: a
   // day and a meal's id -> the names of the foods it runs short of), stock (what it
   // left in the Pantry) }. Worked out once per change of the kitchen. A later day asked about goes on from where the walk
@@ -462,7 +495,7 @@ window.Kitchen = (() => {
   function walk(through = formatToYMD(today)) {
     const known = index();
     if (known.walk && known.walk.through >= through) return known.walk;
-    const start = walkStart();
+    const start = formatToYMD(today);
     const least = Repeats.plusDays(start, WALK_AHEAD_DAYS);
     // (Past that, as far again as the least, so the days drawn after it don't each walk it again)
     const end = through > least ? Repeats.plusDays(through, WALK_AHEAD_DAYS) : least;
@@ -477,7 +510,7 @@ window.Kitchen = (() => {
     const foodsOf = (meal) => mealFoods(meal, ((meal.recipe && recipes.get(meal.recipe)) || meal).foods || []);
     for (const { meal, day } of mealsBetween(kept ? Repeats.plusDays(kept.through, 1) : start, end)) {
       const okay = okayOf(meal, day).map(foodKey);
-      for (const food of foodsOf(meal)) {
+      for (const food of foodsToCome(meal, day, foodsOf(meal))) {
         if (take(stock, food) || okay.includes(foodKey(food[0]))) continue;
         short.add(day);
         const mealDay = `${day} ${meal.id}`;
@@ -493,12 +526,12 @@ window.Kitchen = (() => {
   // Is a day (a Date) one the Pantry doesn't have enough for?
   function shortOn(date) {
     const ymd = formatToYMD(date);
-    return ymd >= walkStart() && walk(ymd).short.has(ymd);
+    return walk(ymd).short.has(ymd);
   }
 
   // The foods a meal runs short of on a day (YYYY-MM-DD): their names, or none. Only where a short day glows (dayGlows).
   function mealShortOf(id, ymd) {
-    if (given || !settings().glowDays || ymd < walkStart()) return [];
+    if (given || !settings().glowDays) return [];
     return walk(ymd).meals.get(`${ymd} ${id}`) || [];
   }
 
@@ -506,8 +539,8 @@ window.Kitchen = (() => {
   // the meals before it took theirs. see({ at (the food's place in fields.foods, or null for another meal's), food (with the
   // meal's Amount), day, first (is that its first day?), stock (what's left then) }) runs for each food of every meal, in
   // their days' order, just before it's used. A repeating meal's every time goes through as many days as Home shows, from
-  // its next one. Nothing to see: its day came out of the Pantry already, or something else in the form can't be read yet
-  // (a food's row that can't is left out).
+  // its next one. Nothing to see: its day passed, or something else in the form can't be read yet (a food's row that can't
+  // is left out). What it took from the Pantry already is there for it again (stockWithout).
   function walkMeal(fields, options, see) {
     if (given) return;
     const rows = [];
@@ -522,27 +555,49 @@ window.Kitchen = (() => {
     fields.foods.forEach((row, at) => (read(() => foodRows([row])) || []).forEach(food => rows.push({ at, food })));
     const placed = read(() => placeMeal(data().meals, { ...fields, title: fields.title || "Meal", foods: rows.map(row => row.food), okay: [] }, options));
     if (!placed) return;
-    const start = walkStart();
+    const start = formatToYMD(today);
     const one = !!(options.id && options.scope === "one" && options.day);
     const its = placed.meals.filter(meal => placed.ids.includes(meal.id));
     const next = its.map(meal => Repeats.nextDay(mealDays(meal), start)).filter(Boolean).sort()[0];
     if (!next || (one && fields.start < start)) return;
     const end = fields.repeat && !one ? Repeats.plusDays(next, CALENDAR_DAYS - 1) : [fields.start, ...(fields.days || [])].sort().pop();
     const isIts = (meal, day) => placed.ids.includes(meal.id) && (one ? day === fields.start && (meal.ownDay || day) === (options.ownDay || options.day) : !meal.ownDay);
-    const stock = stockToUse();
+    const stock = stockWithout(options);
+    const found = tookSoFar(options).filter(row => !row[1]);
+    const days = mealsBetween(start, end, placed.meals);
+    // (On today it comes out as it's saved, so before what today's other meals are still short of)
+    const now = settings().useMeals ? days.filter(({ meal, day }) => day === start && isIts(meal, day)) : [];
     let first = "";
-    for (const { meal, day } of mealsBetween(start, end, placed.meals)) {
+    for (const { meal, day } of [...now, ...days.filter(item => !now.includes(item))]) {
       const its = isIts(meal, day);
       if (its) first = first || day;
-      for (const [order, food] of mealFoods(meal).entries()) {
+      for (const [order, food] of (its ? mealFoods(meal) : foodsToCome(meal, day)).entries()) {
+        // (Found in the Pantry on today already, with none of it used up: notTaken)
+        if (its && day === start && notTaken([food], found).length === 0) continue;
         see({ at: its ? rows[order].at : null, food, day, first: day === first, stock });
         take(stock, food);
       }
     }
   }
 
+  // What a meal took that a change to it (options: saveMeal's) puts back in the Pantry first: takeOut's rows, or none. A
+  // change to every time leaves the days that passed, and the ones of their own.
+  function tookSoFar({ id = null, day = null, scope = "all", ownDay = null } = {}) {
+    const meal = id ? data().meals.find(item => item.id === id) : null;
+    if (!meal || !meal.took) return [];
+    if (!meal.repeat) return meal.took;
+    if (scope === "one" && day) return meal.took[ownDay || day] || [];
+    return Object.entries(meal.took).filter(([on]) => on >= formatToYMD(today) && !(meal.own && meal.own[on])).flatMap(([, rows]) => rows);
+  }
+
+  // The Pantry to use up as if a meal (options: saveMeal's) hadn't taken anything from it yet
+  function stockWithout(options) {
+    const took = tookSoFar(options).filter(row => row[1]);
+    return took.length > 0 ? stockToUse(stockOf([...data().pantry, ...took])) : stockToUse();
+  }
+
   // What's left of a food in the Pantry, in words ("2 cups"; "" for none, or for one kept without an amount)
-  const leftWords = (stock, name) => togetherWords(stock.lots(foodKey(name)).filter(lot => lot.amount > NONE_LEFT).map(lot => [name, lot.amount / lot.unit.factor, data().pantry[lot.row][2]]));
+  const leftWords = (stock, name) => togetherWords(stock.lots(foodKey(name)).filter(lot => lot.amount > NONE_LEFT).map(lot => [name, lot.amount / lot.unit.factor, lot.said]));
 
   // Which of a meal's foods the Pantry doesn't have enough for, as its window has it (fields and options: saveMeal's): for
   // each of fields.foods, null (there's enough, or there's no food in the row), or { state (covers' "short", "missing", or
@@ -573,7 +628,7 @@ window.Kitchen = (() => {
     const foods = new Map();
     for (const [name] of data().pantry.filter(isFood)) if (foodKey(name) !== foodKey(fields.foods[at][0]) && !foods.has(foodKey(name))) foods.set(foodKey(name), { name, near: near(name), place: foods.size });
     // (Each one's tried in its place on every one of its days, all in one walk: they don't use each other up)
-    const trial = stockToUse();
+    const trial = stockWithout(options);
     walkMeal(fields, options, ({ at: which, food }) => {
       if (which !== at) return take(trial, food);
       for (const one of foods.values()) {
@@ -635,10 +690,10 @@ window.Kitchen = (() => {
   // short on glow red, while Meals shows), glowRecipes (recipes the Pantry can't make glow on the Kitchen tab),
   // glowPantry (the Pantry's foods the calendar's meals run short of glow), glowExpiring (the Pantry's foods near their
   // expiration day, or past it, glow, and so do Home's days they expire on), useMeals (a meal's foods come out of the
-  // Pantry on its day, from useSince: the day it was turned on, or first read on), and the Lists page's Shopping list
-  // taking in what's low in the Pantry (listLow), what the meals are short of (listMeals), and what's about to expire
-  // (listExpiring). Its two reminders are the account's (Settings Page.js), like the Reminders card's, and stay off to
-  // start.
+  // Pantry on its day, or as it's added to today, from useSince: the day it was turned on, or first read on), and the
+  // Lists page's Shopping list taking in what's low in the Pantry (listLow), what the meals are short of (listMeals), and
+  // what's about to expire (listExpiring). Its two reminders are the account's (Settings Page.js), like the Reminders
+  // card's, and stay off to start.
 
   let settingsRead = null;
 
@@ -716,8 +771,9 @@ window.Kitchen = (() => {
   const run = (logType, label, work) => runBudgetAction(logType, work, { label, dates: [] });
 
   // Everything in the kitchen has to fit in one part of the budget
+  const tooBig = () => new TextEncoder().encode(JSON.stringify(kitchenData)).length > MAX_TABLE_BYTES;
   function fits() {
-    if (new TextEncoder().encode(JSON.stringify(kitchenData)).length > MAX_TABLE_BYTES) throw new BudgetInputError(KITCHEN_FULL);
+    if (tooBig()) throw new BudgetInputError(KITCHEN_FULL);
   }
 
   // The foods list learns the foods a change used: a new name goes at its end with its unit, and one it has keeps the
@@ -800,12 +856,15 @@ window.Kitchen = (() => {
       const at = id ? list.findIndex(recipe => recipe.id === id) : -1;
       if (id && at === -1) throw new BudgetInputError("That recipe isn't there anymore.");
       if (!id && list.length >= MAX_RECIPES) throw new BudgetInputError(`You can keep up to ${MAX_RECIPES} recipes. Delete one first.`);
+      const before = countMeals();
       if (at === -1) list.push(recipe);
       else list[at] = recipe;
       learnFoods(recipe.foods);
+      const { pantry } = foodsFollow(before, { recipes: true });
       fits();
       formEntryRow[3] = `${id ? "Changed" : "Added"}: ${title}`;
       formEntryRow[4] = `Foods: ${recipe.foods.length}`;
+      formEntryRow[5] = pantry;
       return { recipe: recipe.id };
     });
   }
@@ -983,7 +1042,7 @@ window.Kitchen = (() => {
   // null), start (YYYY-MM-DD), repeat ({ count, unit } or null), until (YYYY-MM-DD or null), amount (its Amount: a number
   // more than 0 up to LIMITS.mealAmount, to the hundredth; 1, or left out, keeps none), okay (the names of its foods it's OK
   // without: okayOf) }. It follows the recipe while its title, foods, and notes are the recipe's; changed at all, they're its
-  // own from then on. keep: { id, skip, own, from, waiting } to keep. A repeating one lands from its from day (kept), or a new
+  // own from then on. keep: { id, skip, own, from, waiting, took } to keep. A repeating one lands from its from day (kept), or a new
   // one from its own first day, even one in the past: its days that passed become meals of their own (settleMeals), like a
   // repeating calendar entry's.
   function mealFrom(fields, keep = {}) {
@@ -1008,6 +1067,7 @@ window.Kitchen = (() => {
       if (skip.length > 0) meal.skip = skip;
       if (keep.from) meal.from = keep.from;
       if (keep.own && Object.keys(keep.own).length > 0) meal.own = keep.own;
+      if (keep.took) meal.took = keep.took;
     }
     const same = recipe && title === recipe.title && JSON.stringify(foods) === JSON.stringify(recipe.foods) && notes.trim() === recipe.notes.trim();
     if (same) {
@@ -1045,17 +1105,21 @@ window.Kitchen = (() => {
   // its own), and it lands only from today on. Its days of their own that passed go with them (a changed one as it was, a
   // deleted one not at all); one whose last day passed goes once they're added (a day of its own still ahead stays, as a
   // meal by itself). Days more than a year back aren't added (roomForMeals lets those go first anyway), and the oldest
-  // added go first past MAX_MEALS. Runs inside a change (the load's daily update, and before a meal is changed or
-  // deleted). Returns whether anything changed.
+  // added go first past MAX_MEALS. What a day took from the Pantry goes with it, and is kept as long as it counts
+  // (COUNTED_DAYS). Runs inside a change (the load's daily update, and before a meal is changed or deleted). Returns
+  // whether anything changed.
   function settleMeals() {
     const now = formatToYMD(today);
     const yearAgo = formatToYMD(addDays(today, -365));
+    const counted = Repeats.plusDays(now, -COUNTED_DAYS);
     const added = [];
     const past = (meal, day) => {
       const shown = mealView(meal);
-      return { id: newKitchenId(), start: day, title: shown.title, foods: shown.foods, notes: shown.notes, ...(shown.amount !== 1 ? { amount: shown.amount } : {}), ...(day >= now && meal.okay ? { okay: meal.okay } : {}) };
+      const took = day >= counted ? tookOn(meal, day) : null;
+      return { id: newKitchenId(), start: day, title: shown.title, foods: shown.foods, notes: shown.notes, ...(shown.amount !== 1 ? { amount: shown.amount } : {}), ...(day >= now && meal.okay ? { okay: meal.okay } : {}), ...(took ? { took } : {}) };
     };
     let changed = false;
+    for (const meal of kitchenData.meals) if (trimTook(meal, day => day >= counted)) changed = true;
     for (const meal of [...kitchenData.meals]) {
       if (!meal.repeat) continue;
       const from = meal.from || meal.start;
@@ -1083,6 +1147,9 @@ window.Kitchen = (() => {
       meal.from = now;
       if (Object.keys(own).length > 0) meal.own = own;
       else delete meal.own;
+      const took = Object.entries(meal.took || {}).filter(([day]) => (own[day] ? !own[day].deleted && !own[day].moved : day >= now));
+      if (took.length > 0) meal.took = Object.fromEntries(took);
+      else delete meal.took;
       const skip = (meal.skip || []).filter(day => day >= now);
       if (skip.length > 0) meal.skip = skip;
       else delete meal.skip;
@@ -1156,7 +1223,7 @@ window.Kitchen = (() => {
       const moved = Repeats.daysBetween(day || old.start, fields.start);
       const start = Repeats.plusDays(old.start, moved);
       const skip = (old.skip || []).map(skipped => Repeats.plusDays(skipped, moved));
-      meal = mealFrom({ ...fields, okay: fields.okay || old.okay, start }, { id, skip, own: shiftOwn(old.own, moved), from: old.from, waiting: old.waiting });
+      meal = mealFrom({ ...fields, okay: fields.okay || old.okay, start }, { id, skip, own: shiftOwn(old.own, moved), from: old.from, waiting: old.waiting, took: shiftOwn(old.took, moved) });
       const okayDays = Object.entries(shiftOwn(old.okayDays, moved) || {}).map(([on, list]) => [on, okayLike(list, old.okay || [], meal.okay || [])]).filter(([, list]) => !sameOkay(list, meal.okay || []));
       if (okayDays.length > 0) meal.okayDays = Object.fromEntries(okayDays);
     } else {
@@ -1173,23 +1240,26 @@ window.Kitchen = (() => {
   // their own first (settleMeals), so a change never reaches them.
   // A new meal (no id) can go on more days at once too: fields.days, its other days (YYYY-MM-DD, New Entry's More Start
   // Days), each the same meal on that day, all in the same change. A day of a repeating one that only had foods marked OK
-  // (okayOf) stays like its others, with its list in okayDays. fields.okay left out keeps what was marked.
+  // (okayOf) stays like its others, with its list in okayDays. fields.okay left out keeps what was marked. Resolves with
+  // moved too (foodsFollow's), for what's said about the Pantry, as every change to a meal does.
   function saveMeal(fields, { id = null, day = null, scope = "all", ownDay = null } = {}) {
     const title = kitchenText(fields.title, MAX_TITLE);
     const on = kitchenDay(fields.start) ? showDate(createSafeMidnight(fields.start, true)) : "";
     const more = !id && Array.isArray(fields.days) ? fields.days.filter(kitchenDay) : [];
     return run("🍽️ Meal Entries", `${id ? "changed" : "added"} ${title}${more.length > 0 ? ` on ${more.length + 1} days` : on ? ` on ${on}` : ""}`, () => {
       settleMeals();
+      const before = countMeals();
       kitchenData.meals = placeMeal(kitchenData.meals, fields, { id, day, scope, ownDay }).meals;
       roomForMeals();
       learnFoods(foodRows(fields.foods));
+      const { pantry, moved } = foodsFollow(before);
       fits();
       formEntryRow[3] = `${id ? "Changed" : "Added"}: ${title}`;
       const days = [on, ...more.map(start => showDate(createSafeMidnight(start, true)))].filter(Boolean);
       formEntryRow[4] = days.length > 0 ? `${fields.repeat ? "From" : "On"}: ${days.slice(0, 7).join(", ")}${days.length > 7 ? ` and ${days.length - 7} more` : ""}` : "";
       const okay = okayIn(fields.okay, foodRows(fields.foods));
-      formEntryRow[5] = [fields.repeat ? `Repeats: ${repeatWords(fields.repeat)}` : "", okay.length > 0 ? `OK Without: ${okay.join(", ")}` : ""].filter(Boolean).join(". ");
-      return {};
+      formEntryRow[5] = [fields.repeat ? `Repeats: ${repeatWords(fields.repeat)}` : "", okay.length > 0 ? `OK Without: ${okay.join(", ")}` : "", pantry].filter(Boolean).join(". ");
+      return { moved };
     });
   }
 
@@ -1201,6 +1271,7 @@ window.Kitchen = (() => {
     return run("🍽️ Meal Entries", `planned ${words}`, () => {
       if (meals.length === 0) throw new BudgetInputError("Pick at least one meal.");
       settleMeals();
+      const before = countMeals();
       const known = new Map(kitchenData.recipes.map(recipe => [cleanString(recipe.title), recipe.id]));
       const fresh = new Map();
       for (const meal of keep ? meals : []) {
@@ -1212,12 +1283,13 @@ window.Kitchen = (() => {
       for (const meal of meals) kitchenData.meals.push(mealFrom({ ...meal, recipe: meal.recipe || (keep && known.get(cleanString(meal.title))) || null, repeat: null, until: null }));
       roomForMeals();
       for (const meal of meals) learnFoods(foodRows(meal.foods));
+      const { pantry, moved } = foodsFollow(before);
       fits();
       const days = [...new Set(meals.map(meal => meal.start))].sort().map(day => showDate(createSafeMidnight(day, true)));
       formEntryRow[3] = `Planned: ${meals.map(meal => kitchenText(meal.title, MAX_TITLE)).join(", ")}`;
       formEntryRow[4] = `On: ${days.slice(0, 7).join(", ")}${days.length > 7 ? ` and ${days.length - 7} more` : ""}`;
-      formEntryRow[5] = added.length > 0 ? `Recipes Added: ${added.map(recipe => recipe.title).join(", ")}` : "";
-      return { recipes: added.map(recipe => recipe.id) };
+      formEntryRow[5] = [added.length > 0 ? `Recipes Added: ${added.map(recipe => recipe.title).join(", ")}` : "", pantry].filter(Boolean).join(". ");
+      return { recipes: added.map(recipe => recipe.id), moved };
     });
   }
 
@@ -1231,13 +1303,16 @@ window.Kitchen = (() => {
       settleMeals();
       const now = kitchenData.meals.find(item => item.id === id);
       if (!now || !now.own || !now.own[at]) throw new BudgetInputError("That meal's day can't be restored anymore. It may already be back.");
+      const before = countMeals();
       const own = { ...now.own };
       delete own[at];
       if (Object.keys(own).length > 0) now.own = own;
       else delete now.own;
+      const { pantry, moved } = foodsFollow(before);
       formEntryRow[3] = `Restored: ${title}`;
       formEntryRow[4] = `On: ${on}`;
-      return {};
+      formEntryRow[5] = pantry;
+      return { moved };
     });
   }
 
@@ -1263,6 +1338,7 @@ window.Kitchen = (() => {
       settleMeals();
       const at = kitchenData.meals.findIndex(item => item.id === id);
       if (at === -1) throw new BudgetInputError("That meal isn't there anymore.");
+      const before = countMeals();
       const now = kitchenData.meals[at];
       if (one) {
         now.own = { ...(now.own || {}), [ownDay || day]: { deleted: true } };
@@ -1271,9 +1347,11 @@ window.Kitchen = (() => {
       } else {
         kitchenData.meals.splice(at, 1);
       }
+      const { pantry, moved } = foodsFollow(before);
       formEntryRow[3] = `${one ? "Negated" : "Deleted"}: ${title}`;
       formEntryRow[4] = one ? `On: ${showDate(createSafeMidnight(day, true))}` : "";
-      return {};
+      formEntryRow[5] = pantry;
+      return { moved };
     });
   }
 
@@ -1302,16 +1380,183 @@ window.Kitchen = (() => {
     const named = fresh.length === 1 ? kitchenText(fresh[0].meal.title, MAX_TITLE) : `${fresh.length} meals`;
     return run("🍽️ Meal Entries", `added ${named} from Quick Calendar`, () => {
       const adding = fresh.filter(item => !kitchenData.meals.some(meal => meal.waiting === item.id));
+      const before = countMeals();
       for (const item of adding) kitchenData.meals.push(mealFrom(item.meal, { waiting: item.id }));
       roomForMeals();
       learnFoods(adding.flatMap(item => foodRows(item.meal.foods)));
+      const { pantry, moved } = foodsFollow(before);
       fits();
       formEntryRow[3] = `Added From Quick Calendar: ${adding.map(item => kitchenText(item.meal.title, MAX_TITLE)).join(", ")}`;
-      return {};
+      formEntryRow[5] = pantry;
+      return { moved };
     });
   }
 
-  /* ---------- A meal's day: its foods come out of the Pantry ---------- */
+  /* ---------- A meal's foods, out of the Pantry and back in it ---------- */
+  // The Pantry counts meals the way In Bank counts entries. One on a day ahead has its foods come out once its day is here
+  // (useMeals). One added to today, or moved to it, has them come out in the same change, and deleted, or moved to a day
+  // ahead, they go back in with that change (foodsFollow), so one Undo takes back both. The last week's days
+  // (COUNTED_DAYS) work like today; a meal before that was eaten long ago, so tidying up old ones never fills the Pantry.
+  // What a meal took is kept with it (took), since the Pantry may not have had all it needed: rows of [name, amount, unit,
+  // expires, label], like the Pantry's rows it came from. A food that was there with none of it used up is a row too: null
+  // for one the meal needs no amount of, and 0 for one the Pantry keeps without an amount. A repeating meal keeps each
+  // day's by the day it landed ({ day: rows }), until that day's a meal of its own (settleMeals).
+  const keepTook = (meal, lands, took) => { meal.took = lands ? { ...meal.took, [lands]: took } : took; };
+
+  // Keep only what a meal took on the days that pass (keep: a day's test). A repeating meal's day of its own goes by the day
+  // it's on; one that's deleted, or a meal of its own by now, has none. Returns whether any went.
+  function trimTook(meal, keep) {
+    if (!meal.took || (!meal.repeat && keep(meal.start))) return false;
+    const all = meal.repeat ? Object.entries(meal.took) : [];
+    const kept = all.filter(([lands]) => {
+      const { start } = (meal.own && meal.own[lands]) || { start: lands };
+      return !!start && keep(start);
+    });
+    if (kept.length > 0) meal.took = Object.fromEntries(kept);
+    else delete meal.took;
+    return !meal.repeat || kept.length < all.length;
+  }
+
+  // Take a meal's foods out of the Pantry, each from the one that expires soonest on, as far as there's any, never below 0
+  // (stock: the Pantry's as it is now, for as many meals as come out together). Returns what it took.
+  function takeOut(stock, foods) {
+    const took = [];
+    for (const food of foods) {
+      const there = take(stock, food);
+      const lots = stock.lots(foodKey(food[0]));
+      if (!food[1] || lots.some(lot => lot.amount === null)) {
+        if (there) took.push([food[0], food[1] ? 0 : null, "", "", ""]);
+        continue;
+      }
+      for (const lot of lots) {
+        const row = kitchenData.pantry[lot.row];
+        const left = lot.amount > NONE_LEFT ? Math.round((lot.amount / lot.unit.factor) * 1000) / 1000 : 0;
+        const used = Math.round((row[1] - left) * 1000) / 1000;
+        if (used <= 0) continue;
+        took.push([row[0], used, row[2], row[3], row[5] || ""]);
+        row[1] = left;
+      }
+    }
+    return took;
+  }
+
+  // Put what a meal took back in the Pantry, on the rows it came from: the same food, day, label, and unit, or else the
+  // nearest to it of the same food and day. One that isn't there anymore is a food there again (when the Pantry has room).
+  function putBack(took) {
+    const rows = kitchenData.pantry;
+    for (const [name, amount, unit, expires, label] of took) {
+      if (!amount) continue;
+      const alike = rows.filter(row => isFood(row) && foodKey(row[0]) === foodKey(name) && row[3] === expires && unitOf(row[2]).group === unitOf(unit).group);
+      const labeled = alike.filter(row => nameKey(row[0]) === nameKey(name) && sameLabel(row[5] || "", label));
+      const its = labeled.find(row => row[2] === unit) || labeled[0] || alike.find(row => row[2] === unit) || alike[0];
+      if (its) {
+        if (its[1] !== null) its[1] = kitchenAmount(its[1] + inUnit(amount, unit, its[2]));
+        continue;
+      }
+      if (rows.filter(isFood).length >= MAX_PANTRY_ROWS) continue;
+      const row = [name, amount, unit, expires, null, ...(label ? [label] : [])];
+      const last = rows.findLastIndex(other => isFood(other) && foodKey(other[0]) === foodKey(name));
+      rows.splice(last === -1 ? rows.length : last + 1, 0, row);
+      for (const [each, own] of labelRows(rows, row)) if (nameKey(each[0]) === nameKey(name)) each[5] = own;
+      shareLowAt(row, true);
+    }
+  }
+
+  // The meals the Pantry counts as they are now, for foodsFollow: { meals: [{ meal, day, lands (a repeating one's day it
+  // would have landed, or "" for one that happens once), foods (as text), took }], due (are any still to come out?) }
+  function countMeals() {
+    const now = formatToYMD(today);
+    const meals = mealsBetween(Repeats.plusDays(now, -COUNTED_DAYS), now, kitchenData.meals).map(({ meal, day }) => (
+      { meal, day, lands: meal.repeat ? meal.ownDay || day : "", foods: JSON.stringify(mealFoods(meal)), took: tookOn(meal, day) }));
+    return { meals, due: dueMeals().length > 0 };
+  }
+
+  // After a change to the meals, their foods follow them (before: countMeals, from just before it): what each one that's
+  // gone, or needs other foods now, took goes back in the Pantry, and what the new and changed ones need comes out, with
+  // this device's switch on (a changed one's always, when it had come out). One that stayed keeps what it took, and one
+  // that never came out on its day (the switch was off, or an Undo put its foods back) stays that way. recipes: the change
+  // was to a recipe, so only today's meals follow it, not the days that passed. undone: it was an Undo (or a Redo) without
+  // the Pantry, so a meal it put back that used none of it up is as it was, and so is every one when the change moved
+  // nothing (moved: it did, but the Pantry has changed since). Returns { pantry (what moved, in words, for Change Logs),
+  // moved ("out", "back", "both", or "") }.
+  function foodsFollow(before, { recipes = false, undone = false, moved = false } = {}) {
+    const set = settings();
+    const now = formatToYMD(today);
+    const { meals } = countMeals();
+    const byId = new Map();
+    for (const one of meals) {
+      if (!byId.has(one.meal.id)) byId.set(one.meal.id, []);
+      byId.get(one.meal.id).push(one);
+    }
+    // (Each with the one it was: a repeating meal's by the day it landed, and one that repeats now, or stopped, by its id)
+    const was = new Map();
+    const back = [];
+    for (const old of before.meals) {
+      const its = (byId.get(old.meal.id) || []).filter(one => !was.has(one));
+      const one = its.find(one => one.lands === old.lands) || its.find(one => !one.lands || !old.lands);
+      if (one) was.set(one, old);
+      if (one && (one.foods === old.foods || (recipes && one.day < now))) one.stays = true;
+      else if (old.took) back.push(...old.took);
+    }
+    // (What the meals that go took is just what the ones put back had: they trade it, and the Pantry stays)
+    const trade = undone && !moved && usedUp(back) === usedUp(meals.flatMap(one => (!one.stays && one.took) || []));
+    if (trade) back.length = 0;
+    putBack(back);
+    const stock = stockToUse(stockOf(kitchenData.pantry));
+    const out = [];
+    for (const one of meals) {
+      const old = was.get(one);
+      if (undone && !one.stays && one.took && (trade || usedUp(one.took) === "")) continue;
+      one.took = one.stays ? old.took : null;
+      if (one.stays) continue;
+      const neverDid = old && !old.took && old.foods !== "[]" && old.day <= kitchenData.usedThrough;
+      if (!(old && old.took) && (neverDid || !set.useMeals || one.day < set.useSince)) continue;
+      one.took = takeOut(stock, mealFoods(one.meal));
+      out.push(...one.took);
+    }
+    const kept = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
+    const counted = Repeats.plusDays(now, -COUNTED_DAYS);
+    for (const meal of kitchenData.meals) trimTook(meal, day => undone && day < counted); // (Undo puts older ones back as they were)
+    for (const { meal, lands, took } of meals) if (took) keepTook(kept.get(meal.id), lands, took);
+    // (Every meal through today came out now, unless some are still to: useMeals does those)
+    if (set.useMeals && !before.due && now > kitchenData.usedThrough) kitchenData.usedThrough = now;
+    return movedWords(out, back);
+  }
+
+  // How much of the Pantry's rows was used up (takeOut's rows), as text to compare: "" for none
+  function usedUp(rows) {
+    const used = new Map();
+    for (const [name, amount, unit, expires, label] of rows) {
+      if (!amount) continue;
+      const row = [nameKey(name), unit, expires, label].join("|");
+      used.set(row, (used.get(row) || 0) + Math.round(amount * 1000));
+    }
+    return [...used].map(([row, amount]) => `${row}|${amount}`).sort().join("\n");
+  }
+
+  // What came out of the Pantry and went back in, less what did both: foodsFollow's { pantry, moved }
+  function movedWords(out, back) {
+    const kinds = new Map();
+    for (const [rows, sign] of [[out, 1], [back, -1]]) {
+      for (const [name, amount, unit] of rows) {
+        if (!amount) continue;
+        const key = `${foodKey(name)}|${unitOf(unit).group}`;
+        if (!kinds.has(key)) kinds.set(key, { name, unit, amount: 0 });
+        const kind = kinds.get(key);
+        kind.amount += sign * inUnit(amount, unit, kind.unit);
+      }
+    }
+    const words = (sign) => [...kinds.values()].map(({ name, unit, amount }) => ({ name, unit, amount: Math.round(sign * amount * 1000) / 1000 }))
+      .filter(({ amount }) => amount > 0).map(({ name, unit, amount }) => `${name} (${amountWords(amount, unit)})`).join(", ");
+    const [went, came] = [words(1), words(-1)];
+    return {
+      pantry: [went ? `Out Of The Pantry: ${went}` : "", came ? `Back In The Pantry: ${came}` : ""].filter(Boolean).join(". "),
+      moved: went && came ? "both" : went ? "out" : came ? "back" : ""
+    };
+  }
+
+  // What's said about the Pantry after a change to a meal (moved: foodsFollow's), or ""
+  const pantryWords = (moved) => ({ out: " Its foods came out of the Pantry.", back: " Its foods are back in the Pantry.", both: " The Pantry changed with it." }[moved] || "");
 
   // The meals whose foods are due to come out of the Pantry: from the day after the last day that did (or the day this
   // device turned Use Meals From The Pantry on, when that's later) through today, each once
@@ -1323,29 +1568,29 @@ window.Kitchen = (() => {
     let from = set.useSince || last;
     if (used && Repeats.plusDays(used, 1) > from) from = Repeats.plusDays(used, 1);
     if (from > last) return [];
-    return mealsBetween(from, last).filter(item => mealView(item.meal).foods.length > 0);
+    return mealsBetween(from, last).filter(({ meal, day }) => !tookOn(meal, day) && mealView(meal).foods.length > 0);
   }
 
-  // Take the meals that are due out of the Pantry (with this device's switch on): each food from the one that expires
-  // soonest on, as far as there's any, never below 0. Logged as a change of its own.
+  // Take the meals that are due out of the Pantry (with this device's switch on). Logged as a change of its own.
   let using = null;
   function useMeals() {
     if (using) return using;
     if (typeof workspaceLoaded === "undefined" || !workspaceLoaded || SNAPSHOT_KEY || given || dueMeals().length === 0) return Promise.resolve(null);
     using = runBudgetAction("🍽️ Meals From The Pantry", () => {
+      settleMeals();
       const due = dueMeals();
       if (due.length === 0) throw new BudgetInputError("");
+      const now = formatToYMD(today);
+      const counted = Repeats.plusDays(now, -COUNTED_DAYS);
       const stock = stockToUse(stockOf(kitchenData.pantry));
-      for (const { meal } of due) for (const food of mealFoods(meal)) take(stock, food);
-      for (const lots of stock.all().values()) {
-        for (const lot of lots) {
-          if (lot.amount === null) continue;
-          const row = kitchenData.pantry[lot.row];
-          const left = lot.amount > NONE_LEFT ? Math.round((lot.amount / lot.unit.factor) * 1000) / 1000 : 0;
-          if (left !== row[1]) row[1] = left;
-        }
+      const kept = new Map(kitchenData.meals.map(meal => [meal.id, meal]));
+      for (const { meal, day } of due) {
+        const took = takeOut(stock, mealFoods(meal));
+        if (day >= counted) keepTook(kept.get(meal.id), meal.repeat ? meal.ownDay || day : "", took);
       }
-      kitchenData.usedThrough = formatToYMD(today);
+      // (A kitchen too full to keep what each took still has its foods come out)
+      if (tooBig()) for (const meal of kitchenData.meals) delete meal.took;
+      kitchenData.usedThrough = now;
       const days = [...new Set(due.map(item => item.day))];
       formEntryRow[3] = `Meals: ${due.length}`;
       formEntryRow[4] = `Days: ${days.slice(0, 7).map(ymd => showDay(createSafeMidnight(ymd, true))).join(", ")}${days.length > 7 ? ", ..." : ""}`;
@@ -1384,7 +1629,6 @@ window.Kitchen = (() => {
     showAmount,
     amountWords,
     foodRows,
-    walkStart,
     shortOn,
     shortFoods,
     canMake,
@@ -1396,6 +1640,9 @@ window.Kitchen = (() => {
     dayGlows,
     dayWords,
     mealShortOf,
+    countMeals,
+    foodsFollow,
+    pantryWords,
     mealNeeds,
     standIns,
     okayOf,

@@ -118,7 +118,7 @@ export function pagesReader(read, { stem, oneOff, wordsOf }) {
       short: (date) => [...Kitchen.shortFoods(isoOf(date)).values()].map(one => ({ name: one.name, date: dayOf(one.day) })),
       expiring: Kitchen.expiringToBuy().map(one => one.name),
       settings: Kitchen.settings(),
-      first: dayOf(Kitchen.walkStart()),
+      first: today,
       after: (date) => Kitchen.stockAfter(isoOf(date))
     };
   });

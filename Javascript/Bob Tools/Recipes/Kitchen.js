@@ -411,7 +411,7 @@ export function run(details, { way: picked2, asked: typed, read, named, found })
     if (one && some.length && time.spans[0].from >= today) { const lacks = new Set(kitchen.short(time.spans[0].from).map(item => item.name)), mine = [...new Set(some.flatMap(meal => meal.foods))].filter(name => [...lacks].some(item => kitchen.keyOf(item) === kitchen.keyOf(name))); say(mine.length ? `The Pantry still needs ${list(mine)} for that.` : some.some(meal => meal.foods.length) ? "The Pantry has everything for it." : ""); }
     if (one || !some.length) { if (next) say(`The next one planned is ${next.title} on ${weekday(next.date)}, ${away(next.date)}.`); }
     if (!one && time.spans[0].from <= today) needs(time.spans.reduce((most, item) => read.later(most, item.to), today));
-    if (!some.length) { const can = recipes.filter(item => item.can); if (can.length) say(`The Pantry has enough to make ${few(can, 3, item => item.name)}.`); if (!next) say("A meal goes on a day from New Entry on Home, and its foods come out of the Pantry then."); }
+    if (!some.length) { const can = recipes.filter(item => item.can); if (can.length) say(`The Pantry has enough to make ${few(can, 3, item => item.name)}.`); if (!next) say("A meal goes on a day from New Entry on Home, and its foods come out of the Pantry that day."); }
     else cards.push({ type: "rows", title: "Meals Planned", rows: some.slice(0, 12).map(meal => ({ name: meal.title, note: weekday(meal.date), amount: null })) });
   }
   function needs(to = later) { const some = kitchen.short(to); if (some.length) say(`The meals planned through ${day(to)} still need ${few(some, 6, one => one.name)}.`); return some; }

@@ -714,7 +714,7 @@ window.KitchenUI = (() => {
           const on = moreDays.length > 0 ? ` on ${moreDays.length + 1} days` : "";
           if (problem) toast(problem, true);
           else if (store && on) toast(`Added ${fields.title}${on}. They join your calendar the next time Prismal Planning opens.`);
-          else toast(result.toast || (meal ? `Saved ${fields.title}.` : `Added ${fields.title} to your calendar${on}.`));
+          else toast(result.toast || `${meal ? `Saved ${fields.title}.` : `Added ${fields.title} to your calendar${on}.`}${Kitchen.pantryWords(result.moved)}`);
         });
       }
     });
@@ -727,7 +727,7 @@ window.KitchenUI = (() => {
     const own = showDate(createSafeMidnight(ownDay, true));
     if (!window.confirm(ownDay === day ? `Restore ${view.title} on ${own}? What was changed for that day goes.` : `Restore ${view.title} to ${own}? The one on ${showDate(createSafeMidnight(day, true))} comes off.`)) return;
     const result = await BudgetUI.submit(panel, () => Kitchen.restoreMealDay(meal.id, ownDay));
-    if (result.ok) toast(`Restored ${view.title} on ${own}.`);
+    if (result.ok) toast(`Restored ${view.title} on ${own}.${Kitchen.pantryWords(result.moved)}`);
   }
 
   // A meal's Delete: every time, or its Negate: just the day tapped of a repeating one (ownDay: a day already its own)
@@ -741,7 +741,7 @@ window.KitchenUI = (() => {
     panel.setBusy(false);
     if (!result.ok) return panel.setError(result.message || `Couldn't ${one ? "negate" : "delete"} it. Please try again.`);
     panel.close();
-    toast(one ? `Negated ${view.title} on ${on}.` : `Deleted ${view.title}.`);
+    toast(`${one ? `Negated ${view.title} on ${on}.` : `Deleted ${view.title}.`}${Kitchen.pantryWords(result.moved)}`);
   }
 
   // A meal that only shows here (the Quick Calendar page's, once it's on the calendar): what it has, and Close
@@ -792,7 +792,7 @@ window.KitchenUI = (() => {
   // amount, time ("20 minutes") }], choices [the same, with meals (["lunch", "dinner"]) for the day and the meal], taken
   // [[day, meal, title]] (what the calendar has already) }. saved() is called once it's on the calendar.
   function openPlan(origin, plan, { saved = null } = {}) {
-    const first = Kitchen.walkStart();
+    const first = formatToYMD(today);
     const days = plan.days.filter(day => day >= first);
     // (One of their own, as it is now. One that's gone keeps what the plan had, as the meal's own)
     const current = (choice) => {
@@ -912,7 +912,7 @@ window.KitchenUI = (() => {
           BudgetUI.submit(panel, () => Kitchen.addPlan(fields, { keep: !keep.el.hidden && keep.value() })).then((result) => {
             if (!result.ok) return;
             const many = result.recipes ? result.recipes.length : 0;
-            toast(`Added ${on.length} meal${on.length === 1 ? "" : "s"} to your calendar${many > 0 ? `, and ${many} recipe${many === 1 ? "" : "s"} to yours` : ""}.`);
+            toast(`Added ${on.length} meal${on.length === 1 ? "" : "s"} to your calendar${many > 0 ? `, and ${many} recipe${many === 1 ? "" : "s"} to yours` : ""}.${Kitchen.pantryWords(result.moved)}`);
             if (saved) saved();
           });
         });
