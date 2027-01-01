@@ -345,14 +345,19 @@ function prefersReducedMotion() {
 }
 
 // Where the window would sit as its button: its corner on the button's corner, shrunk to the button's size. (A window in
-// the screen layer moves in the layer's own pixels, which are a page pixel times the page's zoom.)
+// the screen layer moves in the layer's own pixels, which are a page pixel times the page's zoom.) Only the part of the
+// button that's on the screen counts across: a row of Classic's Change Logs runs past a phone's side, and a window that
+// started as wide as all of it made the page wider than the screen.
 function zoomedToButton(EL, BUTTON) {
   const FROM = BUTTON.getBoundingClientRect();
   const TO = EL.getBoundingClientRect();
   const UNZOOM = SCREEN_LAYER.contains(EL) ? SCREEN.scale : 1;
-  const SCALE_X = Math.max(FROM.width / (TO.width || 1), 0.05);
+  const ACROSS = document.documentElement.clientWidth;
+  const WIDTH = Math.max(Math.min(FROM.right, ACROSS) - Math.max(FROM.left, 0), TO.width * 0.05);
+  const LEFT = Math.min(Math.max(FROM.left, 0), ACROSS - WIDTH);
+  const SCALE_X = WIDTH / (TO.width || 1);
   const SCALE_Y = Math.max(FROM.height / (TO.height || 1), 0.05);
-  return `translate(${(FROM.left - TO.left) * UNZOOM}px, ${(FROM.top - TO.top) * UNZOOM}px) scale(${SCALE_X}, ${SCALE_Y})`;
+  return `translate(${(LEFT - TO.left) * UNZOOM}px, ${(FROM.top - TO.top) * UNZOOM}px) scale(${SCALE_X}, ${SCALE_Y})`;
 }
 
 // Can EL zoom out of BUTTON? (animations work, the button is on the page, and motion is allowed)
