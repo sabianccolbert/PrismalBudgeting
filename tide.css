@@ -1207,7 +1207,8 @@ button.recipeOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: va
 button.foodRemove { width: 34px; height: 34px; border: 0; border-radius: calc(10px * var(--round)); background: none; color: var(--text); font-size: 18px; }
 button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); }
 .scanView { border: 1px solid var(--line); border-radius: calc(16px * var(--round)); }
-.scanAim { border-radius: calc(14px * var(--round)); }
+/* (Clear of its buttons, in the short picture a phone on its side has) */
+.scanAim { bottom: max(26%, 56px); border-radius: calc(14px * var(--round)); }
 /* (Not see-through: what's behind them can be any color) */
 .scanTools .budgetButton { padding-inline: 10px; font-size: 14px; background: var(--panel); }
 .scanTools .budgetButton:is([aria-pressed="true"], :hover:where(.hasMouse *)) { background: linear-gradient(var(--picked), var(--picked)), var(--panel); }
