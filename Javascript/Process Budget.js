@@ -7413,11 +7413,12 @@ function newKitchenId() {
 const kitchenText = (value, max) => (typeof value === "string" || typeof value === "number" ? String(value).replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 // An amount of food: a number from 0 up (to three decimal places), or null for none. A typed comma is a decimal's ("1,5"),
-// unless it's where thousands go ("1,000").
+// unless it's where thousands go ("1,000"). A fraction is fine too: "1/2", "1 1/2", "1-1/2", or "1½".
 function kitchenAmount(value) {
   if (value === null || value === undefined || String(value).trim() === "") return null;
-  const text = String(value).trim();
-  const number = typeof value === "number" ? value : Number(/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", "."));
+  const text = String(value).replace(/[¼-¾⅐-⅞]/g, one => ` ${one.normalize("NFKD")}`).replace(/⁄/g, "/").trim();
+  const part = /^(?:(\d+)(?: +| ?- ?))?(\d+) ?\/ ?(\d+)$/.exec(text);
+  const number = typeof value === "number" ? value : part ? Number(part[1] || 0) + part[2] / part[3] : Number(/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", "."));
   if (!Number.isFinite(number) || number < 0) return null;
   return Math.round(Math.min(number, MAX_FOOD_AMOUNT) * 1000) / 1000;
 }

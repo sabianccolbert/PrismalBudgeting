@@ -834,7 +834,7 @@ window.Scan = (() => {
             const day = BudgetUI.dateField({ label: "Expires", date: line.wants.expires ? createSafeMidnight(line.wants.expires, true) : null, optional: true, hint: "Blank for none." });
             const save = () => {
               const each = kitchenAmount(amount.value), expires = day.value();
-              if (!each) return panel.setError("Amount is a number more than 0, like 1.5.");
+              if (!each) return panel.setError("Amount is a number more than 0, like 1.5 or 1/2.");
               if (expires === undefined) return panel.setError("Expires isn't a date. Clear it, or pick a day.");
               panel.setError("");
               line.more(false);
@@ -946,7 +946,7 @@ window.Scan = (() => {
               // (A scanner that types put the next one's number here)
               return sayWrong(called ? "That's a barcode's number. Give this food a name first, or tap Skip." : "Give the food a name, or tap Skip.");
             }
-            if (!each) return sayWrong("Amount is a number more than 0, like 2 or 0.5.");
+            if (!each) return sayWrong("Amount is a number more than 0, like 2, 0.5, or 1/2.");
             if (day === undefined) return sayWrong("Expires isn't a date. Clear it, or pick a day.");
             const wants = { count: 1, each, expires: dayText(day) };
             const food = { name: called, amount: each, unit: unit.value.trim(), label: label.value(), expires: wants.expires };

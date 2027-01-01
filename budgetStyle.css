@@ -9318,6 +9318,23 @@ button.foodRemove {
   box-shadow: none;
 }
 
+/* The usual fractions, under the amount being typed in on a phone or a tablet (Kitchen UI.js withFractions) */
+.fractionKeys {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.35em;
+  width: 100%;
+  margin: 0.35em 0;
+}
+
+.fractionKeys .budgetButton {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 0.3em 0;
+}
+
 /* Under a meal's food the Pantry doesn't have enough of: what it has, in red, until another food's in its place or it's
    marked OK */
 .foodNeed {

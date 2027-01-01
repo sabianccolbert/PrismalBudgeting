@@ -238,7 +238,7 @@
     box.addEventListener("keydown", (event) => { if (event.key === "Enter") box.blur(); });
     box.addEventListener("change", async () => {
       const typed = box.value.trim();
-      if (typed !== "" && !(Number(typed.replace(",", ".")) >= 0)) {
+      if (typed !== "" && kitchenAmount(typed) === null) {
         box.value = shown;
         return toast("Low At is a number, like 2, or blank for none.", true);
       }

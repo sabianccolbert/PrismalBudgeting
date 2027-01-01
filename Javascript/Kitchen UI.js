@@ -69,7 +69,52 @@ window.KitchenUI = (() => {
     return box;
   }
 
-  // An amount box (a number, like 2 or 0.5) and a unit box (like lbs or g)
+  // The usual fractions as buttons, under the amount box being typed in on a phone or a tablet: their number keys have no /.
+  // One goes after a whole number that's there ("2" is "2 1/2"), or in place of anything else. withFractions: a box that
+  // gets them, made again each time (a window turns its buttons off as it saves).
+  const FRACTIONS = ["1/4", "1/3", "1/2", "2/3", "3/4"];
+  const fractionBoxes = new WeakSet();
+  let fractionKeys = null;
+  function withFractions(box) {
+    fractionBoxes.add(box);
+    // (Once the tap that came or went is over, so nothing moves from under it)
+    for (const kind of ["focus", "blur"]) box.addEventListener(kind, () => setTimeout(placeFractions, 250));
+    return box;
+  }
+  function placeFractions() {
+    const box = document.activeElement;
+    if (fractionKeys && (fractionKeys.contains(box) || fractionKeys.box === box)) return;
+    if (fractionKeys) fractionKeys.remove();
+    fractionKeys = null;
+    if (!fractionBoxes.has(box) || !matchMedia("(pointer: coarse)").matches) return;
+    fractionKeys = own(el("div", "fractionKeys"));
+    fractionKeys.box = box;
+    fractionKeys.setAttribute("role", "group");
+    fractionKeys.setAttribute("aria-label", "Fractions");
+    // (The box keeps its focus, so the keyboard stays up)
+    fractionKeys.addEventListener("pointerdown", (event) => event.preventDefault());
+    fractionKeys.append(...FRACTIONS.map((part) => {
+      const key = el("button", "budgetButton", part);
+      key.type = "button";
+      key.addEventListener("click", () => typeFraction(box, part));
+      return key;
+    }));
+    const line = box.closest(".foodRow, .usedRow, .scanCodeRow, .scanMuch");
+    if (!line) box.after(fractionKeys);
+    else line.insertBefore(fractionKeys, line.querySelector(":scope > .foodNeed, :scope > .panelHint"));
+  }
+  function typeFraction(box, part) {
+    const picked = box.value !== "" && box.selectionStart === 0 && box.selectionEnd === box.value.length;
+    const whole = picked ? 0 : Number(/^\s*(\d+)(?:\s+\d+\/\d+)?\s*$/.exec(box.value)?.[1] || 0);
+    const text = whole > 0 ? `${whole} ${part}` : part;
+    if (text.length > box.maxLength) return;
+    box.value = text;
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(text.length, text.length);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // An amount box (a number, like 2, 0.5, or 1/2) and a unit box (like lbs or g)
   function amountBox(value, label = "Amount") {
     const box = el("input", "textInput foodAmount");
     box.type = "text";
@@ -79,7 +124,7 @@ window.KitchenUI = (() => {
     box.maxLength = 12;
     box.value = value === null || value === undefined ? "" : Kitchen.showAmount(value);
     box.setAttribute("aria-label", label);
-    return box;
+    return withFractions(box);
   }
   function unitBox(value, label = "Unit, like lbs or g") {
     const box = el("input", "textInput foodUnit");
@@ -95,7 +140,7 @@ window.KitchenUI = (() => {
   // A recipe's or a meal's foods: a row for each (amount, unit, name, and × to take it off), and + Food. value(): the rows
   // as typed, [[name, amount, unit]]; set(rows) puts others in. lines(): each row's element, in order. onChange(): runs after
   // a row is added, taken off, or put in (typing in one is the form's own input event).
-  function foodRowsField({ rows = [], label = "Foods", onChange = () => {}, hint = "Each one's amount, its unit (like lbs, g, or cups), and the food. A row without a food is left out." } = {}) {
+  function foodRowsField({ rows = [], label = "Foods", onChange = () => {}, hint = "Each one's amount (like 2 or 1/2), its unit (like lbs, g, or cups), and the food. A row without a food is left out." } = {}) {
     foodNames();
     const list = el("div", "foodRows");
     const line = (food = ["", null, ""]) => {
@@ -581,15 +626,16 @@ window.KitchenUI = (() => {
         if (more) for (const one of days) more.days.set(one.getTime(), one);
         if (more) more.changed();
         const startAmount = draft && typeof draft.amount === "number" ? draft.amount : view ? view.amount : 1;
-        const amountField = BudgetUI.textField({ label: "Amount", value: String(startAmount), placeholder: "1", hint: "How many times its foods it makes, like 3 for three servings. The Pantry uses its foods that many times." });
+        const amountField = BudgetUI.textField({ label: "Amount", value: String(startAmount), placeholder: "1", hint: "How many times its foods it makes, like 3 for three servings or 1/2 for half. The Pantry uses its foods that many times." });
         amountField.input.inputMode = "decimal";
         amountField.input.maxLength = String(LIMITS.mealAmount).length + 3; // (Its most, to the hundredth: "100.00")
         amountField.el.classList.add("mealAmount");
+        withFractions(amountField.input);
         // (Blank is 1; NaN when it isn't a number more than 0 up to the most)
         const readAmount = () => {
-          const text = amountField.value().replace(",", ".");
-          const number = text === "" ? 1 : Number(text);
-          return Number.isFinite(number) && number > 0 && number <= LIMITS.mealAmount ? Math.round(number * 100) / 100 : NaN;
+          const text = amountField.value();
+          const number = text === "" ? 1 : kitchenAmount(text);
+          return number > 0 && number <= LIMITS.mealAmount ? Math.round(number * 100) / 100 : NaN;
         };
         const amountProblem = `Its Amount is how many times its foods it makes: a number more than 0, up to ${LIMITS.mealAmount}.`;
         const repeatParts = repeatFields(meal, repeat);
@@ -953,7 +999,7 @@ window.KitchenUI = (() => {
       return { row, label, there, unit: row[2], input: pick.input, box, line, start: used ? row[1] : 0, amount: row[1], by: "", typed: false };
     });
     const isOn = (one) => one.input.checked;
-    const number = (box) => Number(box.value.trim().replace(",", "."));
+    const number = (box) => (box.value.trim() === "" ? 0 : kitchenAmount(box.value) ?? NaN);
     // (Does its amount count with what the meal needs, and how much of that is it? A hundredth of it is only rounding)
     const little = need ? need[0] * 0.01 : 0;
     const counts = (one) => !!need && Kitchen.unitOf(one.unit).group === Kitchen.unitOf(need[1]).group;
@@ -1017,7 +1063,7 @@ window.KitchenUI = (() => {
         const blank = others(null).find(one => !one.box.value.trim());
         if (blank) return { box: blank.box, message: `Type how much ${blank.label ? `${blank.row[0]} (${blank.label})` : blank.row[0]} was used, or turn it off.` };
         const bad = others(null).find(one => one.typed && !(number(one.box) >= 0));
-        return bad ? { box: bad.box, message: "An amount is a number from 0 up, like 2 or 0.5." } : null;
+        return bad ? { box: bad.box, message: "An amount is a number from 0 up, like 2, 0.5, or 1/2." } : null;
       }
     };
   }

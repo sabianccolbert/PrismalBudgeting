@@ -418,7 +418,8 @@ window.Kitchen = (() => {
   // Take a food ([name, amount, unit]) from what's left, in order (what's there is used even when it isn't enough): true
   // when there was enough. One without an amount only has to be there. Amounts in another kind of unit (grams against
   // cups) don't count; the Pantry's without an amount never runs out, so it covers any, in any unit. A recipe's amount is
-  // rounded to a thousandth of its unit (8 tsp is 2.667 tbsp), so less than half of one short is enough.
+  // rounded to a thousandth of its unit (8 tsp is 2.667 tbsp), so less than half of one short is enough, and what the
+  // rounding leaves behind is none (three meals with 0.333 of a cup use up a cup, not all but 0.001 of it).
   function take(stock, food) {
     const lots = stock.lots(foodKey(food[0]));
     if (!food[1]) return lots.some(lot => lot.amount === null || lot.amount > NONE_LEFT);
@@ -426,10 +427,12 @@ window.Kitchen = (() => {
     const unit = unitOf(food[2]);
     const same = lots.filter(lot => lot.unit.group === unit.group);
     const need = food[1] * unit.factor;
+    // (An amount to the hundredth isn't a rounded one. Each use is off by up to half a thousandth, so this is about ten's)
+    const crumb = Math.abs(food[1] * 100 - Math.round(food[1] * 100)) < 1e-6 ? 0 : Math.min(need / 100, unit.factor * 0.0055);
     let left = need;
     for (const lot of same) {
       const used = Math.min(lot.amount, left);
-      lot.amount -= used;
+      lot.amount = lot.amount - used <= crumb ? 0 : lot.amount - used;
       left -= used;
       if (left <= need * 1e-9 + unit.factor / 2000) return true;
     }
@@ -818,7 +821,7 @@ window.Kitchen = (() => {
   function foodAmount(value) {
     if (value === null || value === undefined || String(value).trim() === "") return null;
     const amount = kitchenAmount(value);
-    if (amount === null) throw new BudgetInputError("An amount is a number from 0 up, like 2 or 0.5.");
+    if (amount === null) throw new BudgetInputError("An amount is a number from 0 up, like 2, 0.5, or 1/2.");
     return amount;
   }
 
