@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.31.2026.A";
+  const SITE_VERSION = "12.31.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -68,8 +68,8 @@
     "/Javascript/Bob Tools/Taxes/My estimate.js": "d254f571c7",
     "/Javascript/Bob Tools/index.json": "a9ea1f2286",
     "/Javascript/Bob Tools/layer.bin": "277ecbe712",
-    "/Javascript/Bob Tools/passages.bin": "73f917856d",
-    "/Javascript/Bob Tools/passages.json": "5dd8369855",
+    "/Javascript/Bob Tools/passages.bin": "d334e23542",
+    "/Javascript/Bob Tools/passages.json": "925f3a1cd4",
     "/Javascript/Bob Tools/points.bin": "851bd25e46",
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "82cc49763e",
