@@ -65,9 +65,11 @@ export function run(details, { way, asked, read }) {
   // Whether it's about what came in: its way, or what was named only ever comes in
   // (Nothing in those days: what it's ever been)
   const ever = named && !now.costs.length && !coming.costs.length && !now.gains.length ? read.totals(read.entries(read.oldest(), read.addMonths(read.today, 12)).filter(mine)) : null;
-  const income = kind === "Income" || (!!ever?.gains.length && !ever.costs.length) || (["Biggest", "Compare", "Usual spending", "Search"].includes(kind) && GAINS.test(said.replace(/\bmake sure\b/g, "")) && !/\b(spen[dt]|cost|bill|expens|bought|paid for)/.test(said)) || ((wanted.things.length > 0 || !/\b(spen[dt]|cost|bought|paid)\b/.test(said)) && named && !now.costs.length && !coming.costs.length && now.gains.length > 0);
+  const asksIn = kind === "Income" || (!!ever?.gains.length && !ever.costs.length) || (["Biggest", "Compare", "Usual spending", "Search"].includes(kind) && GAINS.test(said.replace(/\bmake sure\b/g, "")) && !/\b(spen[dt]|cost|bill|expens|bought|paid for)/.test(said));
+  let income = asksIn || ((wanted.things.length > 0 || !/\b(spen[dt]|cost|bought|paid)\b/.test(said)) && named && !now.costs.length && !coming.costs.length && now.gains.length > 0);
   // (Or only ever moved: what went into an Equity account, or out of it when that's below $0)
-  const moving = named && !income && !now.costs.length && !coming.costs.length && !now.gains.length && (now.moves.length + coming.moves.length > 0 || (!!ever?.moves.length && !ever.costs.length && !coming.gains.length)), account = wanted.things.find(thing => thing.kind === "account")?.label.toLowerCase();
+  let moving = named && !income && !now.costs.length && !coming.costs.length && !now.gains.length && (now.moves.length + coming.moves.length > 0 || (!!ever?.moves.length && !ever.costs.length && !coming.gains.length));
+  const account = wanted.things.find(thing => thing.kind === "account")?.label.toLowerCase();
   const into = (one) => (one.from && one.from.toLowerCase() === account ? one.amount : -one.amount), moved = (some) => read.sum(some.moves, into);
   const side = (some) => (income ? some.got : moving ? Math.abs(moved(some)) : some.spent), entriesOf = (some) => (income ? some.gains : moving ? some.moves : some.costs), verb = income ? "came in" : "spent";
   const through = when(days.spans[0].from, read.earlier(days.spans[0].to, read.later(read.today, days.spans[0].from))), span = days.spans[0], one = days.spans.length === 1;
@@ -319,6 +321,10 @@ export function run(details, { way, asked, read }) {
         second = { from: second.from, to: read.today };
       }
     }
+    // (Only moved, or only came back, in the days that were asked about, and spent in the others: both are what was spent)
+    const both = read.totals([first, second].flatMap(inDays).filter(mine));
+    if (both.costs.length) moving = false;
+    if (!asksIn && both.spent > both.got) income = false;
     compares = [second, first].map(item => when(item.from, item.to).replace(/^(from|on|in) /, "")).join(" against ");
     if (first.to < read.oldest()) {
       say(`Your History starts ${day(read.oldest())}, so there's nothing ${when(first.from, first.to)} to compare with.`);
