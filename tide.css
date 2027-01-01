@@ -1206,6 +1206,18 @@ button.recipeOpen:is(:hover:where(.hasMouse *), :focus-visible) { background: va
 .budgetButton.recipeAdd { min-width: 40px; margin: 0; padding: 0; font-size: 20px; }
 button.foodRemove { width: 34px; height: 34px; border: 0; border-radius: calc(10px * var(--round)); background: none; color: var(--text); font-size: 18px; }
 button.foodRemove:hover:where(.hasMouse *) { background: var(--raised); color: var(--bright); }
+.scanView { border: 1px solid var(--line); border-radius: calc(16px * var(--round)); }
+/* (Clear of its buttons, in the short picture a phone on its side has) */
+.scanAim { bottom: max(26%, 56px); border-radius: calc(14px * var(--round)); }
+/* (Not see-through: what's behind them can be any color) */
+.scanTools .budgetButton { padding-inline: 10px; font-size: 14px; background: var(--panel); }
+.scanTools .budgetButton:is([aria-pressed="true"], :hover:where(.hasMouse *)) { background: linear-gradient(var(--picked), var(--picked)), var(--panel); }
+.scanTools .budgetButton[aria-pressed="true"] { border-color: var(--waterEdge); box-shadow: none; }
+.scanAskHead, .scanListHead { margin: 6px 0 0; color: var(--bright); font-size: 17px; font-weight: 700; }
+.scanLine { padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.scanName, .scanCount, .scanCodeNumber { color: var(--bright); font-weight: 700; }
+.budgetButton.scanStep { min-width: 44px; font-size: 18px; }
+.scanWrong { color: var(--low); }
 .foodNeedWords { color: var(--soft); font-size: 14px; }
 .foodRow.isShort .foodNeedWords { color: var(--low); }
 .foodNeed .budgetButton { min-height: 36px; padding: 5px 13px; font-size: 14px; }

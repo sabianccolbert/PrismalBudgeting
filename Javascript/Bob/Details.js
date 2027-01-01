@@ -70,7 +70,7 @@ const CALENDAR = "this last next week weeks month months quarter year years week
 const UNTIL = /^(until|untill|till|til|through|thru|throughout)$/;
 const TO = /^(to|until|untill|till|til|through|thru|-)$/;
 // Words that come before a day or a month, so "may" and "march" and "sat" there are dates
-const DATEY = /^(in|of|since|for|from|to|through|thru|until|till|til|by|during|before|after|last|next|this|past|around|early|mid|late|and|or|vs|versus|than|between|back|on|about|except|besides|without|excluding|minus|counting|previous|coming|the|every|each|over|-|,)$/;
+const DATEY = /^(compare|compares|comparing|in|of|since|for|from|to|through|thru|until|till|til|by|during|before|after|last|next|this|past|around|early|mid|late|and|or|vs|versus|than|between|back|on|about|except|besides|without|excluding|minus|counting|previous|coming|the|every|each|over|-|,)$/;
 const PAST = /\b(did|was|were|spent|had|paid|made|got|went|came|cost me|earned|bought|have (i|we)|has|ago|back in|since|used to|were there|so far)\b/;
 const AHEAD = /\b(will|wont|gonna|going to|coming|upcoming|due|ahead|be (able|okay|ok|left)|can (i|we)|when (is|are|do|does)|whens|by|until|till|til|next|left to|still)\b/;
 
@@ -637,7 +637,9 @@ export function details({ stem, oneOff, isWord = () => true, isKeyword = () => f
       if (!span || /s$/.test(word(started))) return null;
       const beside = /^(before|after|of|following)$/.exec(word(started + 1) || "")?.[0];
       if (!beside) return null;
-      const base = beside === "of" && span !== "week" && span !== "weekend" && span !== "day" ? null : word(started + 2) === undefined || /[?.!,]/.test(word(started + 2)) ? { bare: true } : point(started + 2, way, near);
+      // ("Last month vs the month before": beside the days just named)
+      const alone = word(started + 2) === undefined || /[?.!,]/.test(word(started + 2)), that = word(started + 2) === "that", was = found[found.length - 1];
+      const base = beside === "of" && span !== "week" && span !== "weekend" && span !== "day" ? null : (alone || that) && beside !== "of" && known(was) && was.from && was.to ? { ...was, end: started + (that ? 3 : 2) } : alone ? { bare: true } : point(started + 2, way, near);
       if (!base) return beside !== "of" && word(started + 2) === "that" ? { shift: { unit: span, by: beside === "before" ? -1 : 1 }, end: started + 3 } : null;
       // ("the week before", with nothing after it, is beside the last question's days)
       if (base.bare) return beside === "of" ? null : { shift: { unit: span, by: beside === "before" ? -1 : 1 }, end: started + 2 };
@@ -698,6 +700,14 @@ export function details({ stem, oneOff, isWord = () => true, isKeyword = () => f
     }
 
     // Everything from this piece on that's one day, period, or range: { from, to, end, ... } or null
+    // "Compare this month to last month" is two times, not the days from one to the other. Days later in the same question are
+    // ("compare december 1 to december 15"), and so is a stretch set beside something else ("compare april to june to last year")
+    function besideIt(first, joined, second) {
+      if (!known(second) || word(joined - 1) !== "to" || !first.kind || first.kind !== second.kind || !list.slice(0, joined).some(one => /^(compare|compares|comparing)$/.test(one.word))) return false;
+      if (second.from < first.from) return true;
+      if (found.length || (/^(to|with|against|vs|versus)$/.test(word(second.end) || "") && (word(second.end + 1) === "before" || point(second.end + 1, usual)))) return false;
+      return first.kind !== "day" || second.from === first.to + DAY || /^(this|last)$/.test(word(joined));
+    }
     function spanAt(at) {
       const here = word(at);
       if (here === "between" || here === "from" || here === "btwn") {
@@ -706,6 +716,8 @@ export function details({ stem, oneOff, isWord = () => true, isKeyword = () => f
         const joined = here === "from" ? other(first.end) : word(first.end) === "and" || other(first.end) ? first.end + 1 : 0;
         if (joined) {
           const second = sameMonth(first, joined) || point(joined, usual, known(first) ? { after: first.from } : undefined) || eventAt(joined, true);
+          // ("Compare groceries from last week to this week")
+          if (here === "from" && /^(this|last)$/.test(word(at + 1)) && /^(this|last)$/.test(word(joined)) && besideIt(first, joined, second)) return first;
           if (second) return { ...between(first, second, at + 1, joined), end: second.end };
         }
         if (here === "from" && known(first) && /^(on|onward|onwards|forward)$/.test(word(first.end) || "")) return { from: first.from, to: null, end: first.end + 1 };
@@ -753,6 +765,7 @@ export function details({ stem, oneOff, isWord = () => true, isKeyword = () => f
       const joined = known(first) ? other(first.end) : 0;
       if (joined) {
         const second = sameMonth(first, joined) || point(joined, usual, { after: first.from });
+        if (besideIt(first, joined, second)) return first;
         if (known(second)) return { ...between(first, second, at, joined), end: second.end };
       }
       return first;

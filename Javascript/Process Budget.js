@@ -66,6 +66,7 @@ const MAX_ENTRY_TITLE = LIMITS.entryTitle; // A title (100), the account it come
 
 // Load/Save Safety
 let workspaceLoaded = false;      // saveChanges refuses to run until real data has loaded
+const NEVER_LOADS = ["quick", "quickcal", "quicklists"].includes(window.PAGE); // The home screen icons' pages that have no budget
 let unsavableTables = new Set();  // Tables whose stored content failed to parse (never overwritten)
 
 // Edit Trackers
@@ -2126,7 +2127,20 @@ function runBudgetAction(logType, change, undo = null) {
 let changesRunning = 0;
 const changesSavedWaits = new Set();
 function changesInFlight() {
-  return changesRunning > 0 || savingNow;
+  return changesRunning > 0 || changesWaiting > 0 || savingNow;
+}
+let changesWaiting = 0;
+// Changes that wait to be asked for (like scans made while the save before them is on its way). Each counts as any
+// other until the function changeWaits gives back is called: leaving waits for it, and the browser asks before it's lost.
+function changeWaits() {
+  let waits = true;
+  changesWaiting++;
+  return () => {
+    if (!waits) return;
+    waits = false;
+    changesWaiting--;
+    changesEnded();
+  };
 }
 // Whether any of that is a change someone made here. What the page does by itself isn't: the day's update as it opens
 // (savingLoad), and what a connected calendar or spreadsheet has now (quietChanges). A page left meanwhile waits for
@@ -2134,7 +2148,7 @@ function changesInFlight() {
 let savingLoad = false;
 let quietChanges = 0;
 function ownChangesInFlight() {
-  return changesRunning > quietChanges || (savingNow && !savingLoad && quietChanges === 0);
+  return changesRunning > quietChanges || changesWaiting > 0 || (savingNow && !savingLoad && quietChanges === 0);
 }
 // A change or a save ended: once none is left, the waits for them (whenChangesSaved) are told
 function changesEnded() {
@@ -2155,8 +2169,8 @@ function whenChangesSaved(maxMs) {
 }
 
 // The changes made here since the server last had everything, oldest first: { logType, change, undo, undoable (it has a
-// step in Undo), tries, mark (its Change Logs row's, logMark) }, and the revision they were made on. null once something
-// else isn't saved either, like a change that can't be made again (makeChangesAgain).
+// step in Undo), tries, mark (its Change Logs row's, logMark), record (that row's record's id, or "") }, and the revision
+// they were made on. null once something else isn't saved either, like a change that can't be made again (makeChangesAgain).
 let unsavedChanges = [];
 let unsavedSince = null;
 const CHANGE_TRIES = 3; // How many times one change is made in all, when others keep saving first
@@ -2238,7 +2252,7 @@ async function processBudgetAction(logType, change, options = null, requestedAt 
   // (The window that asked for it closes now, without waiting for the server to have it: BudgetUI.submit)
   if (asker) BudgetUI.changeMade(asker, !!notFound || result.ok === false);
   finishChangeLog(record); // (Saved with the rest, just below)
-  const item = changedTables.size > 0 ? { logType, change, undo: options, undoable, tries, mark: logMark(logsData[1]) } : null;
+  const item = changedTables.size > 0 ? { logType, change, undo: options, undoable, tries, mark: logMark(logsData[1]), record: logRecord(logsData[1])?.id || "" } : null;
   if (item && unsavedChanges) unsavedChanges = options?.again ? [...unsavedChanges, item] : null;
   let saved = await saveChanges(true);
   if (budgetConflict) {
@@ -2259,18 +2273,24 @@ async function processBudgetAction(logType, change, options = null, requestedAt 
 // itself; any other that couldn't be made says so here.
 async function makeChangesAgain(mine = null) {
   const items = unsavedChanges;
-  const rowsLike = (mark) => logsData.slice(1).filter(row => logMark(row) === mark).length;
+  // (Two devices of one account can make the same change in the same minute, like scanning the same food: the id of what
+  // each row's change did tells them apart. A row that doesn't keep that anymore goes by the rest of it.)
+  const rowsLike = ({ mark, record }) => logsData.slice(1).filter((row) => {
+    if (logMark(row) !== mark) return false;
+    const its = logRecord(row)?.id;
+    return !its || !record || its === record;
+  }).length;
   // (Refused whole, that is: parts of a save that went in, a table at a time, would be there twice)
   // (None at all: what waited was only the day's update, worked out as the page opened, and the newest budget has it)
   const none = !!items && !items.length;
   const whole = none || (!!items && dataRevision === unsavedSince && !unsavableTables.has("logs") && items.every(item => item.tries < CHANGE_TRIES));
-  const here = whole ? items.map(item => rowsLike(item.mark)) : [];
+  const here = whole ? items.map(rowsLike) : [];
   if (!whole || !(await takeNewestBudget())) {
     if (none) reloadForNewerBudget(null);
     else reloadForNewerBudget();
     return null;
   }
-  const left = items.filter((item, i) => rowsLike(item.mark) < here[i]);
+  const left = items.filter((item, i) => rowsLike(item) < here[i]);
   left.filter(item => item.undoable).forEach(() => dropHistoryStep("undo"));
   notifyBudgetChanged();
   const redone = new Map();
@@ -7015,11 +7035,13 @@ function backupPlans(backup) {
     for (const [part, name, noun, keyOf] of lists) {
       const mine = kitchenData[part];
       if (theirs[part].length === 0) continue;
-      const count = (choice) => mergeKeyed(numbered(mine, keyOf), numbered(theirs[part], keyOf), choice);
+      // (A recipe or a meal read back from a save has its parts in another order)
+      const count = (choice) => mergeKeyed(numbered(mine, keyOf), numbered(theirs[part], keyOf), choice, (a, b) => sortedKeysJson(a) === sortedKeysJson(b));
       const counted = (list) => (part === "pantry" ? list.filter(row => String(row[0]).trim() !== "-") : list).length;
       plan(part, name, noun, counted(mine), counted(theirs[part]), count(null).clashes, (choice) => {
         kitchenData[part] = JSON.parse(JSON.stringify(count(choice).items));
         if (part === "meals" && choice !== "current") kitchenData.color = theirs.color;
+        if (part === "foods") codesOnce(kitchenData.foods);
         settle();
       });
     }
@@ -7260,7 +7282,9 @@ function saveHolidays(fields) {
 //            has one, its label (what tells it from another with its name, Kitchen.js SEVERAL OF A FOOD)]; a section is
 //            ["-", title, null, "", ""] (ROW_TABLES.pantry). A food saved before Low At, checked as on the shopping list
 //            ("1"), reads as low at its amount then, so it stays on the list.
-//   foods:   rows of [name, unit (the last one used with it), other names ([...])] (ROW_TABLES.foods)
+//   foods:   rows of [name, unit (the last one used with it), other names ([...]), and, only when it has any, its barcodes
+//            ([[code (Barcodes.js's 14 digits), amount (how much is in one, or null), unit, label (a Pantry label)]]: each
+//            code is one food's)] (ROW_TABLES.foods)
 //   recipes: [{ id, title, foods: [[name, amount, unit]], notes }]
 //   meals:   [{ id, start, repeat ({ count, unit }), until, skip ([...]), then either recipe (the recipe's id: it shows the
 //            recipe as it is now) or its own title, foods, and notes, waiting (the Quick Calendar entry it came from), and
@@ -7285,6 +7309,8 @@ const MAX_FOOD_NAME = LIMITS.foodName;
 const MAX_FOOD_UNIT = LIMITS.foodUnit;
 const MAX_FOOD_LABEL = LIMITS.foodLabel;
 const MAX_FOOD_ALIASES = LIMITS.foodAliases;
+const MAX_FOOD_CODES = LIMITS.foodCodes;
+const FOOD_CODE = /^(?!0{14})\d{14}$/;
 const MAX_KITCHEN_NOTES = LIMITS.kitchenNotes;
 const MAX_FOOD_AMOUNT = LIMITS.foodAmount;
 const MAX_MEAL_SKIPS = LIMITS.mealSkips;
@@ -7446,6 +7472,28 @@ function kitchenTook(list) {
     .slice(0, MAX_PANTRY_ROWS);
 }
 
+// A food's barcodes, checked: [[code, amount, unit, label]], each code once
+function kitchenCodes(list) {
+  if (!Array.isArray(list)) return [];
+  const codes = new Map();
+  for (const own of list) {
+    if (!Array.isArray(own) || !FOOD_CODE.test(String(own[0])) || codes.has(String(own[0]))) continue;
+    codes.set(String(own[0]), [String(own[0]), kitchenAmount(own[1]), kitchenText(own[2], MAX_FOOD_UNIT), kitchenText(own[3], MAX_FOOD_LABEL)]);
+  }
+  return [...codes.values()].slice(0, MAX_FOOD_CODES);
+}
+
+// Each barcode is one food's: the first in the list that has it keeps it (two sides of a backup can each have it on another
+// food). A food left with none has no fourth part, like one that never had any: Undo compares rows whole.
+function codesOnce(foods) {
+  const taken = new Set();
+  for (const row of foods) {
+    if (!row[3]) continue;
+    row[3] = row[3].filter(([code]) => !taken.has(code) && taken.add(code));
+    if (row[3].length === 0) row.length = 3;
+  }
+}
+
 // A meal's Amount worth keeping: a number more than 0 (and not 1, which is none) up to LIMITS.mealAmount
 function mealAmountKept(amount) {
   return typeof amount === "number" && Number.isFinite(amount) && amount > 0 && amount !== 1 && amount <= LIMITS.mealAmount;
@@ -7484,8 +7532,10 @@ function normalizeApiKitchen(stored) {
       if (!key || seen.has(key)) return null;
       seen.add(key);
       const aliases = (Array.isArray(row[2]) ? row[2] : []).map(alias => kitchenText(alias, MAX_FOOD_NAME)).filter(alias => cleanString(alias) && cleanString(alias) !== key);
-      return [name, kitchenText(row[1], MAX_FOOD_UNIT), [...new Map(aliases.map(alias => [cleanString(alias), alias])).values()].slice(0, MAX_FOOD_ALIASES)];
+      const codes = kitchenCodes(row[3]);
+      return [name, kitchenText(row[1], MAX_FOOD_UNIT), [...new Map(aliases.map(alias => [cleanString(alias), alias])).values()].slice(0, MAX_FOOD_ALIASES), ...(codes.length > 0 ? [codes] : [])];
     }).filter(Boolean).slice(0, MAX_FOOD_ROWS);
+    codesOnce(kitchen.foods);
   }
 
   const ids = new Set();
@@ -10062,7 +10112,7 @@ async function budgetApi(endpoint, payload, save = false) {
 let signingOut = false;
 function signedOutElsewhere(refused) {
   // (A Snapshot icon's page has no session of its own: whatever login this browser holds is left alone)
-  if (signingOut || window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" || SNAPSHOT_KEY) return;
+  if (signingOut || NEVER_LOADS || SNAPSHOT_KEY) return;
   if (window.ENDED_SIGN_IN && (refused === window.ENDED_SIGN_IN || (!refused && pageIsLeaving()))) return;
   if (endingSignIn) {
     refusedMeanwhile = refused;
@@ -12184,6 +12234,14 @@ function hasUnsavedChanges() {
   return Object.entries(BUDGET_TABLES).some(([table, { edited }]) => table !== "logs" && edited());
 }
 
+// Whether the page would lose something if it were left or opened again now: a change the server doesn't have, or one that
+// waits (changeWaits), which a page without a budget can have too. Never once it's decided to leave (workspaceLoaded is
+// false then).
+function hasChangesToLose() {
+  if (!workspaceLoaded) return NEVER_LOADS && changesWaiting > 0;
+  return changesWaiting > 0 || hasUnsavedChanges();
+}
+
 // A change the server couldn't get is sent again when the connection comes back, and every 30 seconds
 // until then (in line with other changes, never at the same time)
 function retryUnsavedChanges() {
@@ -12307,14 +12365,14 @@ async function newerSiteVersion() {
 async function liveCheck() {
   if (liveChecking || document.visibilityState !== "visible" || !workspaceLoaded || dataRevision === null || reloadingBudget) return;
   if (deviceDayChanged()) {
-    if (savingNow || hasUnsavedChanges()) return; // (The next change reloads for the new day)
+    if (savingNow || hasChangesToLose()) return; // (The next change reloads for the new day)
     reloadingBudget = true;
     workspaceLoaded = false;
     window.location.reload();
     return;
   }
   if (SNAPSHOT_KEY && navigator.onLine === false && snapshotFreshness === "fresh") setSnapshotFreshness("offline");
-  if (savingNow || hasUnsavedChanges() || liveUpdateWaits() || navigator.onLine === false) return;
+  if (savingNow || hasChangesToLose() || liveUpdateWaits() || navigator.onLine === false) return;
   liveChecking = true;
   try {
     if (SNAPSHOT_KEY) {
@@ -12323,7 +12381,7 @@ async function liveCheck() {
     }
     if (Date.now() - versionCheckedAt > VERSION_CHECK_MS) {
       versionCheckedAt = Date.now();
-      if (await newerSiteVersion() && !savingNow && !hasUnsavedChanges() && !liveUpdateWaits()) {
+      if (await newerSiteVersion() && !savingNow && !hasChangesToLose() && !liveUpdateWaits()) {
         reloadingBudget = true;
         workspaceLoaded = false;
         window.location.reload();
@@ -12339,7 +12397,7 @@ async function liveCheck() {
       if (window.Budgets) window.Budgets.sharedNow(result.data.shared);
     }
     // (Its owner turned Can Edit off or on for this account: the page opens again the way it is for them now)
-    if (budgetInfo && typeof result.data.canEdit === "boolean" && result.data.canEdit === budgetViewOnly() && !savingNow && !hasUnsavedChanges() && !liveUpdateWaits()) {
+    if (budgetInfo && typeof result.data.canEdit === "boolean" && result.data.canEdit === budgetViewOnly() && !savingNow && !hasChangesToLose() && !liveUpdateWaits()) {
       return reloadForNewerBudget(result.data.canEdit ? "canEdit" : "viewOnly");
     }
     // (A save from this page while the answer was on its way moved the revision on itself: that's not a change from
@@ -12487,7 +12545,7 @@ if (window.PAGE !== "quick") {
   });
   // Leaving with changes the server doesn't have yet asks first (the browser shows its own message)
   window.addEventListener("beforeunload", (event) => {
-    if (!workspaceLoaded || !hasUnsavedChanges()) return;
+    if (!hasChangesToLose()) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -12504,5 +12562,5 @@ if (window.PAGE !== "quick") {
 //   window.workspaceReady.then(loaded => { if (loaded) render(); });
 // The Quick Budget, Quick Calendar, and Quick Lists pages only borrow the helpers here: they have no login, so they never
 // load a budget.
-window.workspaceReady = window.PAGE === "quick" || window.PAGE === "quickcal" || window.PAGE === "quicklists" ? Promise.resolve(false) : loadWorkspace();
+window.workspaceReady = NEVER_LOADS ? Promise.resolve(false) : loadWorkspace();
 window.workspaceReady.then(loaded => { if (loaded && !reloadingBudget) showRememberedBudgetNotice(); });

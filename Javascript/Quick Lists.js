@@ -42,12 +42,15 @@
   });
 
   // One request with the key: { ok, status, data }, never throwing (status 0: no answer)
+  // (A small save goes on even if the app is closed right then, like the budget's: Process Budget.js budgetApi)
   async function call(route, body = {}) {
     try {
+      const sent = JSON.stringify({ key, ...body });
       const response = await fetch(`${window.API_BASE_URL}/api/listskey/${route}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, ...body })
+        body: sent,
+        keepalive: route === "save" && new TextEncoder().encode(sent).length < KEEPALIVE_BYTES
       });
       let data = null;
       try { data = await response.json(); } catch (e) {}
@@ -126,42 +129,69 @@
     status.textContent = `${problem(result, "This Quick Lists icon doesn't work anymore.")} Sign in, then use the Quick Lists button on the Lists page to make a new icon.`;
   }
 
-  // A change from Lists.js, in turn (each waits for the one before). change() makes it on the lists here, and the page
+  // A change from Lists.js. Those asked for while a save is on its way wait for it, then go together in the next one, in
+  // order, so quick taps on a slow connection never fall far behind. change() makes one on the lists here, and the page
   // shows it at once (a window that asked for it closes then, as on the Lists page: BudgetUI.changeMade). Then the lists
   // go to the server with the revision they were read at. Refused because they changed somewhere else meanwhile, the
-  // answer has them as they are now, and the change is made again on those (up to TRIES times; refused once more, the
+  // answer has them as they are now, and the changes are made again on those (up to TRIES times; refused once more, the
   // page shows them as they are now). Anything else puts the lists back as they were. Either way it says why. Resolves
   // like runBudgetAction: { ok, ...what the change returned } or { ok: false, message }.
-  let queue = Promise.resolve();
-  let changing = 0; // (Changes waiting or being sent: the lists aren't read again meanwhile)
+  const BROKE = "Something went wrong. Please try again.";
+  let waiting = []; // The changes not started yet: { change, asker (the window that asked), done (its answer, given) }
+  let saving = false; // (Changes are waiting or being sent: the lists aren't read again meanwhile)
   let started = 0; // (Changes started since the page opened: a read that one began during is older than its save)
   function run(change) {
     const asker = BudgetUI.windowAsking ? BudgetUI.windowAsking() : null;
-    changing++;
     started++;
-    const done = queue.then(() => attempt(change, asker));
-    queue = done.catch(() => {}).finally(() => { changing--; });
-    return done;
+    return new Promise((done) => {
+      waiting.push({ change, asker, done });
+      if (!saving) saveWaiting();
+    });
   }
-  async function attempt(change, asker) {
-    if (showingCopy) return { ok: false, message: COPY_WORDS };
-    if (!answer || !answer.canEdit) return { ok: false, message: VIEW_WORDS };
+  async function saveWaiting() {
+    const allSaved = changeWaits(); // (The page isn't left before then without asking: Process Budget.js)
+    saving = true;
+    await null; // (What the same tap asks for goes together)
+    while (waiting.length > 0) {
+      const changes = waiting;
+      waiting = [];
+      try {
+        await attempt(changes);
+      } catch (error) {
+        console.error("A change to the lists didn't finish:", error);
+        refuse(changes, BROKE);
+      }
+    }
+    saving = false;
+    allSaved();
+  }
+  const refuse = (changes, message) => changes.forEach(({ done }) => done({ ok: false, message }));
+
+  // Changes made together, and saved
+  async function attempt(changes) {
+    if (showingCopy) return refuse(changes, COPY_WORDS);
+    if (!answer || !answer.canEdit) return refuse(changes, VIEW_WORDS);
     for (let tries = 0; ; tries++) {
       const before = JSON.stringify(kitchenData.lists);
-      let made;
-      try {
-        made = change();
-      } catch (error) {
-        kitchenData.lists = JSON.parse(before);
-        notifyBudgetChanged();
-        return { ok: false, message: error instanceof BudgetInputError ? error.message : "Something went wrong. Please try again." };
+      const made = new Map(); // (Each one's own answer. One that can't be made leaves the others as they are)
+      for (const one of changes) {
+        const soFar = JSON.stringify(kitchenData.lists);
+        try {
+          made.set(one, one.change());
+        } catch (error) {
+          kitchenData.lists = JSON.parse(soFar);
+          refuse([one], error instanceof BudgetInputError ? error.message : BROKE);
+        }
       }
+      changes = [...made.keys()];
       notifyBudgetChanged();
-      BudgetUI.changeMade(asker);
+      if (changes.length === 0) return;
+      for (const { asker } of changes) BudgetUI.changeMade(asker);
       const result = await call("save", { lists: kitchenData.lists, revision });
       if (loaded(result)) {
         took(result.data.lists, result.data.revision);
-        return { ok: true, ...made };
+        for (const one of changes) one.done({ ok: true, ...made.get(one) });
+        return;
       }
       const conflict = result.status === 409 && result.data && result.data.conflict && "lists" in result.data;
       if (conflict && tries < TRIES) {
@@ -181,7 +211,7 @@
         keepIconCopy(KIND, key, answer);
         showCanEdit();
       }
-      return { ok: false, message: problem(result, "Couldn't save that change. Please try again.") };
+      return refuse(changes, problem(result, "Couldn't save that change. Please try again."));
     }
   }
   Lists.useStore({ run });
@@ -191,7 +221,7 @@
   // and "Viewing offline, may be out of date" when none comes (followAnswer then asks again).
   let rechecking = false;
   async function recheck() {
-    if (document.visibilityState !== "visible" || !answer || showingCopy || rechecking || changing > 0) return;
+    if (document.visibilityState !== "visible" || !answer || showingCopy || rechecking || saving) return;
     rechecking = true;
     const startedBefore = started;
     const slow = setTimeout(() => showCopy("loading"), ICON_COPY_WAIT_MS);

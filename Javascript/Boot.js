@@ -12,7 +12,7 @@
    * 0) VERSIONS
    * =============================== */
   // The release's name, shown in the corner (and in How It Works). Change it with each release.
-  const SITE_VERSION = "12.31.2026.A";
+  const SITE_VERSION = "12.31.2026.B";
   window.SITE_VERSION = SITE_VERSION;
 
   // How updates reach browsers without making them download everything again:
@@ -27,6 +27,7 @@
     "/Javascript/Active Starfield.js": "db29eb14cd",
     "/Javascript/Analytics.js": "2e26ee1f3d",
     "/Javascript/Ask Bob.js": "0a16452772",
+    "/Javascript/Barcodes.js": "50167a4bb1",
     "/Javascript/Bob Page.js": "b485d6bf18",
     "/Javascript/Bob Tools/About Bob/Crisis.js": "62f8510a2d",
     "/Javascript/Bob Tools/About Bob/Hello and thanks.js": "a2d9e57aa0",
@@ -47,7 +48,7 @@
     "/Javascript/Bob Tools/Home/Calendar.js": "7a5b2e5b24",
     "/Javascript/Bob Tools/Home/Coming up.js": "e5db5760c6",
     "/Javascript/Bob Tools/Home/In Bank.js": "626112624a",
-    "/Javascript/Bob Tools/Home/Money.js": "c9d6ba77de",
+    "/Javascript/Bob Tools/Home/Money.js": "63e8b3cbe7",
     "/Javascript/Bob Tools/How It Works/How it works.js": "cb973cd0be",
     "/Javascript/Bob Tools/Lists/List items.js": "4b12629b7b",
     "/Javascript/Bob Tools/Money basics/Calculator.js": "61ac0755db",
@@ -67,26 +68,26 @@
     "/Javascript/Bob Tools/Taxes/My estimate.js": "d254f571c7",
     "/Javascript/Bob Tools/index.json": "a9ea1f2286",
     "/Javascript/Bob Tools/layer.bin": "277ecbe712",
-    "/Javascript/Bob Tools/passages.bin": "eafcc68a69",
-    "/Javascript/Bob Tools/passages.json": "317d30bf38",
+    "/Javascript/Bob Tools/passages.bin": "d334e23542",
+    "/Javascript/Bob Tools/passages.json": "925f3a1cd4",
     "/Javascript/Bob Tools/points.bin": "851bd25e46",
     "/Javascript/Bob Tools/reading.bin": "41a4f3aaf9",
     "/Javascript/Bob/Budget.js": "82cc49763e",
-    "/Javascript/Bob/Cook.js": "5662264554",
-    "/Javascript/Bob/Details.js": "8cfb2bd953",
+    "/Javascript/Bob/Cook.js": "e983ed15a8",
+    "/Javascript/Bob/Details.js": "2c1916f239",
     "/Javascript/Bob/Listen.js": "25e3673368",
     "/Javascript/Bob/Matcher.js": "7f2359e7a6",
     "/Javascript/Bob/Pages.js": "63794ddad9",
     "/Javascript/Bob/Reader.js": "a79d2b1a4d",
     "/Javascript/Bob/Ready.js": "aef960d4e9",
-    "/Javascript/Bob/Recipes.js": "c3e0c58a00",
-    "/Javascript/Bob/Reference.js": "6abcdeccd6",
+    "/Javascript/Bob/Recipes.js": "b6d362d4aa",
+    "/Javascript/Bob/Reference.js": "8689617463",
     "/Javascript/Bob/Show.js": "b1604af3e6",
     "/Javascript/Bob/Steps.js": "ab5b17fd79",
     "/Javascript/Bob/Worker.js": "fc1caf87b1",
     "/Javascript/Budget Pages.js": "b61e28d997",
     "/Javascript/Budget Search.js": "5b196ced60",
-    "/Javascript/Budget UI.js": "3936366db4",
+    "/Javascript/Budget UI.js": "bac37e53d9",
     "/Javascript/Budgets.js": "af85f81eca",
     "/Javascript/Calendar Look.js": "1f7db1e6d8",
     "/Javascript/Calendar Page.js": "b7ab2b5606",
@@ -104,9 +105,9 @@
     "/Javascript/Icons.js": "e0f0f5c704",
     "/Javascript/Keyboard Starfield.js": "7dea1b413a",
     "/Javascript/Kitchen UI.js": "25348f24c4",
-    "/Javascript/Kitchen.js": "76f5f645c0",
-    "/Javascript/Layout.js": "1875e397c7",
-    "/Javascript/Limits.js": "6ca32eaeab",
+    "/Javascript/Kitchen.js": "083e041df7",
+    "/Javascript/Layout.js": "4b45d0c178",
+    "/Javascript/Limits.js": "f69da12cc5",
     "/Javascript/Line Graph.js": "cb6d07efc0",
     "/Javascript/Lists.js": "1ba080af42",
     "/Javascript/Login.js": "80867d9737",
@@ -114,14 +115,16 @@
     "/Javascript/Notifications.js": "0cad206366",
     "/Javascript/Open Day.js": "c1b8009ea3",
     "/Javascript/Passkeys.js": "5bb712fb48",
-    "/Javascript/Process Budget.js": "ba1245dd72",
+    "/Javascript/Process Budget.js": "3cd8edacba",
     "/Javascript/Quick Calendar.js": "c8f6601f8a",
     "/Javascript/Quick Entry.js": "40be22e474",
     "/Javascript/Quick Icon.js": "0f413748a8",
-    "/Javascript/Quick Lists.js": "c6765d9b76",
-    "/Javascript/Recipes Page.js": "fc66d11cb3",
-    "/Javascript/Session.js": "fb092c8a58",
-    "/Javascript/Settings Page.js": "eb8abc1c0b",
+    "/Javascript/Quick Lists.js": "63eb06ed1d",
+    "/Javascript/Recipes Page.js": "8cd2400e0a",
+    "/Javascript/Scan.js": "b5d3aea1e9",
+    "/Javascript/Scan/Worker.js": "d814b4b955",
+    "/Javascript/Session.js": "a58b340796",
+    "/Javascript/Settings Page.js": "62cc44fa39",
     "/Javascript/Sheet Upload.js": "8d5448e66f",
     "/Javascript/Snapshot Page.js": "07d15c5da4",
     "/Javascript/Sounds.js": "8bfdf488a6",
@@ -175,14 +178,16 @@
     "/Resources/Sprites/Transfer.webp": "e62e14338d",
     "/Resources/Sprites/Transfers.webp": "c7e365c6b7",
     "/Resources/Star.webp": "f2d3021d0b",
-    "/budgetStyle.css": "5107ca0d78",
-    "/classic.css": "c930f06d1b",
+    "/budgetStyle.css": "0fa6d98c77",
+    "/classic.css": "93ee4e4fe3",
     "/stylesheet.css": "a1fec524b3",
     "/themes.css": "74b5299476",
     "/vendor/ask-bob/model.onnx.gz": "04d5be276a",
     "/vendor/ask-bob/ort-wasm-simd-threaded.wasm.gz": "c3c9024ba5",
     "/vendor/ask-bob/ort.wasm.bundle.min.js": "51bd716817",
-    "/vendor/ask-bob/words.txt.gz": "98c11209ab"
+    "/vendor/ask-bob/words.txt.gz": "98c11209ab",
+    "/vendor/zxing/zxing-reader.min.js": "456a27a109",
+    "/vendor/zxing/zxing-reader.wasm": "98354cd653"
   };
   // </stamp:files>
 
@@ -1340,6 +1345,8 @@
       if (page === "home" || page === "spreadsheets" || page === "settings" || page === "quickcal" || page === "snapshot" || page === "recurring" || page === "recipes") scripts.push("/Javascript/Fractals.js");
       // The kitchen's windows (a recipe, a meal, New Entry's Meal): where recipes and meals are added and changed
       if (page === "home" || page === "recipes" || page === "recurring" || page === "quickcal") scripts.push("/Javascript/Kitchen UI.js");
+      // Groceries scanned into the Pantry by their barcodes (the reader itself is only downloaded once the camera opens)
+      if (page === "recipes") scripts.push("/Javascript/Barcodes.js", "/Javascript/Scan.js");
       // Home screen icons' looks: the window for the picture when Home, Snapshot, or the Lists page makes one, and
       // Customize on each icon's own page (its theme)
       if (page === "home" || page === "quick" || page === "quickcal" || page === "quicklists" || page === "snapshot" || page === "lists") scripts.push("/Javascript/Quick Icon.js");

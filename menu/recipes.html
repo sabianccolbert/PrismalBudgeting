@@ -4,9 +4,9 @@
     <script src="/Javascript/Boot.js"></script>
     <link rel="stylesheet" data-style="modern" href="/stylesheet.css?v=a1fec524b3">
     <link rel="preload" href="/Fonts/MainFont-Latin.woff2?v=854a3379ad" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=5107ca0d78">
+    <link rel="stylesheet" data-style="modern" href="/budgetStyle.css?v=0fa6d98c77">
     <link rel="stylesheet" data-style="modern" href="/themes.css?v=74b5299476">
-    <link rel="stylesheet" data-style="modern" href="/tide.css?v=a230244c52">
+    <link rel="stylesheet" data-style="modern" href="/tide.css?v=217ef49fe2">
     <title>Prismal Planning - Kitchen</title>
     <meta name="description" content="Prismal Planning is a modern budget that offers the features no other budget does.">
     <meta charset="UTF-8">
@@ -129,12 +129,27 @@
             <p>The Pantry is the food you have on hand.</p>
             <ul>
               <li><strong>+ Food</strong> adds one, and tapping one changes or deletes it. Only the name has to be filled in.</li>
+              <li><strong>Scan</strong> adds groceries by their barcodes, with your camera: <button type="button" class="helpLink" data-help="scan">how scanning works</button>.</li>
               <li><strong>Low At</strong> (the box at a food's left) helps you buy more in time: once the food is at or below that amount, it turns red and goes on the Lists page's Shopping list.</li>
               <li><strong>The expiration day</strong> shows in the Pantry from a week before (and in its title, even closed), in orange. The food goes on the Shopping list then too, and its day glows on Home. For a reminder 3 days before and on the day, turn on Foods that expire in Settings' Kitchen Settings.</li>
               <li><strong>Several of a food</strong>, like two brands of milk, each get a number in small text after the name. Label, in a food's window, changes it to a word, like the brand or the size. More of the same one with another expiration day is kept beside it, and with the same day, its amount is added on. Recipes, meals, Low At, and the Shopping list count them all as one food.</li>
               <li><strong>Meals use it up:</strong> on a meal's day, its foods come out of the Pantry, right away for a meal added to today. Deleting the meal, or moving it to a day ahead, puts them back. The next day, Home asks <button type="button" class="helpLink" data-help="used">what it used</button>. Kitchen Settings can turn either off.</li>
             </ul>
             <p><button type="button" class="helpLink" data-help="counts">How the Pantry counts</button> has the details, and <button type="button" class="helpLink" data-help="tables">Edit</button> moves foods, groups them, and deletes them.</p>
+          </details>
+          <details class="helpTopic" data-topic="scan">
+            <summary>Scanning Groceries</summary>
+            <p>Scan, on the Pantry, adds groceries by their barcodes, one right after another.</p>
+            <ul>
+              <li><strong>Hold a barcode 8 to 10 inches (20 to 25 cm) from the camera.</strong> Any closer, and most phones' pictures blur. One it knows dings and goes in the Pantry. Then show it the next. Two of something? Take it away and bring it back, or tap + in the list.</li>
+              <li><strong>Not reading?</strong> Move it slowly until its stripes look sharp. If they never do, <strong>Next Camera</strong> tries another of your phone's cameras. <strong>3×</strong> changes how close things look. Your phone remembers both.</li>
+              <li><strong>Turn your phone any way.</strong> While the camera's on, the window stays the way you opened it.</li>
+              <li><strong>A new barcode is asked about once.</strong> Tap one of Your Foods or type a name, with how much is in one. After that, it's known. Skip leaves it out.</li>
+              <li><strong>The list</strong> has the newest first. − and + change how many, and <strong>Change</strong> sets another amount or an expiration day. Some packages have their day in a square code, and then it's filled in.</li>
+              <li><strong>Weighed at the store,</strong> like meat or cheese? Type how much there is each time.</li>
+              <li><strong>No camera?</strong> Type the number under the stripes. A USB or Bluetooth scanner works too.</li>
+              <li><strong>The camera's pictures</strong> stay on your device, and aren't kept.</li>
+            </ul>
           </details>
           <details class="helpTopic" data-topic="recipes">
             <summary>Recipes</summary>
@@ -150,6 +165,7 @@
             <p>Every food you've used, in the Pantry, a recipe, or a meal, is kept here with the unit you used last. As you type a food's name anywhere, this list fills it in.</p>
             <ul>
               <li><strong>Tap one</strong> to change its name or unit, or to give it other names that count as the same food, like "chicken breast" for Chicken.</li>
+              <li><strong>Barcodes</strong> are how <button type="button" class="helpLink" data-help="scan">Scan</button> knows the food. One can have several, like a small box's and a big box's, each with how much is in it.</li>
               <li><strong>Deleting one</strong> never changes a recipe, a meal, or the Pantry.</li>
             </ul>
           </details>
